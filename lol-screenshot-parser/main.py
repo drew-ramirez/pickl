@@ -14,6 +14,7 @@ row_start_y = 267
 row_height = 53
 row_count = 10
 crop_height = 50
+PAD_Y = 3 # help ocr read better
 
 # x pixel ranges for each stat column
 column_ranges = {
@@ -26,9 +27,9 @@ column_ranges = {
 def preprocess_number_region(image_bgr):
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
     gray = cv2.resize(gray, None, fx=2, fy=2)
-    gray = cv2.medianBlur(gray, 3)
-    return cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-                                 cv2.THRESH_BINARY, 15, 8)
+    gray = cv2.GaussianBlur(gray, (3, 3), 0)
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return binary
 
 # read text from a region
 def read_text(image_bgr, whitelist=None):
@@ -44,17 +45,43 @@ def parse_kda_triplet(text):
     match = re.search(r"(\d+)[/](\d+)[/](\d+)", text)
     return tuple(map(int, match.groups())) if match else None
 
-# loop over all 10 rows 5 per team
+
+###########################################
+# draw debug boxes for each OCR region
+###########################################
+
+# define colors for each column (bgr)
+colors = {"kda": (0, 255, 0), "cs": (255, 0, 0), "gold": (0, 0, 255)}
+
+# loop through each player row
 for row_index in range(row_count):
     y = row_start_y + row_index * row_height
 
-    # crop each column area and run ocr
-    kda_text = read_text(image_source[y:y+crop_height, 763:946], "0123456789/")
-    cs_text = read_text(image_source[y:y+crop_height, 946:1052], "0123456789")
-    gold_text = read_text(image_source[y:y+crop_height, 1052:1166], "0123456789,")
+    # draw one rectangle per column
+    for stat_name, (x1, x2) in column_ranges.items():
+        cv2.rectangle(image_source, (x1, y), (x2, y + crop_height), colors[stat_name], 2)
 
-    # convert the text to usable values
+# show the debug overlay so we can see what regions are being read
+cv2.imshow("debug_boxes", image_source)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+
+
+#############################
+# extract text for each row
+#############################
+
+for row_index in range(row_count):
+    y = row_start_y + row_index * row_height
+
+    # crop each stat column from that row
+    kda_text = read_text(image_source[y-PAD_Y:y+crop_height+PAD_Y, 763:946], "0123456789/")
+    cs_text = read_text(image_source[y-PAD_Y:y+crop_height+PAD_Y, 946:1052], "0123456789")
+    gold_text = read_text(image_source[y-PAD_Y:y+crop_height+PAD_Y, 1052:1166], "0123456789,")
+
+
+    # parse text into usable numbers
     parsed_kda = parse_kda_triplet(kda_text)
 
-    # print result for this row
+    # print readable summary for that row
     print(f"row {row_index+1}: kda={parsed_kda}, cs={cs_text}, gold={gold_text}")
