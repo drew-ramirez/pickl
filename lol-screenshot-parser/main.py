@@ -153,9 +153,9 @@ def choose_gold(gold_candidates):
     low_range_candidates = [c for c in valid_candidates if c <= 30_000]
     return min(low_range_candidates) if low_range_candidates else min(valid_candidates)
 
-# -----------------------------------
+# ===================================
 # fuzzy correction for player names
-# -----------------------------------
+# ===================================
 
 known_players = [
     "Tree Otter", "smøkingQuacc", "CrazyMojo", "JustYikeThings", "sushi",
@@ -168,9 +168,15 @@ def fuzzy_correct_name(raw_name):
     match_name, confidence_score, _ = process.extractOne(raw_name, known_players, scorer=fuzz.WRatio)
     return match_name if confidence_score >= 70 else raw_name
 
-# -----------------------------------
+def generate_champion_cdn_link(player_name):
+    if not player_name:
+        return None
+    formatted = player_name.replace(" ", "").replace("'", "").lower()
+    return f"https://cdn.communitydragon.org/latest/champion/{formatted}/hud/"
+
+# ===================================
 # main extraction loop
-# -----------------------------------
+# ===================================
 
 player_data = []
 row_counter = 0
@@ -231,6 +237,8 @@ for team_index, team_start_y in enumerate([team1_start_y, team2_start_y]):
             kda_ratio = round((kills + assists) / max(1, deaths), 2)
 
         # save all player data
+        cdn_link = generate_champion_cdn_link(corrected_name)
+
         row_counter += 1
         player_data.append({
             "row": row_counter,
@@ -241,10 +249,11 @@ for team_index, team_start_y in enumerate([team1_start_y, team2_start_y]):
             "assists": assists,
             "kda_ratio": kda_ratio,
             "cs": cs_value,
-            "gold": gold_value
+            "gold": gold_value,
+            "champion_cdn": cdn_link
         })
 
-        print(f"row {row_counter}: name={corrected_name}, kda={kda_tuple}, cs={cs_value}, gold={gold_value}")
+        print(f"row {row_counter}: name={corrected_name}, kda={kda_tuple}, cs={cs_value}, gold={gold_value}, cdn={cdn_link}")
 
 # save results to file
 output_path = Path("game_stats.json")

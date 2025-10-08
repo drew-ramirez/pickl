@@ -8,7 +8,8 @@
     "assists": 3,
     "kda_ratio": 3.25,
     "cs": 186,
-    "gold": 13621
+    "gold": 13621,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/treeotter/hud/"
   },
   {
     "row": 2,
@@ -19,7 +20,8 @@
     "assists": 20,
     "kda_ratio": 7.33,
     "cs": 20,
-    "gold": 8609
+    "gold": 8609,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/sm\u00f8kingquacc/hud/"
   },
   {
     "row": 3,
@@ -30,7 +32,8 @@
     "assists": 7,
     "kda_ratio": 2.25,
     "cs": 292,
-    "gold": 14265
+    "gold": 14265,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/crazymojo/hud/"
   },
   {
     "row": 4,
@@ -41,7 +44,8 @@
     "assists": 7,
     "kda_ratio": 6.67,
     "cs": 177,
-    "gold": 12969
+    "gold": 12969,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/justyikethings/hud/"
   },
   {
     "row": 5,
@@ -52,7 +56,8 @@
     "assists": 10,
     "kda_ratio": 6.0,
     "cs": 193,
-    "gold": 12930
+    "gold": 12930,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/sushi/hud/"
   },
   {
     "row": 6,
@@ -63,7 +68,8 @@
     "assists": 11,
     "kda_ratio": 1.86,
     "cs": 242,
-    "gold": 12080
+    "gold": 12080,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/tiewhy/hud/"
   },
   {
     "row": 7,
@@ -74,7 +80,8 @@
     "assists": 7,
     "kda_ratio": 0.73,
     "cs": 186,
-    "gold": 9814
+    "gold": 9814,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/gregordiamond/hud/"
   },
   {
     "row": 8,
@@ -85,7 +92,8 @@
     "assists": 3,
     "kda_ratio": 4.5,
     "cs": 273,
-    "gold": 15080
+    "gold": 15080,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/nerfpantheon/hud/"
   },
   {
     "row": 9,
@@ -96,7 +104,8 @@
     "assists": 3,
     "kda_ratio": 1.0,
     "cs": 169,
-    "gold": 12017
+    "gold": 12017,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/rushoppa/hud/"
   },
   {
     "row": 10,
@@ -107,6 +116,7 @@
     "assists": 8,
     "kda_ratio": 1.43,
     "cs": 23,
-    "gold": 8344
+    "gold": 8344,
+    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/chopsticcs/hud/"
   }
 ]
