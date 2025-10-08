@@ -30,6 +30,7 @@ from helpers.champion_template_matching import (
     generate_champion_cdn_link,
     load_champion_template_images,
 )
+from helpers.debug_helpers import save_champion_debug_crops
 from helpers.ocr_processing_pipeline import ocr_digits_strong, ocr_text
 from helpers.player_name_resolution import fuzzy_correct_name
 from helpers.statistical_parsing_helpers import (
@@ -46,6 +47,8 @@ from helpers.statistical_parsing_helpers import (
 def extract_scoreboard_player_data(image_source, champion_templates):
     player_data = []
     row_counter = 0
+
+    source_copy = image_source.copy()
 
     for team_index, team_y in enumerate([team1_start_y, team2_start_y]):
         for row_index in range(rows_per_team):
@@ -76,35 +79,35 @@ def extract_scoreboard_player_data(image_source, champion_templates):
             if DEBUG_DRAW:
                 # champion=blue, name=green, kda=red, cs=yellow, gold=magenta
                 cv2.rectangle(
-                    image_source,
+                    source_copy,
                     (140, y - padding_y),
                     (190, y + crop_height + padding_y),
                     (255, 0, 0),
                     1,
                 )
                 cv2.rectangle(
-                    image_source,
+                    source_copy,
                     (201, y - padding_y),
                     (450, y + crop_height + padding_y),
                     (0, 255, 0),
                     1,
                 )
                 cv2.rectangle(
-                    image_source,
+                    source_copy,
                     (755, y - 6),
                     (950, y + crop_height + 6),
                     (0, 0, 255),
                     1,
                 )
                 cv2.rectangle(
-                    image_source,
+                    source_copy,
                     (946, y - padding_y),
                     (1052, y + crop_height + padding_y),
                     (0, 255, 255),
                     1,
                 )
                 cv2.rectangle(
-                    image_source,
+                    source_copy,
                     (1052, y - padding_y),
                     (1166, y + crop_height + padding_y),
                     (255, 0, 255),
@@ -169,9 +172,9 @@ def extract_scoreboard_player_data(image_source, champion_templates):
             print(
                 f"row {row_counter}: champ={detected_champion}, name={corrected_name}, "
                 f"kda={kda_tuple}, cs={cs_val}, gold={gold_val}"
-            )
+                )
 
-    return player_data
+    return player_data, source_copy
 
 
 ###########################################################
@@ -185,22 +188,16 @@ def main():
         raise FileNotFoundError(f"Could not open {SCREENSHOT_PATH}")
 
     champion_templates = load_champion_template_images(CHAMPION_ASSET_DIR)
-    player_data = extract_scoreboard_player_data(image_source, champion_templates)
+    player_data, debug_image = extract_scoreboard_player_data(image_source, champion_templates)
 
     if DEBUG_DRAW:
-        cv2.imwrite("debug_regions.png", image_source)
-        print("[DEBUG] Saved overlay image -> debug_regions.png")
-        champion_center = column_ranges["champion"][0] + 72  # 56 width + padding
-        for idx in range(rows_per_team):
-            y = team1_start_y + idx * row_height
-            champ_crop = image_source[
-                y - padding_y : y + crop_height + padding_y,
-                column_ranges["champion"][0] : column_ranges["champion"][1],
-            ]
-            processed = helpers.champion_template_matching._preprocess_subject(champ_crop)
-            Path(f"debug_champion_row{idx + 1}.png").write_bytes(
-                cv2.imencode(".png", processed)[1].tobytes()
-            )
+        debug_dir = Path("debug")
+        debug_dir.mkdir(exist_ok=True)
+        # Save overlay image after rectangles are drawn
+        cv2.imwrite(str(debug_dir / "debug_regions.png"), debug_image)
+        print(f"[DEBUG] Saved overlay image -> {(debug_dir / 'debug_regions.png').as_posix()}")
+        # Save preprocessed champion crops, removing any stale files
+        save_champion_debug_crops(image_source, destination_dir=debug_dir, clear_directory=True)
 
     output = Path("game_stats.json")
     output.write_text(json.dumps(player_data, indent=2), encoding="utf-8")

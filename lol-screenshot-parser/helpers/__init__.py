@@ -6,3 +6,4 @@
 # into focused, readable components.
 ###########################################################
 
+from .debug_helpers import save_champion_debug_crops  # noqa: F401
