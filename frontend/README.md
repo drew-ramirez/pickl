@@ -7,4 +7,3 @@ This folder contains the SvelteKit + TypeScript UI for the TiewhyTCS project.
 - `npm run build` - create a production build.
 - `npm run preview` - preview the production build.
 
-Project-wide setup docs live in the repository root `README.md`.
