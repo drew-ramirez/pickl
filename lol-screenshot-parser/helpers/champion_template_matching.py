@@ -58,25 +58,18 @@ def _build_mask_config(center_x: int, center_y: int, outer_radius: int, inner_ra
 
 PRIMARY_MASK_CONFIG = _build_mask_config(center_x=22, center_y=28, outer_radius=24, inner_radius=18)
 SECONDARY_MASK_CONFIG = _build_mask_config(center_x=26, center_y=32, outer_radius=24, inner_radius=22)
+FALLBACK_MASK_CONFIG = _build_mask_config(center_x=24, center_y=30, outer_radius=22, inner_radius=16)
 
 # Default weights favor the primary mask but allow the secondary to influence results.
-PRIMARY_WEIGHT = 0.65
-SECONDARY_WEIGHT = 0.35
-
-# Per-champion overrides for mask weighting.
-CHAMPION_WEIGHT_OVERRIDES: Dict[str, Tuple[float, float]] = {
-    "yuumi": (0.45, 0.55),
-    "leona": (0.50, 0.50),
-    "kogmaw": (0.60, 0.40),
-    "galio": (0.55, 0.45),
-}
+PRIMARY_WEIGHT = 0.60
+SECONDARY_WEIGHT = 0.40
 
 _FEATURE_WEIGHTS = {
-    "chroma": 0.30,
+    "chroma": 0.3,
     "edge": 0.25,
     "light": 0.15,
-    "orb": 0.10,
-    "color": 0.20,
+    "orb": 0.1,
+    "color": 0.2,
 }
 
 _ORB = cv2.ORB_create(nfeatures=200, scaleFactor=1.1, nlevels=3, edgeThreshold=5)
@@ -257,6 +250,7 @@ def load_champion_template_images(champion_asset_directory):
             templates[champ] = {
                 "primary": TemplateSignature(primary_base, primary_mean, primary_std),
                 "secondary": TemplateSignature(secondary_base, secondary_mean, secondary_std),
+                "raw": img.copy(),
             }
     return templates
 
@@ -288,7 +282,11 @@ def _score_features(crop_features, template_features, crop_color, template_color
     )
     edge_score = _plane_similarity(crop_features["edge_plane"], template_features["edge_plane"])
     light_score = _plane_similarity(crop_features["l_plane"], template_features["l_plane"])
-    orb_score = _orb_similarity(crop_features["orb_desc"], template_features["orb_desc"])
+    orb_score = (
+        _orb_similarity(crop_features["orb_desc"], template_features["orb_desc"])
+        if _FEATURE_WEIGHTS["orb"] > 0
+        else 0.0
+    )
 
     inner_crop = crop_color[mask_config.inner_bool].astype(np.float32) / 255.0
     inner_template = template_color[mask_config.inner_bool].astype(np.float32) / 255.0
@@ -306,7 +304,24 @@ def _score_features(crop_features, template_features, crop_color, template_color
         "color": color_score,
     }
 
-    total = sum(_FEATURE_WEIGHTS[key] * value for key, value in contributions.items())
+    def _normalize(value: float) -> float:
+        return max(1e-6, min(1.0, (value + 1.0) / 2.0))
+
+    weighted_log_sum = 0.0
+    weight_sum = 0.0
+    normalized_map = {}
+
+    for key, weight in _FEATURE_WEIGHTS.items():
+        if weight <= 0:
+            normalized_map[key] = 0.0
+            continue
+        normalized_value = _normalize(contributions[key])
+        normalized_map[key] = normalized_value
+        weighted_log_sum += weight * math.log(normalized_value)
+        weight_sum += weight
+
+    total = math.exp(weighted_log_sum / weight_sum) if weight_sum > 0 else 0.0
+    contributions["normalized"] = normalized_map
     contributions["total"] = total
     return total, contributions
 
@@ -359,15 +374,89 @@ def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug
             SECONDARY_MASK_CONFIG,
         )
 
-        weight_override = CHAMPION_WEIGHT_OVERRIDES.get(
-            champ_name,
-            (PRIMARY_WEIGHT, SECONDARY_WEIGHT),
+        primary_weight = PRIMARY_WEIGHT
+        secondary_weight = SECONDARY_WEIGHT
+
+        delta_chroma = secondary_detail["chroma"] - primary_detail["chroma"]
+
+        if delta_chroma > 0.05:
+            adjustment = min(0.15, delta_chroma * 0.30)
+            primary_weight = max(0.25, primary_weight - adjustment)
+        elif delta_chroma < -0.05:
+            adjustment = min(0.15, (-delta_chroma) * 0.30)
+            primary_weight = min(0.75, primary_weight + adjustment)
+
+        edge_delta = secondary_detail["edge"] - primary_detail["edge"]
+        if abs(delta_chroma) <= 0.03:
+            if edge_delta > 0.05:
+                primary_weight = max(0.25, primary_weight - 0.10)
+            elif edge_delta < -0.05:
+                primary_weight = min(0.75, primary_weight + 0.10)
+
+        secondary_weight = 1.0 - primary_weight
+
+        combined_score = primary_weight * primary_score + secondary_weight * secondary_score
+
+        if (
+            primary_detail["chroma"] < 0.45
+            and secondary_detail["chroma"] < 0.45
+        ):
+            combined_score *= 0.90
+
+        results.append(
+            (
+                champ_name,
+                combined_score,
+                (primary_weight, secondary_weight),
+                primary_detail,
+                secondary_detail,
+            )
         )
-        combined_score = weight_override[0] * primary_score + weight_override[1] * secondary_score
-        results.append((champ_name, combined_score, weight_override, primary_detail, secondary_detail))
 
     results.sort(key=lambda item: item[1], reverse=True)
     best_name, best_score, _, _, _ = results[0]
+    original_top_score = best_score
+
+    if best_score < min_score and len(results) > 1:
+        fallback_crop = _preprocess_subject(icon_crop, FALLBACK_MASK_CONFIG)
+        fallback_mean, fallback_std = _compute_lab_stats(fallback_crop, FALLBACK_MASK_CONFIG)
+        fallback_features = _compute_features(fallback_crop, FALLBACK_MASK_CONFIG)
+        refined_candidates = []
+        for champ_name, combined_score, weights, primary_detail, secondary_detail in results[:3]:
+            raw_template = champion_templates[champ_name]["raw"]
+            fallback_base = _preprocess_subject(raw_template, FALLBACK_MASK_CONFIG)
+            fallback_mean_t, fallback_std_t = _compute_lab_stats(fallback_base, FALLBACK_MASK_CONFIG)
+            fallback_sig = TemplateSignature(fallback_base, fallback_mean_t, fallback_std_t)
+            tinted_fallback, fallback_template_features = _prepare_template_for_crop(
+                fallback_sig,
+                fallback_mean,
+                fallback_std,
+                fallback_crop,
+                FALLBACK_MASK_CONFIG,
+            )
+            fallback_score, _ = _score_features(
+                fallback_features,
+                fallback_template_features,
+                fallback_crop,
+                tinted_fallback,
+                FALLBACK_MASK_CONFIG,
+            )
+            refined_candidates.append(
+                (
+                    champ_name,
+                    max(combined_score, fallback_score),
+                    weights,
+                    primary_detail,
+                    secondary_detail,
+                )
+            )
+        refined_candidates.sort(key=lambda item: item[1], reverse=True)
+        champ_name, best_score, weights, primary_detail, secondary_detail = refined_candidates[0]
+        best_name = champ_name
+        results = refined_candidates + results[3:]
+        results.sort(key=lambda item: item[1], reverse=True)
+        if debug and best_score > original_top_score:
+            print(f"[CHECK HERE] Fallback mask boosted {champ_name} to {best_score:.3f}")
 
     if debug:
         print("[CHECK HERE] Champion score breakdown top 5:")

@@ -40,6 +40,19 @@ from helpers.statistical_parsing_helpers import (
     to_gold_candidates,
 )
 
+EXPECTED_CHAMPIONS = [
+    "tristana",
+    "yuumi",
+    "kayle",
+    "zed",
+    "olaf",
+    "kogmaw",
+    "taliyah",
+    "urgot",
+    "vi",
+    "leona",
+]
+
 
 ###########################################################
 # Main Extraction Routine
@@ -177,6 +190,22 @@ def extract_scoreboard_player_data(image_source, champion_templates):
     return player_data, source_copy
 
 
+def evaluate_champion_results(player_data):
+    matches = 0
+    mismatches = []
+    for expected, entry in zip(EXPECTED_CHAMPIONS, player_data):
+        detected = (entry.get("champion") or "").lower()
+        if detected == expected:
+            matches += 1
+        else:
+            mismatches.append((entry["row"], expected, detected or "None"))
+
+    print(f"[CHECK HERE] Champion pass rate: {matches}/{len(EXPECTED_CHAMPIONS)}")
+    if mismatches:
+        for row, expected, detected in mismatches:
+            print(f"    row {row}: expected={expected}, detected={detected}")
+
+
 ###########################################################
 # Entrypoint
 ###########################################################
@@ -189,6 +218,7 @@ def main():
 
     champion_templates = load_champion_template_images(CHAMPION_ASSET_DIR)
     player_data, debug_image = extract_scoreboard_player_data(image_source, champion_templates)
+    evaluate_champion_results(player_data)
 
     if DEBUG_DRAW:
         debug_dir = Path("debug")

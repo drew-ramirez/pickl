@@ -16,27 +16,27 @@
     "row": 2,
     "team": 1,
     "name": "sm\u00f8kingQuacc",
-    "champion": null,
+    "champion": "talon",
     "kills": 2,
     "deaths": 3,
     "assists": 20,
     "kda_ratio": 7.33,
     "cs": 20,
     "gold": 8609,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/talon/hud/talon_circle.png"
   },
   {
     "row": 3,
     "team": 1,
     "name": "CrazyMojo",
-    "champion": null,
+    "champion": "rengar",
     "kills": 2,
     "deaths": 4,
     "assists": 7,
     "kda_ratio": 2.25,
     "cs": 292,
     "gold": 14265,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/rengar/hud/rengar_circle.png"
   },
   {
     "row": 4,
@@ -68,27 +68,27 @@
     "row": 6,
     "team": 2,
     "name": "tiewhy",
-    "champion": null,
+    "champion": "monkeyking",
     "kills": 2,
     "deaths": 7,
     "assists": 11,
     "kda_ratio": 1.86,
     "cs": 242,
     "gold": 12080,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/monkeyking/hud/monkeyking_circle.png"
   },
   {
     "row": 7,
     "team": 2,
     "name": "Gregor Diamond",
-    "champion": "taliyah",
+    "champion": "xerath",
     "kills": 1,
     "deaths": 11,
     "assists": 7,
     "kda_ratio": 0.73,
     "cs": 186,
     "gold": 9814,
-    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/taliyah/hud/taliyah_circle.png"
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/xerath/hud/xerath_circle.png"
   },
   {
     "row": 8,
