@@ -39,30 +39,79 @@ EXPECTED_CHAMPIONS = [
 
 MASK_TEST_SETS = [
     {
-        "name": "baseline",
-        "primary": (22, 28, 24, 18),
-        "secondary": (26, 32, 24, 22),
-        "fallback": (24, 30, 22, 16),
-    },
-    {
-        "name": "offset_right",
-        "primary": (23, 28, 24, 18),
-        "secondary": (27, 32, 24, 22),
-        "fallback": (25, 30, 22, 16),
-    },
-    {
-        "name": "tighter_inner",
-        "primary": (22, 28, 24, 17),
-        "secondary": (26, 31, 24, 21),
-        "fallback": (24, 29, 22, 15),
-    },
-    {
-        "name": "lower_emphasis", # HOLY MOLY DING DING DING WINNER, 8/10 MATCHES
+        "name": "lower_emphasis_base",
         "primary": (22, 27, 24, 18),
         "secondary": (25, 33, 24, 22),
         "fallback": (23, 29, 23, 17),
     },
+    {
+        "name": "lower_emphasis_tighter_inner",
+        "primary": (22, 27, 24, 17),
+        "secondary": (25, 33, 24, 21),
+        "fallback": (23, 29, 22, 16),
+    },
+    {
+        "name": "lower_emphasis_outer_wider",
+        "primary": (22, 27, 25, 18),
+        "secondary": (25, 33, 25, 22),
+        "fallback": (23, 29, 24, 17),
+    },
+    {
+        "name": "lower_emphasis_secondary_tight",
+        "primary": (22, 27, 24, 18),
+        "secondary": (25, 32, 24, 21),
+        "fallback": (23, 29, 23, 16),
+    },
+    {
+        "name": "lower_emphasis_fallback_small",
+        "primary": (22, 27, 24, 18),
+        "secondary": (25, 33, 24, 22),
+        "fallback": (24, 30, 21, 15),
+    },
+    {
+        "name": "lower_emphasis_fallback_large",
+        "primary": (22, 27, 24, 18),
+        "secondary": (25, 33, 24, 22),
+        "fallback": (23, 28, 24, 18),
+    },
+    {
+        "name": "lower_emphasis_secondary_shift",
+        "primary": (22, 27, 24, 18),
+        "secondary": (24, 32, 24, 22),
+        "fallback": (23, 29, 23, 17),
+    },
+    {
+        "name": "lower_emphasis_secondary_high",
+        "primary": (22, 27, 24, 18),
+        "secondary": (25, 34, 24, 21),
+        "fallback": (23, 30, 22, 16),
+    },
+    {
+        "name": "lower_emphasis_secondary_soft",
+        "primary": (22, 27, 24, 18),
+        "secondary": (25, 33, 24, 23),
+        "fallback": (23, 29, 23, 17),
+    },
+    {
+        "name": "lower_emphasis_primary_upper",
+        "primary": (22, 26, 24, 18),
+        "secondary": (25, 33, 24, 22),
+        "fallback": (23, 28, 23, 17),
+    },
+    {
+        "name": "lower_emphasis_primary_narrow",
+        "primary": (22, 27, 23, 17),
+        "secondary": (25, 33, 24, 22),
+        "fallback": (23, 29, 22, 16),
+    },
+    {
+        "name": "lower_emphasis_secondary_balance",
+        "primary": (22, 27, 24, 18),
+        "secondary": (25, 33, 24, 22),
+        "fallback": (24, 29, 22, 16),
+    },
 ]
+
 
 
 def _load_templates_with_masks(primary, secondary, fallback):
@@ -179,6 +228,8 @@ def main():
         raise FileNotFoundError(f"Could not open {cfg.SCREENSHOT_PATH}")
 
     for test_cfg in MASK_TEST_SETS:
+        if not test_cfg.get("enabled", True):
+            continue
         templates = _load_templates_with_masks(
             test_cfg["primary"],
             test_cfg["secondary"],
