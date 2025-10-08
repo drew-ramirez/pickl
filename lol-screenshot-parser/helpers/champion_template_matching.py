@@ -1,91 +1,142 @@
+
 ###########################################################
 # File: champion_template_matching.py
 #
 # Description:
 # Champion template matching tuned for scoreboard portraits.
-# Combines Lab chroma, edge magnitude, and ORB descriptor
-# similarity inside a circular mask to mitigate team tinting.
+# Uses dual mask configurations and per-champion weight
+# overrides while logging feature contributions for insight.
 ###########################################################
 
 import math
 import os
+from dataclasses import dataclass
+from typing import Dict, Tuple, List
 
 import cv2
 import numpy as np
 
-###########################################################
-# Mask, Radii, and ORB detector (for structural cue)
-###########################################################
 _TEMPLATE_SIZE = (56, 56)
-_OUTER_RADIUS = 24
-_INNER_RADIUS = 18
 
-_CENTER_X = 26
-_CENTER_Y = 28
 
-_OUTER_MASK = np.zeros(_TEMPLATE_SIZE, dtype=np.uint8)
-cv2.circle(_OUTER_MASK, (_CENTER_X, _CENTER_Y), _OUTER_RADIUS, 255, -1)
+@dataclass(frozen=True)
+class MaskConfig:
+    center_x: int
+    center_y: int
+    outer_radius: int
+    inner_radius: int
+    outer_mask: np.ndarray
+    inner_mask: np.ndarray
+    ring_mask: np.ndarray
+    outer_bool: np.ndarray
+    inner_bool: np.ndarray
+    ring_bool: np.ndarray
 
-_INNER_MASK = np.zeros(_TEMPLATE_SIZE, dtype=np.uint8)
-cv2.circle(_INNER_MASK, (_CENTER_X, _CENTER_Y), _INNER_RADIUS, 255, -1)
 
-_RING_MASK = cv2.subtract(_OUTER_MASK, _INNER_MASK)
+def _build_mask_config(center_x: int, center_y: int, outer_radius: int, inner_radius: int) -> MaskConfig:
+    outer_mask = np.zeros(_TEMPLATE_SIZE, dtype=np.uint8)
+    cv2.circle(outer_mask, (center_x, center_y), outer_radius, 255, -1)
 
-_OUTER_BOOL = _OUTER_MASK.astype(bool)
-_INNER_BOOL = _INNER_MASK.astype(bool)
-_RING_BOOL = _RING_MASK.astype(bool)
+    inner_mask = np.zeros(_TEMPLATE_SIZE, dtype=np.uint8)
+    cv2.circle(inner_mask, (center_x, center_y), inner_radius, 255, -1)
+
+    ring_mask = cv2.subtract(outer_mask, inner_mask)
+
+    return MaskConfig(
+        center_x=center_x,
+        center_y=center_y,
+        outer_radius=outer_radius,
+        inner_radius=inner_radius,
+        outer_mask=outer_mask,
+        inner_mask=inner_mask,
+        ring_mask=ring_mask,
+        outer_bool=outer_mask.astype(bool),
+        inner_bool=inner_mask.astype(bool),
+        ring_bool=ring_mask.astype(bool),
+    )
+
+
+PRIMARY_MASK_CONFIG = _build_mask_config(center_x=22, center_y=28, outer_radius=24, inner_radius=18)
+SECONDARY_MASK_CONFIG = _build_mask_config(center_x=26, center_y=32, outer_radius=24, inner_radius=22)
+
+# Default weights favor the primary mask but allow the secondary to influence results.
+PRIMARY_WEIGHT = 0.65
+SECONDARY_WEIGHT = 0.35
+
+# Per-champion overrides for mask weighting.
+CHAMPION_WEIGHT_OVERRIDES: Dict[str, Tuple[float, float]] = {
+    "yuumi": (0.45, 0.55),
+    "leona": (0.50, 0.50),
+    "kogmaw": (0.60, 0.40),
+    "galio": (0.55, 0.45),
+}
+
+_FEATURE_WEIGHTS = {
+    "chroma": 0.30,
+    "edge": 0.25,
+    "light": 0.15,
+    "orb": 0.10,
+    "color": 0.20,
+}
 
 _ORB = cv2.ORB_create(nfeatures=200, scaleFactor=1.1, nlevels=3, edgeThreshold=5)
 _BF = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
 
 
+@dataclass
+class TemplateSignature:
+    base: np.ndarray
+    lab_mean: np.ndarray
+    lab_std: np.ndarray
+
+
 ###########################################################
 # Preprocessing Helpers
 ###########################################################
-def _preprocess_subject(image_bgr):
-    """Resize, apply outer mask, and remove the decorative ring."""
+
+def _preprocess_subject(image_bgr: np.ndarray, mask_config: MaskConfig) -> np.ndarray:
     resized = cv2.resize(image_bgr, _TEMPLATE_SIZE, interpolation=cv2.INTER_AREA)
-    masked = cv2.bitwise_and(resized, resized, mask=_OUTER_MASK)
-    masked[_RING_BOOL] = 0
+    masked = cv2.bitwise_and(resized, resized, mask=mask_config.outer_mask)
+    masked[mask_config.ring_bool] = 0
     return masked
 
 
-def _standardize_plane(plane):
+def _standardize_plane(plane: np.ndarray, mask_config: MaskConfig) -> np.ndarray:
     plane = plane.astype(np.float32)
-    masked_pixels = plane[_OUTER_BOOL]
+    masked_pixels = plane[mask_config.outer_bool]
     mean = masked_pixels.mean()
     std = masked_pixels.std()
     plane = (plane - mean) / (std + 1e-6)
-    plane[~_OUTER_BOOL] = 0.0
+    plane[~mask_config.outer_bool] = 0.0
     return plane
 
 
-def _compute_lab_stats(preprocessed_bgr):
+def _compute_lab_stats(preprocessed_bgr: np.ndarray, mask_config: MaskConfig) -> Tuple[np.ndarray, np.ndarray]:
     lab = cv2.cvtColor(preprocessed_bgr, cv2.COLOR_BGR2Lab).astype(np.float32)
-    pixels = lab.reshape(-1, 3)[_INNER_BOOL.reshape(-1)]
+    pixels = lab.reshape(-1, 3)[mask_config.inner_bool.reshape(-1)]
     mean = pixels.mean(axis=0)
     std = pixels.std(axis=0)
     std = np.maximum(std, 1e-3)
     return mean, std
 
 
-def _apply_color_transfer(template_bgr, template_mean, template_std, target_mean, target_std):
+def _apply_color_transfer(template_bgr, template_mean, template_std, target_mean, target_std, mask_config):
     lab = cv2.cvtColor(template_bgr, cv2.COLOR_BGR2Lab).astype(np.float32)
     lab_flat = lab.reshape(-1, 3)
-    inner_idx = _INNER_BOOL.reshape(-1)
+    inner_idx = mask_config.inner_bool.reshape(-1)
     source_pixels = lab_flat[inner_idx]
     adjusted = ((source_pixels - template_mean) / template_std) * target_std + target_mean
     lab_flat[inner_idx] = adjusted
     lab_adjusted = lab_flat.reshape(lab.shape)
     lab_adjusted = np.clip(lab_adjusted, 0, 255).astype(np.uint8)
     tinted = cv2.cvtColor(lab_adjusted, cv2.COLOR_Lab2BGR)
-    tinted[~_OUTER_BOOL] = 0
+    tinted[~mask_config.outer_bool] = 0
     return tinted
 
 
-def _histogram_match_channel(source_channel, target_channel):
-    source_values = source_channel[_INNER_BOOL].ravel()
-    target_values = target_channel[_INNER_BOOL].ravel()
+def _histogram_match_channel(source_channel, target_channel, mask_config):
+    source_values = source_channel[mask_config.inner_bool].ravel()
+    target_values = target_channel[mask_config.inner_bool].ravel()
     if source_values.size == 0 or target_values.size == 0:
         return source_channel
 
@@ -109,19 +160,19 @@ def _histogram_match_channel(source_channel, target_channel):
     return mapped_channel.astype(np.uint8)
 
 
-def _histogram_match_template(template_bgr, target_bgr):
+def _histogram_match_template(template_bgr, target_bgr, mask_config):
     matched = template_bgr.copy()
     for idx in range(3):
         matched[:, :, idx] = _histogram_match_channel(
-            matched[:, :, idx], target_bgr[:, :, idx]
+            matched[:, :, idx], target_bgr[:, :, idx], mask_config
         )
-    matched[~_OUTER_BOOL] = 0
+    matched[~mask_config.outer_bool] = 0
     return matched
 
 
-def _apply_linear_transform(template_bgr, target_bgr):
-    source_pixels = template_bgr[_INNER_BOOL].reshape(-1, 3).astype(np.float32)
-    target_pixels = target_bgr[_INNER_BOOL].reshape(-1, 3).astype(np.float32)
+def _apply_linear_transform(template_bgr, target_bgr, mask_config):
+    source_pixels = template_bgr[mask_config.inner_bool].reshape(-1, 3).astype(np.float32)
+    target_pixels = target_bgr[mask_config.inner_bool].reshape(-1, 3).astype(np.float32)
 
     if source_pixels.size == 0 or target_pixels.size == 0:
         return template_bgr
@@ -136,11 +187,11 @@ def _apply_linear_transform(template_bgr, target_bgr):
     transformed = X_full @ coeffs
     transformed = transformed.reshape(_TEMPLATE_SIZE[0], _TEMPLATE_SIZE[1], 3)
     transformed = np.clip(transformed, 0, 255).astype(np.uint8)
-    transformed[~_OUTER_BOOL] = 0
+    transformed[~mask_config.outer_bool] = 0
     return transformed
 
 
-def _compute_features(preprocessed_bgr):
+def _compute_features(preprocessed_bgr: np.ndarray, mask_config: MaskConfig) -> Dict[str, np.ndarray]:
     lab = cv2.cvtColor(preprocessed_bgr, cv2.COLOR_BGR2Lab)
     l_channel, a_channel, b_channel = cv2.split(lab)
 
@@ -148,17 +199,17 @@ def _compute_features(preprocessed_bgr):
     a_blurred = cv2.GaussianBlur(a_channel, (3, 3), 0)
     b_blurred = cv2.GaussianBlur(b_channel, (3, 3), 0)
 
-    l_plane = _standardize_plane(l_equalized)
-    a_plane = _standardize_plane(a_blurred)
-    b_plane = _standardize_plane(b_blurred)
+    l_plane = _standardize_plane(l_equalized, mask_config)
+    a_plane = _standardize_plane(a_blurred, mask_config)
+    b_plane = _standardize_plane(b_blurred, mask_config)
 
     grad_x = cv2.Sobel(l_equalized, cv2.CV_32F, 1, 0, ksize=3)
     grad_y = cv2.Sobel(l_equalized, cv2.CV_32F, 0, 1, ksize=3)
     edge_plane = cv2.magnitude(grad_x, grad_y)
-    edge_plane = _standardize_plane(edge_plane)
+    edge_plane = _standardize_plane(edge_plane, mask_config)
 
     gray = cv2.cvtColor(preprocessed_bgr, cv2.COLOR_BGR2GRAY)
-    descriptors = _ORB.detectAndCompute(gray, _OUTER_MASK)[1]
+    descriptors = _ORB.detectAndCompute(gray, mask_config.outer_mask)[1]
 
     return {
         "l_plane": l_plane,
@@ -169,35 +220,57 @@ def _compute_features(preprocessed_bgr):
     }
 
 
+def _prepare_template_for_crop(template_entry, crop_mean, crop_std, crop_image, mask_config):
+    tinted = _apply_color_transfer(
+        template_entry.base,
+        template_entry.lab_mean,
+        template_entry.lab_std,
+        crop_mean,
+        crop_std,
+        mask_config,
+    )
+    tinted = _histogram_match_template(tinted, crop_image, mask_config)
+    tinted = _apply_linear_transform(tinted, crop_image, mask_config)
+    features = _compute_features(tinted, mask_config)
+    return tinted, features
+
+
 ###########################################################
 # Template Loading
 ###########################################################
+
 def load_champion_template_images(champion_asset_directory):
     templates = {}
     for fname in os.listdir(champion_asset_directory):
         if fname.lower().endswith(".png"):
             champ = fname.split("_circle")[0].lower()
             img = cv2.imread(os.path.join(champion_asset_directory, fname))
-            if img is not None:
-                base = _preprocess_subject(img)
-                mean, std = _compute_lab_stats(base)
-                templates[champ] = {
-                    "base": base,
-                    "lab_mean": mean,
-                    "lab_std": std,
-                }
+            if img is None:
+                continue
+
+            primary_base = _preprocess_subject(img, PRIMARY_MASK_CONFIG)
+            primary_mean, primary_std = _compute_lab_stats(primary_base, PRIMARY_MASK_CONFIG)
+
+            secondary_base = _preprocess_subject(img, SECONDARY_MASK_CONFIG)
+            secondary_mean, secondary_std = _compute_lab_stats(secondary_base, SECONDARY_MASK_CONFIG)
+
+            templates[champ] = {
+                "primary": TemplateSignature(primary_base, primary_mean, primary_std),
+                "secondary": TemplateSignature(secondary_base, secondary_mean, secondary_std),
+            }
     return templates
 
 
 ###########################################################
 # Similarity Computation
 ###########################################################
-def _plane_similarity(crop_plane, template_plane):
+
+def _plane_similarity(crop_plane: np.ndarray, template_plane: np.ndarray) -> float:
     result = cv2.matchTemplate(crop_plane, template_plane, cv2.TM_CCOEFF_NORMED)
     return float(result[0][0])
 
 
-def _orb_similarity(crop_desc, template_desc):
+def _orb_similarity(crop_desc, template_desc) -> float:
     if crop_desc is None or template_desc is None:
         return 0.0
     matches = _BF.match(crop_desc, template_desc)
@@ -208,67 +281,119 @@ def _orb_similarity(crop_desc, template_desc):
     return max(0.0, min(1.0, float(score)))
 
 
-def _score_features(crop_features, template_features, crop_color, template_color):
+def _score_features(crop_features, template_features, crop_color, template_color, mask_config):
     chroma_score = 0.5 * (
         _plane_similarity(crop_features["a_plane"], template_features["a_plane"])
         + _plane_similarity(crop_features["b_plane"], template_features["b_plane"])
     )
-    edge_score = _plane_similarity(
-        crop_features["edge_plane"], template_features["edge_plane"]
-    )
-    light_score = _plane_similarity(
-        crop_features["l_plane"], template_features["l_plane"]
-    )
+    edge_score = _plane_similarity(crop_features["edge_plane"], template_features["edge_plane"])
+    light_score = _plane_similarity(crop_features["l_plane"], template_features["l_plane"])
     orb_score = _orb_similarity(crop_features["orb_desc"], template_features["orb_desc"])
-    inner_crop = crop_color[_INNER_BOOL].astype(np.float32) / 255.0
-    inner_template = template_color[_INNER_BOOL].astype(np.float32) / 255.0
+
+    inner_crop = crop_color[mask_config.inner_bool].astype(np.float32) / 255.0
+    inner_template = template_color[mask_config.inner_bool].astype(np.float32) / 255.0
     if inner_crop.size and inner_template.size:
         residual = np.mean(np.abs(inner_crop - inner_template))
         color_score = 1.0 - residual
     else:
         color_score = 0.0
 
-    return (
-        0.25 * chroma_score
-        + 0.25 * edge_score
-        + 0.15 * light_score
-        + 0.10 * orb_score
-        + 0.25 * color_score
-    )
+    contributions = {
+        "chroma": chroma_score,
+        "edge": edge_score,
+        "light": light_score,
+        "orb": orb_score,
+        "color": color_score,
+    }
+
+    total = sum(_FEATURE_WEIGHTS[key] * value for key, value in contributions.items())
+    contributions["total"] = total
+    return total, contributions
 
 
 ###########################################################
 # Champion Detection API
 ###########################################################
-def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug=False):
-    crop_preprocessed = _preprocess_subject(icon_crop)
-    crop_mean, crop_std = _compute_lab_stats(crop_preprocessed)
-    crop_features = _compute_features(crop_preprocessed)
 
-    best_name, best_score = None, -math.inf
-    for champ_name, data in champion_templates.items():
-        tinted = _apply_color_transfer(
-            data["base"],
-            data["lab_mean"],
-            data["lab_std"],
-            crop_mean,
-            crop_std,
+def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug=False):
+    crop_primary = _preprocess_subject(icon_crop, PRIMARY_MASK_CONFIG)
+    primary_mean, primary_std = _compute_lab_stats(crop_primary, PRIMARY_MASK_CONFIG)
+    primary_features = _compute_features(crop_primary, PRIMARY_MASK_CONFIG)
+
+    crop_secondary = _preprocess_subject(icon_crop, SECONDARY_MASK_CONFIG)
+    secondary_mean, secondary_std = _compute_lab_stats(crop_secondary, SECONDARY_MASK_CONFIG)
+    secondary_features = _compute_features(crop_secondary, SECONDARY_MASK_CONFIG)
+
+    results: List[Tuple[str, float, Tuple[float, float], Dict[str, float], Dict[str, float]]] = []
+
+    for champ_name, signatures in champion_templates.items():
+        templ_primary = signatures["primary"]
+        tinted_primary, template_primary_features = _prepare_template_for_crop(
+            templ_primary,
+            primary_mean,
+            primary_std,
+            crop_primary,
+            PRIMARY_MASK_CONFIG,
         )
-        tinted = _histogram_match_template(tinted, crop_preprocessed)
-        tinted = _apply_linear_transform(tinted, crop_preprocessed)
-        template_features = _compute_features(tinted)
-        score = _score_features(crop_features, template_features, crop_preprocessed, tinted)
-        if score > best_score:
-            best_name, best_score = champ_name, score
+        primary_score, primary_detail = _score_features(
+            primary_features,
+            template_primary_features,
+            crop_primary,
+            tinted_primary,
+            PRIMARY_MASK_CONFIG,
+        )
+
+        templ_secondary = signatures["secondary"]
+        tinted_secondary, template_secondary_features = _prepare_template_for_crop(
+            templ_secondary,
+            secondary_mean,
+            secondary_std,
+            crop_secondary,
+            SECONDARY_MASK_CONFIG,
+        )
+        secondary_score, secondary_detail = _score_features(
+            secondary_features,
+            template_secondary_features,
+            crop_secondary,
+            tinted_secondary,
+            SECONDARY_MASK_CONFIG,
+        )
+
+        weight_override = CHAMPION_WEIGHT_OVERRIDES.get(
+            champ_name,
+            (PRIMARY_WEIGHT, SECONDARY_WEIGHT),
+        )
+        combined_score = weight_override[0] * primary_score + weight_override[1] * secondary_score
+        results.append((champ_name, combined_score, weight_override, primary_detail, secondary_detail))
+
+    results.sort(key=lambda item: item[1], reverse=True)
+    best_name, best_score, _, _, _ = results[0]
 
     if debug:
-        print(f"[DEBUG] icon best={best_name} score={best_score:.3f}")
+        print("[CHECK HERE] Champion score breakdown top 5:")
+        for champ_name, combined_score, weights, primary_detail, secondary_detail in results[:5]:
+            print(f"    {champ_name:<15} combined={combined_score:.3f} "
+                  f"(wP={weights[0]:.2f}, wS={weights[1]:.2f})")
+            print(f"        primary: total={primary_detail['total']:.3f} "
+                  f"chroma={primary_detail['chroma']:.3f} "
+                  f"edge={primary_detail['edge']:.3f} "
+                  f"light={primary_detail['light']:.3f} "
+                  f"orb={primary_detail['orb']:.3f} "
+                  f"color={primary_detail['color']:.3f}")
+            print(f"        secondary: total={secondary_detail['total']:.3f} "
+                  f"chroma={secondary_detail['chroma']:.3f} "
+                  f"edge={secondary_detail['edge']:.3f} "
+                  f"light={secondary_detail['light']:.3f} "
+                  f"orb={secondary_detail['orb']:.3f} "
+                  f"color={secondary_detail['color']:.3f}")
+
     return best_name if best_score >= min_score else None
 
 
 ###########################################################
 # CDN Helper
 ###########################################################
+
 def generate_champion_cdn_link(champ):
     if not champ:
         return None

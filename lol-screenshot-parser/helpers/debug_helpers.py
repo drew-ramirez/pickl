@@ -11,7 +11,7 @@ from typing import Iterable, Tuple
 
 import cv2
 
-from .champion_template_matching import _preprocess_subject
+from .champion_template_matching import PRIMARY_MASK_CONFIG, _preprocess_subject
 from .configuration_settings import (
     column_ranges,
     crop_height,
@@ -61,7 +61,7 @@ def save_champion_debug_crops(
                 y - padding_y : y + crop_height + padding_y,
                 champ_start:champ_end,
             ]
-            processed = _preprocess_subject(crop)
+            processed = _preprocess_subject(crop, PRIMARY_MASK_CONFIG)
 
             out_name = f"{prefix}_team{team_number}_row{row_idx + 1}.png"
             out_path = destination_dir / out_name

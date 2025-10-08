@@ -195,7 +195,7 @@ def main():
         debug_dir.mkdir(exist_ok=True)
         # Save overlay image after rectangles are drawn
         cv2.imwrite(str(debug_dir / "debug_regions.png"), debug_image)
-        print(f"[DEBUG] Saved overlay image -> {(debug_dir / 'debug_regions.png').as_posix()}")
+        print(f"[CHECK HERE] Saved overlay image -> {(debug_dir / 'debug_regions.png').as_posix()}")
         # Save preprocessed champion crops, removing any stale files
         save_champion_debug_crops(image_source, destination_dir=debug_dir, clear_directory=True)
 

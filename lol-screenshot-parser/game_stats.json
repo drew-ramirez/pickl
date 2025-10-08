@@ -29,14 +29,14 @@
     "row": 3,
     "team": 1,
     "name": "CrazyMojo",
-    "champion": "kayle",
+    "champion": null,
     "kills": 2,
     "deaths": 4,
     "assists": 7,
     "kda_ratio": 2.25,
     "cs": 292,
     "gold": 14265,
-    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/kayle/hud/kayle_circle.png"
+    "champion_cdn": null
   },
   {
     "row": 4,
@@ -120,13 +120,13 @@
     "row": 10,
     "team": 2,
     "name": "chopsticcs",
-    "champion": "amumu",
+    "champion": "galio",
     "kills": 2,
     "deaths": 7,
     "assists": 8,
     "kda_ratio": 1.43,
     "cs": 23,
     "gold": 8344,
-    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/amumu/hud/amumu_circle.png"
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/galio/hud/galio_circle.png"
   }
 ]
