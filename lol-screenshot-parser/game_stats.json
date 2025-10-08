@@ -1,72 +1,112 @@
 [
   {
     "row": 1,
+    "team": 1,
     "name": "Tree Otter",
-    "kda": null,
-    "cs": "186",
-    "gold": "13,601"
+    "kills": 10,
+    "deaths": 4,
+    "assists": 3,
+    "kda_ratio": 3.25,
+    "cs": 186,
+    "gold": 13621
   },
   {
     "row": 2,
-    "name": "",
-    "kda": null,
-    "cs": "20",
-    "gold": "8,609"
+    "team": 1,
+    "name": "sm\u00f8kingQuacc",
+    "kills": 2,
+    "deaths": 3,
+    "assists": 20,
+    "kda_ratio": 7.33,
+    "cs": 20,
+    "gold": 8609
   },
   {
     "row": 3,
+    "team": 1,
     "name": "CrazyMojo",
-    "kda": null,
-    "cs": "292",
-    "gold": "14,265"
+    "kills": 2,
+    "deaths": 4,
+    "assists": 7,
+    "kda_ratio": 2.25,
+    "cs": 292,
+    "gold": 14265
   },
   {
     "row": 4,
+    "team": 1,
     "name": "JustYikeThings",
-    "kda": null,
-    "cs": "177",
-    "gold": "12,969"
+    "kills": 13,
+    "deaths": 3,
+    "assists": 7,
+    "kda_ratio": 6.67,
+    "cs": 177,
+    "gold": 12969
   },
   {
     "row": 5,
-    "name": "",
-    "kda": null,
-    "cs": "193",
-    "gold": "12,930"
+    "team": 1,
+    "name": "sushi",
+    "kills": 8,
+    "deaths": 3,
+    "assists": 10,
+    "kda_ratio": 6.0,
+    "cs": 193,
+    "gold": 12930
   },
   {
     "row": 6,
-    "name": "pe",
-    "kda": null,
-    "cs": "",
-    "gold": "3"
+    "team": 2,
+    "name": "tiewhy",
+    "kills": 2,
+    "deaths": 7,
+    "assists": 11,
+    "kda_ratio": 1.86,
+    "cs": 242,
+    "gold": 12080
   },
   {
     "row": 7,
-    "name": "",
-    "kda": null,
-    "cs": "242",
-    "gold": "12,080"
+    "team": 2,
+    "name": "Gregor Diamond",
+    "kills": 1,
+    "deaths": 11,
+    "assists": 7,
+    "kda_ratio": 0.73,
+    "cs": 186,
+    "gold": 9814
   },
   {
     "row": 8,
-    "name": "Gregor Diamond",
-    "kda": null,
-    "cs": "186",
-    "gold": "9,814"
+    "team": 2,
+    "name": "Nerf Pantheon",
+    "kills": 6,
+    "deaths": 2,
+    "assists": 3,
+    "kda_ratio": 4.5,
+    "cs": 273,
+    "gold": 15080
   },
   {
     "row": 9,
-    "name": "Nerf Pantheon",
-    "kda": null,
-    "cs": "273",
-    "gold": "15,080"
+    "team": 2,
+    "name": "RushOppa",
+    "kills": 6,
+    "deaths": 9,
+    "assists": 3,
+    "kda_ratio": 1.0,
+    "cs": 169,
+    "gold": 12017
   },
   {
     "row": 10,
-    "name": "RushOppa",
-    "kda": null,
-    "cs": "169",
-    "gold": "12,017"
+    "team": 2,
+    "name": "chopsticcs",
+    "kills": 2,
+    "deaths": 7,
+    "assists": 8,
+    "kda_ratio": 1.43,
+    "cs": 23,
+    "gold": 8344
   }
 ]
