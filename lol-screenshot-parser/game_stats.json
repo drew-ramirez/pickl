@@ -3,14 +3,14 @@
     "row": 1,
     "team": 1,
     "name": "Tree Otter",
-    "champion": null,
+    "champion": "lux",
     "kills": 10,
     "deaths": 4,
     "assists": 3,
     "kda_ratio": 3.25,
     "cs": 186,
     "gold": 13621,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/lux/hud/lux_circle.png"
   },
   {
     "row": 2,
@@ -29,40 +29,40 @@
     "row": 3,
     "team": 1,
     "name": "CrazyMojo",
-    "champion": null,
+    "champion": "viktor",
     "kills": 2,
     "deaths": 4,
     "assists": 7,
     "kda_ratio": 2.25,
     "cs": 292,
     "gold": 14265,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/viktor/hud/viktor_circle.png"
   },
   {
     "row": 4,
     "team": 1,
     "name": "JustYikeThings",
-    "champion": null,
+    "champion": "kassadin",
     "kills": 13,
     "deaths": 3,
     "assists": 7,
     "kda_ratio": 6.67,
     "cs": 177,
     "gold": 12969,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/kassadin/hud/kassadin_circle.png"
   },
   {
     "row": 5,
     "team": 1,
     "name": "sushi",
-    "champion": null,
+    "champion": "quinn",
     "kills": 8,
     "deaths": 3,
     "assists": 10,
     "kda_ratio": 6.0,
     "cs": 193,
     "gold": 12930,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/quinn/hud/quinn_circle.png"
   },
   {
     "row": 6,
@@ -81,27 +81,27 @@
     "row": 7,
     "team": 2,
     "name": "Gregor Diamond",
-    "champion": null,
+    "champion": "yorick",
     "kills": 1,
     "deaths": 11,
     "assists": 7,
     "kda_ratio": 0.73,
     "cs": 186,
     "gold": 9814,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/yorick/hud/yorick_circle.png"
   },
   {
     "row": 8,
     "team": 2,
     "name": "Nerf Pantheon",
-    "champion": null,
+    "champion": "diana",
     "kills": 6,
     "deaths": 2,
     "assists": 3,
     "kda_ratio": 4.5,
     "cs": 273,
     "gold": 15080,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/diana/hud/diana_circle.png"
   },
   {
     "row": 9,
@@ -120,13 +120,13 @@
     "row": 10,
     "team": 2,
     "name": "chopsticcs",
-    "champion": null,
+    "champion": "trundle",
     "kills": 2,
     "deaths": 7,
     "assists": 8,
     "kda_ratio": 1.43,
     "cs": 23,
     "gold": 8344,
-    "champion_cdn": null
+    "champion_cdn": "https://raw.communitydragon.org/latest/game/assets/characters/trundle/hud/trundle_circle.png"
   }
 ]

@@ -190,6 +190,17 @@ def main():
     if DEBUG_DRAW:
         cv2.imwrite("debug_regions.png", image_source)
         print("[DEBUG] Saved overlay image -> debug_regions.png")
+        champion_center = column_ranges["champion"][0] + 72  # 56 width + padding
+        for idx in range(rows_per_team):
+            y = team1_start_y + idx * row_height
+            champ_crop = image_source[
+                y - padding_y : y + crop_height + padding_y,
+                column_ranges["champion"][0] : column_ranges["champion"][1],
+            ]
+            processed = helpers.champion_template_matching._preprocess_subject(champ_crop)
+            Path(f"debug_champion_row{idx + 1}.png").write_bytes(
+                cv2.imencode(".png", processed)[1].tobytes()
+            )
 
     output = Path("game_stats.json")
     output.write_text(json.dumps(player_data, indent=2), encoding="utf-8")
