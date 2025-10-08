@@ -3,120 +3,130 @@
     "row": 1,
     "team": 1,
     "name": "Tree Otter",
+    "champion": null,
     "kills": 10,
     "deaths": 4,
     "assists": 3,
     "kda_ratio": 3.25,
     "cs": 186,
     "gold": 13621,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/treeotter/hud/"
+    "champion_cdn": null
   },
   {
     "row": 2,
     "team": 1,
     "name": "sm\u00f8kingQuacc",
+    "champion": null,
     "kills": 2,
     "deaths": 3,
     "assists": 20,
     "kda_ratio": 7.33,
     "cs": 20,
     "gold": 8609,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/sm\u00f8kingquacc/hud/"
+    "champion_cdn": null
   },
   {
     "row": 3,
     "team": 1,
     "name": "CrazyMojo",
+    "champion": null,
     "kills": 2,
     "deaths": 4,
     "assists": 7,
     "kda_ratio": 2.25,
     "cs": 292,
     "gold": 14265,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/crazymojo/hud/"
+    "champion_cdn": null
   },
   {
     "row": 4,
     "team": 1,
     "name": "JustYikeThings",
+    "champion": null,
     "kills": 13,
     "deaths": 3,
     "assists": 7,
     "kda_ratio": 6.67,
     "cs": 177,
     "gold": 12969,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/justyikethings/hud/"
+    "champion_cdn": null
   },
   {
     "row": 5,
     "team": 1,
     "name": "sushi",
+    "champion": null,
     "kills": 8,
     "deaths": 3,
     "assists": 10,
     "kda_ratio": 6.0,
     "cs": 193,
     "gold": 12930,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/sushi/hud/"
+    "champion_cdn": null
   },
   {
     "row": 6,
     "team": 2,
     "name": "tiewhy",
+    "champion": null,
     "kills": 2,
     "deaths": 7,
     "assists": 11,
     "kda_ratio": 1.86,
     "cs": 242,
     "gold": 12080,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/tiewhy/hud/"
+    "champion_cdn": null
   },
   {
     "row": 7,
     "team": 2,
     "name": "Gregor Diamond",
+    "champion": null,
     "kills": 1,
     "deaths": 11,
     "assists": 7,
     "kda_ratio": 0.73,
     "cs": 186,
     "gold": 9814,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/gregordiamond/hud/"
+    "champion_cdn": null
   },
   {
     "row": 8,
     "team": 2,
     "name": "Nerf Pantheon",
+    "champion": null,
     "kills": 6,
     "deaths": 2,
     "assists": 3,
     "kda_ratio": 4.5,
     "cs": 273,
     "gold": 15080,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/nerfpantheon/hud/"
+    "champion_cdn": null
   },
   {
     "row": 9,
     "team": 2,
     "name": "RushOppa",
+    "champion": null,
     "kills": 6,
-    "deaths": 9,
+    "deaths": 19,
     "assists": 3,
-    "kda_ratio": 1.0,
+    "kda_ratio": 0.47,
     "cs": 169,
     "gold": 12017,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/rushoppa/hud/"
+    "champion_cdn": null
   },
   {
     "row": 10,
     "team": 2,
     "name": "chopsticcs",
+    "champion": null,
     "kills": 2,
     "deaths": 7,
     "assists": 8,
     "kda_ratio": 1.43,
     "cs": 23,
     "gold": 8344,
-    "champion_cdn": "https://cdn.communitydragon.org/latest/champion/chopsticcs/hud/"
+    "champion_cdn": null
   }
 ]
