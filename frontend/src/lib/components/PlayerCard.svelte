@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Player } from '$lib/types/player';
+  import AvailabilityChip from './AvailabilityChip.svelte';
   export let player: Player;
 </script>
 
@@ -9,10 +10,27 @@
     <span class="text-xs text-slate-400">{player.playerType}</span>
   </header>
   <p class="text-xs text-slate-400">{player.riotId}</p>
-  <div class="mt-2 text-xs text-slate-300">
-    <span class="mr-2">Primary {player.primaryRole}</span>
+
+  <div class="mt-2 flex flex-wrap gap-2 text-xs text-slate-300">
+    <span class="rounded-md border border-slate-700 px-2 py-0.5">
+      Primary {player.primaryRole}
+    </span>
     {#if player.secondaryRole !== 'N/A'}
-      <span>Secondary {player.secondaryRole}</span>
+      <span class="rounded-md border border-slate-700 px-2 py-0.5">
+        Secondary {player.secondaryRole}
+      </span>
+    {/if}
+    <span class="rounded-md border border-slate-700 px-2 py-0.5">Peak {player.peakRank}</span>
+    <span class="rounded-md border border-slate-700 px-2 py-0.5">Last {player.lastRank}</span>
+    <AvailabilityChip available={player.availableDuringSchedule} />
+    {#if player.wantsCaptain}
+      <span class="rounded-md border border-pink-500/60 bg-pink-500/10 px-2 py-0.5 text-pink-200">
+        Captain Interested
+      </span>
     {/if}
   </div>
+
+  {#if player.notes}
+    <p class="mt-2 text-xs text-slate-400">{player.notes}</p>
+  {/if}
 </article>
