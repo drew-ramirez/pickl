@@ -255,157 +255,188 @@
 
 	let bracketPreview: BracketPreview = buildPreview();
 	$: bracketPreview = buildPreview();
+
+	/* ===========================
+	   New: presets + rules chips
+	   =========================== */
+
+	const presets = [
+		{ id: 'lcs_bo5_final', label: 'LCS (Bo5 Final)', fmt: 'single', series: 'bo3' },
+		{ id: 'msi_double', label: 'MSI (Double Elim)', fmt: 'double', series: 'bo5' },
+		{ id: 'worlds_swiss', label: 'Worlds (Swiss)', fmt: 'swiss', series: 'bo1' }
+	] as const;
+
+	function applyPreset(id: string) {
+		const p = presets.find((x) => x.id === id);
+		if (!p) return;
+		selectedFormatId = p.fmt as FormatId;
+		selectedSeriesId = p.series as SeriesId;
+		roundSeriesOverrides = {};
+		// Special-case: make the last single-elim round Bo5 for LCS preset
+		if (p.id === 'lcs_bo5_final') {
+			const preview = buildPreview();
+			if (preview.type === 'single') {
+				const last = preview.rounds[preview.rounds.length - 1];
+				if (last) updateSeriesOverride(last.key, 'bo5');
+			}
+		}
+	}
+
+	type RoundChip = { key: string; title: string; current: SeriesId; fallback: SeriesId };
+
+	function currentRoundChips(): RoundChip[] {
+		if (bracketPreview.type === 'single') {
+			return bracketPreview.rounds.map((r) => ({
+				key: r.key,
+				title: r.title,
+				current: currentOverride(r.key, r.defaultSeriesId),
+				fallback: r.defaultSeriesId
+			}));
+		}
+		if (bracketPreview.type === 'double') {
+			return [
+				...bracketPreview.data.winners.map((r) => ({
+					key: r.key,
+					title: r.title,
+					current: currentOverride(r.key, r.defaultSeriesId),
+					fallback: r.defaultSeriesId
+				})),
+				...bracketPreview.data.losers.map((r) => ({
+					key: r.key,
+					title: r.title,
+					current: currentOverride(r.key, r.defaultSeriesId),
+					fallback: r.defaultSeriesId
+				})),
+				...bracketPreview.data.finals.map((r) => ({
+					key: r.key,
+					title: r.title,
+					current: currentOverride(r.key, r.defaultSeriesId),
+					fallback: r.defaultSeriesId
+				}))
+			];
+		}
+		// swiss
+		return bracketPreview.rounds.map((s) => ({
+			key: s.key,
+			title: s.record,
+			current: currentOverride(s.key, s.defaultSeriesId),
+			fallback: s.defaultSeriesId
+		}));
+	}
+
+	function applyToAll(id: SeriesId) {
+		const chips = currentRoundChips();
+		const next: Record<string, SeriesId> = {};
+		for (const c of chips) next[c.key] = id;
+		roundSeriesOverrides = next;
+	}
+
+	function resetOverrides() {
+		roundSeriesOverrides = {};
+	}
 </script>
 
 <section class="bracket-page">
-	<div class="controls-strip">
-		<div class="controls-column">
-			<span class="controls-label">Format</span>
-			<div class="format-select">
-				<select bind:value={selectedFormatId}>
-					{#each formats as format}
-						<option value={format.id}>{format.name}</option>
-					{/each}
-				</select>
-				<p class="format-description">{currentFormat.description}</p>
-			</div>
-		</div>
-
-		<div class="controls-column">
-			<span class="controls-label">Default series</span>
-			<div class="series-pill-row">
-				{#each availableSeries as option}
+	<!-- Sticky compact toolbar -->
+	<header class="builder-toolbar">
+		<div class="toolbar-row">
+			<!-- Format segmented -->
+			<div class="segmented" role="tablist" aria-label="Format">
+				{#each formats as f}
 					<button
 						type="button"
-						class={`series-pill ${selectedSeriesId === option.id ? 'series-pill--active' : ''}`}
-						on:click={() => (selectedSeriesId = option.id)}
+						role="tab"
+						aria-selected={selectedFormatId === f.id}
+						class={`seg-btn ${selectedFormatId === f.id ? 'is-active' : ''}`}
+						title={`${f.description} Min ${f.minTeams}, Max ${f.maxTeams}.`}
+						on:click={() => (selectedFormatId = f.id)}
 					>
-						{option.label}
+						{f.name}
 					</button>
 				{/each}
 			</div>
-			<p class="controls-hint">Override rounds individually below if needed.</p>
-		</div>
 
-		<div class="controls-column">
-			<span class="controls-label">Team count</span>
-			<div class="team-slider">
-				<input type="range" min={currentFormat.minTeams} max={currentFormat.maxTeams} step="2" bind:value={teamCount} />
-				<div class="team-slider__ticks">
+			<!-- Default series -->
+			<div class="series-group">
+				<span class="toolbar-label">Series</span>
+				<div class="series-pill-row">
+					{#each availableSeries as option}
+						<button
+							type="button"
+							class={`series-pill ${selectedSeriesId === option.id ? 'series-pill--active' : ''}`}
+							on:click={() => (selectedSeriesId = option.id)}
+						>
+							{option.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Teams slider + number -->
+			<div class="teams-group">
+				<span class="toolbar-label">Teams</span>
+				<div class="teams-inputs">
+					<input type="range" min={currentFormat.minTeams} max={currentFormat.maxTeams} step="2" bind:value={teamCount} />
+					<input class="teams-number" type="number" min={currentFormat.minTeams} max={currentFormat.maxTeams} step="2" bind:value={teamCount} />
+				</div>
+				<div class="team-ticks">
 					<span>{currentFormat.minTeams}</span>
 					<span>{teamCount}</span>
 					<span>{currentFormat.maxTeams}</span>
 				</div>
-				<p class="controls-hint">{currentFormat.example}</p>
 			</div>
+
+			<!-- Presets + Export -->
+			<div class="actions">
+				<select class="preset-select" on:change={(e) => applyPreset((e.target as HTMLSelectElement).value)}>
+					<option selected disabled>Presets</option>
+					{#each presets as p}
+						<option value={p.id}>{p.label}</option>
+					{/each}
+				</select>
+				<button type="button" class="export-button">Export</button>
+			</div>
+		</div>
+
+		<p class="format-desc">
+			{currentFormat.name}: {currentFormat.description}
+			<span class="muted">({currentFormat.example})</span>
+		</p>
+	</header>
+
+	<!-- Rules bar with per-round override chips -->
+	<div class="rulesbar">
+		<div class="rulesbar-left">
+			<span class="rulesbar-label">Round rules</span>
+			<div class="chip-scroll">
+				{#each currentRoundChips() as c}
+					<div class="round-chip" title={`Default ${getSeriesOption(c.fallback).label}`}>
+						<span class="chip-title">{c.title}</span>
+						<select
+							class="chip-select"
+							value={currentOverride(c.key, c.fallback)}
+							on:change={(event) => updateSeriesOverride(c.key, (event.currentTarget as HTMLSelectElement).value as SeriesId)}
+						>
+							{#each availableSeries as opt}
+								<option value={opt.id}>{opt.label}</option>
+							{/each}
+						</select>
+					</div>
+				{/each}
+			</div>
+		</div>
+		<div class="rulesbar-actions">
+			<button type="button" class="ghost" on:click={() => applyToAll(selectedSeriesId)}>Apply default to all</button>
+			<button type="button" class="ghost" on:click={resetOverrides}>Reset overrides</button>
 		</div>
 	</div>
 
-	{#if bracketPreview.type === 'single'}
-		<details class="round-settings" open>
-			<summary>Round series overrides</summary>
-			<div class="round-config-grid">
-				{#each bracketPreview.rounds as round}
-					<label class="round-config">
-						<span class="round-config__label">{round.title}</span>
-						<select
-							class="round-select"
-							value={currentOverride(round.key, round.defaultSeriesId)}
-							on:change={(event) => updateSeriesOverride(round.key, (event.currentTarget as HTMLSelectElement).value as SeriesId)}
-						>
-							{#each availableSeries as option}
-								<option value={option.id}>{option.label}</option>
-							{/each}
-						</select>
-					</label>
-				{/each}
-			</div>
-		</details>
-	{:else if bracketPreview.type === 'double'}
-		<details class="round-settings" open>
-			<summary>Upper bracket overrides</summary>
-			<div class="round-config-grid">
-				{#each bracketPreview.data.winners as round}
-					<label class="round-config">
-						<span class="round-config__label">{round.title}</span>
-						<select
-							class="round-select"
-							value={currentOverride(round.key, round.defaultSeriesId)}
-							on:change={(event) => updateSeriesOverride(round.key, (event.currentTarget as HTMLSelectElement).value as SeriesId)}
-						>
-							{#each availableSeries as option}
-								<option value={option.id}>{option.label}</option>
-							{/each}
-						</select>
-					</label>
-				{/each}
-			</div>
-		</details>
-		<details class="round-settings" open>
-			<summary>Lower bracket overrides</summary>
-			<div class="round-config-grid">
-				{#each bracketPreview.data.losers as round}
-					<label class="round-config">
-						<span class="round-config__label">{round.title}</span>
-						<select
-							class="round-select"
-							value={currentOverride(round.key, round.defaultSeriesId)}
-							on:change={(event) => updateSeriesOverride(round.key, (event.currentTarget as HTMLSelectElement).value as SeriesId)}
-						>
-							{#each availableSeries as option}
-								<option value={option.id}>{option.label}</option>
-							{/each}
-						</select>
-					</label>
-				{/each}
-			</div>
-		</details>
-		<details class="round-settings" open>
-			<summary>Finals overrides</summary>
-			<div class="round-config-grid">
-				{#each bracketPreview.data.finals as round}
-					<label class="round-config">
-						<span class="round-config__label">{round.title}</span>
-						<select
-							class="round-select"
-							value={currentOverride(round.key, round.defaultSeriesId)}
-							on:change={(event) => updateSeriesOverride(round.key, (event.currentTarget as HTMLSelectElement).value as SeriesId)}
-						>
-							{#each availableSeries as option}
-								<option value={option.id}>{option.label}</option>
-							{/each}
-						</select>
-					</label>
-				{/each}
-			</div>
-		</details>
-	{:else}
-		<details class="round-settings" open>
-			<summary>Swiss round overrides</summary>
-			<div class="round-config-grid">
-				{#each bracketPreview.rounds as stage}
-					<label class="round-config">
-						<span class="round-config__label">{stage.record}</span>
-						<select
-							class="round-select"
-							value={currentOverride(stage.key, stage.defaultSeriesId)}
-							on:change={(event) => updateSeriesOverride(stage.key, (event.currentTarget as HTMLSelectElement).value as SeriesId)}
-						>
-							{#each availableSeries as option}
-								<option value={option.id}>{option.label}</option>
-							{/each}
-						</select>
-					</label>
-				{/each}
-			</div>
-		</details>
-	{/if}
-
+	<!-- Preview -->
 	<div class="bracket-preview">
 		<header class="bracket-preview__header">
 			<div>
 				<h2 class="text-xl font-semibold text-slate-100">{currentFormat.name} Preview</h2>
-				<p class="text-xs text-slate-400">Configured for {teamCount} teams - Default series {getSeriesOption(selectedSeriesId).label}</p>
+				<p class="text-xs text-slate-400">Configured for {teamCount} teams — Default series {getSeriesOption(selectedSeriesId).label}</p>
 			</div>
 			<button type="button" class="export-button">Export structure</button>
 		</header>
@@ -541,74 +572,41 @@
 </section>
 
 <style>
-	.bracket-page {
-		display: flex;
-		flex-direction: column;
-		gap: 1.5rem;
-	}
+	/* Layout */
+	.bracket-page { display: flex; flex-direction: column; gap: 1.5rem; }
 
-	.controls-strip {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 1.25rem;
-		padding: 1.5rem;
-		border-radius: 1.5rem;
+	/* ===== Sticky compact toolbar ===== */
+	.builder-toolbar {
+		position: sticky; top: 0; z-index: 20;
 		background: rgba(12, 20, 33, 0.9);
 		border: 1px solid rgba(148, 163, 184, 0.18);
-		box-shadow: 0 24px 60px rgba(8, 17, 31, 0.55);
+		border-radius: 1.25rem;
+		padding: 1rem 1.25rem;
+		box-shadow: 0 24px 60px rgba(8, 17, 31, 0.45);
+		backdrop-filter: blur(8px);
 	}
-
-	.controls-column {
-		display: flex;
-		flex-direction: column;
+	.toolbar-row {
+		display: grid;
+		grid-template-columns: 1.3fr 1.1fr 1fr auto;
 		gap: 0.75rem;
+		align-items: center;
 	}
+	@media (max-width: 1024px) { .toolbar-row { grid-template-columns: 1fr; gap: .6rem; } }
 
-	.controls-label {
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.22em;
-		color: rgba(148, 163, 184, 0.75);
-	}
+	.toolbar-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .18em; color: rgba(148,163,184,.75); }
+	.segmented { display: inline-flex; gap: 6px; padding: 4px; border-radius: 9999px; background: rgba(15,23,42,.6); border: 1px solid rgba(148,163,184,.2); }
+	.seg-btn { padding: .45rem .8rem; border-radius: 9999px; font-size: .78rem; color: rgba(226,232,240,.85); border: 1px solid transparent; }
+	.seg-btn.is-active { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.45); color: #e2e8f0; box-shadow: 0 0 18px rgba(56,189,248,.25) inset; }
 
-	.controls-hint {
-		font-size: 0.7rem;
-		color: rgba(148, 163, 184, 0.65);
-	}
-
-	.format-select select {
-		width: 100%;
-		border-radius: 0.9rem;
-		border: 1px solid rgba(148, 163, 184, 0.25);
-		background: rgba(15, 23, 42, 0.7);
-		color: rgb(226, 232, 240);
-		padding: 0.55rem 0.8rem;
-		font-size: 0.82rem;
-	}
-
-	.format-description {
-		margin-top: 0.45rem;
-		font-size: 0.7rem;
-		color: rgba(148, 163, 184, 0.7);
-	}
-
-	.series-pill-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-
+	.series-group { display: grid; gap: .35rem; }
+	.series-pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.series-pill {
-		border-radius: 9999px;
-		padding: 0.45rem 1rem;
+		border-radius: 9999px; padding: 0.45rem 1rem;
 		border: 1px solid rgba(148, 163, 184, 0.2);
 		background: rgba(15, 23, 42, 0.6);
 		color: rgba(226, 232, 240, 0.85);
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.18em;
+		font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.18em;
 	}
-
 	.series-pill--active {
 		border-color: rgba(236, 72, 153, 0.6);
 		box-shadow: 0 0 18px rgba(236, 72, 153, 0.25);
@@ -616,110 +614,18 @@
 		color: rgb(255, 241, 246);
 	}
 
-	.team-slider {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
+	.teams-group { display: grid; gap: .35rem; }
+	.teams-inputs { display: grid; grid-template-columns: 1fr 72px; gap: .5rem; align-items: center; }
+	.teams-inputs input[type="range"] { width: 100%; accent-color: rgb(236, 72, 153); }
+	.teams-number {
+		width: 72px; padding: .45rem .5rem; border-radius: .6rem;
+		border: 1px solid rgba(148,163,184,.25); background: rgba(15,23,42,.65);
+		color: #e2e8f0; font-size: .8rem; text-align: center;
 	}
+	.team-ticks { display:flex; justify-content:space-between; font-size:.68rem; color: rgba(148,163,184,.7); }
 
-	.team-slider input {
-		width: 100%;
-		accent-color: rgb(236, 72, 153);
-	}
-
-	.team-slider__ticks {
-		display: flex;
-		justify-content: space-between;
-		font-size: 0.68rem;
-		color: rgba(148, 163, 184, 0.7);
-	}
-
-	.round-settings {
-		border-radius: 1.25rem;
-		border: 1px solid rgba(56, 189, 248, 0.18);
-		background: rgba(10, 18, 30, 0.88);
-		box-shadow: 0 18px 40px rgba(8, 17, 31, 0.45);
-		padding: 1.1rem 1.5rem 1.4rem;
-	}
-
-	.round-settings summary {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 0.78rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.22em;
-		color: rgba(191, 219, 254, 0.85);
-		cursor: pointer;
-		margin-bottom: 0.9rem;
-	}
-
-	.round-settings summary::-webkit-details-marker {
-		display: none;
-	}
-
-	.round-settings summary::after {
-		content: '+';
-		margin-left: auto;
-		font-size: 1rem;
-		color: rgba(191, 219, 254, 0.5);
-	}
-
-	.round-settings[open] summary::after {
-		content: '-';
-	}
-
-	.round-config-grid {
-		display: grid;
-		gap: 0.75rem;
-		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-	}
-
-	.round-config {
-		display: grid;
-		gap: 0.35rem;
-	}
-
-	.round-config__label {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.12em;
-		color: rgba(148, 163, 184, 0.75);
-	}
-
-	.round-select {
-		border-radius: 0.8rem;
-		border: 1px solid rgba(148, 163, 184, 0.25);
-		background: rgba(15, 23, 42, 0.65);
-		color: rgb(226, 232, 240);
-		padding: 0.5rem 0.75rem;
-		font-size: 0.75rem;
-	}
-
-	.bracket-preview {
-		border-radius: 1.75rem;
-		padding: 1.75rem;
-		background: rgba(8, 14, 24, 0.92);
-		border: 1px solid rgba(56, 189, 248, 0.1);
-		box-shadow: 0 40px 80px rgba(8, 14, 24, 0.55);
-	}
-
-	.bracket-preview__header {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		justify-content: space-between;
-		align-items: flex-start;
-	}
-
-	@media (min-width: 768px) {
-		.bracket-preview__header {
-			flex-direction: row;
-			align-items: center;
-		}
-	}
-
+	.actions { display: inline-flex; gap: .5rem; justify-self: end; }
+	.preset-select { border-radius: .75rem; border: 1px solid rgba(148,163,184,.2); background: rgba(15,23,42,.65); color: rgba(226,232,240,.9); font-size: .78rem; padding: .45rem .6rem; }
 	.export-button {
 		border-radius: 0.75rem;
 		border: 1px solid rgba(148, 163, 184, 0.2);
@@ -731,208 +637,109 @@
 		text-transform: uppercase;
 	}
 
-	.section-eyebrow {
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.3em;
-		margin-bottom: 0.6rem;
-		color: rgba(148, 163, 184, 0.7);
-	}
+	.format-desc { margin-top: .5rem; font-size: .72rem; color: rgba(148,163,184,.8); }
+	.format-desc .muted { color: rgba(148,163,184,.6); }
 
-	.section-eyebrow--upper {
-		color: rgba(56, 189, 248, 0.75);
+	/* ===== Rules bar ===== */
+	.rulesbar {
+		display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: center;
+		padding: .9rem 1.25rem;
+		border-radius: 1rem;
+		background: rgba(10, 18, 30, 0.88);
+		border: 1px solid rgba(56, 189, 248, 0.18);
 	}
+	.rulesbar-left { display:flex; gap:.75rem; align-items:center; min-width:0; }
+	.rulesbar-label { font-size: .72rem; text-transform: uppercase; letter-spacing:.22em; color: rgba(191,219,254,.85); }
+	.chip-scroll { display:flex; gap:.5rem; overflow:auto; padding-bottom:.2rem; }
+	.round-chip { display:flex; align-items:center; gap:.45rem; padding:.35rem .5rem; border:1px solid rgba(148,163,184,.2); background: rgba(15,23,42,.6); border-radius:.75rem; }
+	.chip-title { font-size:.75rem; color:#e2e8f0; white-space:nowrap; }
+	.chip-select { border-radius:.5rem; border:1px solid rgba(148,163,184,.25); background: rgba(8,14,24,.8); color:#e2e8f0; font-size:.75rem; padding:.25rem .45rem; }
+	.rulesbar-actions { display:flex; gap:.5rem; }
+	.ghost { border-radius:.75rem; border:1px solid rgba(148,163,184,.2); background: transparent; color: rgba(226,232,240,.9); font-size:.72rem; padding:.45rem .7rem; }
 
-	.section-eyebrow--lower {
-		color: rgba(236, 72, 153, 0.75);
+	/* ===== Preview & cards (yours, kept) ===== */
+	.bracket-preview {
+		border-radius: 1.75rem;
+		padding: 1.75rem;
+		background: rgba(8, 14, 24, 0.92);
+		border: 1px solid rgba(56, 189, 248, 0.1);
+		box-shadow: 0 40px 80px rgba(8, 14, 24, 0.55);
 	}
+	.bracket-preview__header { display: flex; flex-direction: column; gap: 1rem; justify-content: space-between; align-items: flex-start; }
+	@media (min-width: 768px) { .bracket-preview__header { flex-direction: row; align-items: center; } }
 
-	.section-eyebrow--finals {
-		color: rgba(249, 168, 38, 0.85);
-	}
+	.section-eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.3em; margin-bottom: 0.6rem; color: rgba(148, 163, 184, 0.7); }
+	.section-eyebrow--upper { color: rgba(56, 189, 248, 0.75); }
+	.section-eyebrow--lower { color: rgba(236, 72, 153, 0.75); }
+	.section-eyebrow--finals { color: rgba(249, 168, 38, 0.85); }
 
-	.bracket-scroll {
-		position: relative;
-		overflow-x: auto;
-		padding: 0 1rem 1.25rem 1rem;
-		margin: -0.5rem -1rem 0;
-	}
-
-	.bracket-lane {
-		display: flex;
-		align-items: flex-start;
-		gap: 1.75rem;
-		padding: 0.75rem 0;
-		min-width: max(100%, calc(320px * 3));
-	}
+	.bracket-scroll { position: relative; overflow-x: auto; padding: 0 1rem 1.25rem 1rem; margin: -0.5rem -1rem 0; }
+	.bracket-lane { display: flex; align-items: flex-start; gap: 1.75rem; padding: 0.75rem 0; min-width: max(100%, calc(320px * 3)); }
 
 	.bracket-card {
-		position: relative;
-		border-radius: 1.25rem;
-		padding: 1.4rem;
+		position: relative; border-radius: 1.25rem; padding: 1.4rem;
 		background: radial-gradient(circle at top, rgba(56, 189, 248, 0.08) 0, rgba(15, 23, 42, 0.85) 55%);
 		border: 1px solid rgba(56, 189, 248, 0.25);
 		box-shadow: 0 28px 50px rgba(8, 20, 35, 0.55);
-		min-width: 320px;
-		flex-shrink: 0;
+		min-width: 320px; flex-shrink: 0;
 	}
-
 	.bracket-card--alt {
 		border-color: rgba(236, 72, 153, 0.25);
 		background: radial-gradient(circle at top, rgba(236, 72, 153, 0.1) 0, rgba(15, 23, 42, 0.85) 55%);
 	}
-
 	.bracket-card--highlight {
 		border-color: rgba(251, 191, 36, 0.4);
 		background: radial-gradient(circle at top, rgba(251, 191, 36, 0.12) 0, rgba(15, 23, 42, 0.88) 60%);
 	}
-
 	.bracket-card--swiss {
 		border: 1px solid rgba(14, 165, 233, 0.35);
 		background: linear-gradient(135deg, rgba(8, 20, 35, 0.9), rgba(12, 24, 44, 0.9));
 		box-shadow: inset 0 0 40px rgba(14, 165, 233, 0.15), 0 20px 40px rgba(8, 20, 35, 0.45);
 		padding: 1.5rem;
 	}
-
-	.bracket-card__header {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: 0.5rem;
-	}
-
-	.bracket-card__tag {
-		font-size: 0.65rem;
-		text-transform: uppercase;
-		letter-spacing: 0.2em;
-		color: rgba(56, 189, 248, 0.7);
-	}
-
-	.bracket-card__title {
-		font-size: 1rem;
-		font-weight: 600;
-		color: rgb(226, 232, 240);
-	}
-
-	.bracket-card__matches {
-		display: grid;
-		gap: 0.9rem;
-		margin-top: 1rem;
-	}
+	.bracket-card__header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+	.bracket-card__tag { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.2em; color: rgba(56, 189, 248, 0.7); }
+	.bracket-card__title { font-size: 1rem; font-weight: 600; color: rgb(226, 232, 240); }
+	.bracket-card__matches { display: grid; gap: 0.9rem; margin-top: 1rem; }
 
 	.match-tile {
-		position: relative;
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		align-items: center;
-		gap: 0.75rem;
-		padding: 0.85rem 1rem;
-		border-radius: 0.9rem;
-		background: linear-gradient(120deg, rgba(15, 23, 42, 0.6), rgba(8, 20, 35, 0.9));
+		position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: center; gap: 0.75rem; padding: 0.85rem 1rem;
+		border-radius: 0.9rem; background: linear-gradient(120deg, rgba(15, 23, 42, 0.6), rgba(8, 20, 35, 0.9));
 		border: 1px solid rgba(148, 163, 184, 0.14);
 		box-shadow: 0 12px 24px rgba(8, 20, 35, 0.45);
 	}
-
 	.match-tile::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		border: 1px solid transparent;
+		content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1px solid transparent;
 		background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(236, 72, 153, 0.2)) border-box;
-		-webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
-		mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
-		-webkit-mask-composite: xor;
-		mask-composite: exclude;
-		opacity: 0;
-		transition: opacity 0.2s ease;
+		-webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0); mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+		-webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 0.2s ease;
 	}
-
-	.match-tile:hover::after {
-		opacity: 1;
-	}
+	.match-tile:hover::after { opacity: 1; }
 
 	.team-slot {
-		min-width: 110px;
-		padding: 0.45rem 0.75rem;
-		border-radius: 0.75rem;
-		border: 1px solid rgba(148, 163, 184, 0.2);
-		background: rgba(15, 23, 42, 0.7);
-		color: rgb(226, 232, 240);
-		font-size: 0.78rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
+		min-width: 110px; padding: 0.45rem 0.75rem; border-radius: 0.75rem;
+		border: 1px solid rgba(148, 163, 184, 0.2); background: rgba(15, 23, 42, 0.7);
+		color: rgb(226, 232, 240); font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
 	}
-
 	.match-divider {
 		background: linear-gradient(90deg, rgba(56, 189, 248, 0.35), rgba(236, 72, 153, 0.35));
-		color: white;
-		font-size: 0.7rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		padding: 0.3rem 0.9rem;
-		border-radius: 9999px;
-		letter-spacing: 0.18em;
+		color: white; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.3rem 0.9rem; border-radius: 9999px; letter-spacing: 0.18em;
 	}
+	.series-tag { grid-column: span 3; justify-self: flex-end; font-size: 0.68rem; color: rgba(148, 163, 184, 0.7); letter-spacing: 0.15em; text-transform: uppercase; }
 
-	.series-tag {
-		grid-column: span 3;
-		justify-self: flex-end;
-		font-size: 0.68rem;
-		color: rgba(148, 163, 184, 0.7);
-		letter-spacing: 0.15em;
-		text-transform: uppercase;
-	}
-
-	.swiss-counter {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: 0.35rem 0.9rem;
-		border-radius: 9999px;
-		background: rgba(14, 165, 233, 0.15);
-		border: 1px solid rgba(14, 165, 233, 0.3);
-		color: rgba(191, 219, 254, 0.9);
-		font-size: 0.7rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-	}
-
+	/* Guide card */
 	.guide-card {
-		border-radius: 1.25rem;
-		border: 1px solid rgba(148, 163, 184, 0.18);
-		background: rgba(12, 20, 33, 0.9);
-		box-shadow: 0 24px 60px rgba(8, 17, 31, 0.5);
-		padding: 1.5rem;
-		font-size: 0.78rem;
-		color: rgba(148, 163, 184, 0.8);
+		border-radius: 1.25rem; border: 1px solid rgba(148, 163, 184, 0.18);
+		background: rgba(12, 20, 33, 0.9); box-shadow: 0 24px 60px rgba(8, 17, 31, 0.5);
+		padding: 1.5rem; font-size: 0.78rem; color: rgba(148, 163, 184, 0.8);
 	}
+	.guide-card h3 { margin-bottom: 0.7rem; font-size: 0.9rem; font-weight: 600; color: rgb(226, 232, 240); }
+	.guide-card ul { list-style: disc; margin-left: 1.25rem; line-height: 1.4; }
 
-	.guide-card h3 {
-		margin-bottom: 0.7rem;
-		font-size: 0.9rem;
-		font-weight: 600;
-		color: rgb(226, 232, 240);
-	}
-
-	.guide-card ul {
-		list-style: disc;
-		margin-left: 1.25rem;
-		line-height: 1.4;
-	}
-
+	/* Mobile tweaks */
 	@media (max-width: 768px) {
-		.match-tile {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			grid-template-rows: auto auto;
-			gap: 0.5rem;
-		}
-
-		.match-divider,
-		.series-tag {
-			grid-column: span 2;
-			justify-self: center;
-		}
+		.match-tile { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 0.5rem; }
+		.match-divider, .series-tag { grid-column: span 2; justify-self: center; }
 	}
 </style>
