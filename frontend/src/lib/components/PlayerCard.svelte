@@ -3,9 +3,14 @@
 	import AvailabilityChip from './AvailabilityChip.svelte';
 	import { draggingPlayer } from '$lib/stores/dnd';
 
-	export let player: Player;
+export let player: Player;
+export let readOnly = false;
 
 	const onDragStart = (e: DragEvent) => {
+		if (readOnly) {
+			e.preventDefault();
+			return;
+		}
 		// drop targets read a identifier
 		e.dataTransfer?.setData('text/plain', player.riotId);
 		// set the full player in drop zone when we add one
@@ -13,14 +18,19 @@
 	};
 
 	const onDragEnd = () => {
+		if (readOnly) return;
 		// always clear dragging state when the drag gesture finishes
 		draggingPlayer.set(null);
 	};
 </script>
 
 <article
-	class="flex cursor-grab flex-col gap-2 rounded-lg border border-slate-800 bg-slate-900/70 p-4 transition hover:border-pink-500/60 hover:bg-slate-900 active:cursor-grabbing"
-	draggable="true"
+	class={`flex flex-col gap-2 rounded-lg border border-slate-800 bg-slate-900/70 p-4 transition ${
+		readOnly
+			? 'cursor-default opacity-80'
+			: 'cursor-grab hover:border-pink-500/60 hover:bg-slate-900 active:cursor-grabbing'
+	}`}
+	draggable={!readOnly}
 	on:dragstart={onDragStart}
 	on:dragend={onDragEnd}
 >

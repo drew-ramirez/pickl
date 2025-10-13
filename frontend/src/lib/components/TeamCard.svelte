@@ -4,8 +4,9 @@
   import { coreRoles } from '$lib/utils/teams';
   import TeamSlot from './TeamSlot.svelte';
 
-  export let team: Team;
-  export let assign: (role: Role, player: Player | null) => void;
+export let team: Team;
+export let assign: (role: Role, player: Player | null) => void;
+export let readOnly = false;
 </script>
 
 <div class="rounded-xl border border-slate-800 bg-slate-900/60">
@@ -17,6 +18,7 @@
     {#each coreRoles as role}
       <TeamSlot
         {role}
+        {readOnly}
         player={team.slots[role]}
         onDropPlayer={(p) => assign(role, p)}
         onClear={() => assign(role, null)}
