@@ -85,8 +85,6 @@
 		roundSeriesOverrides = { ...roundSeriesOverrides, [key]: id };
 	};
 
-	const currentOverride = (key: string, fallback: SeriesId) => roundSeriesOverrides[key] ?? fallback;
-
 	$: currentFormat = formats.find((format) => format.id === selectedFormatId) ?? formats[0];
 	$: availableSeries = seriesOptions.filter((option) => currentFormat.bestOfOptions.includes(option.id));
 
@@ -251,8 +249,8 @@
 	let bracketPreview: BracketPreviewData = buildPreview();
 	$: bracketPreview = buildPreview();
 
-	let roundChips: RoundChip[] = computeRoundChips();
-	$: roundChips = computeRoundChips();
+let roundChips: RoundChip[] = computeRoundChips(bracketPreview, roundSeriesOverrides);
+$: roundChips = computeRoundChips(bracketPreview, roundSeriesOverrides);
 
 	let defaultSeriesLabel = getSeriesOption(selectedSeriesId).label;
 	$: defaultSeriesLabel = getSeriesOption(selectedSeriesId).label;
@@ -283,50 +281,39 @@
 		}
 	}
 
-	function computeRoundChips(): RoundChip[] {
-		if (bracketPreview.type === 'single') {
-			return bracketPreview.rounds.map((r) => ({
-				key: r.key,
-				title: r.title,
-				current: currentOverride(r.key, r.defaultSeriesId),
-				fallback: r.defaultSeriesId,
-				fallbackLabel: getSeriesOption(r.defaultSeriesId).label
-			}));
-		}
-		if (bracketPreview.type === 'double') {
-			return [
-				...bracketPreview.data.winners.map((r) => ({
-					key: r.key,
-					title: r.title,
-					current: currentOverride(r.key, r.defaultSeriesId),
-					fallback: r.defaultSeriesId,
-					fallbackLabel: getSeriesOption(r.defaultSeriesId).label
-				})),
-				...bracketPreview.data.losers.map((r) => ({
-					key: r.key,
-					title: r.title,
-					current: currentOverride(r.key, r.defaultSeriesId),
-					fallback: r.defaultSeriesId,
-					fallbackLabel: getSeriesOption(r.defaultSeriesId).label
-				})),
-				...bracketPreview.data.finals.map((r) => ({
-					key: r.key,
-					title: r.title,
-					current: currentOverride(r.key, r.defaultSeriesId),
-					fallback: r.defaultSeriesId,
-					fallbackLabel: getSeriesOption(r.defaultSeriesId).label
-				}))
-			];
-		}
-		// swiss
-		return bracketPreview.rounds.map((s) => ({
-			key: s.key,
-			title: s.record,
-			current: currentOverride(s.key, s.defaultSeriesId),
-			fallback: s.defaultSeriesId,
-			fallbackLabel: getSeriesOption(s.defaultSeriesId).label
-		}));
+function computeRoundChips(
+	preview: BracketPreviewData,
+	overrides: Record<string, SeriesId>
+): RoundChip[] {
+	const makeChip = (key: string, title: string, fallback: SeriesId): RoundChip => ({
+		key,
+		title,
+		current: overrides[key] ?? fallback,
+		fallback,
+		fallbackLabel: getSeriesOption(fallback).label
+	});
+
+	if (preview.type === 'single') {
+		return preview.rounds.map((round) => makeChip(round.key, round.title, round.defaultSeriesId));
 	}
+
+	if (preview.type === 'double') {
+		return [
+			...preview.data.winners.map((round) =>
+				makeChip(round.key, round.title, round.defaultSeriesId)
+			),
+			...preview.data.losers.map((round) =>
+				makeChip(round.key, round.title, round.defaultSeriesId)
+			),
+			...preview.data.finals.map((round) =>
+				makeChip(round.key, round.title, round.defaultSeriesId)
+			)
+		];
+	}
+
+	// swiss
+	return preview.rounds.map((stage) => makeChip(stage.key, stage.record, stage.defaultSeriesId));
+}
 
 	function applyToAll(id: SeriesId) {
 		const next: Record<string, SeriesId> = {};
