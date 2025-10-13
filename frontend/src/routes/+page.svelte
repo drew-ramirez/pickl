@@ -87,14 +87,14 @@
 	</header>
 
 	<!-- Players Sections -->
-	<main class="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-6 py-8 lg:grid-cols-[1fr_2fr]">
+	<main class="mx-auto max-w-6xl grid grid-cols-1 gap-6 px-6 py-8 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
 		<section class="space-y-6">
 			<h2 class="text-lg font-semibold text-slate-200">Available Players</h2>
 
 			<!-- Filters Section -->
 			<Filters bind:searchTerm bind:roleFilter bind:typeFilter />
 
-			<div class="grid gap-3 md:grid-cols-2">
+			<div class="grid gap-3 md:grid-cols-1">
 				{#if filteredPlayers.length === 0}
 					<p
 						class="rounded-lg border border-dashed border-slate-700 bg-slate-900/40 px-4 py-6 text-center text-sm text-slate-400"

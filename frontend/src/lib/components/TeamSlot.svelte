@@ -8,19 +8,13 @@
 	export let onClear: () => void;
 
 	let current: Player | null = null;
-	const unsub = draggingPlayer.subscribe((v) => (current = v));
+	$: current = $draggingPlayer as Player | null;
 
 	const handleDrop = (e: DragEvent) => {
 		e.preventDefault();
-		if (current) onDropPlayer(current);
+		if (current && player?.riotId !== current.riotId) onDropPlayer(current);
 	};
 
-	const handleKey = (e: KeyboardEvent) => {
-		if ((e.key === 'Enter' || e.key === ' ') && current) {
-			e.preventDefault();
-			onDropPlayer(current);
-		}
-	};
 </script>
 
 <div
@@ -30,7 +24,6 @@
 	aria-label={`Drop zone for ${role}`}
 	on:dragover|preventDefault
 	on:drop={handleDrop}
-	on:keydown={handleKey}
 >
 	<div class="flex items-center justify-between">
 		<span class="text-sm font-semibold uppercase tracking-wide text-slate-400">{role}</span>
@@ -62,7 +55,7 @@
 		<div
 			class="mt-3 flex h-20 items-center justify-center rounded-lg border border-dashed border-slate-700 text-xs text-slate-500 transition group-hover:border-pink-500/60 group-hover:text-pink-200"
 		>
-			Drop player here (or press Enter/Space while dragging)
+			Drop player here
 		</div>
 	{/if}
 </div>
