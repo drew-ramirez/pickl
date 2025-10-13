@@ -1,7 +1,7 @@
 import { derived, get, writable } from 'svelte/store';
 import { players } from '$lib/data/players';
 import type { Player, PlayerType, Role } from '$lib/types/player';
-import { coreRoles, initialTeams, type Team } from '$lib/utils/teams';
+import { coreRoles, createEmptyTeam, initialTeams, type Team } from '$lib/utils/teams';
 import {
 	ADMIN_VISIBILITY_PARAM,
 	ADMIN_VISIBILITY_VALUE,
@@ -17,7 +17,8 @@ import {
 	makeAdminToken,
 	persistAdminToken,
 	type ShareSettings,
-	type ShareState
+	type ShareState,
+	type ShareTeamSnapshot
 } from '$lib/stores/share-utils';
 
 type Mode = 'admin' | 'viewer';
@@ -27,21 +28,6 @@ type ShareControllerOptions = {
 };
 
 type ShareController = ReturnType<typeof createShareController>;
-
-const normalizeTeams = (input: Team[]): Team[] =>
-	input.map((team, index) => ({
-		...team,
-		id: team.id ?? `team-${index + 1}`,
-		name: team.name ?? `Team ${index + 1}`,
-		slots: {
-			Top: team.slots?.Top ?? null,
-			Jungle: team.slots?.Jungle ?? null,
-			Middle: team.slots?.Middle ?? null,
-			Bot: team.slots?.Bot ?? null,
-			Support: team.slots?.Support ?? null,
-			'N/A': team.slots?.['N/A'] ?? null
-		}
-	}));
 
 const validRoles: Array<Role | 'All'> = ['All', ...coreRoles];
 const validTypes: Array<PlayerType | 'All'> = ['All', 'Primary Player', 'Substitute Player'];
@@ -57,6 +43,75 @@ const sanitizeSettings = (settings?: ShareSettings): ShareSettings => ({
 });
 
 export const createShareController = (options?: ShareControllerOptions) => {
+	const playerByRiotId = new Map(
+		players.map((player) => [player.riotId.toLowerCase(), player] as const)
+	);
+
+	const resolvePlayer = (value: unknown): Player | null => {
+		if (!value) return null;
+
+		if (typeof value === 'string') {
+			return playerByRiotId.get(value.toLowerCase()) ?? null;
+		}
+
+		if (typeof value === 'object' && value !== null && 'riotId' in (value as Player)) {
+			const candidate = value as Player;
+			return playerByRiotId.get(candidate.riotId.toLowerCase()) ?? candidate;
+		}
+
+		return null;
+	};
+
+	const hydrateTeams = (snapshots?: ShareTeamSnapshot[]): Team[] => {
+		const source = Array.isArray(snapshots) && snapshots.length > 0 ? snapshots : undefined;
+		const baseTeams = source ?? options?.initialTeams ?? initialTeams();
+
+		return (source ?? baseTeams).map((snapshot, index) => {
+			const id =
+				typeof snapshot?.id === 'string' && snapshot.id.trim().length > 0
+					? snapshot.id
+					: `team-${index + 1}`;
+			const name =
+				typeof snapshot?.name === 'string' && snapshot.name.trim().length > 0
+					? snapshot.name
+					: `Team ${index + 1}`;
+
+			const team = createEmptyTeam(name, id);
+			const slotsSource = (snapshot?.slots ?? {}) as Record<string, unknown>;
+
+			for (const role of coreRoles) {
+				team.slots[role] = resolvePlayer(slotsSource[role]) ?? null;
+			}
+
+			return team;
+		});
+	};
+
+	const serializeTeams = ($teams: Team[]): ShareTeamSnapshot[] =>
+		$teams.map((team, index) => {
+			const defaultId = `team-${index + 1}`;
+			const defaultName = `Team ${index + 1}`;
+			const snapshot: ShareTeamSnapshot = {};
+
+			if (team.id && team.id !== defaultId) snapshot.id = team.id;
+			if (team.name && team.name !== defaultName) snapshot.name = team.name;
+
+			const slots: Array<[Role, string]> = [];
+
+			for (const role of coreRoles) {
+				const slotPlayer = team.slots[role];
+				if (slotPlayer?.riotId) {
+					slots.push([role, slotPlayer.riotId]);
+				}
+			}
+
+			if (slots.length > 0) {
+				snapshot.slots = Object.fromEntries(slots) as ShareTeamSnapshot['slots'];
+			}
+
+			return snapshot;
+		});
+
 	const teams = writable<Team[]>(options?.initialTeams ?? initialTeams());
 	const settings = writable<ShareSettings>({
 		searchTerm: '',
@@ -116,14 +171,26 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	);
 
 	const buildShareState = (): ShareState => {
+		const snapshotTeams = serializeTeams(get(teams));
+		const currentSettings = get(settings);
+
 		const state: ShareState = {
 			version: 1,
-			teams: get(teams),
-			settings: get(settings)
+			teams: snapshotTeams
 		};
+
+		const hasCustomSettings =
+			currentSettings.searchTerm.trim().length > 0 ||
+			currentSettings.roleFilter !== 'All' ||
+			currentSettings.typeFilter !== 'All';
+
+		if (hasCustomSettings) {
+			state.settings = currentSettings;
+		}
 
 		const hash = get(adminTokenHash);
 		if (hash) state.adminTokenHash = hash;
+
 		return state;
 	};
 
@@ -200,7 +267,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const resetTeams = () => {
 		if (get(mode) !== 'admin') return;
-		teams.set(initialTeams());
+		teams.set(options?.initialTeams ?? initialTeams());
 		syncUrls();
 	};
 
@@ -209,7 +276,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		const extracted = extractShareState();
 
 		if (Array.isArray(extracted.state?.teams)) {
-			teams.set(normalizeTeams(extracted.state.teams));
+			teams.set(hydrateTeams(extracted.state.teams));
 		}
 
 		if (extracted.state?.settings) {

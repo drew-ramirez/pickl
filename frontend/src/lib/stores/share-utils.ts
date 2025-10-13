@@ -1,5 +1,4 @@
 import LZString from 'lz-string';
-import type { Team } from '$lib/utils/teams';
 import type { PlayerType, Role } from '$lib/types/player';
 
 export type ShareSettings = {
@@ -8,8 +7,14 @@ export type ShareSettings = {
 	typeFilter: PlayerType | 'All';
 };
 
+export type ShareTeamSnapshot = {
+	id?: string;
+	name?: string;
+	slots?: Partial<Record<Role, string | null>> & Record<string, string | null | undefined>;
+};
+
 export type ShareState = {
-	teams: Team[];
+	teams: ShareTeamSnapshot[];
 	settings?: ShareSettings;
 	adminTokenHash?: string;
 	version: 1;
