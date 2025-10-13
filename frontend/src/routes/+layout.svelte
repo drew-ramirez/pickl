@@ -5,11 +5,11 @@
 
 	const { children } = $props();
 
-	const links = [
-		{ href: '/', label: 'Draft Board', match: /^\/$/ },
-		{ href: '/dashboard', label: 'Dashboard', match: /^\/dashboard/ },
-		{ href: '/players', label: 'Players', match: /^\/players/ }
-	];
+const links = [
+	{ href: '/', label: 'Draft Board', match: /^\/$/ },
+	{ href: '/stats', label: 'Dashboard', match: /^\/stats(?!\/bracket)/ },
+	{ href: '/stats/bracket', label: 'Bracket', match: /^\/stats\/bracket/ }
+];
 
 	const isActive = (href: string, match: RegExp) => match.test($page.url.pathname);
 	const isStatsRoute = () => $page.url.pathname.startsWith('/stats');
