@@ -1,11 +1,4 @@
 <script lang="ts">
-	const navSections = [
-		{ id: 'overview', label: 'Overview' },
-		{ id: 'champions', label: 'Pick & Ban Analytics' },
-		{ id: 'players', label: 'Player Highlights' },
-		{ id: 'matches', label: 'Match Timeline' }
-	];
-
 	const overviewMetrics = [
 		{ label: 'Games Played', value: '14', change: '+3', accent: 'bg-emerald-500/20 text-emerald-200' },
 		{ label: 'Average Game Length', value: '31:42', change: '+0.8m', accent: 'bg-sky-500/20 text-sky-200' },
@@ -177,41 +170,22 @@
 	];
 </script>
 
-<div class="mx-auto max-w-6xl px-6 py-10">
-	<header class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-		<div>
-			<p class="text-sm uppercase tracking-[0.35em] text-slate-500">Tournament Analytics</p>
-			<h1 class="mt-2 text-3xl font-semibold text-slate-100">Tiewhy TCS Dashboard</h1>
-			<p class="mt-2 max-w-2xl text-sm text-slate-400">
-				Live aggregation from parsed match reports. Use the sections below to explore macro trends,
-				champion pick and ban health, standout players, and recent game results.
-			</p>
-		</div>
-		<nav class="flex flex-wrap gap-2 text-xs font-medium">
-			{#each navSections as section, index}
-				<a
-					href={`#${section.id}`}
-					class={`rounded-md border px-3 py-1.5 transition ${
-						index === 0
-							? 'border-pink-500/50 bg-pink-500/20 text-pink-200'
-							: 'border-slate-700 text-slate-300 hover:border-slate-500 hover:text-slate-100'
-					}`}
-				>
-					{section.label}
-				</a>
-			{/each}
-		</nav>
-	</header>
-
-	<section id="overview" class="mt-10 space-y-8">
+<div class="space-y-16">
+	<section id="overview" class="space-y-8 scroll-mt-40">
 		<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
 			{#each overviewMetrics as metric}
-				<div class={`rounded-xl border border-slate-900/70 bg-slate-900/40 p-5 shadow-[0_20px_40px_rgba(15,23,42,0.3)]`}>
-					<p class="text-xs uppercase tracking-wide text-slate-500">{metric.label}</p>
-					<p class="mt-3 text-2xl font-semibold text-slate-100">{metric.value}</p>
-					<span class={`mt-4 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${metric.accent}`}>
-						{metric.change}
-					</span>
+				<div class={`group relative overflow-hidden rounded-2xl border border-slate-900/70 bg-slate-900/40 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.35)]`}>
+					<div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.12),_transparent_55%)] opacity-80 transition group-hover:opacity-100"></div>
+					<div class="relative flex flex-col gap-4">
+						<div class="flex items-center gap-3">
+							<span class="h-2 w-2 rounded-full bg-pink-400/80 shadow-[0_0_12px_rgba(236,72,153,0.45)]"></span>
+							<p class="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">{metric.label}</p>
+						</div>
+						<p class="text-3xl font-semibold tracking-tight text-slate-100">{metric.value}</p>
+						<span class={`inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-[11px] ${metric.accent}`}>
+							{metric.change}
+						</span>
+					</div>
 				</div>
 			{/each}
 		</div>
@@ -247,14 +221,16 @@
 						</div>
 						<ul class="mt-4 space-y-2 text-sm text-slate-300">
 							{#each team.topPerformers as performer}
-								<li class="flex items-center justify-between rounded-md border border-slate-900 bg-slate-900/40 px-3 py-2">
-									<div class="flex items-center gap-3">
-										<span class="rounded-full border border-slate-700 px-2 py-0.5 text-[11px] uppercase tracking-wide text-slate-400">
+								<li class="flex items-center justify-between rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2">
+									<div class="flex items-center gap-2">
+										<span class="rounded-full border border-slate-700/70 px-2 py-0.5 text-[11px] uppercase tracking-wide text-slate-400">
 											{performer.role}
 										</span>
 										<span class="font-medium text-slate-100">{performer.name}</span>
 									</div>
-									<span class="text-xs text-slate-400">{performer.note}</span>
+									{#if performer.note}
+										<span class="text-xs text-slate-400">{performer.note}</span>
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -264,7 +240,7 @@
 		</div>
 	</section>
 
-	<section id="champions" class="mt-12 space-y-8">
+	<section id="champions" class="mt-12 space-y-8 scroll-mt-40">
 		<header class="flex flex-col gap-2">
 			<h2 class="text-2xl font-semibold text-slate-100">Pick & Ban Champion Analytics</h2>
 			<p class="max-w-3xl text-sm text-slate-400">
@@ -330,7 +306,7 @@
 		</div>
 	</section>
 
-	<section id="players" class="mt-12 space-y-6">
+	<section id="players" class="mt-12 space-y-6 scroll-mt-40">
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
 			<p class="text-sm text-slate-400">
@@ -380,7 +356,7 @@
 		</div>
 	</section>
 
-	<section id="matches" class="mt-12 space-y-6">
+	<section id="matches" class="mt-12 space-y-6 scroll-mt-40">
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Match Timeline</h2>
 			<p class="text-sm text-slate-400">
@@ -409,4 +385,5 @@
 			{/each}
 		</div>
 	</section>
+
 </div>
