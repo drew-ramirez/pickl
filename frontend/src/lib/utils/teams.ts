@@ -19,3 +19,17 @@ export const initialTeams = (): Team[] => [
   createEmptyTeam('Team 1', 'team-1'),
   createEmptyTeam('Team 2', 'team-2')
 ];
+
+export const rosterExport = (teams: Team[]) =>
+  JSON.stringify(
+    teams.map((t) => ({
+      name: t.name,
+      roster: coreRoles.map((r) => ({
+        role: r,
+        player: t.slots[r]?.twitchUsername ?? null,
+        riotId: t.slots[r]?.riotId ?? null
+      }))
+    })),
+    null,
+    2
+  );
