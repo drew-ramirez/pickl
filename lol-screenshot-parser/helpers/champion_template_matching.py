@@ -1,4 +1,3 @@
-
 ###########################################################
 # File: champion_template_matching.py
 #
@@ -11,7 +10,7 @@
 import math
 import os
 from dataclasses import dataclass
-from typing import Dict, Tuple, List
+from typing import Dict, Tuple, List, Optional
 
 import cv2
 import numpy as np
@@ -64,12 +63,13 @@ FALLBACK_MASK_CONFIG = _build_mask_config(center_x=24, center_y=30, outer_radius
 PRIMARY_WEIGHT = 0.60
 SECONDARY_WEIGHT = 0.40
 
+# (tweak) edge ↑, color ↓, chroma slightly ↓ to reduce color "bending" errors
 _FEATURE_WEIGHTS = {
-    "chroma": 0.3,
-    "edge": 0.25,
+    "chroma": 0.28,
+    "edge": 0.32,
     "light": 0.15,
-    "orb": 0.1,
-    "color": 0.2,
+    "orb": 0.10,
+    "color": 0.15,
 }
 
 _ORB = cv2.ORB_create(nfeatures=200, scaleFactor=1.1, nlevels=3, edgeThreshold=5)
@@ -330,93 +330,133 @@ def _score_features(crop_features, template_features, crop_color, template_color
 # Champion Detection API
 ###########################################################
 
-def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug=False):
-    crop_primary = _preprocess_subject(icon_crop, PRIMARY_MASK_CONFIG)
-    primary_mean, primary_std = _compute_lab_stats(crop_primary, PRIMARY_MASK_CONFIG)
-    primary_features = _compute_features(crop_primary, PRIMARY_MASK_CONFIG)
+# aliases so internal ids never leak
+_ALIASES = {
+    "monkeyking": "wukong",
+    "armordillo": "rammus",
+    "jester": "shaco",
+    "cardmaster": "twistedfate",
+    "steamgolem": "blitzcrank",
+}
 
-    crop_secondary = _preprocess_subject(icon_crop, SECONDARY_MASK_CONFIG)
-    secondary_mean, secondary_std = _compute_lab_stats(crop_secondary, SECONDARY_MASK_CONFIG)
-    secondary_features = _compute_features(crop_secondary, SECONDARY_MASK_CONFIG)
+def _canonicalize(name: str) -> str:
+    n = name.lower().replace(" ", "").replace("'", "")
+    return _ALIASES.get(n, n)
 
-    results: List[Tuple[str, float, Tuple[float, float], Dict[str, float], Dict[str, float]]] = []
+# near-tie breaker: prefer support pool when hinted
+_SUPPORT_POOL = {
+    # first iteration
+    "leona","nautilus","braum","rakan","thresh","yuumi","lulu","nami","morgana","sona","taric","alistar","blitzcrank","galio",
+    # additions from u.gg
+    "amumu","elise","nidalee","velkoz","milio","fiddlesticks","janna","soraka","maokai","seraphine",
+    "renata","renataglasc","bard","karma","poppy","teemo","brand","leblanc","senna","pyke","rell","zilean","zyra",
+    "tahmkench","pantheon","hwei","neeko","sylas","swain","lux","xerath","shaco","zoe","shen","ashe"
+}
 
-    for champ_name, signatures in champion_templates.items():
-        templ_primary = signatures["primary"]
-        tinted_primary, template_primary_features = _prepare_template_for_crop(
-            templ_primary,
-            primary_mean,
-            primary_std,
-            crop_primary,
-            PRIMARY_MASK_CONFIG,
-        )
-        primary_score, primary_detail = _score_features(
-            primary_features,
-            template_primary_features,
-            crop_primary,
-            tinted_primary,
-            PRIMARY_MASK_CONFIG,
-        )
+# (add) micro-alignment offsets (cheap ±1px search to absorb tiny geometry drift)
+_OFFSETS: List[Tuple[int,int]] = [(0,0),(1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,1),(1,-1),(-1,-1)]
 
-        templ_secondary = signatures["secondary"]
-        tinted_secondary, template_secondary_features = _prepare_template_for_crop(
-            templ_secondary,
-            secondary_mean,
-            secondary_std,
-            crop_secondary,
-            SECONDARY_MASK_CONFIG,
-        )
-        secondary_score, secondary_detail = _score_features(
-            secondary_features,
-            template_secondary_features,
-            crop_secondary,
-            tinted_secondary,
-            SECONDARY_MASK_CONFIG,
-        )
+def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug=False, role_hint: Optional[str]=None):
+    # aggregate best score per champion across small alignment offsets
+    per_champ_best: Dict[str, Tuple[float, Tuple[float, float], Dict[str, float], Dict[str, float]]] = {}
 
-        primary_weight = PRIMARY_WEIGHT
-        secondary_weight = SECONDARY_WEIGHT
+    for dx, dy in _OFFSETS:
+        if dx or dy:
+            M = np.float32([[1, 0, dx], [0, 1, dy]])
+            shifted = cv2.warpAffine(icon_crop, M, (icon_crop.shape[1], icon_crop.shape[0]),
+                                     flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT101)
+        else:
+            shifted = icon_crop
 
-        delta_chroma = secondary_detail["chroma"] - primary_detail["chroma"]
+        crop_primary = _preprocess_subject(shifted, PRIMARY_MASK_CONFIG)
+        primary_mean, primary_std = _compute_lab_stats(crop_primary, PRIMARY_MASK_CONFIG)
+        primary_features = _compute_features(crop_primary, PRIMARY_MASK_CONFIG)
 
-        if delta_chroma > 0.05:
-            adjustment = min(0.15, delta_chroma * 0.30)
-            primary_weight = max(0.25, primary_weight - adjustment)
-        elif delta_chroma < -0.05:
-            adjustment = min(0.15, (-delta_chroma) * 0.30)
-            primary_weight = min(0.75, primary_weight + adjustment)
+        crop_secondary = _preprocess_subject(shifted, SECONDARY_MASK_CONFIG)
+        secondary_mean, secondary_std = _compute_lab_stats(crop_secondary, SECONDARY_MASK_CONFIG)
+        secondary_features = _compute_features(crop_secondary, SECONDARY_MASK_CONFIG)
 
-        edge_delta = secondary_detail["edge"] - primary_detail["edge"]
-        if abs(delta_chroma) <= 0.03:
-            if edge_delta > 0.05:
-                primary_weight = max(0.25, primary_weight - 0.10)
-            elif edge_delta < -0.05:
-                primary_weight = min(0.75, primary_weight + 0.10)
-
-        secondary_weight = 1.0 - primary_weight
-
-        combined_score = primary_weight * primary_score + secondary_weight * secondary_score
-
-        if (
-            primary_detail["chroma"] < 0.45
-            and secondary_detail["chroma"] < 0.45
-        ):
-            combined_score *= 0.90
-
-        results.append(
-            (
-                champ_name,
-                combined_score,
-                (primary_weight, secondary_weight),
-                primary_detail,
-                secondary_detail,
+        for champ_name, signatures in champion_templates.items():
+            templ_primary = signatures["primary"]
+            tinted_primary, template_primary_features = _prepare_template_for_crop(
+                templ_primary,
+                primary_mean,
+                primary_std,
+                crop_primary,
+                PRIMARY_MASK_CONFIG,
             )
-        )
+            primary_score, primary_detail = _score_features(
+                primary_features,
+                template_primary_features,
+                crop_primary,
+                tinted_primary,
+                PRIMARY_MASK_CONFIG,
+            )
 
+            templ_secondary = signatures["secondary"]
+            tinted_secondary, template_secondary_features = _prepare_template_for_crop(
+                templ_secondary,
+                secondary_mean,
+                secondary_std,
+                crop_secondary,
+                SECONDARY_MASK_CONFIG,
+            )
+            secondary_score, secondary_detail = _score_features(
+                secondary_features,
+                template_secondary_features,
+                crop_secondary,
+                tinted_secondary,
+                SECONDARY_MASK_CONFIG,
+            )
+
+            primary_weight = PRIMARY_WEIGHT
+            secondary_weight = SECONDARY_WEIGHT
+
+            delta_chroma = secondary_detail["chroma"] - primary_detail["chroma"]
+
+            if delta_chroma > 0.05:
+                adjustment = min(0.15, delta_chroma * 0.30)
+                primary_weight = max(0.25, primary_weight - adjustment)
+            elif delta_chroma < -0.05:
+                adjustment = min(0.15, (-delta_chroma) * 0.30)
+                primary_weight = min(0.75, primary_weight + adjustment)
+
+            edge_delta = secondary_detail["edge"] - primary_detail["edge"]
+            if abs(delta_chroma) <= 0.03:
+                if edge_delta > 0.05:
+                    primary_weight = max(0.25, primary_weight - 0.10)
+                elif edge_delta < -0.05:
+                    primary_weight = min(0.75, primary_weight + 0.10)
+
+            secondary_weight = 1.0 - primary_weight
+
+            combined_score = primary_weight * primary_score + secondary_weight * secondary_score
+
+            if (
+                primary_detail["chroma"] < 0.45
+                and secondary_detail["chroma"] < 0.45
+            ):
+                combined_score *= 0.90
+
+            prev = per_champ_best.get(champ_name)
+            if (prev is None) or (combined_score > prev[0]):
+                per_champ_best[champ_name] = (
+                    combined_score,
+                    (primary_weight, secondary_weight),
+                    primary_detail,
+                    secondary_detail,
+                )
+
+    results: List[Tuple[str, float, Tuple[float, float], Dict[str, float], Dict[str, float]]] = [
+        (name, score, weights, pdet, sdet)
+        for name, (score, weights, pdet, sdet) in per_champ_best.items()
+    ]
     results.sort(key=lambda item: item[1], reverse=True)
+
     best_name, best_score, _, _, _ = results[0]
     original_top_score = best_score
 
+    # fallback path unchanged, but runs on the post-alignment winners
     if best_score < min_score and len(results) > 1:
         fallback_crop = _preprocess_subject(icon_crop, FALLBACK_MASK_CONFIG)
         fallback_mean, fallback_std = _compute_lab_stats(fallback_crop, FALLBACK_MASK_CONFIG)
@@ -453,10 +493,20 @@ def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug
         refined_candidates.sort(key=lambda item: item[1], reverse=True)
         champ_name, best_score, weights, primary_detail, secondary_detail = refined_candidates[0]
         best_name = champ_name
-        results = refined_candidates + results[3:]
+        results = refined_candidates + results[3:]  
         results.sort(key=lambda item: item[1], reverse=True)
         if debug and best_score > original_top_score:
             print(f"[CHECK HERE] Fallback mask boosted {champ_name} to {best_score:.3f}")
+
+    # (add) near-tie breaker with optional role hint (e.g., "support")
+    if len(results) >= 2:
+        margin = results[0][1] - results[1][1]
+        if margin < 0.012 and role_hint == "support":
+            # walk top-5 to prefer a support-shaped champ when extremely close
+            for cand_name, cand_score, *_ in results[:5]:
+                if _canonicalize(cand_name) in _SUPPORT_POOL:
+                    best_name, best_score = cand_name, cand_score
+                    break
 
     if debug:
         print("[CHECK HERE] Champion score breakdown top 5:")
@@ -476,6 +526,8 @@ def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug
                   f"orb={secondary_detail['orb']:.3f} "
                   f"color={secondary_detail['color']:.3f}")
 
+    # canonicalize so internal ids (e.g., monkeyking) never leak
+    best_name = _canonicalize(best_name)
     return best_name if best_score >= min_score else None
 
 
@@ -486,7 +538,7 @@ def detect_champion_icon(icon_crop, champion_templates, *, min_score=0.30, debug
 def generate_champion_cdn_link(champ):
     if not champ:
         return None
-    champ = champ.lower().replace(" ", "").replace("'", "")
+    champ = _canonicalize(champ)
     return (
         "https://raw.communitydragon.org/latest/game/assets/characters/"
         f"{champ}/hud/{champ}_circle.png"

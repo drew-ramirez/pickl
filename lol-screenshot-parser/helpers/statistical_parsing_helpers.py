@@ -79,3 +79,26 @@ def choose_gold(cands):
     low = [c for c in valid if c <= 30_000]
     return min(low) if low else min(valid)
 
+
+###########################################################
+# Role Hint
+###########################################################
+def infer_role_hint(cs, kills, gold):
+    """
+    - Treat as 'support' when CS is characteristically low AND
+      offensive contribution appears low with modest gold.
+    """
+    try:
+        cs_val = int(cs) if cs is not None else None
+    except Exception:
+        cs_val = None
+    k = int(kills) if kills is not None else 0
+    g = int(gold) if gold is not None else 0
+
+    if cs_val is None:
+        return None
+
+    # At ~30m games, supports often < 60 CS. Keep conservative thresholds.
+    if cs_val < 60 and k <= 3 and g < 11_000:
+        return "support"
+    return None

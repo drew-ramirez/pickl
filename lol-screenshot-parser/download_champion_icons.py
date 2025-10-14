@@ -9,7 +9,9 @@ import requests
 OUTPUT_DIR = "assets/champions"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-CHAMPION_LIST_URL = "https://ddragon.leagueoflegends.com/cdn/14.19.1/data/en_US/champion.json"
+CHAMPION_LIST_URL = (
+    "https://ddragon.leagueoflegends.com/cdn/14.19.1/data/en_US/champion.json"
+)
 
 # common filename patterns
 CDN_TEMPLATES = [
@@ -33,36 +35,72 @@ SPECIAL_CASES = {
     "zilean": "https://raw.communitydragon.org/latest/game/assets/characters/zilean/hud/chronokeeper_circle.png",
 }
 
-def fetch_champion_names():
-    response = requests.get(CHAMPION_LIST_URL)
-    response.raise_for_status()
-    data = response.json()
-    return list(data["data"].keys())
+# Internal id aliases, normalize everywhere
+ALIASES = {
+    "monkeyking": "wukong",
+    "cardmaster": "twistedfate",
+    "armordillo": "rammus",
+    "steamgolem": "blitzcrank",
+    "cryophoenix": "anivia",
+    "greenterror": "chogath",
+    "oriana": "orianna",
+    "xinzhaorework": "xinzhao",
+}
 
-def already_downloaded(champion):
-    champ = champion.lower().replace(" ", "").replace("'", "")
-    for file in os.listdir(OUTPUT_DIR):
-        if file.startswith(champ) and file.endswith(".png"):
-            return True
-    return False
 
-def try_download(url, dest_path):
+def canon(name: str) -> str:
+    """Canonicalize a champion id: lowercase, strip spaces/apostrophes, apply aliases."""
+    n = name.lower().replace(" ", "").replace("'", "")
+    return ALIASES.get(n, n)
+
+
+def normalized_output_path(champ: str, url: str) -> str:
+    """
+    Forces filenames to {champ}_circle.png or {champ}_circle_0.png
+    """
+    champ = canon(champ)
+    base = os.path.basename(url).lower()
+    # prefer "_circle_0" if present in the url, else "_circle"
+    suffix = "_circle_0" if "_circle_0" in base else "_circle"
+    return os.path.join(OUTPUT_DIR, f"{champ}{suffix}.png")
+
+
+def already_downloaded(champion: str) -> bool:
+    champ = canon(champion)
+    candidates = (
+        os.path.join(OUTPUT_DIR, f"{champ}_circle.png"),
+        os.path.join(OUTPUT_DIR, f"{champ}_circle_0.png"),
+    )
+    return any(os.path.exists(p) for p in candidates)
+
+
+def try_download(url: str, dest_path: str) -> bool:
     try:
-        response = requests.get(url, timeout=10)
-        if response.status_code == 200 and response.headers.get("content-type", "").startswith("image"):
+        r = requests.get(url, timeout=10)
+        if r.status_code == 200 and r.headers.get(
+            "content-type", ""
+        ).lower().startswith("image"):
             with open(dest_path, "wb") as f:
-                f.write(response.content)
-            print(f"[OK] {os.path.basename(dest_path)}")
+                f.write(r.content)
             return True
         return False
-    except Exception as e:
-        print(f"[ERR] {url} -> {e}")
+    except Exception:
         return False
 
-def download_icon(champion_name):
-    champ = champion_name.lower().replace(" ", "").replace("'", "")
 
-    # skip if already donnloaded
+def fetch_champion_names():
+    r = requests.get(CHAMPION_LIST_URL, timeout=10)
+    r.raise_for_status()
+    data = r.json()
+    # DDragon keys are like "Aatrox", "Ahri", "KogMaw", "Wukong"
+    return [canon(k) for k in data["data"].keys()]
+
+
+# CORE DOWNLAODS
+
+def download_icon(champion_name: str):
+    champ = canon(champion_name)
+
     if already_downloaded(champion_name):
         print(f"[SKIP] {champ} (already downloaded)")
         return
@@ -70,20 +108,19 @@ def download_icon(champion_name):
     # special-case champions
     if champ in SPECIAL_CASES:
         url = SPECIAL_CASES[champ]
-        filename = os.path.basename(url)
-        output_path = os.path.join(OUTPUT_DIR, filename)
-        if try_download(url, output_path):
+        out = normalized_output_path(champ, url)
+        if try_download(url, out):
+            print(f"[OK]  {os.path.basename(out):<28} (special)")
             return
         else:
-            print(f"[MISS] {champ} - special case failed")
-            return
+            print(f"[MISS] {champ} - special case failed (trying templates)")
 
     # try the default templates
     for template in CDN_TEMPLATES:
         url = template.format(champ=champ)
-        filename = os.path.basename(url)
-        output_path = os.path.join(OUTPUT_DIR, filename)
-        if try_download(url, output_path):
+        out = normalized_output_path(champ, url)
+        if try_download(url, out):
+            print(f"[OK]  {os.path.basename(out)}")
             return
 
     print(f"[MISS] {champ} - no valid circle icon found")
@@ -93,7 +130,7 @@ def main():
     champs = fetch_champion_names()
     print(f"[INFO] Found {len(champs)} champions\n")
 
-    for champ in champs:
+    for champ in sorted(champs):
         download_icon(champ)
 
     print("\n[INFO] Download complete.")

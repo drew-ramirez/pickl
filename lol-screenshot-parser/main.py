@@ -38,19 +38,34 @@ from helpers.statistical_parsing_helpers import (
     parse_kda_triplet,
     read_kda_by_subboxes,
     to_gold_candidates,
+    infer_role_hint,
 )
 
+
+# EXPECTED_CHAMPIONS = [
+#     "tristana",
+#     "yuumi",
+#     "kayle",
+#     "zed",
+#     "olaf",
+#     "kogmaw",
+#     "taliyah",
+#     "urgot",
+#     "vi",
+#     "leona",
+# ]
+
 EXPECTED_CHAMPIONS = [
-    "tristana",
-    "yuumi",
-    "kayle",
-    "zed",
-    "olaf",
-    "kogmaw",
-    "taliyah",
-    "urgot",
-    "vi",
-    "leona",
+    "sona",
+    "jayce",
+    "leesin",
+    "veigar",
+    "zeri",
+    "sion",
+    "ekko",
+    "akali",
+    "missfortune",
+    "senna",
 ]
 
 
@@ -91,49 +106,20 @@ def extract_scoreboard_player_data(image_source, champion_templates):
 
             if DEBUG_DRAW:
                 # champion=blue, name=green, kda=red, cs=yellow, gold=magenta
-                cv2.rectangle(
-                    source_copy,
-                    (140, y - padding_y),
-                    (190, y + crop_height + padding_y),
-                    (255, 0, 0),
-                    1,
-                )
-                cv2.rectangle(
-                    source_copy,
-                    (201, y - padding_y),
-                    (450, y + crop_height + padding_y),
-                    (0, 255, 0),
-                    1,
-                )
-                cv2.rectangle(
-                    source_copy,
-                    (755, y - 6),
-                    (950, y + crop_height + 6),
-                    (0, 0, 255),
-                    1,
-                )
-                cv2.rectangle(
-                    source_copy,
-                    (946, y - padding_y),
-                    (1052, y + crop_height + padding_y),
-                    (0, 255, 255),
-                    1,
-                )
-                cv2.rectangle(
-                    source_copy,
-                    (1052, y - padding_y),
-                    (1166, y + crop_height + padding_y),
-                    (255, 0, 255),
-                    1,
-                )
+                boxes = [
+                    ("champion", (255, 0, 0)),
+                    ("name", (0, 255, 0)),
+                    ("kda", (0, 0, 255)),
+                    ("cs", (0, 255, 255)),
+                    ("gold", (255, 0, 255)),
+                ]
+                for key, color in boxes:
+                    x1, x2 = column_ranges[key]
+                    top = y - padding_y if key != "kda" else (y - 6)
+                    bottom = y + crop_height + padding_y if key != "kda" else (y + crop_height + 6)
+                    cv2.rectangle(source_copy, (x1, top), (x2, bottom), color, 1)
 
-            detected_champion = detect_champion_icon(
-                champ_crop,
-                champion_templates,
-                min_score=0.60,
-                debug=DEBUG_DRAW,
-            )
-
+            # OCR first so we can compute a role hint for near-tie champ detection
             name_soft = ocr_text(name_crop, use_soft=True)
             name_hard = ocr_text(
                 name_crop,
@@ -166,6 +152,18 @@ def extract_scoreboard_player_data(image_source, champion_templates):
             if kda_tuple:
                 kills, deaths, assists = kda_tuple
                 kda_ratio = round((kills + assists) / max(1, deaths), 2)
+
+            # role hint
+            role_hint = infer_role_hint(cs_val, kills, gold_val)
+
+            # champion detection
+            detected_champion = detect_champion_icon(
+                champ_crop,
+                champion_templates,
+                min_score=0.60,
+                debug=DEBUG_DRAW,
+                role_hint=role_hint,
+            )
 
             player_entry = {
                 "row": row_counter,
