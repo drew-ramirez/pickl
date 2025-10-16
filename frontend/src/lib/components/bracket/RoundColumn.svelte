@@ -5,20 +5,23 @@
 
 	export let title = 'Round';
 	export let matches: Match[] = [];
-	// 0 based index of this column within its lane
 	export let roundIndex = 0;
-	// lane: 'upper' | 'lower' | 'finals' | undefined (single)
-	export let lane: 'upper' | 'lower' | 'finals' | undefined = undefined;
+	export let lane: 'upper' | 'lower' | 'finals' | 'swiss' | undefined = undefined;
 
-	// compact base spacing for round 1 
+	// compact mode (Swiss uses this)
+	export let compact = false;
+
+	// base spacing for round 1 (kept configurable)
 	export let baseGap = 12;
-	//optional nudge to push entire lane downward (used on lower)
+	// optional nudge to push entire lane downward (used on lower)
 	export let laneTopPad = 0;
 
 	let cardH = 84; // fallback
 	let listEl: HTMLDivElement;
 
-	// measure a real card so math stays correct if styles change
+	// effective gap
+	$: effGap = compact ? 8 : baseGap;
+
 	async function measureCardHeight() {
 		await tick();
 		const probe = listEl?.querySelector<HTMLElement>('.js-card');
@@ -30,27 +33,21 @@
 		const ro = new ResizeObserver(apply);
 		ro.observe(probe);
 	}
+
 	onMount(measureCardHeight);
 
-	const block = () => cardH + baseGap;
+	const block = () => cardH + effGap;
 
-	// Map lane+roundIndex -> effective round for vertical window sizing 
 	function effRound(): number {
-		if (lane === 'lower') {
-			// Two LB rounds per step: (0,1) -> 1, (2,3) -> 2, ...
-			return Math.max(1, Math.ceil((roundIndex + 1) / 2));
-		}
-		// upper/finals/single
+		if (lane === 'lower') return Math.max(1, Math.ceil((roundIndex + 1) / 2));
 		return roundIndex;
 	}
 
-	// top offset for first card so its center sits mid-window
 	function firstTopForRound(r: number): number {
-		const windowHeight = block() * (1 << r); // block * 2^r
+		const windowHeight = block() * (1 << r);
 		return Math.max(0, windowHeight / 2 - cardH / 2) + laneTopPad;
 	}
 
-	// distance from one card's top to the next card's top (same column)
 	function stepGapForRound(r: number): number {
 		const windowHeight = block() * (1 << r);
 		return Math.max(0, windowHeight - cardH);
@@ -59,7 +56,7 @@
 	function topMarginForIndex(i: number): number {
 		// Round-1 compaction for single/upper lanes
 		if (!lane || lane === 'upper') {
-			if (roundIndex === 0) return i === 0 ? laneTopPad : baseGap;
+			if (roundIndex === 0) return i === 0 ? laneTopPad : effGap;
 		}
 		const r = effRound();
 		if (i === 0) return firstTopForRound(r);
@@ -67,7 +64,8 @@
 	}
 </script>
 
-<div class="w-[280px] shrink-0 snap-start">
+<!-- narrower column when compact -->
+<div class={compact ? 'w-[220px] shrink-0 snap-start' : 'w-[280px] shrink-0 snap-start'}>
 	<div
 		class="mb-2 flex h-7 items-center justify-between px-2 text-[11px] uppercase tracking-wide text-white/50"
 	>
@@ -83,7 +81,7 @@
 		{#each matches as m, i}
 			<div style="margin-top: {topMarginForIndex(i)}px;">
 				<div class="js-card">
-					<MatchCard match={m} />
+					<MatchCard match={m} {compact} />
 				</div>
 			</div>
 		{/each}
