@@ -6,6 +6,8 @@
 	// local UI state
 	let teams = get(bracket).teams.length;
 	let format: 'single' | 'double' | 'swiss' = get(bracket).format;
+	const teamCaps: Record<'single' | 'double' | 'swiss', number> = { single: 16, double: 8, swiss: 16 };
+	$: maxTeams = teamCaps[format];
 
 	const formats: Array<{ id: 'single' | 'double' | 'swiss'; label: string }> = [
 		{ id: 'single', label: 'Single Elimination' },
@@ -19,14 +21,33 @@
 		{ id: 'bo5', label: 'Best-of-5' }
 	] as const;
 
+	function clampTeams(n: number, cap = maxTeams) {
+		return Math.max(4, Math.min(n, cap));
+	}
+
 	function onFormat(f: 'single' | 'double' | 'swiss') {
 		format = f;
 		setFormat(f);
+		const cap = teamCaps[f];
+		if (teams > cap) {
+			const next = clampTeams(teams, cap);
+			teams = next;
+			setTeamCount(next);
+		}
 	}
 
 	function onTeams(n: number) {
-		teams = n;
-		setTeamCount(n);
+		const next = clampTeams(n);
+		teams = next;
+		setTeamCount(next);
+	}
+
+	$: {
+		const capped = clampTeams(teams);
+		if (teams !== capped) {
+			teams = capped;
+			setTeamCount(capped);
+		}
 	}
 </script>
 
@@ -53,7 +74,7 @@
 			<input
 				type="range"
 				min="4"
-				max="32"
+				max={maxTeams}
 				step="1"
 				bind:value={teams}
 				on:input={(e: any) => onTeams(+e.target.value)}
