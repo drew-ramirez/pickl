@@ -8,111 +8,140 @@ export function generateDouble(
 ): { matches: Match[]; rounds: number } {
 	const slots = seedTeams(teams);
 	const size = nextPow2(teams.length);
-	const rounds = roundsFor(size);
+	const wbRounds = roundsFor(size); // winners/upper rounds = log2(size)
 
 	const matches: Match[] = [];
 	const wbByRound: string[][] = [];
 
+	// ===== Winners (Upper) Bracket =====
 	// WB R1
-	const bo1 = toBo(cfg.bestOfByRound[1] ?? cfg.seriesDefault);
+	const boR1 = toBo(cfg.bestOfByRound[1] ?? cfg.seriesDefault);
 	const wb1: string[] = [];
 	for (let i = 0; i < size; i += 2) {
-		const idd = id('WB', 1, i / 2 + 1);
+		const mid = id('WB', 1, i / 2 + 1);
 		matches.push({
-			id: idd,
+			id: mid,
 			round: 1,
 			lane: 'upper',
-			bo: bo1,
+			bo: boR1,
 			a: slots[i] ? { teamId: slots[i]!.id } : { teamId: 'BYE' },
 			b: slots[i + 1] ? { teamId: slots[i + 1]!.id } : { teamId: 'BYE' }
 		});
-		wb1.push(idd);
+		wb1.push(mid);
 	}
 	wbByRound.push(wb1);
 
-	// WB later rounds
-	for (let r = 2; r <= rounds; r++) {
+	// WB R2..Final
+	for (let r = 2; r <= wbRounds; r++) {
 		const prev = wbByRound[r - 2];
-		const list: string[] = [];
-		const bor = toBo(cfg.bestOfByRound[r] ?? cfg.seriesDefault);
+		const cur: string[] = [];
+		const bo = toBo(cfg.bestOfByRound[r] ?? cfg.seriesDefault);
 		for (let i = 0; i < prev.length; i += 2) {
-			const idd = id('WB', r, i / 2 + 1);
+			const mid = id('WB', r, i / 2 + 1);
 			matches.push({
-				id: idd,
+				id: mid,
 				round: r,
 				lane: 'upper',
-				bo: bor,
+				bo,
 				a: { from: 'match', matchId: prev[i], winner: true },
 				b: { from: 'match', matchId: prev[i + 1], winner: true }
 			});
-			list.push(idd);
+			cur.push(mid);
 		}
-		wbByRound.push(list);
+		wbByRound.push(cur);
 	}
 
-	// Lower Bracket rounds mapping good for 4/8/16
-	const lbRounds = 2 * (rounds - 1);
+	// ===== Losers (Lower) Bracket =====
+	// Helper: how many LB matches per round
+	// count(r) = 2^(wbRounds - 1 - ceil(r/2)), r = 1..2*(wbRounds-1)
+	const lbRounds = 2 * (wbRounds - 1);
+	const lbCounts: number[] = [];
+	for (let r = 1; r <= lbRounds; r++) {
+		const p = wbRounds - 1 - Math.ceil(r / 2);
+		lbCounts.push(Math.max(1, 1 << Math.max(0, p)));
+	}
+
 	const lbByRound: string[][] = [];
 
-	// LB R1: Winners Bracket R1 losers
-	const lb1: string[] = [];
-	for (let i = 0; i < wbByRound[0].length; i += 2) {
-		const idd = id('LB', 1, i / 2 + 1);
-		matches.push({
-			id: idd,
-			round: 1,
-			lane: 'lower',
-			bo: bo1,
-			a: { from: 'match', matchId: wbByRound[0][i], winner: false },
-			b: { from: 'match', matchId: wbByRound[0][i + 1], winner: false }
-		});
-		lb1.push(idd);
+	// LB R1: pair losers from WB R1 (adjacent WB matches)
+	{
+		const cur: string[] = [];
+		const count = lbCounts[0]; // should be wb1.length / 2
+		const bo = toBo(cfg.seriesDefault);
+		for (let i = 0; i < count; i++) {
+			const leftWB = wbByRound[0][i * 2];
+			const rightWB = wbByRound[0][i * 2 + 1];
+			const mid = id('LB', 1, i + 1);
+			matches.push({
+				id: mid,
+				round: 1,
+				lane: 'lower',
+				bo,
+				a: { from: 'match', matchId: leftWB, winner: false },
+				b: { from: 'match', matchId: rightWB, winner: false }
+			});
+			cur.push(mid);
+		}
+		lbByRound.push(cur);
 	}
-	lbByRound.push(lb1);
 
+	// LB R2..LB end
 	for (let r = 2; r <= lbRounds; r++) {
 		const prev = lbByRound[r - 2];
-		const list: string[] = [];
-		const bor = toBo(cfg.seriesDefault);
-		const inject = r % 2 === 1; // odd LB rounds get WB losers
-		const wbRound = Math.ceil(r / 2); // 3 to 2, 5 to 3, so on
+		const cur: string[] = [];
+		const nearEnd = r >= lbRounds - 1;
+		const bo = toBo(nearEnd ? (cfg.bestOfByRound[wbRounds] ?? 'bo5') : cfg.seriesDefault);
 
-		for (let i = 0; i < prev.length; i += 2) {
-			const left = prev[i],
-				right = prev[i + 1];
-			const idd = id('LB', r, i / 2 + 1);
-			matches.push({
-				id: idd,
-				round: r,
-				lane: 'lower',
-				bo: bor,
-				a: { from: 'match', matchId: left, winner: true },
-				b: inject
-					? {
-							from: 'match',
-							matchId: (wbByRound[wbRound - 1] ?? [prev[i]])[
-								(i / 2) % (wbByRound[wbRound - 1]?.length ?? 1)
-							],
-							winner: false
-						}
-					: { from: 'match', matchId: right, winner: true }
-			});
-			list.push(idd);
+		const isEven = r % 2 === 0;
+		if (isEven) {
+			// Even LB round: inject losers from WB round ceil(r/2)
+			const wbIdx = Math.ceil(r / 2) - 1; // 0-based index into wbByRound
+			const wbLosersFrom = wbByRound[wbIdx];
+
+			// Sanity: lengths should match
+			const mCount = lbCounts[r - 1];
+			for (let i = 0; i < mCount; i++) {
+				const mid = id('LB', r, i + 1);
+				matches.push({
+					id: mid,
+					round: r,
+					lane: 'lower',
+					bo,
+					a: { from: 'match', matchId: prev[i], winner: true },
+					b: { from: 'match', matchId: wbLosersFrom[i], winner: false }
+				});
+				cur.push(mid);
+			}
+		} else {
+			// Odd LB round (>=3): pair prior LB winners
+			for (let i = 0; i < prev.length; i += 2) {
+				const mid = id('LB', r, i / 2 + 1);
+				matches.push({
+					id: mid,
+					round: r,
+					lane: 'lower',
+					bo,
+					a: { from: 'match', matchId: prev[i], winner: true },
+					b: { from: 'match', matchId: prev[i + 1], winner: true }
+				});
+				cur.push(mid);
+			}
 		}
-		lbByRound.push(list);
+		lbByRound.push(cur);
 	}
 
-	// final match
+	// ===== Grand Final =====
 	const gfId = id('GF', 1, 1);
-	const gfBo = toBo(cfg.bestOfByRound[rounds] ?? cfg.seriesDefault);
+	// Use the WB final round's best-of if provided, else seriesDefault
+	const gfBo = toBo(cfg.bestOfByRound[wbRounds] ?? cfg.seriesDefault);
 	matches.push({
 		id: gfId,
 		round: 1,
 		lane: 'finals',
 		bo: gfBo,
-		a: { from: 'match', matchId: wbByRound[rounds - 1][0], winner: true },
+		a: { from: 'match', matchId: wbByRound[wbRounds - 1][0], winner: true },
 		b: { from: 'match', matchId: lbByRound[lbRounds - 1][0], winner: true }
 	});
 
-	return { matches, rounds };
+	return { matches, rounds: wbRounds };
 }
