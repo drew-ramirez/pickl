@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Match } from '$lib/types/bracket';
 	import MatchCard from './MatchCard.svelte';
-	import { onMount, tick } from 'svelte';
+	import { createEventDispatcher, onMount, tick } from 'svelte';
 
 	export let title = 'Round';
 	export let matches: Match[] = [];
 	export let roundIndex = 0;
+	export let alignIndex: number | null = null;
 	export let lane: 'upper' | 'lower' | 'finals' | 'swiss' | undefined = undefined;
 
 	// compact mode (Swiss uses this)
@@ -18,9 +19,11 @@
 
 	let cardH = 84; // fallback
 	let listEl: HTMLDivElement;
+	const dispatch = createEventDispatcher();
 
 	// effective gap
 	$: effGap = compact ? 8 : baseGap;
+	$: columnIndex = alignIndex ?? roundIndex;
 
 	async function measureCardHeight() {
 		await tick();
@@ -39,8 +42,8 @@
 	const block = () => cardH + effGap;
 
 	function effRound(): number {
-		if (lane === 'lower') return Math.max(1, Math.ceil((roundIndex + 1) / 2));
-		return roundIndex;
+		if (lane === 'lower') return Math.max(1, Math.ceil((columnIndex + 1) / 2));
+		return columnIndex;
 	}
 
 	function firstTopForRound(r: number): number {
@@ -56,11 +59,15 @@
 	function topMarginForIndex(i: number): number {
 		// Round-1 compaction for single/upper lanes
 		if (!lane || lane === 'upper') {
-			if (roundIndex === 0) return i === 0 ? laneTopPad : effGap;
+			if (columnIndex === 0) return i === 0 ? laneTopPad : effGap;
 		}
 		const r = effRound();
 		if (i === 0) return firstTopForRound(r);
 		return stepGapForRound(r);
+	}
+
+	function handleCollapse() {
+		dispatch('collapse');
 	}
 </script>
 
@@ -70,10 +77,15 @@
 		class="mb-2 flex h-7 items-center justify-between px-2 text-[11px] uppercase tracking-wide text-white/50"
 	>
 		<span>{title}</span>
-		<div class="flex gap-1">
-			<span class="h-1.5 w-1.5 rounded-[2px] bg-white/10"></span>
-			<span class="h-1.5 w-1.5 rounded-[2px] bg-white/10"></span>
-			<span class="h-1.5 w-1.5 rounded-[2px] bg-white/10"></span>
+		<div class="flex items-center gap-1">
+			<button
+				type="button"
+				on:click={handleCollapse}
+				class="rounded px-1.5 py-0.5 text-[10px] uppercase text-white/40 transition hover:bg-white/10 hover:text-white"
+				title="Collapse column"
+			>
+				Hide
+			</button>
 		</div>
 	</div>
 
