@@ -1,14 +1,17 @@
 <script lang="ts">
-	import { bracket } from '$lib/stores/bracket';
+	import { bracket, resolved } from '$lib/stores/bracket';
 	import {
 		columnStates,
 		resetCollapsedColumns,
 		setColumnCollapsed,
 		visibleColumns
 	} from '$lib/stores/bracket-ui';
+
 	import RoundColumn from './RoundColumn.svelte';
+	import SwissBucketColumn from './SwissBucketColumn.svelte';
+	import SwissSummaryColumn from './SwissSummaryColumn.svelte';
 	import ConnectorOverlay from './ConnectorOverlay.svelte';
-	import { buildSwissColumns } from '$lib/utils/swissLayout';
+	import { buildSwissColumns, type SwissColumn } from '$lib/utils/swissLayout';
 
 	// format flags
 	$: isSingle = $bracket.format === 'single';
@@ -26,7 +29,20 @@
 	$: finals = isDouble ? visCols.filter((c) => c.lane === 'finals') : [];
 
 	// swiss columns (rounds = columns, buckets stacked)
-	$: swissRoundCols = isSwiss ? buildSwissColumns($bracket.teams.length, $bracket.swiss) : [];
+	let swissColumns: SwissColumn[] = [];
+	$: swissColumns = isSwiss ? buildSwissColumns($bracket.teams.length, $bracket.swiss) : [];
+	$: swissMatches = isSwiss
+		? swissColumns.flatMap((col) => col.groups.flatMap((grp) => grp.matches))
+		: [];
+
+	const nameTeam = (teamId: string) => $resolved.nameOf({ teamId }) ?? teamId;
+
+	$: swissAdvancedTeams =
+		isSwiss && $bracket.swiss?.advanced ? $bracket.swiss.advanced.map((id) => nameTeam(id)) : [];
+	$: swissEliminatedTeams =
+		isSwiss && $bracket.swiss?.eliminated
+			? $bracket.swiss.eliminated.map((id) => nameTeam(id))
+			: [];
 
 	$: collapsed = $columnStates.filter((c) => c.collapsed);
 	$: hasCollapsed = collapsed.length > 0;
@@ -35,27 +51,61 @@
 </script>
 
 <div class="overflow-x-auto rounded-2xl border border-white/5 bg-white/[0.02] p-4">
-	<div class="min-w-full space-y-10">
+	<div class="min-w-full">
 		{#if isSwiss}
-			<!-- SWISS: rounds are columns; buckets stacked top→bottom -->
-			<div class="flex items-start gap-6">
-				{#each swissRoundCols as col}
-					<div class="flex flex-col justify-start gap-6">
-						{#each col.groups as grp}
-							<div class="flex flex-col">
-								<RoundColumn
-									title={grp.title}
-									matches={grp.matches}
-									roundIndex={0}
-									laneTopPad={0}
-									compact={true}
-								/>
+			<div class="relative min-w-max">
+				{#if swissMatches.length}
+					<ConnectorOverlay matches={swissMatches} />
+				{/if}
+
+				<div
+					class="flex min-w-max items-start gap-1.5 px-2 pb-3 pt-2 lg:gap-2 lg:px-2.5 2xl:gap-2.5"
+				>
+					{#each swissColumns as col}
+						<section
+							class="flex h-full w-[172px] flex-none flex-col gap-1.5 lg:w-[184px] lg:gap-2 xl:w-[196px] 2xl:w-[208px]"
+							aria-label={`Round ${col.round}`}
+							role="list"
+						>
+							<header
+								class="sticky top-0 z-20 -mx-0.5 flex h-6 items-center justify-center rounded-md bg-black/55 px-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60 shadow-[0_1px_0_rgba(255,255,255,0.03)] backdrop-blur-sm md:mx-0"
+							>
+								Round {col.round}
+							</header>
+
+							<div class="flex flex-col gap-1.5 lg:gap-2">
+								{#each col.groups as grp}
+									<SwissBucketColumn
+										title={grp.title}
+										status={grp.status}
+										matches={grp.matches}
+										ariaLabel={`Round ${col.round}, record ${grp.record}`}
+									/>
+								{/each}
 							</div>
-						{/each}
-					</div>
-				{/each}
+						</section>
+					{/each}
+
+					<aside
+						class="sticky top-2 hidden h-fit w-[164px] flex-none flex-col gap-1.5 self-start lg:flex xl:w-[180px] 2xl:w-[192px]"
+					>
+						<SwissSummaryColumn
+							title="ADVANCES"
+							subtitle="Top eight seeds"
+							teams={swissAdvancedTeams.slice(0, 8)}
+							accent="advances"
+						/>
+						<SwissSummaryColumn
+							title="ELIMINATED"
+							subtitle="Swiss exit"
+							teams={swissEliminatedTeams}
+							accent="eliminated"
+						/>
+					</aside>
+				</div>
 			</div>
 		{:else}
+			<!-- legacy single/double layout (unchanged) -->
 			<div class="relative">
 				{#if visibleMatches.length}
 					<ConnectorOverlay matches={visibleMatches} />
@@ -83,7 +133,6 @@
 					</div>
 				{/if}
 
-				<!-- SINGLE or UPPER ROW -->
 				<div class="flex items-start gap-6">
 					{#each uppers as col}
 						<RoundColumn
@@ -97,7 +146,6 @@
 						/>
 					{/each}
 
-					<!-- FINALS (double only) -->
 					{#if finals.length}
 						<div class="ml-8 self-center">
 							{#each finals as col}
@@ -115,7 +163,6 @@
 					{/if}
 				</div>
 
-				<!-- LOWER ROW (double only) -->
 				{#if lowers.length}
 					<div class="flex items-start gap-6">
 						{#each lowers as col}
