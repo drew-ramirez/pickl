@@ -21,7 +21,7 @@ const links = [
 
 <div class="min-h-screen bg-slate-950 text-slate-100">
 	<header class="sticky top-0 z-40 border-b border-slate-900/60 bg-slate-950/85 backdrop-blur">
-		<div class="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-4">
+		<div class="mx-auto flex max-w-[1400px] flex-col gap-3 px-6 py-4">
 			<div class="flex items-center justify-between">
 				<a href="/" class="flex items-center gap-3">
 					<span class="text-base font-semibold tracking-tight text-slate-200">Tournament Control</span>

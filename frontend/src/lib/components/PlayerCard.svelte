@@ -1,10 +1,32 @@
 <script lang="ts">
 	import type { Player } from '$lib/types/player';
-	import AvailabilityChip from './AvailabilityChip.svelte';
 	import { draggingPlayer } from '$lib/stores/dnd';
 
 export let player: Player;
 export let readOnly = false;
+
+	const tierStyles: Record<string, string> = {
+		iron: 'border-slate-800 bg-slate-900/70 text-slate-300',
+		bronze: 'border-amber-700/50 bg-amber-500/10 text-amber-100',
+		silver: 'border-slate-500/60 bg-slate-400/20 text-slate-100',
+		gold: 'border-yellow-500/50 bg-yellow-500/15 text-yellow-100',
+		platinum: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-100',
+		diamond: 'border-sky-500/60 bg-sky-500/10 text-sky-100',
+		master: 'border-purple-500/60 bg-purple-500/15 text-purple-100',
+		grandmaster: 'border-rose-500/60 bg-rose-500/10 text-rose-100',
+		challenger: 'border-blue-400/80 bg-blue-400/15 text-blue-50',
+		unranked: 'border-slate-700 bg-slate-900/70 text-slate-300'
+	};
+
+	const deriveRankTier = (rank: string) => {
+		if (!rank) return 'unranked';
+		const match = rank.trim().toLowerCase().split(' ')[0];
+		return tierStyles[match] ? match : 'unranked';
+	};
+
+	const getBadgeClass = (rank: string) => `rounded-full border px-3 py-1 text-[11px] font-medium ${tierStyles[
+		deriveRankTier(rank)
+	]}`;
 
 	const onDragStart = (e: DragEvent) => {
 		if (readOnly) {
@@ -25,46 +47,44 @@ export let readOnly = false;
 </script>
 
 <article
-	class={`flex flex-col gap-2 rounded-lg border border-slate-800 bg-slate-900/70 p-4 transition ${
+	class={`flex flex-col gap-3 rounded-2xl border border-slate-900/60 bg-slate-900/40 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),_0_18px_45px_rgba(15,23,42,0.35)] transition ${
 		readOnly
 			? 'cursor-default opacity-80'
-			: 'cursor-grab hover:border-pink-500/60 hover:bg-slate-900 active:cursor-grabbing'
+			: 'cursor-grab hover:border-pink-500/50 hover:bg-slate-900/60 active:cursor-grabbing'
 	}`}
 	draggable={!readOnly}
 	on:dragstart={onDragStart}
 	on:dragend={onDragEnd}
 >
-	<header class="flex items-center justify-between">
-		<h3 class="text-base font-semibold text-slate-100">{player.twitchUsername}</h3>
-		<span class="text-xs text-slate-400">{player.playerType}</span>
+	<header class="flex items-start justify-between gap-3">
+		<div class="space-y-1">
+			<h3 class="text-base font-semibold text-slate-100">{player.twitchUsername}</h3>
+			<p class="text-[11px] text-slate-500">{player.riotId}</p>
+		</div>
+		<div class="flex flex-col items-end gap-2">
+			<span class={getBadgeClass(player.lastRank)}>Current {player.lastRank || 'Unranked'}</span>
+			<span class={getBadgeClass(player.peakRank)}>Peak {player.peakRank || 'Unranked'}</span>
+		</div>
 	</header>
 
-	<p class="text-xs text-slate-400">{player.riotId}</p>
-
-	<div class="mt-2 flex flex-wrap gap-2 text-xs text-slate-300">
-		<span class="rounded-md border border-slate-700 px-2 py-0.5">
-			Primary {player.primaryRole}
+	<div class="flex flex-wrap gap-2 text-[11px] text-slate-300">
+		<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2.5 py-1">
+			Primary / {player.primaryRole}
 		</span>
-
 		{#if player.secondaryRole !== 'N/A'}
-			<span class="rounded-md border border-slate-700 px-2 py-0.5">
-				Secondary {player.secondaryRole}
+			<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2.5 py-1">
+				Secondary / {player.secondaryRole}
 			</span>
 		{/if}
 
-		<span class="rounded-md border border-slate-700 px-2 py-0.5">Peak {player.peakRank}</span>
-		<span class="rounded-md border border-slate-700 px-2 py-0.5">Last {player.lastRank}</span>
-
-		<AvailabilityChip available={player.availableDuringSchedule} />
-
 		{#if player.wantsCaptain}
-			<span class="rounded-md border border-pink-500/60 bg-pink-500/10 px-2 py-0.5 text-pink-200">
+			<span class="rounded-full border border-pink-500/40 bg-pink-500/10 px-2.5 py-1 text-pink-200">
 				Captain Interested
 			</span>
 		{/if}
 	</div>
 
 	{#if player.notes}
-		<p class="mt-2 text-xs text-slate-400">{player.notes}</p>
+		<p class="text-xs text-slate-400">{player.notes}</p>
 	{/if}
 </article>
