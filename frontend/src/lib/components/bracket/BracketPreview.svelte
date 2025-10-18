@@ -1,363 +1,191 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
-	import type { BracketPreview } from '$lib/components/bracket/types';
+	import { bracket, resolved } from '$lib/stores/bracket';
+	import {
+		columnStates,
+		resetCollapsedColumns,
+		setColumnCollapsed,
+		visibleColumns
+	} from '$lib/stores/bracket-ui';
 
-	const dispatch = createEventDispatcher<{
-		exportStructure: void;
-	}>();
+	import RoundColumn from './RoundColumn.svelte';
+	import SwissBucketColumn from './SwissBucketColumn.svelte';
+	import SwissSummaryColumn from './SwissSummaryColumn.svelte';
+	import ConnectorOverlay from './ConnectorOverlay.svelte';
+	import { buildSwissColumns, type SwissColumn } from '$lib/utils/swissLayout';
 
-	export let preview: BracketPreview;
-	export let formatName: string;
-	export let teamCount: number;
-	export let defaultSeriesLabel: string;
+	// format flags
+	$: isSingle = $bracket.format === 'single';
+	$: isDouble = $bracket.format === 'double';
+	$: isSwiss = $bracket.format === 'swiss';
 
-	const triggerExport = () => {
-		dispatch('exportStructure');
-	};
+	// team count + compact rule for single/double
+	$: teamCount = $bracket.teams.length;
+	$: compactSD = (isSingle && teamCount > 16) || (isDouble && teamCount > 8);
+
+	// existing columns usage for single/double
+	$: visCols = $visibleColumns;
+	$: uppers = isDouble ? visCols.filter((c) => c.lane === 'upper') : visCols;
+	$: lowers = isDouble ? visCols.filter((c) => c.lane === 'lower') : [];
+	$: finals = isDouble ? visCols.filter((c) => c.lane === 'finals') : [];
+
+	// swiss columns (rounds = columns, buckets stacked)
+	let swissColumns: SwissColumn[] = [];
+	$: swissColumns = isSwiss ? buildSwissColumns($bracket.teams.length, $bracket.swiss) : [];
+	$: swissMatches = isSwiss
+		? swissColumns.flatMap((col) => col.groups.flatMap((grp) => grp.matches))
+		: [];
+
+	const nameTeam = (teamId: string) => $resolved.nameOf({ teamId }) ?? teamId;
+
+	$: swissAdvancedTeams =
+		isSwiss && $bracket.swiss?.advanced ? $bracket.swiss.advanced.map((id) => nameTeam(id)) : [];
+	$: swissEliminatedTeams =
+		isSwiss && $bracket.swiss?.eliminated
+			? $bracket.swiss.eliminated.map((id) => nameTeam(id))
+			: [];
+
+	$: collapsed = $columnStates.filter((c) => c.collapsed);
+	$: hasCollapsed = collapsed.length > 0;
+	$: columnGroups = isDouble ? [...uppers, ...finals, ...lowers] : uppers;
+	$: visibleMatches = columnGroups.flatMap((c) => c.matches);
 </script>
 
-<div class="bracket-preview">
-	<header class="bracket-preview__header">
-		<div>
-			<h2 class="text-xl font-semibold text-slate-100">{formatName} Preview</h2>
-			<p class="text-xs text-slate-400">
-				Configured for {teamCount} teams - Default series {defaultSeriesLabel}
-			</p>
-		</div>
-		<button type="button" class="export-button" on:click={triggerExport}>Export structure</button>
-	</header>
+<div class="overflow-x-auto rounded-2xl border border-white/5 bg-white/[0.02] p-4">
+	<div class="min-w-full">
+		{#if isSwiss}
+			<div class="relative min-w-max">
+				{#if swissMatches.length}
+					<ConnectorOverlay matches={swissMatches} />
+				{/if}
 
-	<div class="mt-6 space-y-6">
-		{#if preview.type === 'single'}
-			<div class="bracket-scroll">
-				<div class="bracket-lane">
-					{#each preview.rounds as round}
-						<div class="bracket-card">
-							<div class="bracket-card__header">
-								<span class="bracket-card__tag">Single Elim</span>
-								<h3 class="bracket-card__title">{round.title}</h3>
-							</div>
-							<div class="bracket-card__matches">
-								{#each round.matches as match}
-									<div class="match-tile">
-										<div class="team-slot">Team A</div>
-										<div class="match-divider">vs</div>
-										<div class="team-slot">Team B</div>
-										<span class="series-tag">{match.bestOf}</span>
-									</div>
+				<div
+					class="flex min-w-max items-start gap-1.5 px-2 pb-3 pt-2 lg:gap-2 lg:px-2.5 2xl:gap-2.5"
+				>
+					{#each swissColumns as col}
+						<section
+							class="flex h-full w-[172px] flex-none flex-col gap-1.5 lg:w-[184px] lg:gap-2 xl:w-[196px] 2xl:w-[208px]"
+							aria-label={`Round ${col.round}`}
+							role="list"
+						>
+							<header
+								class="sticky top-0 z-20 -mx-0.5 flex h-6 items-center justify-center rounded-md bg-black/55 px-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60 shadow-[0_1px_0_rgba(255,255,255,0.03)] backdrop-blur-sm md:mx-0"
+							>
+								Round {col.round}
+							</header>
+
+							<div class="flex flex-col gap-1.5 lg:gap-2">
+								{#each col.groups as grp}
+									<SwissBucketColumn
+										title={grp.title}
+										status={grp.status}
+										matches={grp.matches}
+										ariaLabel={`Round ${col.round}, record ${grp.record}`}
+									/>
 								{/each}
 							</div>
-						</div>
+						</section>
 					{/each}
+
+					<aside
+						class="sticky top-2 hidden h-fit w-[164px] flex-none flex-col gap-1.5 self-start lg:flex xl:w-[180px] 2xl:w-[192px]"
+					>
+						<SwissSummaryColumn
+							title="ADVANCES"
+							subtitle="Top eight seeds"
+							teams={swissAdvancedTeams.slice(0, 8)}
+							accent="advances"
+						/>
+						<SwissSummaryColumn
+							title="ELIMINATED"
+							subtitle="Swiss exit"
+							teams={swissEliminatedTeams}
+							accent="eliminated"
+						/>
+					</aside>
 				</div>
-			</div>
-		{:else if preview.type === 'double'}
-			<div class="space-y-8">
-				<section>
-					<h3 class="section-eyebrow section-eyebrow--upper">Upper Bracket</h3>
-					<div class="bracket-scroll">
-						<div class="bracket-lane">
-							{#each preview.data.winners as round}
-								<div class="bracket-card">
-									<div class="bracket-card__header">
-										<span class="bracket-card__tag">Upper</span>
-										<h4 class="bracket-card__title">{round.title}</h4>
-									</div>
-									<div class="bracket-card__matches">
-										{#each round.matches as match}
-											<div class="match-tile">
-												<div class="team-slot">Seed A</div>
-												<div class="match-divider">vs</div>
-												<div class="team-slot">Seed B</div>
-												<span class="series-tag">{match.bestOf}</span>
-											</div>
-										{/each}
-									</div>
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
-
-				<section>
-					<h3 class="section-eyebrow section-eyebrow--lower">Lower Bracket</h3>
-					<div class="bracket-scroll">
-						<div class="bracket-lane">
-							{#each preview.data.losers as round}
-								<div class="bracket-card bracket-card--alt">
-									<div class="bracket-card__header">
-										<span class="bracket-card__tag">Lower</span>
-										<h4 class="bracket-card__title">{round.title}</h4>
-									</div>
-									<div class="bracket-card__matches">
-										{#each round.matches as match}
-											<div class="match-tile">
-												<div class="team-slot">Loser A</div>
-												<div class="match-divider">vs</div>
-												<div class="team-slot">Loser B</div>
-												<span class="series-tag">{match.bestOf}</span>
-											</div>
-										{/each}
-									</div>
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
-
-				<section>
-					<h3 class="section-eyebrow section-eyebrow--finals">Finals</h3>
-					<div class="bracket-scroll">
-						<div class="bracket-lane">
-							{#each preview.data.finals as round}
-								<div class="bracket-card bracket-card--highlight">
-									<div class="bracket-card__header">
-										<span class="bracket-card__tag">Finals</span>
-										<h4 class="bracket-card__title">{round.title}</h4>
-									</div>
-									<div class="bracket-card__matches">
-										{#each round.matches as match}
-											<div class="match-tile">
-												<div class="team-slot">Winner Bracket</div>
-												<div class="match-divider">vs</div>
-												<div class="team-slot">Lower Champ</div>
-												<span class="series-tag">{match.bestOf}</span>
-											</div>
-										{/each}
-									</div>
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
 			</div>
 		{:else}
-			<div class="bracket-scroll">
-				<div class="bracket-lane">
-					{#each preview.rounds as stage}
-						<div class="bracket-card bracket-card--swiss">
-							<h3 class="bracket-card__title">{stage.record}</h3>
-							<p class="text-xs text-slate-400">{stage.bestOf}</p>
-							<span class="swiss-counter">{stage.matches} matches</span>
-						</div>
+			<!-- legacy single/double layout (unchanged) -->
+			<div class="relative">
+				{#if visibleMatches.length}
+					<ConnectorOverlay matches={visibleMatches} />
+				{/if}
+
+				{#if hasCollapsed}
+					<div class="mb-4 flex flex-wrap items-center gap-2 px-0.5">
+						<span class="text-[11px] uppercase tracking-wide text-white/40">Collapsed rounds</span>
+						{#each collapsed as col}
+							<button
+								type="button"
+								class="rounded-md bg-white/[0.06] px-2 py-1 text-xs text-white/70 transition hover:bg-white/[0.12]"
+								on:click={() => setColumnCollapsed(col.key, false)}
+							>
+								{col.title}
+							</button>
+						{/each}
+						<button
+							type="button"
+							class="rounded-md px-2 py-1 text-xs text-white/50 hover:bg-white/[0.08] hover:text-white"
+							on:click={resetCollapsedColumns}
+						>
+							Restore all
+						</button>
+					</div>
+				{/if}
+
+				<div class="flex items-start gap-6">
+					{#each uppers as col}
+						<RoundColumn
+							title={col.title}
+							matches={col.matches}
+							roundIndex={col.alignIndex}
+							alignIndex={col.alignIndex}
+							lane={isDouble ? 'upper' : undefined}
+							compact={compactSD}
+							on:collapse={() => setColumnCollapsed(col.key, true)}
+						/>
 					{/each}
+
+					{#if finals.length}
+						<div class="ml-8 self-center">
+							{#each finals as col}
+								<RoundColumn
+									title={col.title}
+									matches={col.matches}
+									roundIndex={col.alignIndex}
+									alignIndex={col.alignIndex}
+									lane="finals"
+									compact={compactSD}
+									on:collapse={() => setColumnCollapsed(col.key, true)}
+								/>
+							{/each}
+						</div>
+					{/if}
 				</div>
+
+				{#if lowers.length}
+					<div class="flex items-start gap-6">
+						{#each lowers as col}
+							<RoundColumn
+								title={col.title}
+								matches={col.matches}
+								roundIndex={col.alignIndex}
+								alignIndex={col.alignIndex}
+								lane="lower"
+								laneTopPad={8}
+								compact={compactSD}
+								on:collapse={() => setColumnCollapsed(col.key, true)}
+							/>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</div>
+
+	{#if $bracket.format === 'swiss'}
+		<div class="mt-3 text-xs text-white/60">
+			Swiss Round {$bracket.swiss?.round} / {$bracket.swiss?.maxRounds}
+		</div>
 	{/if}
-</div>
-
-<style>
-	.bracket-preview {
-		border-radius: 1.75rem;
-		padding: 1.75rem;
-		background: rgba(8, 14, 24, 0.92);
-		border: 1px solid rgba(56, 189, 248, 0.1);
-		box-shadow: 0 40px 80px rgba(8, 14, 24, 0.55);
-	}
-
-	.bracket-preview__header {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		justify-content: space-between;
-		align-items: flex-start;
-	}
-
-	@media (min-width: 768px) {
-		.bracket-preview__header {
-			flex-direction: row;
-			align-items: center;
-		}
-	}
-
-	.section-eyebrow {
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.3em;
-		margin-bottom: 0.6rem;
-		color: rgba(148, 163, 184, 0.7);
-	}
-
-	.section-eyebrow--upper {
-		color: rgba(56, 189, 248, 0.75);
-	}
-
-	.section-eyebrow--lower {
-		color: rgba(236, 72, 153, 0.75);
-	}
-
-	.section-eyebrow--finals {
-		color: rgba(249, 168, 38, 0.85);
-	}
-
-	.bracket-scroll {
-		position: relative;
-		overflow-x: auto;
-		padding: 0 1rem 1.25rem 1rem;
-		margin: -0.5rem -1rem 0;
-	}
-
-	.bracket-lane {
-		display: flex;
-		align-items: flex-start;
-		gap: 1.75rem;
-		padding: 0.75rem 0;
-		min-width: max(100%, calc(320px * 3));
-	}
-
-	.bracket-card {
-		position: relative;
-		border-radius: 1.25rem;
-		padding: 1.4rem;
-		background: radial-gradient(circle at top, rgba(56, 189, 248, 0.08) 0, rgba(15, 23, 42, 0.85) 55%);
-		border: 1px solid rgba(56, 189, 248, 0.25);
-		box-shadow: 0 28px 50px rgba(8, 20, 35, 0.55);
-		min-width: 320px;
-		flex-shrink: 0;
-	}
-
-	.bracket-card--alt {
-		border-color: rgba(236, 72, 153, 0.25);
-		background: radial-gradient(circle at top, rgba(236, 72, 153, 0.1) 0, rgba(15, 23, 42, 0.85) 55%);
-	}
-
-	.bracket-card--highlight {
-		border-color: rgba(251, 191, 36, 0.4);
-		background: radial-gradient(circle at top, rgba(251, 191, 36, 0.12) 0, rgba(15, 23, 42, 0.88) 60%);
-	}
-
-	.bracket-card--swiss {
-		border: 1px solid rgba(14, 165, 233, 0.35);
-		background: linear-gradient(135deg, rgba(8, 20, 35, 0.9), rgba(12, 24, 44, 0.9));
-		box-shadow: inset 0 0 40px rgba(14, 165, 233, 0.15), 0 20px 40px rgba(8, 20, 35, 0.45);
-		padding: 1.5rem;
-	}
-
-	.bracket-card__header {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: 0.5rem;
-	}
-
-	.bracket-card__tag {
-		font-size: 0.65rem;
-		text-transform: uppercase;
-		letter-spacing: 0.2em;
-		color: rgba(56, 189, 248, 0.7);
-	}
-
-	.bracket-card__title {
-		font-size: 1rem;
-		font-weight: 600;
-		color: rgb(226, 232, 240);
-	}
-
-	.bracket-card__matches {
-		display: grid;
-		gap: 0.9rem;
-		margin-top: 1rem;
-	}
-
-	.match-tile {
-		position: relative;
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		align-items: center;
-		gap: 0.75rem;
-		padding: 0.85rem 1rem;
-		border-radius: 0.9rem;
-		background: linear-gradient(120deg, rgba(15, 23, 42, 0.6), rgba(8, 20, 35, 0.9));
-		border: 1px solid rgba(148, 163, 184, 0.14);
-		box-shadow: 0 12px 24px rgba(8, 20, 35, 0.45);
-	}
-
-	.match-tile::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		border: 1px solid transparent;
-		background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(236, 72, 153, 0.2)) border-box;
-		-webkit-mask:
-			linear-gradient(#fff 0 0) padding-box,
-			linear-gradient(#fff 0 0);
-		mask:
-			linear-gradient(#fff 0 0) padding-box,
-			linear-gradient(#fff 0 0);
-		-webkit-mask-composite: xor;
-		mask-composite: exclude;
-		opacity: 0;
-		transition: opacity 0.2s ease;
-	}
-
-	.match-tile:hover::after {
-		opacity: 1;
-	}
-
-	.team-slot {
-		min-width: 110px;
-		padding: 0.45rem 0.75rem;
-		border-radius: 0.75rem;
-		border: 1px solid rgba(148, 163, 184, 0.2);
-		background: rgba(15, 23, 42, 0.7);
-		color: rgb(226, 232, 240);
-		font-size: 0.78rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-	}
-
-	.match-divider {
-		background: linear-gradient(90deg, rgba(56, 189, 248, 0.35), rgba(236, 72, 153, 0.35));
-		color: white;
-		font-size: 0.7rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		padding: 0.3rem 0.9rem;
-		border-radius: 9999px;
-		letter-spacing: 0.18em;
-	}
-
-	.series-tag {
-		grid-column: span 3;
-		justify-self: flex-end;
-		font-size: 0.68rem;
-		color: rgba(148, 163, 184, 0.7);
-		letter-spacing: 0.15em;
-		text-transform: uppercase;
-	}
-
-	.swiss-counter {
-		font-size: 0.72rem;
-		color: rgba(226, 232, 240, 0.75);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.export-button {
-		border-radius: 0.75rem;
-		border: 1px solid rgba(148, 163, 184, 0.2);
-		background: rgba(15, 23, 42, 0.65);
-		color: rgba(226, 232, 240, 0.9);
-		padding: 0.5rem 0.9rem;
-		font-size: 0.72rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-	}
-
-	@media (max-width: 768px) {
-		.match-tile {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			grid-template-rows: auto auto;
-			gap: 0.5rem;
-		}
-
-		.match-divider,
-		.series-tag {
-			grid-column: span 2;
-			justify-self: center;
-		}
-	}
-</style>
 </div>

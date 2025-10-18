@@ -1,121 +1,50 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
-	import type { RoundChip, SeriesId, SeriesOption } from '$lib/components/bracket/types';
+	import { config, setSeriesForRound, bracket } from '$lib/stores/bracket';
+	import { derived, get } from 'svelte/store';
 
-	const dispatch = createEventDispatcher<{
-		overrideChange: { key: string; value: SeriesId };
-		applyToAll: void;
-		resetOverrides: void;
-	}>();
+	const series = [
+		{ id: 'bo1', label: 'Best-of-1' },
+		{ id: 'bo3', label: 'Best-of-3' },
+		{ id: 'bo5', label: 'Best-of-5' }
+	] as const;
 
-	export let chips: RoundChip[] = [];
-	export let availableSeries: SeriesOption[] = [];
+	// For single/double elimination, rounds = numeric. Swiss has no per-round Bo.
+	const maxRounds = derived(bracket, ($b) => $b.rounds);
 
-	const handleOverrideChange = (key: string, event: Event) => {
-		const select = event.currentTarget as HTMLSelectElement;
-		dispatch('overrideChange', { key, value: select.value as SeriesId });
-	};
+	function applyAll(s: 'bo1' | 'bo3' | 'bo5') {
+		const r = get(maxRounds);
+		const map = Object.fromEntries(Array.from({ length: r }).map((_, i) => [i + 1, s]));
+		config.update((c) => ({ ...c, bestOfByRound: map }));
+	}
 </script>
 
-<div class="rulesbar">
-	<div class="rulesbar-left">
-		<span class="rulesbar-label">Round rules</span>
-		<div class="chip-scroll">
-			{#each chips as chip}
-				<div class="round-chip" title={`Default ${chip.fallbackLabel}`}>
-					<span class="chip-title">{chip.title}</span>
+<div class="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+	{#if $maxRounds > 0}
+		<div class="flex flex-wrap items-center gap-2">
+			<span class="text-xs uppercase tracking-wide text-white/60">Round Rules</span>
+
+			{#each Array.from({ length: $maxRounds }) as _, i}
+				<div class="ml-2 flex items-center gap-2 rounded-lg bg-white/[0.04] px-2 py-1">
+					<span class="text-xs">Round {i + 1}</span>
 					<select
-						class="chip-select"
-						value={chip.current}
-						on:change={(event) => handleOverrideChange(chip.key, event)}
+						class="rounded bg-white/[0.08] px-1.5 py-1 text-xs"
+						on:change={(e: any) => setSeriesForRound(i + 1, e.target.value)}
 					>
-						{#each availableSeries as option}
-							<option value={option.id}>{option.label}</option>
+						{#each series as s}
+							<option value={s.id} selected={$config.bestOfByRound[i + 1] === s.id}
+								>{s.label}</option
+							>
 						{/each}
 					</select>
 				</div>
 			{/each}
+
+			<div class="flex-1"></div>
+			<button class="rounded-md bg-white/[0.06] px-2 py-1 text-xs" on:click={() => applyAll('bo3')}>
+				Apply default to all
+			</button>
 		</div>
-	</div>
-	<div class="rulesbar-actions">
-		<button type="button" class="ghost" on:click={() => dispatch('applyToAll')}>
-			Apply default to all
-		</button>
-		<button type="button" class="ghost" on:click={() => dispatch('resetOverrides')}>
-			Reset overrides
-		</button>
-	</div>
+	{:else}
+		<div class="text-xs text-white/60">Swiss stage: per-round series uses the global default.</div>
+	{/if}
 </div>
-
-<style>
-	.rulesbar {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0.75rem;
-		align-items: center;
-		padding: 0.9rem 1.25rem;
-		border-radius: 1rem;
-		background: rgba(10, 18, 30, 0.88);
-		border: 1px solid rgba(56, 189, 248, 0.18);
-	}
-
-	.rulesbar-left {
-		display: flex;
-		gap: 0.75rem;
-		align-items: center;
-		min-width: 0;
-	}
-
-	.rulesbar-label {
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.22em;
-		color: rgba(191, 219, 254, 0.85);
-	}
-
-	.chip-scroll {
-		display: flex;
-		gap: 0.5rem;
-		overflow: auto;
-		padding-bottom: 0.2rem;
-	}
-
-	.round-chip {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		padding: 0.35rem 0.5rem;
-		border: 1px solid rgba(148, 163, 184, 0.2);
-		background: rgba(15, 23, 42, 0.6);
-		border-radius: 0.75rem;
-	}
-
-	.chip-title {
-		font-size: 0.75rem;
-		color: #e2e8f0;
-		white-space: nowrap;
-	}
-
-	.chip-select {
-		border-radius: 0.5rem;
-		border: 1px solid rgba(148, 163, 184, 0.25);
-		background: rgba(8, 14, 24, 0.8);
-		color: #e2e8f0;
-		font-size: 0.75rem;
-		padding: 0.25rem 0.45rem;
-	}
-
-	.rulesbar-actions {
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.ghost {
-		border-radius: 0.75rem;
-		border: 1px solid rgba(148, 163, 184, 0.2);
-		background: transparent;
-		color: rgba(226, 232, 240, 0.9);
-		font-size: 0.72rem;
-		padding: 0.45rem 0.7rem;
-	}
-</style>
