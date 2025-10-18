@@ -19,10 +19,6 @@
 		<header class="space-y-1">
 			<h1 class="text-2xl font-semibold text-slate-100">Tournament Overview</h1>
 			<p class="text-sm text-slate-400">
-				Aggregated automatically from {totalGames}
-				{totalGames === 1 ? 'parsed game' : 'parsed games'} in the
-				<code class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code>
-				folder.
 				{#if lastUpdated}
 					<span class="ml-2 text-slate-500">Latest match: {lastUpdated}</span>
 				{/if}
@@ -63,11 +59,6 @@
 				{/each}
 			</div>
 		{:else}
-			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				Drop a parsed scoreboard JSON into <code
-					class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code
-				> to populate metrics.
-			</p>
 		{/if}
 
 		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 p-6">
@@ -145,7 +136,7 @@
 		<header class="flex flex-col gap-2">
 			<h2 class="text-2xl font-semibold text-slate-100">Pick & Ban Champion Analytics</h2>
 			<p class="max-w-3xl text-sm text-slate-400">
-				Real-time pick, ban, and win rate trends generated from the ingested scoreboards.
+				Real-time pick, ban, and win rate trends.
 			</p>
 		</header>
 
@@ -196,8 +187,8 @@
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
 			<p class="text-sm text-slate-400">
-				Player level rollups — KDA, contribution share, and vision control — calculated across all
-				parsed games.
+				Player level rollups | KDA, contribution share, and vision control | calculated across all
+				games.
 			</p>
 		</header>
 

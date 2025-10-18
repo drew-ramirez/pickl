@@ -9,11 +9,6 @@
 <section class="space-y-6">
 	<header class="space-y-2">
 		<h2 class="text-2xl font-semibold text-slate-100">Champion Analytics</h2>
-		<p class="text-sm text-slate-400">
-			All values are generated directly from the parsed scoreboards in
-			<code class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code>. Drop new match
-			files to refresh these numbers automatically.
-		</p>
 	</header>
 
 	{#if champions.length}

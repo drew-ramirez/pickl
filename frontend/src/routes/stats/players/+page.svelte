@@ -10,9 +10,6 @@
 	<header class="space-y-2">
 		<h2 class="text-2xl font-semibold text-slate-100">Player Analytics</h2>
 		<p class="text-sm text-slate-400">
-			Aggregated directly from parsed scoreboards. Drop new JSON files into
-			<code class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code> to refresh these
-			metrics automatically.
 		</p>
 	</header>
 

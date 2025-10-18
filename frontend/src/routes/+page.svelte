@@ -45,7 +45,7 @@ const handleTypeChange = (event: Event) => {
 				<div class="space-y-1.5">
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">Tournament Draft Board</h1>
 					<p class="text-sm text-slate-400">
-						Drag players into roster slots, refine through filters, and export snapshots for the league.
+						Drag players into roster slots and refine via filters
 					</p>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">
@@ -65,12 +65,6 @@ const handleTypeChange = (event: Event) => {
 
 	<form class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-900/60 bg-slate-950/35 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
 		<div class="flex flex-1 flex-wrap items-center gap-3">
-			<span class="rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-200">
-				{$filteredPlayers.length} Players
-			</span>
-			<span class="rounded-full border border-slate-800/70 bg-slate-900/60 px-3 py-1 text-xs font-semibold text-slate-200">
-				{$teams.length} Teams
-			</span>
 			<label class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500">
 				Search
 				<input
@@ -121,7 +115,17 @@ const handleTypeChange = (event: Event) => {
 
 	<div class="grid gap-6 lg:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
 		<section class="space-y-4 rounded-3xl border border-slate-900/50 bg-slate-900/25 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),_0_18px_45px_rgba(15,23,42,0.35)]">
-			<h3 class="text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">Player Pool</h3>
+			<header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+				<h3 class="text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">Player Pool</h3>
+				<div class="flex flex-wrap items-center gap-2">
+					<span class="rounded-full border border-slate-800/70 bg-slate-900/60 px-3 py-1 text-xs font-semibold text-slate-200">
+						{$teams.length} Teams
+					</span>
+					<span class="rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-200">
+						{$filteredPlayers.length} Players
+					</span>
+				</div>
+			</header>
 			<div class="grid gap-3">
 				{#if $filteredPlayers.length === 0}
 					<p class="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 px-4 py-8 text-center text-sm text-slate-400">
