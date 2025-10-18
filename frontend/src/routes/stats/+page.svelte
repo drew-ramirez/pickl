@@ -15,12 +15,14 @@
 </script>
 
 <div class="space-y-16">
-	<section id="overview" class="space-y-8 scroll-mt-40">
+	<section id="overview" class="scroll-mt-40 space-y-8">
 		<header class="space-y-1">
 			<h1 class="text-2xl font-semibold text-slate-100">Tournament Overview</h1>
 			<p class="text-sm text-slate-400">
-				Aggregated automatically from {totalGames} {totalGames === 1 ? 'parsed game' : 'parsed games'} in the
-				<code class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code> folder.
+				Aggregated automatically from {totalGames}
+				{totalGames === 1 ? 'parsed game' : 'parsed games'} in the
+				<code class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code>
+				folder.
 				{#if lastUpdated}
 					<span class="ml-2 text-slate-500">Latest match: {lastUpdated}</span>
 				{/if}
@@ -30,16 +32,26 @@
 		{#if overviewMetrics.length}
 			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
 				{#each overviewMetrics as metric}
-					<div class="group relative overflow-hidden rounded-2xl border border-slate-900/70 bg-slate-900/40 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.35)]">
-						<div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.12),_transparent_55%)] opacity-80 transition group-hover:opacity-100"></div>
+					<div
+						class="group relative overflow-hidden rounded-2xl border border-slate-900/70 bg-slate-900/40 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.35)]"
+					>
+						<div
+							class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.12),_transparent_55%)] opacity-80 transition group-hover:opacity-100"
+						></div>
 						<div class="relative flex flex-col gap-4">
 							<div class="flex items-center gap-3">
-								<span class="h-2 w-2 rounded-full bg-pink-400/80 shadow-[0_0_12px_rgba(236,72,153,0.45)]"></span>
-								<p class="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">{metric.label}</p>
+								<span
+									class="h-2 w-2 rounded-full bg-pink-400/80 shadow-[0_0_12px_rgba(236,72,153,0.45)]"
+								></span>
+								<p class="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">
+									{metric.label}
+								</p>
 							</div>
 							<p class="text-3xl font-semibold tracking-tight text-slate-100">{metric.value}</p>
 							{#if metric.change}
-								<span class={`inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-[11px] ${metric.accent}`}>
+								<span
+									class={`inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-[11px] ${metric.accent}`}
+								>
 									{metric.change}
 								</span>
 							{/if}
@@ -52,30 +64,40 @@
 			</div>
 		{:else}
 			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				Drop a parsed scoreboard JSON into <code class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code> to populate metrics.
+				Drop a parsed scoreboard JSON into <code
+					class="rounded bg-slate-800/60 px-1.5 py-0.5 text-xs text-slate-300">games/</code
+				> to populate metrics.
 			</p>
 		{/if}
 
 		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 p-6">
-			<header class="flex flex-col gap-2 border-b border-slate-900/60 pb-4 md:flex-row md:items-center md:justify-between">
+			<header
+				class="flex flex-col gap-2 border-b border-slate-900/60 pb-4 md:flex-row md:items-center md:justify-between"
+			>
 				<div>
 					<h2 class="text-lg font-semibold text-slate-100">Team Performance Snapshot</h2>
 					<p class="text-sm text-slate-500">
-						Wins, gold, objective pressure, and top contributors aggregated across all parsed matches.
+						Wins, gold, objective pressure, and top contributors aggregated across all parsed
+						matches.
 					</p>
 				</div>
 				<span class="rounded-md border border-slate-800 px-3 py-1.5 text-xs text-slate-400">
-					{totalGames} {totalGames === 1 ? 'game' : 'games'}
+					{totalGames}
+					{totalGames === 1 ? 'game' : 'games'}
 				</span>
 			</header>
 
 			{#if teamSummaries.length}
 				<div class="mt-4 grid gap-4 md:grid-cols-2">
 					{#each teamSummaries as team}
-						<div class="flex flex-col gap-4 rounded-lg border border-slate-900/60 bg-slate-950/50 p-4">
+						<div
+							class="flex flex-col gap-4 rounded-lg border border-slate-900/60 bg-slate-950/50 p-4"
+						>
 							<div class="flex items-start justify-between">
 								<div>
-									<p class="text-xs uppercase tracking-widest text-slate-500">{team.winRate} win rate</p>
+									<p class="text-xs uppercase tracking-widest text-slate-500">
+										{team.winRate} win rate
+									</p>
 									<h3 class="text-xl font-semibold text-slate-100">{team.name}</h3>
 									<p class="text-sm text-slate-400">Record {team.record}</p>
 								</div>
@@ -87,20 +109,26 @@
 							</div>
 
 							<div class="flex flex-wrap gap-2 text-xs text-slate-400">
-								<span class="rounded-full border border-slate-800 px-2 py-1">{team.towersPerGame}</span>
+								<span class="rounded-full border border-slate-800 px-2 py-1"
+									>{team.towersPerGame}</span
+								>
 							</div>
 
 							{#if team.topPerformers.length}
 								<ul class="space-y-2 text-sm text-slate-300">
 									{#each team.topPerformers as performer}
-										<li class="flex flex-col gap-1 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2">
+										<li
+											class="flex flex-col gap-1 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2"
+										>
 											<span class="font-medium text-slate-100">{performer.name}</span>
 											<span class="text-xs text-slate-400">{performer.note}</span>
 										</li>
 									{/each}
 								</ul>
 							{:else}
-								<p class="text-sm text-slate-500">Player contributions will appear after more games.</p>
+								<p class="text-sm text-slate-500">
+									Player contributions will appear after more games.
+								</p>
 							{/if}
 						</div>
 					{/each}
@@ -113,7 +141,7 @@
 		</div>
 	</section>
 
-	<section id="champions" class="mt-12 space-y-8 scroll-mt-40">
+	<section id="champions" class="mt-12 scroll-mt-40 space-y-8">
 		<header class="flex flex-col gap-2">
 			<h2 class="text-2xl font-semibold text-slate-100">Pick & Ban Champion Analytics</h2>
 			<p class="max-w-3xl text-sm text-slate-400">
@@ -130,6 +158,7 @@
 								<th class="px-4 py-3 text-left">Champion</th>
 								<th class="px-4 py-3 text-left">Pick Rate</th>
 								<th class="px-4 py-3 text-left">Ban Rate</th>
+								<th class="px-4 py-3 text-left">Presence %</th>
 								<th class="px-4 py-3 text-left">Win Rate</th>
 								<th class="px-4 py-3 text-left">Games</th>
 							</tr>
@@ -147,6 +176,7 @@
 									</th>
 									<td class="px-4 py-3 text-slate-300">{entry.pickRate}</td>
 									<td class="px-4 py-3 text-slate-300">{entry.banRate}</td>
+									<td class="px-4 py-3 text-slate-300">{entry.presence}</td>
 									<td class="px-4 py-3 text-slate-300">{entry.winRate}</td>
 									<td class="px-4 py-3 text-slate-300">{entry.games}</td>
 								</tr>
@@ -162,11 +192,12 @@
 		{/if}
 	</section>
 
-	<section id="players" class="mt-12 space-y-6 scroll-mt-40">
+	<section id="players" class="mt-12 scroll-mt-40 space-y-6">
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
 			<p class="text-sm text-slate-400">
-				Player level rollups — KDA, contribution share, and vision control — calculated across all parsed games.
+				Player level rollups — KDA, contribution share, and vision control — calculated across all
+				parsed games.
 			</p>
 		</header>
 
@@ -218,11 +249,12 @@
 		{/if}
 	</section>
 
-	<section id="matches" class="mt-12 space-y-6 scroll-mt-40">
+	<section id="matches" class="mt-12 scroll-mt-40 space-y-6">
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Match Timeline</h2>
 			<p class="text-sm text-slate-400">
-				Chronological list of parsed games. These links will eventually deep-link into full game breakdowns.
+				Chronological list of parsed games. These links will eventually deep-link into full game
+				breakdowns.
 			</p>
 		</header>
 
@@ -239,7 +271,9 @@
 								{/if}
 							</div>
 							<div class="flex flex-col items-start gap-1 text-sm text-slate-300 md:items-end">
-								<span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
+								<span
+									class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200"
+								>
 									Winner {match.result}
 								</span>
 								<p>{match.date}</p>
@@ -251,7 +285,8 @@
 			</div>
 		{:else}
 			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				No matches have been ingested yet. Once you add game JSON files, they will appear here automatically.
+				No matches have been ingested yet. Once you add game JSON files, they will appear here
+				automatically.
 			</p>
 		{/if}
 	</section>

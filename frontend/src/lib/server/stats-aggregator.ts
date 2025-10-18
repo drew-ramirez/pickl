@@ -83,9 +83,44 @@ interface ChampionAnalyticsEntry {
 	pickRate: string;
 	banRate: string;
 	winRate: string;
+	presence: string;
 	games: number;
 	primaryRole: string;
 	hot: boolean;
+}
+
+export interface ChampionDetail {
+	champion: string;
+	picks: number;
+	bans: number;
+	presence: string;
+	presenceValue: number;
+	wins: number;
+	losses: number;
+	winRate: string;
+	kda: string;
+	averageGameTime: string;
+	csPerMin: string;
+	damagePerMin: string;
+	goldPerMin: string;
+}
+
+export interface PlayerDetail {
+	name: string;
+	teams: string;
+	games: number;
+	wins: number;
+	losses: number;
+	winRate: string;
+	kda: string;
+	averageGameTime: string;
+	csPerMin: string;
+	damagePerMin: string;
+	goldPerMin: string;
+	damageShare: string;
+	visionScorePerGame: string;
+	wardsPerGame: string;
+	signatureChampion: string;
 }
 
 interface TeamSummary {
@@ -113,6 +148,8 @@ export interface StatsPageData {
 	teamSummaries: TeamSummary[];
 	playerHighlights: PlayerHighlight[];
 	championAnalytics: ChampionAnalyticsEntry[];
+	championDetails: ChampionDetail[];
+	playerDetails: PlayerDetail[];
 	matchTimeline: MatchTimelineEntry[];
 	totalGames: number;
 	lastUpdated: string | null;
@@ -152,6 +189,12 @@ interface ChampionAccumulator {
 	wins: number;
 	bans: number;
 	totalDamageToChamps: number;
+	kills: number;
+	deaths: number;
+	assists: number;
+	totalDurationSeconds: number;
+	totalCs: number;
+	totalGold: number;
 }
 
 interface TeamPlayerContribution {
@@ -220,7 +263,9 @@ function parseKda(value: string | null | undefined) {
 	const fallback = { kills: 0, deaths: 0, assists: 0 };
 	if (!value) return fallback;
 
-	const [kills, deaths, assists] = value.split('/').map((segment) => Number.parseInt(segment.trim(), 10));
+	const [kills, deaths, assists] = value
+		.split('/')
+		.map((segment) => Number.parseInt(segment.trim(), 10));
 
 	return {
 		kills: Number.isFinite(kills) ? kills : 0,
@@ -234,7 +279,10 @@ function formatPercent(value: number): string {
 	return `${(value * 100).toFixed(1)}%`;
 }
 
-function formatNumber(value: number, options: { decimals?: number; compact?: boolean } = {}): string {
+function formatNumber(
+	value: number,
+	options: { decimals?: number; compact?: boolean } = {}
+): string {
 	const { decimals = 0, compact = false } = options;
 
 	if (!Number.isFinite(value)) return '0';
@@ -334,6 +382,8 @@ export async function loadStats(): Promise<StatsPageData> {
 			teamSummaries: [],
 			playerHighlights: [],
 			championAnalytics: [],
+			championDetails: [],
+			playerDetails: [],
 			matchTimeline: [],
 			totalGames: 0,
 			lastUpdated: null
@@ -419,7 +469,11 @@ export async function loadStats(): Promise<StatsPageData> {
 			for (const player of teamPlayers) {
 				const name = player.summoner ?? 'Unknown Summoner';
 				const champion = player.champion ?? 'Unknown Champion';
-				const { kills: playerKills, deaths: playerDeaths, assists: playerAssists } = parseKda(player.combat?.kda);
+				const {
+					kills: playerKills,
+					deaths: playerDeaths,
+					assists: playerAssists
+				} = parseKda(player.combat?.kda);
 				const damageToChamps = player.damage_dealt?.total_to_champions ?? 0;
 				const cs =
 					(player.income_and_minions?.minions_killed ?? 0) +
@@ -489,7 +543,10 @@ export async function loadStats(): Promise<StatsPageData> {
 				accumulator.damageShareSum += damageShare;
 				accumulator.damageShareSamples += damageShare > 0 ? 1 : 0;
 				accumulator.goldEarned += goldEarned;
-				accumulator.championCounts.set(champion, (accumulator.championCounts.get(champion) ?? 0) + 1);
+				accumulator.championCounts.set(
+					champion,
+					(accumulator.championCounts.get(champion) ?? 0) + 1
+				);
 
 				if (winningTeams.has(index)) {
 					accumulator.wins += 1;
@@ -503,12 +560,24 @@ export async function loadStats(): Promise<StatsPageData> {
 							picks: 0,
 							wins: 0,
 							bans: 0,
-							totalDamageToChamps: 0
+							totalDamageToChamps: 0,
+							kills: 0,
+							deaths: 0,
+							assists: 0,
+							totalDurationSeconds: 0,
+							totalCs: 0,
+							totalGold: 0
 						})
 						.get(champion)!;
 
 				championAccumulator.picks += 1;
 				championAccumulator.totalDamageToChamps += damageToChamps;
+				championAccumulator.kills += playerKills;
+				championAccumulator.deaths += playerDeaths;
+				championAccumulator.assists += playerAssists;
+				championAccumulator.totalDurationSeconds += game.durationSeconds;
+				championAccumulator.totalCs += cs;
+				championAccumulator.totalGold += goldEarned;
 
 				if (winningTeams.has(index)) {
 					championAccumulator.wins += 1;
@@ -529,7 +598,13 @@ export async function loadStats(): Promise<StatsPageData> {
 							picks: 0,
 							wins: 0,
 							bans: 0,
-							totalDamageToChamps: 0
+							totalDamageToChamps: 0,
+							kills: 0,
+							deaths: 0,
+							assists: 0,
+							totalDurationSeconds: 0,
+							totalCs: 0,
+							totalGold: 0
 						})
 						.get(champion)!;
 
@@ -547,13 +622,13 @@ export async function loadStats(): Promise<StatsPageData> {
 			code: `#${game.id.toUpperCase()}`,
 			games:
 				winner && loser
-					? `${winner.name ?? 'Team A'} ${winner.kills_deaths_assists?.[0] ?? 0} – ${
+					? `${winner.name ?? 'Team A'} ${winner.kills_deaths_assists?.[0] ?? 0} - ${
 							loser.kills_deaths_assists?.[0] ?? 0
 						} ${loser.name ?? 'Team B'}`
 					: `${winner?.name ?? 'Team'} victory`,
 			result: winner?.name ?? 'Victory',
 			keyMoment: null,
-			date: game.meta.date ?? '—',
+			date: game.meta.date ?? '--',
 			duration: game.meta.game_time ?? formatDuration(game.durationSeconds)
 		});
 	}
@@ -597,9 +672,14 @@ export async function loadStats(): Promise<StatsPageData> {
 			const csPerMinute = durationMinutes > 0 ? player.totalCs / durationMinutes : 0;
 			const averageDamageShare =
 				player.damageShareSamples > 0 ? player.damageShareSum / player.damageShareSamples : 0;
-			const kdaNumeric = player.deaths === 0 ? player.kills + player.assists : (player.kills + player.assists) / Math.max(1, player.deaths);
+			const kdaNumeric =
+				player.deaths === 0
+					? player.kills + player.assists
+					: (player.kills + player.assists) / Math.max(1, player.deaths);
+			const winRateValue = player.wins / gamesPlayed;
+			const performanceScore = kdaNumeric * 0.6 + averageDamageShare * 2 + winRateValue;
 			const signatureChampion =
-				Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—';
+				Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '--';
 
 			return {
 				name: player.name,
@@ -607,37 +687,163 @@ export async function loadStats(): Promise<StatsPageData> {
 				games: player.games,
 				kda: player.deaths === 0 ? 'Perfect' : kdaNumeric.toFixed(1),
 				kdaNumeric,
+				performanceScore,
 				winRate: formatPercent(player.wins / gamesPlayed),
 				damageShare: formatPercent(averageDamageShare),
 				csPerMin: csPerMinute.toFixed(1),
 				wardsPlaced: (player.totalWardsPlaced / gamesPlayed).toFixed(1),
 				signature: signatureChampion,
-				damagePerGame: formatNumber(player.totalDamageToChamps / gamesPlayed, { decimals: 0, compact: true })
+				damagePerGame: formatNumber(player.totalDamageToChamps / gamesPlayed, {
+					decimals: 0,
+					compact: true
+				})
 			};
 		})
-		.sort((a, b) => (b.kdaNumeric ?? 0) - (a.kdaNumeric ?? 0))
-		.slice(0, 12)
-		.map(({ kdaNumeric, ...rest }) => rest);
+		.sort(
+			(a, b) =>
+				(b.performanceScore ?? 0) - (a.performanceScore ?? 0) ||
+				(b.kdaNumeric ?? 0) - (a.kdaNumeric ?? 0)
+		)
+		.slice(0, 6)
+		.map(({ kdaNumeric, performanceScore, ...rest }) => rest);
 
-	const championAnalytics: ChampionAnalyticsEntry[] = Array.from(championAccumulators.values())
+	const playerStats = Array.from(playerAccumulators.values()).map((player) => {
+		const games = Math.max(1, player.games);
+		const wins = player.wins;
+		const losses = Math.max(0, player.games - wins);
+		const averageDurationSeconds = player.totalDurationSeconds / games;
+		const minutesPlayed = player.totalDurationSeconds / 60;
+		const csPerMinValue = minutesPlayed > 0 ? player.totalCs / minutesPlayed : 0;
+		const damagePerMinValue = minutesPlayed > 0 ? player.totalDamageToChamps / minutesPlayed : 0;
+		const goldPerMinValue = minutesPlayed > 0 ? player.goldEarned / minutesPlayed : 0;
+		const visionScorePerGameValue = player.totalVisionScore / games;
+		const wardsPerGameValue = player.totalWardsPlaced / games;
+		const damageShareValue =
+			player.damageShareSamples > 0 ? player.damageShareSum / player.damageShareSamples : 0;
+		const kdaValue =
+			player.deaths === 0
+				? Number.POSITIVE_INFINITY
+				: (player.kills + player.assists) / Math.max(1, player.deaths);
+		const signatureChampion =
+			Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '--';
+
+		return {
+			name: player.name,
+			teams: Array.from(player.teams).join(', '),
+			games: player.games,
+			wins,
+			losses,
+			winRateValue: wins / games,
+			kdaValue,
+			averageDurationSeconds,
+			csPerMinValue,
+			damagePerMinValue,
+			goldPerMinValue,
+			damageShareValue,
+			visionScorePerGameValue,
+			wardsPerGameValue,
+			signatureChampion
+		};
+	});
+
+	const championStats = Array.from(championAccumulators.values()).map((champion) => {
+		const pickRateValue = totalPickOccurrences > 0 ? champion.picks / totalPickOccurrences : 0;
+		const banRateValue = totalGames > 0 ? champion.bans / totalGames : 0;
+		const presenceValue = totalGames > 0 ? (champion.picks + champion.bans) / totalGames : 0;
+		const winRateValue = champion.picks > 0 ? champion.wins / champion.picks : 0;
+		const losses = Math.max(0, champion.picks - champion.wins);
+		const averageDurationSeconds =
+			champion.picks > 0 ? champion.totalDurationSeconds / champion.picks : 0;
+		const minutesPlayed = champion.totalDurationSeconds / 60;
+		const csPerMinValue = minutesPlayed > 0 ? champion.totalCs / minutesPlayed : 0;
+		const damagePerMinValue = minutesPlayed > 0 ? champion.totalDamageToChamps / minutesPlayed : 0;
+		const goldPerMinValue = minutesPlayed > 0 ? champion.totalGold / minutesPlayed : 0;
+		const kdaValue =
+			champion.deaths === 0
+				? Number.POSITIVE_INFINITY
+				: (champion.kills + champion.assists) / Math.max(1, champion.deaths);
+
+		return {
+			champion: champion.champion,
+			picks: champion.picks,
+			bans: champion.bans,
+			wins: champion.wins,
+			losses,
+			pickRateValue,
+			banRateValue,
+			presenceValue,
+			winRateValue,
+			kdaValue,
+			averageDurationSeconds,
+			csPerMinValue,
+			damagePerMinValue,
+			goldPerMinValue
+		};
+	});
+
+	const championAnalytics: ChampionAnalyticsEntry[] = championStats
+		.slice()
+		.sort((a, b) => b.presenceValue - a.presenceValue || b.picks - a.picks)
+		.slice(0, 10)
 		.map((champion) => {
-			const pickRate = totalPickOccurrences > 0 ? champion.picks / totalPickOccurrences : 0;
-			const banRate = totalGames > 0 ? champion.bans / totalGames : 0;
-			const winRate = champion.picks > 0 ? champion.wins / champion.picks : 0;
-
-			const hot = winRate >= 0.6 || pickRate >= 0.12 || banRate >= 0.25;
+			const hot =
+				champion.winRateValue >= 0.6 ||
+				champion.presenceValue >= 0.5 ||
+				champion.pickRateValue >= 0.12 ||
+				champion.banRateValue >= 0.25;
 
 			return {
 				champion: champion.champion,
-				pickRate: formatPercent(pickRate),
-				banRate: formatPercent(banRate),
-				winRate: champion.picks > 0 ? formatPercent(winRate) : '—',
+				pickRate: formatPercent(champion.pickRateValue),
+				banRate: formatPercent(champion.banRateValue),
+				winRate: champion.picks > 0 ? formatPercent(champion.winRateValue) : '--',
+				presence: formatPercent(champion.presenceValue),
 				games: champion.picks,
-				primaryRole: '—',
+				primaryRole: '--',
 				hot
 			};
-		})
-		.sort((a, b) => b.games - a.games || b.pickRate.localeCompare(a.pickRate));
+		});
+
+	const championDetails: ChampionDetail[] = championStats
+		.slice()
+		.sort((a, b) => b.presenceValue - a.presenceValue || b.picks - a.picks)
+		.map((champion) => ({
+			champion: champion.champion,
+			picks: champion.picks,
+			bans: champion.bans,
+			presence: formatPercent(champion.presenceValue),
+			presenceValue: champion.presenceValue,
+			wins: champion.wins,
+			losses: champion.losses,
+			winRate: champion.picks > 0 ? formatPercent(champion.winRateValue) : '--',
+			kda:
+				champion.kdaValue === Number.POSITIVE_INFINITY ? 'Perfect' : champion.kdaValue.toFixed(1),
+			averageGameTime: formatDuration(champion.averageDurationSeconds),
+			csPerMin: champion.csPerMinValue.toFixed(1),
+			damagePerMin: formatNumber(champion.damagePerMinValue, { decimals: 0 }),
+			goldPerMin: formatNumber(champion.goldPerMinValue, { decimals: 0 })
+		}));
+
+	const playerDetails: PlayerDetail[] = playerStats
+		.slice()
+		.sort((a, b) => b.wins - a.wins || b.damagePerMinValue - a.damagePerMinValue)
+		.map((player) => ({
+			name: player.name,
+			teams: player.teams,
+			games: player.games,
+			wins: player.wins,
+			losses: player.losses,
+			winRate: formatPercent(player.winRateValue),
+			kda: player.kdaValue === Number.POSITIVE_INFINITY ? 'Perfect' : player.kdaValue.toFixed(1),
+			averageGameTime: formatDuration(player.averageDurationSeconds),
+			csPerMin: player.csPerMinValue.toFixed(1),
+			damagePerMin: formatNumber(player.damagePerMinValue, { decimals: 0 }),
+			goldPerMin: formatNumber(player.goldPerMinValue, { decimals: 0 }),
+			damageShare: formatPercent(player.damageShareValue),
+			visionScorePerGame: player.visionScorePerGameValue.toFixed(1),
+			wardsPerGame: player.wardsPerGameValue.toFixed(1),
+			signatureChampion: player.signatureChampion
+		}));
 
 	const teamSummaries: TeamSummary[] = Array.from(teamAccumulators.values())
 		.map((team) => {
@@ -661,7 +867,9 @@ export async function loadStats(): Promise<StatsPageData> {
 						name: contribution.name,
 						avgShare,
 						kda,
-						note: `Damage share ${formatPercent(avgShare)} · ${kdaLabel === 'Perfect' ? 'Perfect KDA' : `KDA ${kdaLabel}`}`
+						note: `Damage share ${formatPercent(avgShare)} | ${
+							kdaLabel === 'Perfect' ? 'Perfect KDA' : `KDA ${kdaLabel}`
+						}`
 					};
 				})
 				.sort((a, b) => b.avgShare - a.avgShare || b.kda - a.kda)
@@ -688,6 +896,8 @@ export async function loadStats(): Promise<StatsPageData> {
 		teamSummaries,
 		playerHighlights,
 		championAnalytics,
+		championDetails,
+		playerDetails,
 		matchTimeline,
 		totalGames,
 		lastUpdated
