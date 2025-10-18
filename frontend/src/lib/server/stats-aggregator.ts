@@ -301,6 +301,10 @@ function isObject<T>(value: T | null | undefined): value is T {
 	return typeof value === 'object' && value !== null;
 }
 
+const globbedGames = import.meta.glob('../../static/games/*.json', {
+	eager: true
+}) as Record<string, { default: RawGame }>;
+
 async function loadGamesFromDisk(): Promise<LoadedGame[]> {
 	const candidateDirs = [
 		path.resolve(process.cwd(), 'static', 'games'),
@@ -310,62 +314,42 @@ async function loadGamesFromDisk(): Promise<LoadedGame[]> {
 
 	const baseDir = candidateDirs.find((dir) => existsSync(dir));
 
-	if (!baseDir) {
-		console.warn('[stats-aggregator] No games directory found. Checked:', candidateDirs);
-		return [];
-	}
-
-	const entries = await readdir(baseDir, { withFileTypes: true }).catch(() => []);
-
 	const games: LoadedGame[] = [];
 
-	for (const entry of entries) {
-		if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+	if (baseDir) {
+		const entries = await readdir(baseDir, { withFileTypes: true }).catch(() => []);
 
-		const filePath = path.join(baseDir, entry.name);
+		for (const entry of entries) {
+			if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
 
-		try {
-			const rawContent = await readFile(filePath, 'utf-8');
-			const parsed = JSON.parse(rawContent) as RawGame;
+			const filePath = path.join(baseDir, entry.name);
 
-			if (!isObject(parsed.meta) || !Array.isArray(parsed.teams)) continue;
+			try {
+				const rawContent = await readFile(filePath, 'utf-8');
+				const parsed = JSON.parse(rawContent) as RawGame;
 
-			const teams = parsed.teams.filter(isObject) as Required<RawTeam>[];
-
-			if (teams.length === 0) continue;
-
-			const durationSeconds = parseDuration(parsed.meta?.game_time ?? null);
-
-			games.push({
-				id: path.parse(entry.name).name,
-				path: filePath,
-				meta: {
-					result: parsed.meta?.result ?? null,
-					map: parsed.meta?.map ?? null,
-					queue: parsed.meta?.queue ?? null,
-					game_time: parsed.meta?.game_time ?? null,
-					date: parsed.meta?.date ?? null,
-					game_id: parsed.meta?.game_id ?? null
-				},
-				teams,
-				players: teams.flatMap((team) => (Array.isArray(team.players) ? team.players : [])),
-				durationSeconds
-			});
-		} catch (error) {
-			console.warn(`[stats-aggregator] Failed to parse ${filePath}:`, error);
+				const loaded = normalizeGame(parsed, filePath);
+				if (loaded) games.push(loaded);
+			} catch (error) {
+				console.warn(`[stats-aggregator] Failed to parse ${filePath}:`, error);
+			}
 		}
 	}
 
-	return games.sort((a, b) => {
-		const dateA = Date.parse(a.meta.date ?? '');
-		const dateB = Date.parse(b.meta.date ?? '');
-
-		if (Number.isFinite(dateA) && Number.isFinite(dateB)) {
-			return dateB - dateA;
+	// If nothing was loaded from disk (or we're in a serverless bundle where the filesystem path
+	// doesn't exist), fall back to the statically bundled JSON via import.meta.glob.
+	if (!games.length && Object.keys(globbedGames).length) {
+		for (const [virtualPath, module] of Object.entries(globbedGames)) {
+			const loaded = normalizeGame(module.default, virtualPath);
+			if (loaded) games.push(loaded);
 		}
+	}
 
-		return b.id.localeCompare(a.id);
-	});
+	if (!games.length) {
+		console.warn('[stats-aggregator] No games found. Checked directories:', candidateDirs);
+	}
+
+	return sortGames(games);
 }
 
 function average(array: number[]): number {
@@ -915,4 +899,44 @@ export async function loadStats(): Promise<StatsPageData> {
 		totalGames,
 		lastUpdated
 	};
+}
+
+function normalizeGame(raw: RawGame, filePath: string): LoadedGame | null {
+	if (!isObject(raw.meta) || !Array.isArray(raw.teams)) return null;
+
+	const teams = raw.teams.filter(isObject) as Required<RawTeam>[];
+	if (teams.length === 0) return null;
+
+	const durationSeconds = parseDuration(raw.meta?.game_time ?? null);
+	const sanitizedPath = filePath.split('?')[0];
+	const parsedPath = path.parse(sanitizedPath);
+
+	return {
+		id: parsedPath.name,
+		path: sanitizedPath,
+		meta: {
+			result: raw.meta?.result ?? null,
+			map: raw.meta?.map ?? null,
+			queue: raw.meta?.queue ?? null,
+			game_time: raw.meta?.game_time ?? null,
+			date: raw.meta?.date ?? null,
+			game_id: raw.meta?.game_id ?? null
+		},
+		teams,
+		players: teams.flatMap((team) => (Array.isArray(team.players) ? team.players : [])),
+		durationSeconds
+	};
+}
+
+function sortGames(games: LoadedGame[]): LoadedGame[] {
+	return games.sort((a, b) => {
+		const dateA = Date.parse(a.meta.date ?? '');
+		const dateB = Date.parse(b.meta.date ?? '');
+
+		if (Number.isFinite(dateA) && Number.isFinite(dateB)) {
+			return dateB - dateA;
+		}
+
+		return b.id.localeCompare(a.id);
+	});
 }
