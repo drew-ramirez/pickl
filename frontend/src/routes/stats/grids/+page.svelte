@@ -176,10 +176,6 @@
 <section class="space-y-8">
 	<header class="flex flex-col gap-3">
 		<h2 class="text-2xl font-semibold text-slate-100">Sortable Stat Grids</h2>
-		<p class="max-w-3xl text-sm text-slate-400">
-			This view lists every per-player metric we can extract directly from post-game scoreboards. Use the filters and sortable headers
-			to compare players across roles with normalized stats (per minute, per 10 wards, etc.).
-		</p>
 	</header>
 
 	<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-900/70 bg-slate-900/40 px-4 py-4 text-xs">

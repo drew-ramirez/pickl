@@ -25,7 +25,7 @@ export let readOnly = false;
 </script>
 
 <div
-	class="group relative rounded-lg border border-slate-800 bg-slate-950/60 p-4 transition hover:border-pink-500/50"
+	class="group relative rounded-xl border border-slate-900/60 bg-slate-950/40 p-3 transition hover:border-pink-500/50"
 	role="gridcell"
 	tabindex="0"
 	aria-label={`Drop zone for ${role}`}
@@ -33,10 +33,10 @@ export let readOnly = false;
 	on:drop={handleDrop}
 >
 	<div class="flex items-center justify-between">
-		<span class="text-sm font-semibold uppercase tracking-wide text-slate-400">{role}</span>
+		<span class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{role}</span>
 		{#if player}
 			<button
-				class="rounded-md border border-slate-700 px-2 py-0.5 text-xs text-slate-300 transition hover:border-red-500 hover:text-red-300 disabled:opacity-50 disabled:hover:border-slate-700 disabled:hover:text-slate-300"
+				class="rounded-md border border-slate-700/70 px-2 py-0.5 text-[11px] text-slate-300 transition hover:border-red-500 hover:text-red-300 disabled:opacity-50 disabled:hover:border-slate-700 disabled:hover:text-slate-300"
 				disabled={readOnly}
 				on:click={onClear}
 			>
@@ -46,21 +46,21 @@ export let readOnly = false;
 	</div>
 
 	{#if player}
-		<div class="mt-3 rounded-lg border border-slate-700 bg-slate-900/70 p-3 text-sm">
-			<p class="font-semibold text-slate-100">{player.twitchUsername}</p>
-			<p class="text-xs text-slate-400">{player.riotId}</p>
-			<div class="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-300">
-				<span class="rounded border border-slate-700 px-2 py-0.5">Peak {player.peakRank}</span>
-				<span class="rounded border border-slate-700 px-2 py-0.5">Last {player.lastRank}</span>
+		<div class="mt-2 rounded-lg border border-slate-800/60 bg-slate-900/60 p-3 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+			<p class="text-sm font-semibold text-slate-100">{player.twitchUsername}</p>
+			<p class="text-[11px] text-slate-400">{player.riotId}</p>
+			<div class="mt-2 flex flex-wrap gap-1.5 text-[10px] text-slate-300">
+				<span class="rounded-full border border-slate-700/70 px-2 py-0.5">Peak {player.peakRank}</span>
+				<span class="rounded-full border border-slate-700/70 px-2 py-0.5">Last {player.lastRank}</span>
 				{#if player.secondaryRole && player.secondaryRole !== 'N/A'}
-					<span class="rounded border border-slate-700 px-2 py-0.5">
-						Secondary {player.secondaryRole}
+					<span class="rounded-full border border-slate-700/70 px-2 py-0.5">
+						Secondary · {player.secondaryRole}
 					</span>
 				{/if}
 			</div>
 		</div>
 	{:else}
-		<div class={`mt-3 flex h-20 items-center justify-center rounded-lg border border-dashed border-slate-700 text-xs text-slate-500 transition ${
+		<div class={`mt-3 flex h-14 items-center justify-center rounded-lg border border-dashed border-slate-700/80 text-[11px] text-slate-500 transition ${
 			readOnly ? 'opacity-70' : 'group-hover:border-pink-500/60 group-hover:text-pink-200'
 		}`}>
 			Drop player here

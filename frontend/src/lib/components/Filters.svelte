@@ -3,10 +3,11 @@
 	import type { Role, PlayerType } from '$lib/types/player';
 	import { coreRoles } from '$lib/utils/teams';
 
-	export let searchTerm = '';
-	export let roleFilter: Role | 'All' = 'All';
-	export let typeFilter: PlayerType | 'All' = 'All';
-	export let availabilityFilter: 'All' | 'Available' | 'Unavailable' = 'All';
+export let searchTerm = '';
+export let roleFilter: Role | 'All' = 'All';
+export let typeFilter: PlayerType | 'All' = 'All';
+export let availabilityFilter: 'All' | 'Available' | 'Unavailable' = 'All';
+export let showAvailability = true;
 
 	const dispatch = createEventDispatcher<{
 		searchTermChange: string;
@@ -100,17 +101,19 @@
 			</select>
 		</label>
 
-		<label class="flex flex-col gap-1 text-sm">
-			<span class="text-slate-400">Schedule Availability</span>
-			<select
-				class="rounded-md border border-slate-700 bg-slate-950/70 px-3 py-2"
-				value={localAvailability}
-				on:change={handleAvailabilityChange}
-			>
-				<option value="All">All</option>
-				<option value="Available">Available</option>
-				<option value="Unavailable">Unavailable</option>
-			</select>
-		</label>
+		{#if showAvailability}
+			<label class="flex flex-col gap-1 text-sm">
+				<span class="text-slate-400">Schedule Availability</span>
+				<select
+					class="rounded-md border border-slate-700 bg-slate-950/70 px-3 py-2"
+					value={localAvailability}
+					on:change={handleAvailabilityChange}
+				>
+					<option value="All">All</option>
+					<option value="Available">Available</option>
+					<option value="Unavailable">Unavailable</option>
+				</select>
+			</label>
+		{/if}
 	</div>
 </div>

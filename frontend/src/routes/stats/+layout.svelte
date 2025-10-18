@@ -31,7 +31,7 @@
 						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">Tiewhy TCS Dashboard</h1>
 					</div>
 					<p class="max-w-2xl text-sm text-slate-400">
-						Dive into parsed match reports, sortable stat grids, and player-level breakdowns built directly from the screenshots you upload.
+						Dive into parsed match reports, sortable stat grids, and player-level breakdowns.
 					</p>
 					<nav class="flex flex-wrap gap-2 text-xs font-semibold">
 						{#each tabs as tab}
