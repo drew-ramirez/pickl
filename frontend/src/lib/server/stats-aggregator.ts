@@ -1,3 +1,4 @@
+import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 
@@ -301,7 +302,19 @@ function isObject<T>(value: T | null | undefined): value is T {
 }
 
 async function loadGamesFromDisk(): Promise<LoadedGame[]> {
-	const baseDir = path.resolve(process.cwd(), '..', 'games');
+	const candidateDirs = [
+		path.resolve(process.cwd(), '..', 'games'),
+		path.resolve(process.cwd(), 'games'),
+		path.resolve(process.cwd(), 'static', 'games')
+	];
+
+	const baseDir = candidateDirs.find((dir) => existsSync(dir));
+
+	if (!baseDir) {
+		console.warn('[stats-aggregator] No games directory found. Checked:', candidateDirs);
+		return [];
+	}
+
 	const entries = await readdir(baseDir, { withFileTypes: true }).catch(() => []);
 
 	const games: LoadedGame[] = [];
