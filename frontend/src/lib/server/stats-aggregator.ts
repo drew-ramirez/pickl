@@ -303,9 +303,9 @@ function isObject<T>(value: T | null | undefined): value is T {
 
 async function loadGamesFromDisk(): Promise<LoadedGame[]> {
 	const candidateDirs = [
-		path.resolve(process.cwd(), '..', 'games'),
+		path.resolve(process.cwd(), 'static', 'games'),
 		path.resolve(process.cwd(), 'games'),
-		path.resolve(process.cwd(), 'static', 'games')
+		path.resolve(process.cwd(), '..', 'games')
 	];
 
 	const baseDir = candidateDirs.find((dir) => existsSync(dir));
