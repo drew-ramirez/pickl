@@ -1,0 +1,167 @@
+import { env } from '$env/dynamic/private';
+import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
+import { getDatabase } from './client';
+
+export interface GameSource {
+	type: 'filesystem' | 'manual' | 'upload' | string;
+	reference?: string;
+	importedAt?: string;
+	notes?: string;
+}
+
+export interface GameDocument extends Document {
+	slug?: string;
+	leagueId?: string | null;
+	leagueName?: string | null;
+	collectionIds?: string[];
+	tournamentId?: string | null;
+	tournamentName?: string | null;
+	tags?: string[];
+	sources?: GameSource[];
+	meta?: {
+		date?: string | null;
+		[key: string]: unknown;
+	};
+	teams?: unknown[];
+	players?: unknown[];
+	notes?: string | null;
+	createdAt?: Date;
+	updatedAt?: Date;
+}
+
+export interface UpsertGamePayload extends GameDocument {
+	slug?: string;
+}
+
+export interface UpsertGameResult {
+	slug: string;
+	upsertedId: string | null;
+	matchedCount: number;
+	modifiedCount: number;
+}
+
+function getCollectionName(): string {
+	return env.MONGODB_GAMES_COLLECTION || 'games';
+}
+
+function normalizeSegment(value: string): string {
+	return value
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
+function parseDate(value: unknown): string | null {
+	if (typeof value !== 'string') return null;
+
+	const parsed = new Date(value);
+	if (!Number.isFinite(parsed.valueOf())) {
+		const parts = value.split(/[\/\-]/).map((part) => part.trim());
+		if (parts.length === 3) {
+			const [month, day, year] = parts;
+			if (month && day && year) {
+				return `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+			}
+		}
+		return null;
+	}
+
+	return parsed.toISOString().slice(0, 10);
+}
+
+function deriveSlug(game: GameDocument): string | null {
+	const dateSegment = parseDate(game.meta?.date ?? null);
+	const teams = Array.isArray(game.teams) ? game.teams : [];
+	const teamNames = teams
+		.map((team) => {
+			if (
+				team &&
+				typeof team === 'object' &&
+				'name' in team &&
+				typeof (team as Record<string, unknown>).name === 'string'
+			) {
+				return normalizeSegment((team as Record<string, string>).name);
+			}
+			return null;
+		})
+		.filter((name): name is string => Boolean(name)) as string[];
+
+	if (teamNames.length >= 2) {
+		const [teamA, teamB] = teamNames;
+
+		if (dateSegment) {
+			return `${dateSegment}-${teamA}-vs-${teamB}`;
+		}
+
+		return `${teamA}-vs-${teamB}-${Date.now()}`;
+	}
+
+	if (dateSegment) {
+		return `match-${dateSegment}-${Date.now()}`;
+	}
+
+	return null;
+}
+
+function ensureSlug(game: GameDocument): string {
+	if (typeof game.slug === 'string' && game.slug.trim().length) {
+		return normalizeSegment(game.slug);
+	}
+
+	const derived = deriveSlug(game);
+	if (derived) return derived;
+
+	return `match-${Date.now()}`;
+}
+
+async function getGamesCollection(): Promise<Collection<GameDocument>> {
+	const db = await getDatabase();
+	return db.collection<GameDocument>(getCollectionName());
+}
+
+export async function listGames(): Promise<WithId<GameDocument>[]> {
+	const collection = await getGamesCollection();
+	return collection.find({}).sort({ createdAt: -1, _id: -1 }).toArray();
+}
+
+export async function getGameBySlugOrId(identifier: string): Promise<WithId<GameDocument> | null> {
+	const collection = await getGamesCollection();
+
+	if (ObjectId.isValid(identifier)) {
+		const byId = await collection.findOne({ _id: new ObjectId(identifier) });
+		if (byId) return byId;
+	}
+
+	return collection.findOne({ slug: identifier });
+}
+
+export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameResult> {
+	const collection = await getGamesCollection();
+	const now = new Date();
+	const slug = ensureSlug(game);
+
+	const { _id: _omit, createdAt: createdAtInput, ...rest } = game;
+
+	const result = await collection.updateOne(
+		{ slug },
+		{
+			$set: {
+				...rest,
+				slug,
+				updatedAt: now
+			},
+			$setOnInsert: {
+				createdAt: createdAtInput ?? now
+			}
+		},
+		{ upsert: true }
+	);
+
+	return {
+		slug,
+		upsertedId: result.upsertedId ? result.upsertedId.toString() : null,
+		matchedCount: result.matchedCount,
+		modifiedCount: result.modifiedCount
+	};
+}

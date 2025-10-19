@@ -1,6 +1,8 @@
 import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
+import { hasMongoConfiguration } from './mongo/client';
+import { listGames } from './mongo/games-repository';
 
 type MaybeNumber = number | undefined | null;
 
@@ -305,6 +307,42 @@ const globbedGames = import.meta.glob('../../static/games/*.json', {
 	eager: true
 }) as Record<string, { default: RawGame }>;
 
+async function loadGames(): Promise<LoadedGame[]> {
+	if (hasMongoConfiguration()) {
+		const mongoGames = await loadGamesFromMongo();
+		if (mongoGames.length) {
+			return mongoGames;
+		}
+	}
+
+	return loadGamesFromDisk();
+}
+
+async function loadGamesFromMongo(): Promise<LoadedGame[]> {
+	try {
+		const documents = await listGames();
+		const games: LoadedGame[] = [];
+
+		for (const document of documents) {
+			const slug =
+				typeof document.slug === 'string' && document.slug.length
+					? document.slug
+					: document._id.toString();
+			const virtualPath = path.join('mongo', `${slug}.json`);
+			const loaded = normalizeGame(document as RawGame, virtualPath);
+
+			if (loaded) {
+				games.push(loaded);
+			}
+		}
+
+		return sortGames(games);
+	} catch (error) {
+		console.warn('[stats-aggregator] Failed to load games from MongoDB:', error);
+		return [];
+	}
+}
+
 async function loadGamesFromDisk(): Promise<LoadedGame[]> {
 	const candidateDirs = [
 		path.resolve(process.cwd(), 'static', 'games'),
@@ -371,7 +409,7 @@ function determineWinningTeamIndices(game: LoadedGame): Set<number> {
 }
 
 export async function loadStats(): Promise<StatsPageData> {
-	const games = await loadGamesFromDisk();
+	const games = await loadGames();
 
 	if (!games.length) {
 		return {
