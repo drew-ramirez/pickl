@@ -39,11 +39,11 @@ const handleTypeChange = (event: Event) => {
 	<header class="rounded-3xl border border-slate-900/60 bg-slate-900/30 px-6 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),_0_24px_60px_rgba(15,23,42,0.45)]">
 		<div class="space-y-3">
 			<p class="text-xs font-semibold uppercase tracking-[0.5em] text-slate-500">
-				Tournament Analytics
+				Tournament Draft Board
 			</p>
 			<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
 				<div class="space-y-1.5">
-					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">Tournament Draft Board</h1>
+					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">Tiewhy TCS Draft Board</h1>
 					<p class="text-sm text-slate-400">
 						Drag players into roster slots and refine via filters
 					</p>

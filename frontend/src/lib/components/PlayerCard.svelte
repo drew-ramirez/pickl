@@ -24,7 +24,7 @@ export let readOnly = false;
 		return tierStyles[match] ? match : 'unranked';
 	};
 
-	const getBadgeClass = (rank: string) => `rounded-full border px-3 py-1 text-[11px] font-medium ${tierStyles[
+	const getBadgeClass = (rank: string) => `rounded-full border font-medium ${tierStyles[
 		deriveRankTier(rank)
 	]}`;
 
@@ -47,7 +47,7 @@ export let readOnly = false;
 </script>
 
 <article
-	class={`flex flex-col gap-3 rounded-2xl border border-slate-900/60 bg-slate-900/40 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),_0_18px_45px_rgba(15,23,42,0.35)] transition ${
+	class={`flex flex-col gap-2 rounded-2xl border border-slate-900/60 bg-slate-900/40 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),_0_18px_45px_rgba(15,23,42,0.35)] transition ${
 		readOnly
 			? 'cursor-default opacity-80'
 			: 'cursor-grab hover:border-pink-500/50 hover:bg-slate-900/60 active:cursor-grabbing'
@@ -56,35 +56,39 @@ export let readOnly = false;
 	on:dragstart={onDragStart}
 	on:dragend={onDragEnd}
 >
-	<header class="flex items-start justify-between gap-3">
+	<header class="flex items-start justify-between gap-2">
 		<div class="space-y-1">
-			<h3 class="text-base font-semibold text-slate-100">{player.twitchUsername}</h3>
-			<p class="text-[11px] text-slate-500">{player.riotId}</p>
+			<h3 class="text-sm font-semibold text-slate-100">{player.twitchUsername}</h3>
+			<p class="text-[10px] text-slate-500">{player.riotId}</p>
 		</div>
 		<div class="flex flex-col items-end gap-2">
-			<span class={getBadgeClass(player.lastRank)}>Current {player.lastRank || 'Unranked'}</span>
-			<span class={getBadgeClass(player.peakRank)}>Peak {player.peakRank || 'Unranked'}</span>
+			<span class={`${getBadgeClass(player.lastRank)} px-2.5 py-0.5 text-[10px]`}>
+				Current {player.lastRank || 'Unranked'}
+			</span>
+			<span class={`${getBadgeClass(player.peakRank)} px-2.5 py-0.5 text-[10px]`}>
+				Peak {player.peakRank || 'Unranked'}
+			</span>
 		</div>
 	</header>
 
-	<div class="flex flex-wrap gap-2 text-[11px] text-slate-300">
-		<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2.5 py-1">
+	<div class="flex flex-wrap gap-1.5 text-[10px] text-slate-300">
+		<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2 py-1">
 			Primary / {player.primaryRole}
 		</span>
 		{#if player.secondaryRole !== 'N/A'}
-			<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2.5 py-1">
+			<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2 py-1">
 				Secondary / {player.secondaryRole}
 			</span>
 		{/if}
 
 		{#if player.wantsCaptain}
-			<span class="rounded-full border border-pink-500/40 bg-pink-500/10 px-2.5 py-1 text-pink-200">
+			<span class="rounded-full border border-pink-500/40 bg-pink-500/10 px-2 py-1 text-pink-200">
 				Captain Interested
 			</span>
 		{/if}
 	</div>
 
 	{#if player.notes}
-		<p class="text-xs text-slate-400">{player.notes}</p>
+		<p class="text-[11px] text-slate-400 leading-snug">{player.notes}</p>
 	{/if}
 </article>
