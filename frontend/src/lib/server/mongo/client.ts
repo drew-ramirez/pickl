@@ -1,0 +1,60 @@
+import { env } from '$env/dynamic/private';
+import { MongoClient, ServerApiVersion } from 'mongodb';
+
+const CLIENT_PROMISE_KEY = Symbol.for('tiewhytcs.mongo.clientPromise');
+
+type GlobalWithMongo = typeof globalThis & {
+	[CLIENT_PROMISE_KEY]?: Promise<MongoClient>;
+};
+
+const globalMongo = globalThis as GlobalWithMongo;
+
+function getUri(): string {
+	const uri = env.MONGODB_URI;
+
+	if (!uri) {
+		throw new Error(
+			'[mongo] Missing MONGODB_URI. Set it in your .env file to enable MongoDB-backed stats.'
+		);
+	}
+
+	return uri;
+}
+
+function getDbName(): string {
+	return env.MONGODB_DB_NAME || 'pickl';
+}
+
+export function hasMongoConfiguration(): boolean {
+	return Boolean(env.MONGODB_URI);
+}
+
+export async function getMongoClient(): Promise<MongoClient> {
+	if (!globalMongo[CLIENT_PROMISE_KEY]) {
+		const client = new MongoClient(getUri(), {
+			serverApi: {
+				version: ServerApiVersion.v1,
+				strict: true,
+				deprecationErrors: true
+			}
+		});
+
+		globalMongo[CLIENT_PROMISE_KEY] = client
+			.connect()
+			.then(async (connected) => {
+				await connected.db('admin').command({ ping: 1 });
+				return connected;
+			})
+			.catch((error) => {
+				globalMongo[CLIENT_PROMISE_KEY] = undefined;
+				throw error;
+			});
+	}
+
+	return globalMongo[CLIENT_PROMISE_KEY]!;
+}
+
+export async function getDatabase() {
+	const client = await getMongoClient();
+	return client.db(getDbName());
+}

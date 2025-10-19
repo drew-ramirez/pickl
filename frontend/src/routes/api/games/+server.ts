@@ -1,0 +1,84 @@
+import { error, json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { hasMongoConfiguration } from '$lib/server/mongo/client';
+import { listGames, upsertGame, type UpsertGamePayload } from '$lib/server/mongo/games-repository';
+
+function ensureMongo(): void {
+	if (!hasMongoConfiguration()) {
+		throw error(503, 'MongoDB is not configured. Set MONGODB_URI to enable this endpoint.');
+	}
+}
+
+function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
+	if (!input || typeof input !== 'object') return null;
+
+	const candidate = input as Record<string, unknown>;
+
+	if (!candidate.meta || typeof candidate.meta !== 'object') return null;
+	if (!Array.isArray(candidate.teams)) return null;
+
+	const reserved = new Set(['_id', 'createdAt', 'updatedAt']);
+
+	const sanitized: UpsertGamePayload = {
+		slug: typeof candidate.slug === 'string' ? candidate.slug : undefined,
+		meta: candidate.meta as UpsertGamePayload['meta'],
+		teams: candidate.teams as UpsertGamePayload['teams']
+	};
+
+	for (const [key, value] of Object.entries(candidate)) {
+		if (key === 'slug' || key === 'meta' || key === 'teams') continue;
+		if (reserved.has(key)) continue;
+		(sanitized as Record<string, unknown>)[key] = value;
+	}
+
+	return sanitized;
+}
+
+export const GET: RequestHandler = async () => {
+	ensureMongo();
+
+	const games = await listGames();
+
+	const data = games.map(({ _id, ...rest }) => ({
+		id: _id.toString(),
+		...rest
+	}));
+
+	return json({ data });
+};
+
+export const POST: RequestHandler = async ({ request }) => {
+	ensureMongo();
+
+	let body: unknown;
+
+	try {
+		body = await request.json();
+	} catch {
+		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
+	}
+
+	const payload = sanitizeGamePayload(body);
+
+	if (!payload) {
+		return json(
+			{
+				error:
+					'Invalid game payload. Expected an object with at least "meta" and "teams" properties.'
+			},
+			{ status: 400 }
+		);
+	}
+
+	const result = await upsertGame(payload);
+
+	return json(
+		{
+			slug: result.slug,
+			upsertedId: result.upsertedId,
+			matchedCount: result.matchedCount,
+			modifiedCount: result.modifiedCount
+		},
+		{ status: result.upsertedId ? 201 : 200 }
+	);
+};
