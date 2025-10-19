@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listGames, upsertGame, type UpsertGamePayload } from '$lib/server/mongo/games-repository';
+import { requireAdmin } from '$lib/server/api/admin-auth';
 
 function ensureMongo(): void {
 	if (!hasMongoConfiguration()) {
@@ -34,8 +35,9 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
 	return sanitized;
 }
 
-export const GET: RequestHandler = async () => {
+export const GET: RequestHandler = async (event) => {
 	ensureMongo();
+	requireAdmin(event);
 
 	const games = await listGames();
 
@@ -47,13 +49,14 @@ export const GET: RequestHandler = async () => {
 	return json({ data });
 };
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async (event) => {
 	ensureMongo();
+	requireAdmin(event);
 
 	let body: unknown;
 
 	try {
-		body = await request.json();
+		body = await event.request.json();
 	} catch {
 		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
 	}

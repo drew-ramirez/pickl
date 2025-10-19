@@ -2,13 +2,29 @@ import { env } from '$env/dynamic/private';
 import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
 import { getDatabase } from './client';
 
+export interface GameSource {
+	type: 'filesystem' | 'manual' | 'upload' | string;
+	reference?: string;
+	importedAt?: string;
+	notes?: string;
+}
+
 export interface GameDocument extends Document {
 	slug?: string;
+	leagueId?: string | null;
+	leagueName?: string | null;
+	collectionIds?: string[];
+	tournamentId?: string | null;
+	tournamentName?: string | null;
+	tags?: string[];
+	sources?: GameSource[];
 	meta?: {
 		date?: string | null;
 		[key: string]: unknown;
 	};
 	teams?: unknown[];
+	players?: unknown[];
+	notes?: string | null;
 	createdAt?: Date;
 	updatedAt?: Date;
 }
