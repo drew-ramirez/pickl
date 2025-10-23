@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 import { hasMongoConfiguration } from './mongo/client';
-import { listGames, type GameScope } from './mongo/games-repository';
+import { listGames, type GameScope, type GameScopeFilter } from './mongo/games-repository';
 
 type MaybeNumber = number | undefined | null;
 
@@ -126,6 +126,39 @@ export interface PlayerDetail {
 	signatureChampion: string;
 }
 
+export type StatsScopeFilter = GameScopeFilter;
+
+function matchesScope(game: LoadedGame, filter?: StatsScopeFilter): boolean {
+	if (!filter) return true;
+
+	const normalizedScope = filter.scope;
+
+	if (normalizedScope === 'pickup') {
+		const isPickup = game.scope === 'pickup' || (!game.tournamentId && !game.tournamentStageId);
+		return isPickup;
+	}
+
+	if (normalizedScope === 'tournament') {
+		if (game.scope !== 'tournament' && !game.tournamentId) {
+			return false;
+		}
+	}
+
+	if (filter.tournamentId && game.tournamentId !== filter.tournamentId) {
+		return false;
+	}
+
+	if (filter.tournamentStageId && game.tournamentStageId !== filter.tournamentStageId) {
+		return false;
+	}
+
+	if (normalizedScope && normalizedScope !== 'tournament') {
+		return game.scope === normalizedScope;
+	}
+
+	return true;
+}
+
 interface TeamSummary {
 	name: string;
 	record: string;
@@ -161,6 +194,11 @@ export interface StatsPageData {
 		pickupGames: number;
 		tournamentGames: number;
 		total: number;
+		tournamentsByStage: Array<{
+			tournamentId: string | null;
+			stageId: string | null;
+			games: number;
+		}>;
 	};
 }
 
@@ -169,6 +207,8 @@ interface LoadedGame {
 	path: string;
 	collectionId: string;
 	scope: GameScope;
+	tournamentId: string | null;
+	tournamentStageId: string | null;
 	meta: Required<NonNullable<RawGame['meta']>>;
 	teams: Required<RawTeam>[];
 	players: RawPlayer[];
@@ -365,20 +405,26 @@ const globbedGames = import.meta.glob('../../static/{games,collections}/**/*.jso
 	eager: true
 }) as Record<string, { default: RawGame }>;
 
-async function loadGames(collectionId?: string): Promise<LoadedGame[]> {
+async function loadGames(
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter
+): Promise<LoadedGame[]> {
 	if (hasMongoConfiguration()) {
-		const mongoGames = await loadGamesFromMongo(collectionId);
+		const mongoGames = await loadGamesFromMongo(collectionId, scopeFilter);
 		if (mongoGames.length) {
-			return mongoGames;
+			return scopeFilter ? mongoGames.filter((game) => matchesScope(game, scopeFilter)) : mongoGames;
 		}
 	}
 
-	return loadGamesFromDisk(collectionId);
+	return loadGamesFromDisk(collectionId, scopeFilter);
 }
 
-async function loadGamesFromMongo(collectionId?: string): Promise<LoadedGame[]> {
+async function loadGamesFromMongo(
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter
+): Promise<LoadedGame[]> {
 	try {
-		const documents = await listGames(collectionId);
+		const documents = await listGames(collectionId, scopeFilter);
 		const games: LoadedGame[] = [];
 
 		for (const document of documents) {
@@ -402,9 +448,19 @@ async function loadGamesFromMongo(collectionId?: string): Promise<LoadedGame[]> 
 					: null) ??
 				document.leagueId ??
 				'default';
+			const tournamentId =
+				typeof document.tournamentId === 'string' && document.tournamentId.trim().length
+					? document.tournamentId.trim()
+					: null;
+			const tournamentStageId =
+				typeof document.tournamentStageId === 'string' && document.tournamentStageId.trim().length
+					? document.tournamentStageId.trim()
+					: null;
 			const loaded = normalizeGame(document as RawGame, virtualPath, {
 				collectionId: gameCollectionId,
-				scope
+				scope,
+				tournamentId,
+				tournamentStageId
 			});
 
 			if (loaded) {
@@ -412,14 +468,18 @@ async function loadGamesFromMongo(collectionId?: string): Promise<LoadedGame[]> 
 			}
 		}
 
-		return sortGames(games);
+		const filtered = scopeFilter ? games.filter((game) => matchesScope(game, scopeFilter)) : games;
+		return sortGames(filtered);
 	} catch (error) {
 		console.warn('[stats-aggregator] Failed to load games from MongoDB:', error);
 		return [];
 	}
 }
 
-async function loadGamesFromDisk(collectionId?: string): Promise<LoadedGame[]> {
+async function loadGamesFromDisk(
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter
+): Promise<LoadedGame[]> {
 	type DiskTarget = { dir: string; collectionId: string; scope: GameScope };
 	const normalizedCollection = collectionId?.trim();
 	const games: LoadedGame[] = [];
@@ -534,7 +594,8 @@ async function loadGamesFromDisk(collectionId?: string): Promise<LoadedGame[]> {
 		console.warn('[stats-aggregator] No games found. Checked directories:', inspectedDirs);
 	}
 
-	return sortGames(games);
+	const filteredGames = scopeFilter ? games.filter((game) => matchesScope(game, scopeFilter)) : games;
+	return sortGames(filteredGames);
 }
 
 function average(array: number[]): number {
@@ -555,8 +616,11 @@ function determineWinningTeamIndices(game: LoadedGame): Set<number> {
 	);
 }
 
-export async function loadStats(collectionId?: string): Promise<StatsPageData> {
-	const games = await loadGames(collectionId);
+export async function loadStats(
+	collectionId?: string,
+	scope?: StatsScopeFilter
+): Promise<StatsPageData> {
+	const games = await loadGames(collectionId, scope);
 	const fallbackCollectionId = collectionId ?? 'default';
 
 	if (!games.length) {
@@ -574,7 +638,8 @@ export async function loadStats(collectionId?: string): Promise<StatsPageData> {
 				collectionId: fallbackCollectionId,
 				pickupGames: 0,
 				tournamentGames: 0,
-				total: 0
+				total: 0,
+				tournamentsByStage: []
 			}
 		};
 	}
@@ -585,16 +650,47 @@ export async function loadStats(collectionId?: string): Promise<StatsPageData> {
 		collectionId: resolvedCollectionId,
 		pickupGames: 0,
 		tournamentGames: 0,
-		total: totalGames
+		total: totalGames,
+		tournamentsByStage: [] as Array<{
+			tournamentId: string | null;
+			stageId: string | null;
+			games: number;
+		}>
 	};
+
+	const stageCounts = new Map<
+		string,
+		{
+			tournamentId: string | null;
+			stageId: string | null;
+			games: number;
+		}
+	>();
 
 	for (const game of games) {
 		if (game.scope === 'tournament') {
 			sourceSummary.tournamentGames += 1;
+			const stageKey = `${game.tournamentId ?? 'unknown'}::${game.tournamentStageId ?? 'default'}`;
+			const entry = stageCounts.get(stageKey);
+			if (entry) {
+				entry.games += 1;
+			} else {
+				stageCounts.set(stageKey, {
+					tournamentId: game.tournamentId ?? null,
+					stageId: game.tournamentStageId ?? null,
+					games: 1
+				});
+			}
 		} else {
 			sourceSummary.pickupGames += 1;
 		}
 	}
+
+	sourceSummary.tournamentsByStage = Array.from(stageCounts.values()).sort((a, b) => {
+		const tournamentCompare = (a.tournamentId ?? '').localeCompare(b.tournamentId ?? '');
+		if (tournamentCompare !== 0) return tournamentCompare;
+		return (a.stageId ?? '').localeCompare(b.stageId ?? '');
+	});
 
 	let totalDurationSeconds = 0;
 	const teamKdaValues: number[] = [];
@@ -1112,7 +1208,12 @@ export async function loadStats(collectionId?: string): Promise<StatsPageData> {
 function normalizeGame(
 	raw: RawGame,
 	filePath: string,
-	context: { collectionId: string; scope: GameScope }
+	context: {
+		collectionId: string;
+		scope: GameScope;
+		tournamentId?: string | null;
+		tournamentStageId?: string | null;
+	}
 ): LoadedGame | null {
 	if (!isObject(raw.meta) || !Array.isArray(raw.teams)) return null;
 
@@ -1128,6 +1229,8 @@ function normalizeGame(
 		path: sanitizedPath,
 		collectionId: context.collectionId,
 		scope: context.scope,
+		tournamentId: context.tournamentId ?? null,
+		tournamentStageId: context.tournamentStageId ?? null,
 		meta: {
 			result: raw.meta?.result ?? null,
 			map: raw.meta?.map ?? null,

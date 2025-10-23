@@ -1,32 +1,44 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import type { StatsPageData } from '$lib/server/stats-aggregator';
+import { page } from '$app/stores';
+import type { StatsPageData } from '$lib/server/stats-aggregator';
 
-	export let data: {
-		collection: { collectionId: string; name: string };
-		tournaments: Array<{
-			tournamentId: string;
-			name: string;
-			stages: Array<{ stageId: string; name: string; format?: string }>;
-		}>;
-		stats: StatsPageData;
-	};
+export let data: {
+	collection: { collectionId: string; name: string };
+	tournaments: Array<{
+		tournamentId: string;
+		name: string;
+		stages: Array<{ stageId: string; name: string; format?: string }>;
+	}>;
+	stats: StatsPageData;
+};
 
-	const collectionName = data.collection.name ?? data.collection.collectionId;
-	const tournaments = data.tournaments ?? [];
+let collectionName = data.collection.name ?? data.collection.collectionId;
+let tournaments = data.tournaments ?? [];
+let stats: StatsPageData = data.stats;
+let overviewMetrics = stats.overviewMetrics;
+let teamSummaries = stats.teamSummaries;
+let playerHighlights = stats.playerHighlights;
+let championAnalytics = stats.championAnalytics;
+let matchTimeline = stats.matchTimeline;
+let totalGames = stats.totalGames;
+let lastUpdated = stats.lastUpdated;
+let sourceSummary = stats.sourceSummary;
 
-	const {
-		overviewMetrics,
-		teamSummaries,
-		playerHighlights,
-		championAnalytics,
-		matchTimeline,
-		totalGames,
-		lastUpdated,
-		sourceSummary
-	} = data.stats;
+$: collectionName = data.collection.name ?? data.collection.collectionId;
+$: tournaments = data.tournaments ?? [];
+$: stats = data.stats;
+$: ({
+	overviewMetrics,
+	teamSummaries,
+	playerHighlights,
+	championAnalytics,
+	matchTimeline,
+	totalGames,
+	lastUpdated,
+	sourceSummary
+} = stats);
 
-	$: currentScope = $page.url.searchParams.get('scope') ?? 'all';
+$: currentScope = $page.url.searchParams.get('scope') ?? 'all';
 </script>
 
 <div class="space-y-16">

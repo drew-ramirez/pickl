@@ -4,6 +4,12 @@ import { getDatabase } from './client';
 
 export type GameScope = 'pickup' | 'tournament';
 
+export interface GameScopeFilter {
+	scope?: GameScope;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
+}
+
 export interface GameSource {
 	type: 'filesystem' | 'manual' | 'upload' | string;
 	reference?: string;
@@ -124,13 +130,63 @@ async function getGamesCollection(): Promise<Collection<GameDocument>> {
 	return db.collection<GameDocument>(getCollectionName());
 }
 
-export async function listGames(collectionId?: string): Promise<WithId<GameDocument>[]> {
+export async function listGames(
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter
+): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
-	const filter: Filter<GameDocument> = collectionId
-		? {
-				$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
-			}
-		: {};
+	const conditions: Filter<GameDocument>[] = [];
+
+	if (collectionId) {
+		conditions.push({
+			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
+		});
+	}
+
+	const requestedScope = scopeFilter?.scope;
+	const requestedTournamentId =
+		typeof scopeFilter?.tournamentId === 'string' && scopeFilter.tournamentId.trim().length
+			? scopeFilter.tournamentId.trim()
+			: undefined;
+	const requestedStageId =
+		typeof scopeFilter?.tournamentStageId === 'string' && scopeFilter.tournamentStageId.trim().length
+			? scopeFilter.tournamentStageId.trim()
+			: undefined;
+
+	if (requestedScope === 'pickup') {
+		conditions.push({
+			$or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }]
+		});
+		conditions.push({
+			$or: [
+				{ tournamentId: { $exists: false } },
+				{ tournamentId: null },
+				{ tournamentId: '' }
+			]
+		});
+	} else if (requestedScope === 'tournament') {
+		conditions.push({
+			$or: [
+				{ scope: 'tournament' },
+				{ tournamentId: { $exists: true, $nin: [null, ''] } }
+			]
+		});
+	}
+
+	if (requestedTournamentId) {
+		conditions.push({ tournamentId: requestedTournamentId });
+	}
+
+	if (requestedStageId) {
+		conditions.push({ tournamentStageId: requestedStageId });
+	}
+
+	const filter =
+		conditions.length === 0
+			? {}
+			: conditions.length === 1
+				? conditions[0]
+				: { $and: conditions };
 
 	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
 }
