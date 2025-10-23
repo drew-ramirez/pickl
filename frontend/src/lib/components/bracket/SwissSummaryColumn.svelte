@@ -35,11 +35,11 @@
 	aria-label={label}
 >
 	<header class="space-y-0.5">
-		<h3 class={`text-[11px] font-semibold uppercase tracking-[0.32em] ${tokens.heading}`}>
+		<h3 class={`text-[11px] font-semibold tracking-[0.32em] uppercase ${tokens.heading}`}>
 			{title}
 		</h3>
 		{#if subtitle}
-			<p class="text-[11px] uppercase tracking-[0.24em] text-white/40">{subtitle}</p>
+			<p class="text-[11px] tracking-[0.24em] text-white/40 uppercase">{subtitle}</p>
 		{/if}
 	</header>
 
@@ -47,7 +47,7 @@
 		{#if teams.length}
 			{#each teams as team, i (team + i)}
 				<li
-					class={`flex h-7 items-center gap-2 rounded-full px-2.5 text-xs font-medium uppercase tracking-[0.16em] transition ${tokens.chip}`}
+					class={`flex h-7 items-center gap-2 rounded-full px-2.5 text-xs font-medium tracking-[0.16em] uppercase transition ${tokens.chip}`}
 					role="listitem"
 				>
 					<span
@@ -60,7 +60,7 @@
 			{/each}
 		{:else}
 			<li
-				class={`h-7 rounded-full px-2.5 text-xs uppercase leading-7 tracking-[0.16em] ${tokens.empty}`}
+				class={`h-7 rounded-full px-2.5 text-xs leading-7 tracking-[0.16em] uppercase ${tokens.empty}`}
 				role="listitem"
 			>
 				Pending results

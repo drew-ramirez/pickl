@@ -18,18 +18,53 @@ const SAMPLE_TEAMS: Team[] = Array.from({ length: 8 }).map((_, i) => ({
 	seed: i + 1
 }));
 
-export const config = writable<ConfigState>({
+const createDefaultTeams = () => SAMPLE_TEAMS.map((team) => ({ ...team }));
+const createDefaultConfig = (): ConfigState => ({
 	seriesDefault: 'bo3',
 	bestOfByRound: { 1: 'bo1', 2: 'bo3' },
 	thirdPlaceMatch: false
 });
-
-export const bracket = writable<BracketState>({
+const createDefaultBracket = (): BracketState => ({
 	format: 'single',
-	teams: SAMPLE_TEAMS,
+	teams: createDefaultTeams(),
 	matches: [],
 	rounds: 0
 });
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+const configCache = new Map<string, ConfigState>();
+const bracketCache = new Map<string, BracketState>();
+
+export const collectionId = writable('default');
+
+export function setCollectionId(value: string | null | undefined) {
+	const normalized = (value ?? 'default').trim() || 'default';
+	const current = get(collectionId);
+	if (current === normalized) return;
+
+	configCache.set(current, clone(get(config)));
+	bracketCache.set(current, clone(get(bracket)));
+
+	collectionId.set(normalized);
+
+	const cachedConfig = configCache.get(normalized);
+	if (cachedConfig) {
+		config.set(clone(cachedConfig));
+	} else {
+		config.set(createDefaultConfig());
+	}
+
+	const cachedBracket = bracketCache.get(normalized);
+	if (cachedBracket) {
+		bracket.set(clone(cachedBracket));
+	} else {
+		bracket.set(createDefaultBracket());
+		build('single');
+	}
+}
+
+export const config = writable<ConfigState>(createDefaultConfig());
+
+export const bracket = writable<BracketState>(createDefaultBracket());
 
 function build(format: FormatId) {
 	const b = get(bracket);

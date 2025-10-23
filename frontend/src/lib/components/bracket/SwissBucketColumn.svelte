@@ -6,7 +6,7 @@
 	export let title: string;
 	export let matches: Match[] = [];
 	export let status: SwissBucketStatus = 'neutral';
-export let ariaLabel: string | undefined = undefined;
+	export let ariaLabel: string | undefined = undefined;
 
 	const statusTones: Record<SwissBucketStatus, { container: string; chip: string; label: string }> =
 		{
@@ -46,7 +46,7 @@ export let ariaLabel: string | undefined = undefined;
 >
 	<header class="flex items-center justify-between gap-2">
 		<div
-			class={`flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] lg:text-[11px] lg:tracking-[0.22em] ${tone.label}`}
+			class={`flex items-center gap-2 text-[10px] font-semibold tracking-[0.16em] uppercase lg:text-[11px] lg:tracking-[0.22em] ${tone.label}`}
 		>
 			<span
 				class={`rounded-full px-2 py-[2px] text-[10px] font-semibold tracking-[0.12em] lg:tracking-[0.32em] ${tone.chip}`}
@@ -54,7 +54,7 @@ export let ariaLabel: string | undefined = undefined;
 				{recordLabel}
 			</span>
 			{#if metaLabel}
-				<span class="hidden text-[10px] uppercase tracking-[0.2em] text-white/40 lg:inline">
+				<span class="hidden text-[10px] tracking-[0.2em] text-white/40 uppercase lg:inline">
 					{metaLabel}
 				</span>
 			{/if}

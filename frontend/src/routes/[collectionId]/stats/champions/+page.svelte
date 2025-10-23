@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ChampionDetail } from '$lib/server/stats-aggregator';
 
-	export let data: { champions: ChampionDetail[] };
+	export let data: { collectionId: string; champions: ChampionDetail[] };
 
 	const champions = data.champions;
 </script>
@@ -12,9 +12,11 @@
 	</header>
 
 	{#if champions.length}
-		<div class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50">
+		<div
+			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
+		>
 			<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-				<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
+				<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
 					<tr>
 						<th class="px-4 py-3 text-left">Champion</th>
 						<th class="px-4 py-3 text-left">Picks</th>
@@ -32,7 +34,7 @@
 				</thead>
 				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
 					{#each champions as champion}
-						<tr class="hover:bg-slate-900/40 transition">
+						<tr class="transition hover:bg-slate-900/40">
 							<th class="px-4 py-3 text-left font-medium text-slate-200">{champion.champion}</th>
 							<td class="px-4 py-3 text-slate-300">{champion.picks}</td>
 							<td class="px-4 py-3 text-slate-300">{champion.bans}</td>
@@ -51,7 +53,9 @@
 			</table>
 		</div>
 	{:else}
-		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400">
+		<div
+			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400"
+		>
 			No champion data yet. Add a parsed game JSON to start building the analytics grid.
 		</div>
 	{/if}

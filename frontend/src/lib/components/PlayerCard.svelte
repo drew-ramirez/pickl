@@ -2,8 +2,8 @@
 	import type { Player } from '$lib/types/player';
 	import { draggingPlayer } from '$lib/stores/dnd';
 
-export let player: Player;
-export let readOnly = false;
+	export let player: Player;
+	export let readOnly = false;
 
 	const tierStyles: Record<string, string> = {
 		iron: 'border-slate-800 bg-slate-900/70 text-slate-300',
@@ -24,9 +24,8 @@ export let readOnly = false;
 		return tierStyles[match] ? match : 'unranked';
 	};
 
-	const getBadgeClass = (rank: string) => `rounded-full border font-medium ${tierStyles[
-		deriveRankTier(rank)
-	]}`;
+	const getBadgeClass = (rank: string) =>
+		`rounded-full border font-medium ${tierStyles[deriveRankTier(rank)]}`;
 
 	const onDragStart = (e: DragEvent) => {
 		if (readOnly) {
@@ -89,6 +88,6 @@ export let readOnly = false;
 	</div>
 
 	{#if player.notes}
-		<p class="text-[11px] text-slate-400 leading-snug">{player.notes}</p>
+		<p class="text-[11px] leading-snug text-slate-400">{player.notes}</p>
 	{/if}
 </article>

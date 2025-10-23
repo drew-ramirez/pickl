@@ -117,7 +117,7 @@
 		},
 		{
 			player: 'Teeger',
-			team: 'Pippy\'s Party',
+			team: "Pippy's Party",
 			role: 'Bot',
 			champion: 'Caitlyn',
 			games: 5,
@@ -135,7 +135,14 @@
 
 	type SortKey = keyof Pick<
 		RawPlayerStats,
-		'kda' | 'damageShare' | 'csPerMin' | 'goldPerMin' | 'objDmgPerMin' | 'visionPer10' | 'wardsClearedPer10' | 'controlWardsPerGame'
+		| 'kda'
+		| 'damageShare'
+		| 'csPerMin'
+		| 'goldPerMin'
+		| 'objDmgPerMin'
+		| 'visionPer10'
+		| 'wardsClearedPer10'
+		| 'controlWardsPerGame'
 	>;
 
 	const sortOptions: { label: string; key: SortKey }[] = [
@@ -156,7 +163,9 @@
 	let sortDirection: 'desc' | 'asc' = 'desc';
 
 	$: scopedPlayers =
-		roleSelection === 'All' ? rawPlayers : rawPlayers.filter((player) => player.role === roleSelection);
+		roleSelection === 'All'
+			? rawPlayers
+			: rawPlayers.filter((player) => player.role === roleSelection);
 
 	$: sortedPlayers = [...scopedPlayers].sort((a, b) => {
 		const diff = a[currentSort] - b[currentSort];
@@ -178,9 +187,11 @@
 		<h2 class="text-2xl font-semibold text-slate-100">Sortable Stat Grids</h2>
 	</header>
 
-	<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-900/70 bg-slate-900/40 px-4 py-4 text-xs">
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-900/70 bg-slate-900/40 px-4 py-4 text-xs"
+	>
 		<div class="flex items-center gap-2">
-			<span class="uppercase tracking-wide text-slate-500">Role Filter</span>
+			<span class="tracking-wide text-slate-500 uppercase">Role Filter</span>
 			<select
 				class="rounded-md border border-slate-800 bg-slate-950 px-3 py-1 text-slate-200"
 				bind:value={roleSelection}
@@ -192,7 +203,7 @@
 		</div>
 
 		<div class="flex items-center gap-2">
-			<span class="uppercase tracking-wide text-slate-500">Default Sort</span>
+			<span class="tracking-wide text-slate-500 uppercase">Default Sort</span>
 			<select
 				class="rounded-md border border-slate-800 bg-slate-950 px-3 py-1 text-slate-200"
 				bind:value={currentSort}
@@ -206,7 +217,7 @@
 
 	<div class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30">
 		<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-			<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
+			<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
 				<tr>
 					<th class="px-4 py-3 text-left">Player</th>
 					<th class="px-4 py-3 text-left">Team</th>
@@ -256,6 +267,7 @@
 	</div>
 
 	<p class="text-xs text-slate-500">
-		All values are mock data to illustrate layout. Real numbers will come from parsed post-game scoreboards and be filtered by share links.
+		All values are mock data to illustrate layout. Real numbers will come from parsed post-game
+		scoreboards and be filtered by share links.
 	</p>
 </section>

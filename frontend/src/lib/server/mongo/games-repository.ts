@@ -1,5 +1,5 @@
 import { env } from '$env/dynamic/private';
-import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
+import { ObjectId, type Collection, type Document, type Filter, type WithId } from 'mongodb';
 import { getDatabase } from './client';
 
 export interface GameSource {
@@ -120,9 +120,15 @@ async function getGamesCollection(): Promise<Collection<GameDocument>> {
 	return db.collection<GameDocument>(getCollectionName());
 }
 
-export async function listGames(): Promise<WithId<GameDocument>[]> {
+export async function listGames(collectionId?: string): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
-	return collection.find({}).sort({ createdAt: -1, _id: -1 }).toArray();
+	const filter: Filter<GameDocument> = collectionId
+		? {
+				$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
+			}
+		: {};
+
+	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
 }
 
 export async function getGameBySlugOrId(identifier: string): Promise<WithId<GameDocument> | null> {

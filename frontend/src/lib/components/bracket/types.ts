@@ -20,7 +20,11 @@ export type SingleRound = {
 	defaultSeriesId: SeriesId;
 	matches: RoundMatch[];
 };
-export type DoubleBracket = { winners: SingleRound[]; losers: SingleRound[]; finals: SingleRound[] };
+export type DoubleBracket = {
+	winners: SingleRound[];
+	losers: SingleRound[];
+	finals: SingleRound[];
+};
 export type SwissRound = {
 	record: string;
 	key: string;

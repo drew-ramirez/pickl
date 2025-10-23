@@ -3,6 +3,11 @@
 	import BracketRulesBar from '$lib/components/bracket/BracketRulesBar.svelte';
 	import BracketPreview from '$lib/components/bracket/BracketPreview.svelte';
 	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
+	import { setCollectionId } from '$lib/stores/bracket';
+
+	export let data: { collectionId: string };
+
+	$: setCollectionId(data.collectionId);
 </script>
 
 <section class="mx-auto max-w-[1400px] space-y-5 px-6 py-10">

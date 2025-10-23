@@ -14,8 +14,8 @@ export function generateSingle(
 
 	// round 1
 	const bo1 = toBo(cfg.bestOfByRound[1] ?? cfg.seriesDefault);
-	
-    for (let i = 0; i < size; i += 2) {
+
+	for (let i = 0; i < size; i += 2) {
 		matches.push({
 			id: id('WB', 1, i / 2 + 1),
 			round: 1,
@@ -29,11 +29,10 @@ export function generateSingle(
 	let prev = matches.filter((m) => m.round === 1).map((m) => m.id);
 
 	for (let r = 2; r <= rounds; r++) {
-		
-        const bor = toBo(cfg.bestOfByRound[r] ?? cfg.seriesDefault);
+		const bor = toBo(cfg.bestOfByRound[r] ?? cfg.seriesDefault);
 		const curr: string[] = [];
-		
-        for (let i = 0; i < prev.length; i += 2) {
+
+		for (let i = 0; i < prev.length; i += 2) {
 			const m: Match = {
 				id: id('WB', r, i / 2 + 1),
 				round: r,

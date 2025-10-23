@@ -156,11 +156,21 @@ export interface StatsPageData {
 	matchTimeline: MatchTimelineEntry[];
 	totalGames: number;
 	lastUpdated: string | null;
+	sourceSummary?: {
+		collectionId: string;
+		pickupGames: number;
+		tournamentGames: number;
+		total: number;
+	};
 }
+
+type GameScope = 'pickup' | 'tournament';
 
 interface LoadedGame {
 	id: string;
 	path: string;
+	collectionId: string;
+	scope: GameScope;
 	meta: Required<NonNullable<RawGame['meta']>>;
 	teams: Required<RawTeam>[];
 	players: RawPlayer[];
@@ -303,24 +313,74 @@ function isObject<T>(value: T | null | undefined): value is T {
 	return typeof value === 'object' && value !== null;
 }
 
-const globbedGames = import.meta.glob('../../static/games/*.json', {
+async function collectJsonFiles(dir: string): Promise<string[]> {
+	const discovered: string[] = [];
+	const queue: string[] = [dir];
+
+	while (queue.length) {
+		const current = queue.pop();
+		if (!current) continue;
+
+		const entries = await readdir(current, { withFileTypes: true }).catch(() => []);
+
+		for (const entry of entries) {
+			const fullPath = path.join(current, entry.name);
+
+			if (entry.isDirectory()) {
+				queue.push(fullPath);
+				continue;
+			}
+
+			if (entry.isFile() && entry.name.endsWith('.json')) {
+				discovered.push(fullPath);
+			}
+		}
+	}
+
+	return discovered;
+}
+
+function inferContextFromPath(
+	filePath: string,
+	collectionIdHint?: string
+): { collectionId: string; scope: GameScope } {
+	const normalizedHint = collectionIdHint?.trim();
+	if (normalizedHint) {
+		const scope: GameScope = filePath.includes('tournament') ? 'tournament' : 'pickup';
+		return { collectionId: normalizedHint, scope };
+	}
+
+	const parts = filePath.split(/[\\/]/);
+	const collectionsIndex = parts.findIndex((part) => part === 'collections');
+
+	if (collectionsIndex !== -1 && parts.length > collectionsIndex + 1) {
+		const id = parts[collectionsIndex + 1] ?? 'default';
+		const scope: GameScope = parts.includes('tournaments') ? 'tournament' : 'pickup';
+		return { collectionId: id, scope };
+	}
+
+	const scope: GameScope = parts.includes('tournaments') ? 'tournament' : 'pickup';
+	return { collectionId: 'default', scope };
+}
+
+const globbedGames = import.meta.glob('../../static/{games,collections}/**/*.json', {
 	eager: true
 }) as Record<string, { default: RawGame }>;
 
-async function loadGames(): Promise<LoadedGame[]> {
+async function loadGames(collectionId?: string): Promise<LoadedGame[]> {
 	if (hasMongoConfiguration()) {
-		const mongoGames = await loadGamesFromMongo();
+		const mongoGames = await loadGamesFromMongo(collectionId);
 		if (mongoGames.length) {
 			return mongoGames;
 		}
 	}
 
-	return loadGamesFromDisk();
+	return loadGamesFromDisk(collectionId);
 }
 
-async function loadGamesFromMongo(): Promise<LoadedGame[]> {
+async function loadGamesFromMongo(collectionId?: string): Promise<LoadedGame[]> {
 	try {
-		const documents = await listGames();
+		const documents = await listGames(collectionId);
 		const games: LoadedGame[] = [];
 
 		for (const document of documents) {
@@ -329,7 +389,18 @@ async function loadGamesFromMongo(): Promise<LoadedGame[]> {
 					? document.slug
 					: document._id.toString();
 			const virtualPath = path.join('mongo', `${slug}.json`);
-			const loaded = normalizeGame(document as RawGame, virtualPath);
+			const scope: GameScope = document.tournamentId ? 'tournament' : 'pickup';
+			const gameCollectionId =
+				collectionId ??
+				(Array.isArray(document.collectionIds) && document.collectionIds.length
+					? (document.collectionIds[0] ?? null)
+					: null) ??
+				document.leagueId ??
+				'default';
+			const loaded = normalizeGame(document as RawGame, virtualPath, {
+				collectionId: gameCollectionId,
+				scope
+			});
 
 			if (loaded) {
 				games.push(loaded);
@@ -343,48 +414,119 @@ async function loadGamesFromMongo(): Promise<LoadedGame[]> {
 	}
 }
 
-async function loadGamesFromDisk(): Promise<LoadedGame[]> {
-	const candidateDirs = [
-		path.resolve(process.cwd(), 'static', 'games'),
-		path.resolve(process.cwd(), 'games'),
-		path.resolve(process.cwd(), '..', 'games')
-	];
-
-	const baseDir = candidateDirs.find((dir) => existsSync(dir));
-
+async function loadGamesFromDisk(collectionId?: string): Promise<LoadedGame[]> {
+	type DiskTarget = { dir: string; collectionId: string; scope: GameScope };
+	const normalizedCollection = collectionId?.trim();
 	const games: LoadedGame[] = [];
+	const seen = new Set<string>();
 
-	if (baseDir) {
-		const entries = await readdir(baseDir, { withFileTypes: true }).catch(() => []);
+	const resolvePath = (...segments: string[]) => path.resolve(process.cwd(), ...segments);
 
-		for (const entry of entries) {
-			if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+	const targets: DiskTarget[] = [];
 
-			const filePath = path.join(baseDir, entry.name);
-
-			try {
-				const rawContent = await readFile(filePath, 'utf-8');
-				const parsed = JSON.parse(rawContent) as RawGame;
-
-				const loaded = normalizeGame(parsed, filePath);
-				if (loaded) games.push(loaded);
-			} catch (error) {
-				console.warn(`[stats-aggregator] Failed to parse ${filePath}:`, error);
+	if (normalizedCollection) {
+		targets.push(
+			{
+				dir: resolvePath('static', 'collections', normalizedCollection, 'games'),
+				collectionId: normalizedCollection,
+				scope: 'pickup'
+			},
+			{
+				dir: resolvePath('static', 'collections', normalizedCollection, 'tournaments'),
+				collectionId: normalizedCollection,
+				scope: 'tournament'
+			},
+			{
+				dir: resolvePath('collections', normalizedCollection, 'games'),
+				collectionId: normalizedCollection,
+				scope: 'pickup'
+			},
+			{
+				dir: resolvePath('collections', normalizedCollection, 'tournaments'),
+				collectionId: normalizedCollection,
+				scope: 'tournament'
+			},
+			{
+				dir: resolvePath('static', 'games', normalizedCollection),
+				collectionId: normalizedCollection,
+				scope: 'pickup'
+			},
+			{
+				dir: resolvePath('games', normalizedCollection),
+				collectionId: normalizedCollection,
+				scope: 'pickup'
+			},
+			{
+				dir: resolvePath('..', 'games', normalizedCollection),
+				collectionId: normalizedCollection,
+				scope: 'pickup'
 			}
-		}
+		);
 	}
 
-	// If nothing was loaded from disk (or we're in a serverless bundle where the filesystem path
-	// doesn't exist), fall back to the statically bundled JSON via import.meta.glob.
+	const genericTargets: DiskTarget[] = [
+		{
+			dir: resolvePath('static', 'games'),
+			collectionId: normalizedCollection ?? 'default',
+			scope: 'pickup'
+		},
+		{ dir: resolvePath('games'), collectionId: normalizedCollection ?? 'default', scope: 'pickup' },
+		{
+			dir: resolvePath('..', 'games'),
+			collectionId: normalizedCollection ?? 'default',
+			scope: 'pickup'
+		}
+	];
+
+	const ingestTargets = async (candidates: DiskTarget[]) => {
+		for (const candidate of candidates) {
+			if (!existsSync(candidate.dir)) continue;
+
+			const files = await collectJsonFiles(candidate.dir);
+
+			for (const filePath of files) {
+				if (seen.has(filePath)) continue;
+				seen.add(filePath);
+
+				try {
+					const rawContent = await readFile(filePath, 'utf-8');
+					const parsed = JSON.parse(rawContent) as RawGame;
+					const loaded = normalizeGame(parsed, filePath, {
+						collectionId: candidate.collectionId,
+						scope: candidate.scope
+					});
+
+					if (loaded) games.push(loaded);
+				} catch (error) {
+					console.warn(`[stats-aggregator] Failed to parse ${filePath}:`, error);
+				}
+			}
+		}
+	};
+
+	await ingestTargets(targets);
+
+	if (!games.length) {
+		await ingestTargets(genericTargets);
+	}
+
 	if (!games.length && Object.keys(globbedGames).length) {
 		for (const [virtualPath, module] of Object.entries(globbedGames)) {
-			const loaded = normalizeGame(module.default, virtualPath);
+			const { collectionId: inferredCollection, scope } = inferContextFromPath(
+				virtualPath,
+				normalizedCollection
+			);
+			const loaded = normalizeGame(module.default, virtualPath, {
+				collectionId: inferredCollection,
+				scope
+			});
 			if (loaded) games.push(loaded);
 		}
 	}
 
 	if (!games.length) {
-		console.warn('[stats-aggregator] No games found. Checked directories:', candidateDirs);
+		const inspectedDirs = [...targets, ...genericTargets].map((target) => target.dir);
+		console.warn('[stats-aggregator] No games found. Checked directories:', inspectedDirs);
 	}
 
 	return sortGames(games);
@@ -408,8 +550,9 @@ function determineWinningTeamIndices(game: LoadedGame): Set<number> {
 	);
 }
 
-export async function loadStats(): Promise<StatsPageData> {
-	const games = await loadGames();
+export async function loadStats(collectionId?: string): Promise<StatsPageData> {
+	const games = await loadGames(collectionId);
+	const fallbackCollectionId = collectionId ?? 'default';
 
 	if (!games.length) {
 		return {
@@ -421,11 +564,32 @@ export async function loadStats(): Promise<StatsPageData> {
 			playerDetails: [],
 			matchTimeline: [],
 			totalGames: 0,
-			lastUpdated: null
+			lastUpdated: null,
+			sourceSummary: {
+				collectionId: fallbackCollectionId,
+				pickupGames: 0,
+				tournamentGames: 0,
+				total: 0
+			}
 		};
 	}
 
 	const totalGames = games.length;
+	const resolvedCollectionId = collectionId ?? games[0]?.collectionId ?? 'default';
+	const sourceSummary = {
+		collectionId: resolvedCollectionId,
+		pickupGames: 0,
+		tournamentGames: 0,
+		total: totalGames
+	};
+
+	for (const game of games) {
+		if (game.scope === 'tournament') {
+			sourceSummary.tournamentGames += 1;
+		} else {
+			sourceSummary.pickupGames += 1;
+		}
+	}
 
 	let totalDurationSeconds = 0;
 	const teamKdaValues: number[] = [];
@@ -935,11 +1099,16 @@ export async function loadStats(): Promise<StatsPageData> {
 		playerDetails,
 		matchTimeline,
 		totalGames,
-		lastUpdated
+		lastUpdated,
+		sourceSummary
 	};
 }
 
-function normalizeGame(raw: RawGame, filePath: string): LoadedGame | null {
+function normalizeGame(
+	raw: RawGame,
+	filePath: string,
+	context: { collectionId: string; scope: GameScope }
+): LoadedGame | null {
 	if (!isObject(raw.meta) || !Array.isArray(raw.teams)) return null;
 
 	const teams = raw.teams.filter(isObject) as Required<RawTeam>[];
@@ -952,6 +1121,8 @@ function normalizeGame(raw: RawGame, filePath: string): LoadedGame | null {
 	return {
 		id: parsedPath.name,
 		path: sanitizedPath,
+		collectionId: context.collectionId,
+		scope: context.scope,
 		meta: {
 			result: raw.meta?.result ?? null,
 			map: raw.meta?.map ?? null,

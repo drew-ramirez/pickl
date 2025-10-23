@@ -25,6 +25,7 @@ type Mode = 'admin' | 'viewer';
 
 type ShareControllerOptions = {
 	initialTeams?: Team[];
+	collectionId?: string;
 };
 
 type ShareController = ReturnType<typeof createShareController>;
@@ -43,6 +44,7 @@ const sanitizeSettings = (settings?: ShareSettings): ShareSettings => ({
 });
 
 export const createShareController = (options?: ShareControllerOptions) => {
+	const collectionId = options?.collectionId ?? 'default';
 	const playerByRiotId = new Map(
 		players.map((player) => [player.riotId.toLowerCase(), player] as const)
 	);
@@ -331,6 +333,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const getState = (self: ShareController) => ({
+		collectionId,
 		teams: get(self.teams),
 		settings: get(self.settings),
 		mode: get(self.mode),
