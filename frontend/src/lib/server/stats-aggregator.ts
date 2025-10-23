@@ -412,7 +412,9 @@ async function loadGames(
 	if (hasMongoConfiguration()) {
 		const mongoGames = await loadGamesFromMongo(collectionId, scopeFilter);
 		if (mongoGames.length) {
-			return scopeFilter ? mongoGames.filter((game) => matchesScope(game, scopeFilter)) : mongoGames;
+			return scopeFilter
+				? mongoGames.filter((game) => matchesScope(game, scopeFilter))
+				: mongoGames;
 		}
 	}
 
@@ -594,7 +596,9 @@ async function loadGamesFromDisk(
 		console.warn('[stats-aggregator] No games found. Checked directories:', inspectedDirs);
 	}
 
-	const filteredGames = scopeFilter ? games.filter((game) => matchesScope(game, scopeFilter)) : games;
+	const filteredGames = scopeFilter
+		? games.filter((game) => matchesScope(game, scopeFilter))
+		: games;
 	return sortGames(filteredGames);
 }
 

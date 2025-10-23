@@ -7,7 +7,9 @@ const PICKUP_SCOPE = 'pickups';
  * Translates a scope query string from the dashboard into the structured filter
  * format expected by the stats aggregator.
  */
-export function parseDashboardScope(value: string | null | undefined): StatsScopeFilter | undefined {
+export function parseDashboardScope(
+	value: string | null | undefined
+): StatsScopeFilter | undefined {
 	if (!value || value === DEFAULT_SCOPE) {
 		return undefined;
 	}

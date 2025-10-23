@@ -149,7 +149,8 @@ export async function listGames(
 			? scopeFilter.tournamentId.trim()
 			: undefined;
 	const requestedStageId =
-		typeof scopeFilter?.tournamentStageId === 'string' && scopeFilter.tournamentStageId.trim().length
+		typeof scopeFilter?.tournamentStageId === 'string' &&
+		scopeFilter.tournamentStageId.trim().length
 			? scopeFilter.tournamentStageId.trim()
 			: undefined;
 
@@ -158,18 +159,11 @@ export async function listGames(
 			$or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }]
 		});
 		conditions.push({
-			$or: [
-				{ tournamentId: { $exists: false } },
-				{ tournamentId: null },
-				{ tournamentId: '' }
-			]
+			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
 		});
 	} else if (requestedScope === 'tournament') {
 		conditions.push({
-			$or: [
-				{ scope: 'tournament' },
-				{ tournamentId: { $exists: true, $nin: [null, ''] } }
-			]
+			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
 		});
 	}
 
@@ -182,11 +176,7 @@ export async function listGames(
 	}
 
 	const filter =
-		conditions.length === 0
-			? {}
-			: conditions.length === 1
-				? conditions[0]
-				: { $and: conditions };
+		conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
 
 	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
 }
