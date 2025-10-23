@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
 	const { data, children } = $props<{
 		data: { collection: { collectionId: string; name: string } };
 	}>();
+
+	const collectionName = data.collection.name ?? data.collection.collectionId;
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -15,23 +18,65 @@
 		return base ? `${base}/Dashboard` : '/Dashboard';
 	};
 
-	const toHref = (suffix = '') => {
+	const currentScope = () => $page.url.searchParams.get('scope') ?? 'all';
+
+	const toHref = (suffix = '', scopeOverride?: string) => {
 		const base = dashboardBase();
-		if (!suffix) return base;
-		return `${base}${suffix}`;
+		const path = suffix ? `${base}${suffix}` : base;
+		const scope = scopeOverride ?? currentScope();
+		if (!scope || scope === 'all') return path;
+
+		const url = new URL(path, 'http://dummy');
+		url.searchParams.set('scope', scope);
+		return `${url.pathname}${url.search}`;
 	};
 
-	const tabs = () => [
-		{ href: toHref(), label: 'Overview' },
-		{ href: toHref('/players'), label: 'Players' },
-		{ href: toHref('/champions'), label: 'Champions' },
-		{ href: toHref('/pickems'), label: 'Pick Ems' },
-		{ href: toHref('/grids'), label: 'Stat Grids' }
+	const tabs = () => {
+		const scope = currentScope();
+		const items = [
+			{ href: toHref(), label: 'Overview' },
+			{ href: toHref('/players'), label: 'Players' },
+			{ href: toHref('/champions'), label: 'Champions' }
+		];
+
+		if (scope.startsWith('tournament:')) {
+			items.push({ href: toHref('/pickems'), label: 'Pick Ems' });
+		}
+
+		return items;
+	};
+
+	const isActive = (href: string) => {
+		const targetPath = href.split('?')[0];
+		return $page.url.pathname === targetPath;
+	};
+
+	const allScopeOption = { value: 'all', label: 'All games' };
+
+	// Placeholder inhouse seasons – replace with live data when available.
+	const inhouseScopes = [
+		{ value: 'inhouse:season-2025-split-2', label: 'Season 2025 Split 2' },
+		{ value: 'inhouse:season-2025-split-3', label: 'Season 2025 Split 3' }
 	];
 
-	const isActive = (href: string) => $page.url.pathname === href;
+	// Placeholder tournament stages – replace with live data when available.
+	const tournamentScopes = [
+		{ value: 'tournament:season-2025-main', label: 'Season 2024 Winter TCS' },
+		{ value: 'tournament:season-2025-playoffs', label: 'Season 2025 Winter TCS ' }
+	];
 
-	const collectionName = data.collection.name ?? data.collection.collectionId;
+	const handleScopeChange = (event: Event) => {
+		const selected = (event.target as HTMLSelectElement).value;
+		const url = new URL($page.url);
+
+		if (!selected || selected === 'all') {
+			url.searchParams.delete('scope');
+		} else {
+			url.searchParams.set('scope', selected);
+		}
+
+		goto(`${url.pathname}${url.search}`, { replaceState: true, keepFocus: true, noScroll: true });
+	};
 </script>
 
 <div class="relative overflow-hidden bg-slate-950">
@@ -55,20 +100,49 @@
 				<p class="max-w-2xl text-sm text-slate-400">
 					Dive into parsed match reports, sortable stat grids, and player-level breakdowns.
 				</p>
-				<nav class="flex flex-wrap gap-2 text-xs font-semibold">
-					{#each tabs() as tab}
-						<a
-							href={tab.href}
-							class={`rounded-full border px-4 py-1.5 transition ${
-								isActive(tab.href)
-									? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-									: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-							}`}
+				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+					<nav class="flex flex-wrap gap-2 text-xs font-semibold">
+						{#each tabs() as tab}
+							<a
+								href={tab.href}
+								class={`rounded-full border px-4 py-1.5 transition ${
+									isActive(tab.href)
+										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+								}`}
+							>
+								{tab.label}
+							</a>
+						{/each}
+					</nav>
+
+					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+						<label
+							class="font-semibold tracking-[0.3em] text-slate-500 uppercase"
+							for="dashboard-scope"
 						>
-							{tab.label}
-						</a>
-					{/each}
-				</nav>
+							View:
+						</label>
+						<select
+							id="dashboard-scope"
+							class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
+							value={currentScope()}
+							onchange={handleScopeChange}
+						>
+							<option value={allScopeOption.value}>{allScopeOption.label}</option>
+							<optgroup label="Inhouses">
+								{#each inhouseScopes as option}
+									<option value={option.value}>{option.label}</option>
+								{/each}
+							</optgroup>
+							<optgroup label="Tournaments">
+								{#each tournamentScopes as option}
+									<option value={option.value}>{option.label}</option>
+								{/each}
+							</optgroup>
+						</select>
+					</div>
+				</div>
 			</div>
 		</header>
 

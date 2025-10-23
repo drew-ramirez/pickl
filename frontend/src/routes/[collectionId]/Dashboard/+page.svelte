@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { page } from '$app/stores';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
 
 	export let data: { collection: { collectionId: string; name: string }; stats: StatsPageData };
+
+	const collectionName = data.collection.name ?? data.collection.collectionId;
 
 	const {
 		overviewMetrics,
@@ -13,13 +16,15 @@
 		lastUpdated,
 		sourceSummary
 	} = data.stats;
+
+	$: currentScope = $page.url.searchParams.get('scope') ?? 'all';
 </script>
 
 <div class="space-y-16">
 	<section id="overview" class="scroll-mt-40 space-y-8">
 		<header class="space-y-1">
 			<h1 class="text-2xl font-semibold text-slate-100">
-				{data.collection.name} Tournament Overview
+				{collectionName} Tournament Overview
 			</h1>
 			<p class="text-sm text-slate-400">
 				{#if lastUpdated}
@@ -27,20 +32,6 @@
 				{/if}
 			</p>
 		</header>
-
-		{#if sourceSummary}
-			<div class="flex flex-wrap gap-2 text-xs text-slate-400">
-				<span class="rounded-full border border-slate-800 px-3 py-1">
-					Collection {data.collection.name}
-				</span>
-				<span class="rounded-full border border-slate-800 px-3 py-1">
-					Pickup games {sourceSummary.pickupGames}
-				</span>
-				<span class="rounded-full border border-slate-800 px-3 py-1">
-					Tournament games {sourceSummary.tournamentGames}
-				</span>
-			</div>
-		{/if}
 
 		{#if overviewMetrics.length}
 			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
