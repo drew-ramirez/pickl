@@ -1,0 +1,135 @@
+import { env } from '$env/dynamic/private';
+import { error, json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { hasMongoConfiguration } from '$lib/server/mongo/client';
+import {
+	getDraftBoard,
+	upsertDraftBoard,
+	type DraftBoardPayload,
+	type DraftTeamDocument
+} from '$lib/server/mongo/draft-board-repository';
+import { requireAdmin } from '$lib/server/api/admin-auth';
+
+const ensureMongo = () => {
+	if (!hasMongoConfiguration()) {
+		throw error(503, 'MongoDB is not configured. Set MONGODB_URI to enable this endpoint.');
+	}
+};
+
+const sanitizeSlots = (value: unknown): Record<string, string | null> | null => {
+	if (!value || typeof value !== 'object') return null;
+	const entries: Array<[string, string | null]> = [];
+
+	for (const [key, slotValue] of Object.entries(value)) {
+		if (slotValue === null) {
+			entries.push([key, null]);
+			continue;
+		}
+
+		if (typeof slotValue === 'string') {
+			entries.push([key, slotValue]);
+			continue;
+		}
+
+		return null;
+	}
+
+	return Object.fromEntries(entries);
+};
+
+const sanitizeTeam = (value: unknown): DraftTeamDocument | null => {
+	if (!value || typeof value !== 'object') return null;
+	const candidate = value as Record<string, unknown>;
+	const id = typeof candidate.id === 'string' && candidate.id.trim().length ? candidate.id : null;
+	const name =
+		typeof candidate.name === 'string' && candidate.name.trim().length ? candidate.name : null;
+	const slots = sanitizeSlots(candidate.slots ?? {});
+
+	if (!id || !name || !slots) return null;
+
+	return { id, name, slots };
+};
+
+const sanitizeSettings = (value: unknown) => {
+	if (!value || typeof value !== 'object') return undefined;
+
+	const candidate = value as Record<string, unknown>;
+
+	const settings: Record<string, string> = {};
+
+	if (typeof candidate.searchTerm === 'string') settings.searchTerm = candidate.searchTerm;
+	if (typeof candidate.roleFilter === 'string') settings.roleFilter = candidate.roleFilter;
+	if (typeof candidate.typeFilter === 'string') settings.typeFilter = candidate.typeFilter;
+
+	return Object.keys(settings).length ? settings : undefined;
+};
+
+const sanitizePayload = (value: unknown): DraftBoardPayload | null => {
+	if (!value || typeof value !== 'object') return null;
+	const candidate = value as Record<string, unknown>;
+
+	if (!Array.isArray(candidate.teams)) return null;
+	const teams: DraftTeamDocument[] = [];
+
+	for (const item of candidate.teams) {
+		const team = sanitizeTeam(item);
+		if (!team) return null;
+		teams.push(team);
+	}
+
+	return {
+		teams,
+		settings: sanitizeSettings(candidate.settings)
+	};
+};
+
+export const GET: RequestHandler = async ({ params }) => {
+	ensureMongo();
+
+	const collectionId = params.collectionId ?? 'default';
+	const doc = await getDraftBoard(collectionId);
+
+	if (!doc) {
+		return json({ data: null });
+	}
+
+	return json({
+		data: {
+			teams: doc.teams,
+			settings: doc.settings ?? null,
+			updatedAt: doc.updatedAt ?? null
+		}
+	});
+};
+
+export const PUT: RequestHandler = async (event) => {
+	ensureMongo();
+
+	if (env.ADMIN_API_TOKEN) {
+		requireAdmin(event);
+	}
+
+	const collectionId = event.params.collectionId ?? 'default';
+
+	let body: unknown;
+	try {
+		body = await event.request.json();
+	} catch {
+		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
+	}
+
+	const payload = sanitizePayload(body);
+	if (!payload) {
+		return json(
+			{
+				error:
+					'Invalid draft payload. Expected { teams: Array<{ id, name, slots }>, settings?: { ... } }'
+			},
+			{ status: 400 }
+		);
+	}
+
+	await upsertDraftBoard(collectionId, payload);
+
+	return json({ ok: true });
+};

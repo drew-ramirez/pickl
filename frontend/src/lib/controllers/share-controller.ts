@@ -11,7 +11,7 @@ import {
 
 type Mode = 'admin' | 'viewer';
 
-type DraftSettings = {
+export type DraftSettings = {
 	searchTerm: string;
 	roleFilter: Role | 'All';
 	typeFilter: PlayerType | 'All';
@@ -23,6 +23,12 @@ type ShareControllerOptions = {
 };
 
 type ShareController = ReturnType<typeof createShareController>;
+
+type PersistedTeam = {
+	id: string;
+	name: string;
+	slots: Record<string, string | null>;
+};
 
 const validRoles: Array<Role | 'All'> = ['All', ...coreRoles];
 const validTypes: Array<PlayerType | 'All'> = ['All', 'Primary Player', 'Substitute Player'];
@@ -66,15 +72,23 @@ const buildInitialTeams = (options?: ShareControllerOptions): Team[] => {
 
 export const createShareController = (options?: ShareControllerOptions) => {
 	const collectionId = options?.collectionId ?? 'default';
+	const playerByRiotId = new Map(
+		players.map((player) => [player.riotId.toLowerCase(), player] as const)
+	);
+
 	const teams = writable<Team[]>(buildInitialTeams(options));
 	const settings = writable<DraftSettings>(sanitizeSettings());
 	const mode = writable<Mode>('admin');
+
+	let isHydrating = false;
+	let hasLoaded = false;
+	let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const assignedIds = derived(teams, ($teams) => {
 		const ids = new Set<string>();
 
 		for (const team of $teams) {
-			for (const role of coreRoles) {
+			for (const role of Object.keys(team.slots) as Role[]) {
 				const player = team.slots[role];
 				if (player?.riotId) ids.add(player.riotId);
 			}
@@ -102,6 +116,111 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const exportJson = derived(teams, ($teams) => rosterExport($teams));
 
+	const resolvePlayer = (riotId: string | null | undefined): Player | null => {
+		if (!riotId) return null;
+		return playerByRiotId.get(riotId.toLowerCase()) ?? null;
+	};
+
+	const hydratePersistedTeams = (payload: PersistedTeam[]): Team[] => {
+		if (!payload.length) return buildInitialTeams(options);
+
+		return payload.map((team, index) => {
+			const fallbackId = `team-${index + 1}`;
+			const fallbackName = `Team ${index + 1}`;
+			const base = createEmptyTeam(team.name ?? fallbackName, team.id ?? fallbackId);
+
+			for (const [role, riotId] of Object.entries(team.slots ?? {})) {
+				if (role in base.slots) {
+					base.slots[role as Role] = resolvePlayer(riotId);
+				}
+			}
+
+			return base;
+		});
+	};
+
+	const serializeTeamsForPersistence = ($teams: Team[]): PersistedTeam[] =>
+		$teams.map((team, index) => {
+			const fallbackId = `team-${index + 1}`;
+			const fallbackName = `Team ${index + 1}`;
+			const slots = Object.fromEntries(
+				Object.keys(team.slots).map((role) => [role, team.slots[role as Role]?.riotId ?? null])
+			);
+
+			return {
+				id: team.id || fallbackId,
+				name: team.name || fallbackName,
+				slots
+			};
+		});
+
+	const schedulePersist = () => {
+		if (isHydrating || !hasLoaded) return;
+
+		if (persistTimer) clearTimeout(persistTimer);
+		persistTimer = setTimeout(() => {
+			void persistDraftBoard();
+		}, 400);
+	};
+
+	const persistDraftBoard = async () => {
+		if (typeof fetch === 'undefined') return;
+		if (get(mode) !== 'admin') return;
+
+		const payload = {
+			teams: serializeTeamsForPersistence(get(teams)),
+			settings: sanitizeSettings(get(settings))
+		};
+
+		try {
+			await fetch(`/api/collections/${collectionId}/draft`, {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(payload)
+			});
+		} catch (error) {
+			console.error('[draft-board] Failed to save roster', error);
+		}
+	};
+
+	const loadDraftBoard = async () => {
+		if (typeof fetch === 'undefined') {
+			hasLoaded = true;
+			return;
+		}
+
+		try {
+			const response = await fetch(`/api/collections/${collectionId}/draft`);
+			if (!response.ok) {
+				hasLoaded = true;
+				return;
+			}
+
+			const result: {
+				data: { teams?: PersistedTeam[]; settings?: DraftSettings | null } | null;
+			} = await response.json();
+
+			if (result?.data?.teams || result?.data?.settings) {
+				isHydrating = true;
+
+				if (result.data.teams) {
+					teams.set(hydratePersistedTeams(result.data.teams));
+				}
+
+				if (result.data.settings) {
+					settings.set(sanitizeSettings(result.data.settings));
+				}
+
+				isHydrating = false;
+			}
+		} catch (error) {
+			console.error('[draft-board] Failed to load roster', error);
+		} finally {
+			isHydrating = false;
+			hasLoaded = true;
+		}
+	};
+
 	const assignToSlot = (teamIndex: number, role: Role, player: Player | null) => {
 		if (get(mode) !== 'admin') return;
 
@@ -111,8 +230,11 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				let changed = false;
 
 				if (player) {
-					for (const slotRole of coreRoles) {
-						if (slots[slotRole]?.riotId === player.riotId) {
+					for (const slotRole of Object.keys(slots) as Role[]) {
+						if (
+							slots[slotRole]?.riotId === player.riotId &&
+							(index !== teamIndex || slotRole !== role)
+						) {
 							slots[slotRole] = null;
 							changed = true;
 						}
@@ -131,8 +253,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 					}
 				}
 
-				if (!changed) return team;
-				return { ...team, slots };
+				return changed ? { ...team, slots } : team;
 			})
 		);
 	};
@@ -147,7 +268,13 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	const start = () => {
 		if (initialized) return () => {};
 		initialized = true;
+		void loadDraftBoard();
+
 		return () => {
+			if (persistTimer) {
+				clearTimeout(persistTimer);
+				persistTimer = null;
+			}
 			initialized = false;
 		};
 	};
@@ -190,7 +317,17 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		getState: () => getState(api)
 	};
 
+	teams.subscribe(() => {
+		if (isHydrating) return;
+		schedulePersist();
+	});
+
+	settings.subscribe(() => {
+		if (isHydrating) return;
+		schedulePersist();
+	});
+
 	return api;
 };
 
-export type { ShareController, DraftSettings };
+export type { ShareController };

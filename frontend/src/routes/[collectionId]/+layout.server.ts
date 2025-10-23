@@ -1,0 +1,39 @@
+import { error } from '@sveltejs/kit';
+import type { LayoutServerLoad } from './$types';
+import { getCollectionById, upsertCollection } from '$lib/server/mongo/collections-repository';
+import { hasMongoConfiguration } from '$lib/server/mongo/client';
+
+const FALLBACK_NAME = 'Default Collection';
+
+export const load: LayoutServerLoad = async ({ params }) => {
+	const collectionId = params.collectionId ?? 'default';
+
+	if (!hasMongoConfiguration()) {
+		return {
+			collection: {
+				collectionId,
+				name: collectionId === 'default' ? FALLBACK_NAME : collectionId
+			}
+		};
+	}
+
+	const existing = await getCollectionById(collectionId);
+	if (existing) {
+		return {
+			collection: existing
+		};
+	}
+
+	if (collectionId === 'default') {
+		// Auto-provision a default collection the first time it is accessed.
+		const created = await upsertCollection({
+			collectionId: 'default',
+			name: FALLBACK_NAME
+		});
+		return {
+			collection: created
+		};
+	}
+
+	throw error(404, `Collection "${collectionId}" not found.`);
+};

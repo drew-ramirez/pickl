@@ -171,3 +171,17 @@ export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameRes
 		modifiedCount: result.modifiedCount
 	};
 }
+
+export async function addCollectionToGame(slug: string, collectionId: string): Promise<void> {
+	if (!collectionId) return;
+
+	const collection = await getGamesCollection();
+	await collection.updateOne(
+		{ slug },
+		{
+			$addToSet: {
+				collectionIds: collectionId
+			}
+		}
+	);
+}

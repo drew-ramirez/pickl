@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
 
 export const load = () => {
-	throw redirect(307, '/default');
+	throw redirect(307, '/default/Draft');
 };

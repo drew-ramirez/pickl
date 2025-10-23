@@ -5,9 +5,9 @@
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { PlayerType, Role } from '$lib/types/player';
 
-	export let data: { collectionId: string };
+	export let data: { collection: { collectionId: string; name: string } };
 
-	const share = createShareController({ collectionId: data.collectionId });
+	const share = createShareController({ collectionId: data.collection.collectionId });
 
 	const {
 		teams,
@@ -48,7 +48,7 @@
 			<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
 				<div class="space-y-1.5">
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
-						{data.collectionId} Draft Board
+						{data.collection.name} Draft Board
 					</h1>
 					<p class="text-sm text-slate-400">
 						Drag players into roster slots and refine via filters

@@ -9,35 +9,33 @@
 		const activePath = $page.url.pathname;
 		const collectionId = $page.params.collectionId;
 		const prefix = collectionId ? `/${collectionId}` : '';
-		const homeHref = prefix || '/';
+		const draftHref = collectionId ? `${prefix}/Draft` : '/';
+		const dashboardHref = collectionId ? `${prefix}/Dashboard` : '/Dashboard';
+		const bracketHref = collectionId ? `${prefix}/Bracket` : '/Bracket';
 
 		return [
 			{
-				href: homeHref,
+				href: draftHref,
 				label: 'Draft Board',
-				active: activePath === homeHref
+				active: activePath === draftHref
 			},
 			{
-				href: `${prefix}/stats`,
+				href: dashboardHref,
 				label: 'Dashboard',
-				active:
-					activePath.startsWith(`${prefix}/stats`) &&
-					!activePath.startsWith(`${prefix}/stats/bracket`)
+				active: activePath.startsWith(dashboardHref)
 			},
 			{
-				href: `${prefix}/stats/bracket`,
+				href: bracketHref,
 				label: 'Bracket',
-				active: activePath.startsWith(`${prefix}/stats/bracket`)
+				active: activePath.startsWith(bracketHref)
 			}
 		];
 	};
 
 	const baseHref = () => {
 		const collectionId = $page.params.collectionId;
-		return collectionId ? `/${collectionId}` : '';
+		return collectionId ? `/${collectionId}/Draft` : '/';
 	};
-
-	const isStatsRoute = () => $page.url.pathname.startsWith(`${baseHref()}/stats`);
 </script>
 
 <svelte:head>

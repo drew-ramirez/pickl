@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 import type { UpsertGameResult } from './games-repository';
-import { upsertGame, type UpsertGamePayload } from './games-repository';
+import { addCollectionToGame, upsertGame, type UpsertGamePayload } from './games-repository';
 
 const CANDIDATE_DIRS = [
 	path.resolve(process.cwd(), 'static', 'games'),
@@ -16,6 +16,7 @@ export interface SeedSummary {
 	matched: number;
 	errors: { file: string; message: string }[];
 	filesScanned: string[];
+	collectionId?: string;
 }
 
 async function findGameDirectory(): Promise<string | null> {
@@ -60,7 +61,7 @@ async function loadGameFiles(baseDir: string): Promise<string[]> {
 		.map((entry) => path.join(baseDir, entry.name));
 }
 
-export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
+export async function seedGamesFromFilesystem(collectionId?: string): Promise<SeedSummary> {
 	const baseDir = await findGameDirectory();
 
 	if (!baseDir) {
@@ -74,7 +75,8 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 					message: `No game directory found. Checked: ${CANDIDATE_DIRS.join(', ')}`
 				}
 			],
-			filesScanned: []
+			filesScanned: [],
+			collectionId
 		};
 	}
 
@@ -115,6 +117,10 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 			} else {
 				matched += result.matchedCount;
 			}
+
+			if (collectionId) {
+				await addCollectionToGame(result.slug, collectionId);
+			}
 		} catch (error) {
 			errors.push({
 				file: filePath,
@@ -128,6 +134,7 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 		upserted,
 		matched,
 		errors,
-		filesScanned: files
+		filesScanned: files,
+		collectionId
 	};
 }

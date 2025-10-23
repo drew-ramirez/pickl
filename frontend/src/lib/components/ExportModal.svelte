@@ -34,8 +34,8 @@
 
 		<section class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 			<p class="rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-400">
-				Draft sharing links are no longer generated. Use the roster export below when you need to copy the
-				current lineup.
+				Draft sharing links are no longer generated. Use the roster export below when you need to
+				copy the current lineup.
 			</p>
 
 			<div class="space-y-2">

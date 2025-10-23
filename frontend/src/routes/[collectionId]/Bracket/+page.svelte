@@ -5,12 +5,19 @@
 	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
 	import { setCollectionId } from '$lib/stores/bracket';
 
-	export let data: { collectionId: string };
+	export let data: { collection: { collectionId: string; name: string } };
 
-	$: setCollectionId(data.collectionId);
+	$: setCollectionId(data.collection.collectionId);
 </script>
 
 <section class="mx-auto max-w-[1400px] space-y-5 px-6 py-10">
+	<header class="flex flex-col gap-2">
+		<p class="text-xs font-semibold tracking-[0.45em] text-slate-500 uppercase">Bracket Stage</p>
+		<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
+			{data.collection.name} Bracket
+		</h1>
+	</header>
+
 	<!-- controls -->
 	<BracketToolbar />
 
