@@ -91,7 +91,7 @@
 			<div class="space-y-3">
 				<div>
 					<p class="text-xs font-semibold tracking-[0.32em] text-slate-500 uppercase">
-						Tournament Analytics
+						Collection Analytics
 					</p>
 					<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
 						{collectionName} Dashboard
