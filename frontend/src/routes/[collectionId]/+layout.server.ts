@@ -6,8 +6,21 @@ import { listTournaments } from '$lib/server/mongo/tournaments-repository';
 
 const FALLBACK_NAME = 'Default Collection';
 
-export const load: LayoutServerLoad = async ({ params }) => {
+export const load: LayoutServerLoad = async ({ params, locals }) => {
 	const collectionId = params.collectionId ?? 'default';
+	const session = locals.session;
+	const hasCollectionAccess = session?.collections.includes(collectionId) ?? false;
+	const viewer = session
+		? {
+				id: session.userId,
+				username: session.username,
+				globalName: session.globalName ?? null,
+				email: session.email ?? null,
+				avatar: session.avatar ?? null,
+				collections: session.collections,
+				discriminator: session.discriminator ?? null
+			}
+		: null;
 
 	if (!hasMongoConfiguration()) {
 		return {
@@ -15,7 +28,9 @@ export const load: LayoutServerLoad = async ({ params }) => {
 				collectionId,
 				name: collectionId === 'default' ? FALLBACK_NAME : collectionId
 			},
-			tournaments: []
+			tournaments: [],
+			viewer,
+			hasCollectionAccess
 		};
 	}
 
@@ -24,7 +39,9 @@ export const load: LayoutServerLoad = async ({ params }) => {
 		const tournaments = await listTournaments(collectionId);
 		return {
 			collection: existing,
-			tournaments
+			tournaments,
+			viewer,
+			hasCollectionAccess
 		};
 	}
 
@@ -37,7 +54,9 @@ export const load: LayoutServerLoad = async ({ params }) => {
 		const tournaments = await listTournaments('default');
 		return {
 			collection: created,
-			tournaments
+			tournaments,
+			viewer,
+			hasCollectionAccess
 		};
 	}
 

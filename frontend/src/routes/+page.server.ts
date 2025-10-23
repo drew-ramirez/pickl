@@ -1,5 +1,22 @@
 import { redirect } from '@sveltejs/kit';
+import type { PageServerLoad } from './$types';
+import { hasMongoConfiguration } from '$lib/server/mongo/client';
+import { listCollections } from '$lib/server/mongo/collections-repository';
 
-export const load = () => {
-	throw redirect(307, '/default/Draft');
+export const load: PageServerLoad = async ({ locals }) => {
+	const session = locals.session;
+
+	if (session?.collections?.length) {
+		throw redirect(303, `/${session.collections[0]}/Dashboard`);
+	}
+
+	let collections: Array<{ collectionId: string; name: string }> = [];
+	if (hasMongoConfiguration()) {
+		const listed = await listCollections();
+		collections = listed.map(({ collectionId, name }) => ({ collectionId, name }));
+	}
+
+	return {
+		collections
+	};
 };

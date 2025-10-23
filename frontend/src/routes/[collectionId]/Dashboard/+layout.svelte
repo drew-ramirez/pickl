@@ -88,7 +88,7 @@
 
 		for (const stage of stages) {
 			const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
-			tournamentScopes.push({ value, label: `${tournament.name} � ${stage.name}` });
+			tournamentScopes.push({ value, label: `${tournament.name} - ${stage.name}` });
 		}
 	}
 

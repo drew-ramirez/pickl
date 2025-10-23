@@ -306,8 +306,7 @@
 			</div>
 		{:else}
 			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				No matches have been ingested yet. Once you add game JSON files, they will appear here
-				automatically.
+				No matches have been added yet.
 			</p>
 		{/if}
 	</section>

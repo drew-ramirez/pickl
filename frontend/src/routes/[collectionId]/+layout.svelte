@@ -13,6 +13,16 @@
 				name: string;
 				stages: Array<{ stageId: string; name: string; format?: string }>;
 			}>;
+			viewer?: {
+				id: string;
+				username: string;
+				globalName: string | null;
+				email: string | null;
+				avatar: string | null;
+				discriminator: string | null;
+				collections: string[];
+			} | null;
+			hasCollectionAccess?: boolean;
 		};
 	}>();
 
