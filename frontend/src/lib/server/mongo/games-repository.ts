@@ -1,6 +1,14 @@
 import { env } from '$env/dynamic/private';
-import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
+import { ObjectId, type Collection, type Document, type Filter, type WithId } from 'mongodb';
 import { getDatabase } from './client';
+
+export type GameScope = 'pickup' | 'tournament';
+
+export interface GameScopeFilter {
+	scope?: GameScope;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
+}
 
 export interface GameSource {
 	type: 'filesystem' | 'manual' | 'upload' | string;
@@ -14,8 +22,10 @@ export interface GameDocument extends Document {
 	leagueId?: string | null;
 	leagueName?: string | null;
 	collectionIds?: string[];
+	scope?: GameScope | string;
 	tournamentId?: string | null;
 	tournamentName?: string | null;
+	tournamentStageId?: string | null;
 	tags?: string[];
 	sources?: GameSource[];
 	meta?: {
@@ -120,9 +130,55 @@ async function getGamesCollection(): Promise<Collection<GameDocument>> {
 	return db.collection<GameDocument>(getCollectionName());
 }
 
-export async function listGames(): Promise<WithId<GameDocument>[]> {
+export async function listGames(
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter
+): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
-	return collection.find({}).sort({ createdAt: -1, _id: -1 }).toArray();
+	const conditions: Filter<GameDocument>[] = [];
+
+	if (collectionId) {
+		conditions.push({
+			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
+		});
+	}
+
+	const requestedScope = scopeFilter?.scope;
+	const requestedTournamentId =
+		typeof scopeFilter?.tournamentId === 'string' && scopeFilter.tournamentId.trim().length
+			? scopeFilter.tournamentId.trim()
+			: undefined;
+	const requestedStageId =
+		typeof scopeFilter?.tournamentStageId === 'string' &&
+		scopeFilter.tournamentStageId.trim().length
+			? scopeFilter.tournamentStageId.trim()
+			: undefined;
+
+	if (requestedScope === 'pickup') {
+		conditions.push({
+			$or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }]
+		});
+		conditions.push({
+			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
+		});
+	} else if (requestedScope === 'tournament') {
+		conditions.push({
+			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
+		});
+	}
+
+	if (requestedTournamentId) {
+		conditions.push({ tournamentId: requestedTournamentId });
+	}
+
+	if (requestedStageId) {
+		conditions.push({ tournamentStageId: requestedStageId });
+	}
+
+	const filter =
+		conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
+
+	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
 }
 
 export async function getGameBySlugOrId(identifier: string): Promise<WithId<GameDocument> | null> {
@@ -164,4 +220,30 @@ export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameRes
 		matchedCount: result.matchedCount,
 		modifiedCount: result.modifiedCount
 	};
+}
+
+export async function addCollectionToGame(
+	slug: string,
+	collectionId?: string,
+	scope?: 'pickup' | 'tournament'
+): Promise<void> {
+	if (!collectionId && !scope) return;
+
+	const collection = await getGamesCollection();
+	const update: Record<string, unknown> = {};
+
+	if (collectionId) {
+		update.$addToSet = {
+			collectionIds: collectionId
+		};
+	}
+
+	if (scope) {
+		update.$set = {
+			...(update.$set as Record<string, unknown> | undefined),
+			scope
+		};
+	}
+
+	await collection.updateOne({ slug }, update);
 }

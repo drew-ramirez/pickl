@@ -1,8 +1,8 @@
 import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
-import type { UpsertGameResult } from './games-repository';
-import { upsertGame, type UpsertGamePayload } from './games-repository';
+import type { UpsertGameResult, GameScope } from './games-repository';
+import { addCollectionToGame, upsertGame, type UpsertGamePayload } from './games-repository';
 
 const CANDIDATE_DIRS = [
 	path.resolve(process.cwd(), 'static', 'games'),
@@ -16,6 +16,17 @@ export interface SeedSummary {
 	matched: number;
 	errors: { file: string; message: string }[];
 	filesScanned: string[];
+	collectionId?: string;
+	scope?: GameScope;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
+}
+
+export interface SeedOptions {
+	collectionId?: string;
+	scope?: GameScope;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
 }
 
 async function findGameDirectory(): Promise<string | null> {
@@ -52,6 +63,12 @@ function sanitizePlayers(value: unknown): unknown[] | undefined {
 	return value;
 }
 
+function inferScopeFromPath(filePath: string): GameScope {
+	const normalized = filePath.toLowerCase();
+	if (normalized.includes('tournament') || normalized.includes('playoff')) return 'tournament';
+	return 'pickup';
+}
+
 async function loadGameFiles(baseDir: string): Promise<string[]> {
 	const entries = await readdir(baseDir, { withFileTypes: true }).catch(() => []);
 
@@ -60,7 +77,8 @@ async function loadGameFiles(baseDir: string): Promise<string[]> {
 		.map((entry) => path.join(baseDir, entry.name));
 }
 
-export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
+export async function seedGamesFromFilesystem(options: SeedOptions = {}): Promise<SeedSummary> {
+	const { collectionId, scope: requestedScope, tournamentId, tournamentStageId } = options;
 	const baseDir = await findGameDirectory();
 
 	if (!baseDir) {
@@ -74,7 +92,9 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 					message: `No game directory found. Checked: ${CANDIDATE_DIRS.join(', ')}`
 				}
 			],
-			filesScanned: []
+			filesScanned: [],
+			collectionId,
+			scope: requestedScope
 		};
 	}
 
@@ -100,13 +120,18 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 
 			const relativePath = path.relative(baseDir, filePath) || path.basename(filePath);
 			const slug = path.parse(filePath).name;
+			const scope = requestedScope ?? inferScopeFromPath(filePath);
+
 			const payload: UpsertGamePayload = {
 				slug,
 				meta,
 				teams,
 				players: sanitizePlayers(parsed.players),
 				sources: createSourceDescriptor(relativePath),
-				tags: ['seeded-from-filesystem']
+				tags: ['seeded-from-filesystem'],
+				scope,
+				tournamentId,
+				tournamentStageId
 			};
 
 			const result: UpsertGameResult = await upsertGame(payload);
@@ -115,6 +140,8 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 			} else {
 				matched += result.matchedCount;
 			}
+
+			await addCollectionToGame(result.slug, collectionId, scope);
 		} catch (error) {
 			errors.push({
 				file: filePath,
@@ -128,6 +155,10 @@ export async function seedGamesFromFilesystem(): Promise<SeedSummary> {
 		upserted,
 		matched,
 		errors,
-		filesScanned: files
+		filesScanned: files,
+		collectionId,
+		scope: requestedScope,
+		tournamentId,
+		tournamentStageId
 	};
 }

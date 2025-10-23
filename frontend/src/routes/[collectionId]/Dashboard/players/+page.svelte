@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PlayerDetail } from '$lib/server/stats-aggregator';
 
-	export let data: { players: PlayerDetail[] };
+	export let data: { collectionId: string; players: PlayerDetail[] };
 
 	const players = data.players;
 </script>
@@ -9,14 +9,15 @@
 <section class="space-y-6">
 	<header class="space-y-2">
 		<h2 class="text-2xl font-semibold text-slate-100">Player Analytics</h2>
-		<p class="text-sm text-slate-400">
-		</p>
+		<p class="text-sm text-slate-400"></p>
 	</header>
 
 	{#if players.length}
-		<div class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50">
+		<div
+			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
+		>
 			<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-				<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
+				<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
 					<tr>
 						<th class="px-4 py-3 text-left">Player</th>
 						<th class="px-4 py-3 text-left">Teams</th>
@@ -37,7 +38,7 @@
 				</thead>
 				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
 					{#each players as player}
-						<tr class="hover:bg-slate-900/40 transition">
+						<tr class="transition hover:bg-slate-900/40">
 							<th class="px-4 py-3 text-left font-medium text-slate-200">{player.name}</th>
 							<td class="px-4 py-3 text-slate-300">{player.teams}</td>
 							<td class="px-4 py-3 text-slate-300">{player.games}</td>
@@ -59,7 +60,9 @@
 			</table>
 		</div>
 	{:else}
-		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400">
+		<div
+			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400"
+		>
 			No player data yet. Add a parsed game JSON to populate this leaderboard.
 		</div>
 	{/if}

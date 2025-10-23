@@ -21,7 +21,7 @@
 <div class="rounded-xl border border-white/5 bg-white/[0.02] p-3">
 	{#if $maxRounds > 0}
 		<div class="flex flex-wrap items-center gap-2">
-			<span class="text-xs uppercase tracking-wide text-white/60">Round Rules</span>
+			<span class="text-xs tracking-wide text-white/60 uppercase">Round Rules</span>
 
 			{#each Array.from({ length: $maxRounds }) as _, i}
 				<div class="ml-2 flex items-center gap-2 rounded-lg bg-white/[0.04] px-2 py-1">

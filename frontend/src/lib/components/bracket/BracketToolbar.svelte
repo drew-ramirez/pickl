@@ -6,7 +6,11 @@
 	// local UI state
 	let teams = get(bracket).teams.length;
 	let format: 'single' | 'double' | 'swiss' = get(bracket).format;
-	const teamCaps: Record<'single' | 'double' | 'swiss', number> = { single: 16, double: 8, swiss: 16 };
+	const teamCaps: Record<'single' | 'double' | 'swiss', number> = {
+		single: 16,
+		double: 8,
+		swiss: 16
+	};
 	$: maxTeams = teamCaps[format];
 
 	const formats: Array<{ id: 'single' | 'double' | 'swiss'; label: string }> = [

@@ -1,23 +1,52 @@
 <script lang="ts">
+	import { page } from '$app/stores';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
 
-	export let data: { stats: StatsPageData };
+	export let data: {
+		collection: { collectionId: string; name: string };
+		tournaments: Array<{
+			tournamentId: string;
+			name: string;
+			stages: Array<{ stageId: string; name: string; format?: string }>;
+		}>;
+		stats: StatsPageData;
+	};
 
-	const {
+	let collectionName = data.collection.name ?? data.collection.collectionId;
+	let tournaments = data.tournaments ?? [];
+	let stats: StatsPageData = data.stats;
+	let overviewMetrics = stats.overviewMetrics;
+	let teamSummaries = stats.teamSummaries;
+	let playerHighlights = stats.playerHighlights;
+	let championAnalytics = stats.championAnalytics;
+	let matchTimeline = stats.matchTimeline;
+	let totalGames = stats.totalGames;
+	let lastUpdated = stats.lastUpdated;
+	let sourceSummary = stats.sourceSummary;
+
+	$: collectionName = data.collection.name ?? data.collection.collectionId;
+	$: tournaments = data.tournaments ?? [];
+	$: stats = data.stats;
+	$: ({
 		overviewMetrics,
 		teamSummaries,
 		playerHighlights,
 		championAnalytics,
 		matchTimeline,
 		totalGames,
-		lastUpdated
-	} = data.stats;
+		lastUpdated,
+		sourceSummary
+	} = stats);
+
+	$: currentScope = $page.url.searchParams.get('scope') ?? 'all';
 </script>
 
 <div class="space-y-16">
 	<section id="overview" class="scroll-mt-40 space-y-8">
 		<header class="space-y-1">
-			<h1 class="text-2xl font-semibold text-slate-100">Tournament Overview</h1>
+			<h1 class="text-2xl font-semibold text-slate-100">
+				{collectionName} Tournament Overview
+			</h1>
 			<p class="text-sm text-slate-400">
 				{#if lastUpdated}
 					<span class="ml-2 text-slate-500">Latest match: {lastUpdated}</span>
@@ -39,7 +68,7 @@
 								<span
 									class="h-2 w-2 rounded-full bg-pink-400/80 shadow-[0_0_12px_rgba(236,72,153,0.45)]"
 								></span>
-								<p class="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">
+								<p class="text-xs font-semibold tracking-[0.25em] text-slate-400 uppercase">
 									{metric.label}
 								</p>
 							</div>
@@ -59,6 +88,9 @@
 				{/each}
 			</div>
 		{:else}
+			<p class="rounded-xl border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
+				Overview metrics will populate after the first match is imported for this collection.
+			</p>
 		{/if}
 
 		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 p-6">
@@ -86,7 +118,7 @@
 						>
 							<div class="flex items-start justify-between">
 								<div>
-									<p class="text-xs uppercase tracking-widest text-slate-500">
+									<p class="text-xs tracking-widest text-slate-500 uppercase">
 										{team.winRate} win rate
 									</p>
 									<h3 class="text-xl font-semibold text-slate-100">{team.name}</h3>
@@ -135,16 +167,14 @@
 	<section id="champions" class="mt-12 scroll-mt-40 space-y-8">
 		<header class="flex flex-col gap-2">
 			<h2 class="text-2xl font-semibold text-slate-100">Pick & Ban Champion Analytics</h2>
-			<p class="max-w-3xl text-sm text-slate-400">
-				Real-time pick, ban, and win rate trends.
-			</p>
+			<p class="max-w-3xl text-sm text-slate-400">Real-time pick, ban, and win rate trends.</p>
 		</header>
 
 		{#if championAnalytics.length}
 			<div class="rounded-xl border border-slate-900/70 bg-slate-900/30">
 				<div class="overflow-x-auto">
 					<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-						<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
+						<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
 							<tr>
 								<th class="px-4 py-3 text-left">Champion</th>
 								<th class="px-4 py-3 text-left">Pick Rate</th>
@@ -199,7 +229,7 @@
 						<header class="flex items-start justify-between gap-3">
 							<div class="space-y-1">
 								<h3 class="text-lg font-semibold text-slate-100">{player.name}</h3>
-								<p class="text-xs uppercase tracking-wide text-slate-500">{player.team}</p>
+								<p class="text-xs tracking-wide text-slate-500 uppercase">{player.team}</p>
 								<p class="text-sm text-slate-400">
 									Games {player.games} · Win rate {player.winRate}
 								</p>
@@ -210,23 +240,23 @@
 						</header>
 						<dl class="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-300">
 							<div>
-								<dt class="text-xs uppercase tracking-wide text-slate-500">KDA</dt>
+								<dt class="text-xs tracking-wide text-slate-500 uppercase">KDA</dt>
 								<dd class="text-slate-100">{player.kda}</dd>
 							</div>
 							<div>
-								<dt class="text-xs uppercase tracking-wide text-slate-500">Damage Share</dt>
+								<dt class="text-xs tracking-wide text-slate-500 uppercase">Damage Share</dt>
 								<dd>{player.damageShare}</dd>
 							</div>
 							<div>
-								<dt class="text-xs uppercase tracking-wide text-slate-500">Damage / Game</dt>
+								<dt class="text-xs tracking-wide text-slate-500 uppercase">Damage / Game</dt>
 								<dd>{player.damagePerGame}</dd>
 							</div>
 							<div>
-								<dt class="text-xs uppercase tracking-wide text-slate-500">CS / Min</dt>
+								<dt class="text-xs tracking-wide text-slate-500 uppercase">CS / Min</dt>
 								<dd>{player.csPerMin}</dd>
 							</div>
 							<div>
-								<dt class="text-xs uppercase tracking-wide text-slate-500">Wards / Game</dt>
+								<dt class="text-xs tracking-wide text-slate-500 uppercase">Wards / Game</dt>
 								<dd>{player.wardsPlaced}</dd>
 							</div>
 						</dl>
@@ -255,7 +285,7 @@
 					<div class="rounded-xl border border-slate-900/60 bg-slate-900/30 px-5 py-4">
 						<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 							<div class="space-y-1">
-								<p class="text-xs uppercase tracking-wide text-slate-500">{match.code}</p>
+								<p class="text-xs tracking-wide text-slate-500 uppercase">{match.code}</p>
 								<h3 class="text-lg font-semibold text-slate-100">{match.games}</h3>
 								{#if match.keyMoment}
 									<p class="text-sm text-slate-400">{match.keyMoment}</p>
@@ -276,8 +306,7 @@
 			</div>
 		{:else}
 			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				No matches have been ingested yet. Once you add game JSON files, they will appear here
-				automatically.
+				No matches have been added yet.
 			</p>
 		{/if}
 	</section>

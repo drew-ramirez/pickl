@@ -1,10 +1,4 @@
-export type Role =
-	| 'Top'
-	| 'Jungle'
-	| 'Middle'
-	| 'Bot'
-	| 'Support'
-	| 'N/A';
+export type Role = 'Top' | 'Jungle' | 'Middle' | 'Bot' | 'Support' | 'N/A';
 
 export type PlayerType = 'Primary Player' | 'Substitute Player';
 

@@ -3,11 +3,11 @@
 	import type { Role, PlayerType } from '$lib/types/player';
 	import { coreRoles } from '$lib/utils/teams';
 
-export let searchTerm = '';
-export let roleFilter: Role | 'All' = 'All';
-export let typeFilter: PlayerType | 'All' = 'All';
-export let availabilityFilter: 'All' | 'Available' | 'Unavailable' = 'All';
-export let showAvailability = true;
+	export let searchTerm = '';
+	export let roleFilter: Role | 'All' = 'All';
+	export let typeFilter: PlayerType | 'All' = 'All';
+	export let availabilityFilter: 'All' | 'Available' | 'Unavailable' = 'All';
+	export let showAvailability = true;
 
 	const dispatch = createEventDispatcher<{
 		searchTermChange: string;

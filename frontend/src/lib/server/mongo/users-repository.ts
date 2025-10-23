@@ -1,0 +1,450 @@
+import { env } from '$env/dynamic/private';
+import type { Collection, Document, WithId } from 'mongodb';
+import { getDatabase } from './client';
+import type {
+	UserCollectionPickems,
+	UserPickems,
+	UserStagePickRecord,
+	UserTournamentPickems,
+	UserStageBucketPick,
+	UserCrystalBallAnswer,
+	SaveUserPickemsInput,
+	StagePickInput,
+	StageBucketPickInput,
+	CrystalBallAnswerInput
+} from '$lib/types/pickems';
+
+export interface UserDocument extends Document {
+	userId: string;
+	username: string;
+	discriminator?: string | null;
+	globalName?: string | null;
+	avatar?: string | null;
+	email?: string | null;
+	collections?: string[];
+	pickems?: UserPickems;
+	createdAt?: Date;
+	updatedAt?: Date;
+	lastLoginAt?: Date;
+}
+
+export interface UpsertDiscordUserPayload {
+	userId: string;
+	username: string;
+	discriminator?: string | null;
+	globalName?: string | null;
+	avatar?: string | null;
+	email?: string | null;
+	collections?: string[];
+	pickems?: UserPickems;
+}
+
+function getCollectionName(): string {
+	return env.MONGODB_USERS_COLLECTION || 'users';
+}
+
+async function getUsersCollection(): Promise<Collection<UserDocument>> {
+	const db = await getDatabase();
+	return db.collection<UserDocument>(getCollectionName());
+}
+
+function normalizeCollections(collections: string[] | undefined): string[] {
+	if (!Array.isArray(collections)) return [];
+	return Array.from(
+		new Set(
+			collections
+				.filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+				.map((value) => value.trim())
+		)
+	);
+}
+
+export async function getUserById(userId: string): Promise<UserDocument | null> {
+	const collection = await getUsersCollection();
+	const document = await collection.findOne({ userId });
+	return document ?? null;
+}
+
+export function normalizeUserPickems(data?: UserPickems): UserPickems | undefined {
+	if (!data) return undefined;
+	if (!Array.isArray(data)) return [];
+
+	const sanitizedCollections: UserCollectionPickems[] = [];
+
+	for (const entry of data) {
+		if (!entry || typeof entry !== 'object') continue;
+		const { collectionId, tournaments } = entry as UserCollectionPickems;
+		if (typeof collectionId !== 'string' || !collectionId.trim().length) continue;
+
+		const sanitizedTournaments: UserTournamentPickems[] = [];
+		if (Array.isArray(tournaments)) {
+			for (const tournament of tournaments) {
+				if (!tournament || typeof tournament !== 'object') continue;
+				const { tournamentId } = tournament as UserTournamentPickems;
+				if (typeof tournamentId !== 'string' || !tournamentId.trim().length) continue;
+
+				const sanitizedStages: UserStagePickRecord[] = [];
+				if (Array.isArray(tournament.stages)) {
+					for (const stage of tournament.stages) {
+						if (!stage || typeof stage !== 'object') continue;
+						const { stageId, picks, lastUpdatedAt } = stage as UserStagePickRecord;
+						if (
+							typeof stageId !== 'string' ||
+							!stageId.trim().length ||
+							!Array.isArray(picks) ||
+							typeof lastUpdatedAt !== 'string'
+						) {
+							continue;
+						}
+						const sanitizedPicks = picks
+							.filter(
+								(pick) =>
+									pick &&
+									typeof pick === 'object' &&
+									typeof pick.bucketId === 'string' &&
+									typeof pick.slotId === 'string' &&
+									Array.isArray(pick.selectionIds) &&
+									typeof pick.updatedAt === 'string'
+							)
+							.map((pick) => ({
+								bucketId: pick.bucketId,
+								slotId: pick.slotId,
+								selectionIds: pick.selectionIds.map((value) =>
+									typeof value === 'string' ? value : String(value)
+								),
+								pointsAwarded:
+									typeof pick.pointsAwarded === 'number' ? pick.pointsAwarded : undefined,
+								metadata:
+									pick.metadata && typeof pick.metadata === 'object'
+										? (pick.metadata as Record<string, unknown>)
+										: undefined,
+								imageUrl:
+									typeof pick.imageUrl === 'string' || pick.imageUrl === null
+										? pick.imageUrl
+										: undefined,
+								updatedAt: pick.updatedAt
+							}));
+
+						sanitizedStages.push({
+							stageId,
+							picks: sanitizedPicks,
+							lastUpdatedAt
+						});
+					}
+				}
+
+				sanitizedTournaments.push({
+					tournamentId,
+					crystalBall: tournament.crystalBall
+						? {
+								answers: Array.isArray(tournament.crystalBall.answers)
+									? tournament.crystalBall.answers
+											.filter(
+												(answer) =>
+													answer &&
+													typeof answer === 'object' &&
+													typeof answer.questionId === 'string' &&
+													typeof answer.updatedAt === 'string'
+											)
+											.map((answer) => ({
+												questionId: answer.questionId,
+												answerIds: Array.isArray(answer.answerIds)
+													? answer.answerIds.map((value) =>
+															typeof value === 'string' ? value : String(value)
+														)
+													: undefined,
+												customAnswer:
+													typeof answer.customAnswer === 'string' ||
+													typeof answer.customAnswer === 'number' ||
+													answer.customAnswer === null
+														? answer.customAnswer
+														: undefined,
+												imageUrl:
+													typeof answer.imageUrl === 'string' || answer.imageUrl === null
+														? answer.imageUrl
+														: undefined,
+												note: typeof answer.note === 'string' ? answer.note : undefined,
+												metadata:
+													answer.metadata && typeof answer.metadata === 'object'
+														? (answer.metadata as Record<string, unknown>)
+														: undefined,
+												pointsAwarded:
+													typeof answer.pointsAwarded === 'number'
+														? answer.pointsAwarded
+														: undefined,
+												updatedAt: answer.updatedAt
+											}))
+									: [],
+								version: tournament.crystalBall.version ?? 1,
+								lastUpdatedAt: tournament.crystalBall.lastUpdatedAt ?? new Date().toISOString()
+							}
+						: undefined,
+					stages: sanitizedStages.length ? sanitizedStages : undefined
+				});
+			}
+		}
+
+		sanitizedCollections.push({
+			collectionId,
+			tournaments: sanitizedTournaments
+		});
+	}
+
+	return sanitizedCollections;
+}
+
+export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Promise<UserDocument> {
+	const collection = await getUsersCollection();
+	const now = new Date();
+	const collections = normalizeCollections(payload.collections);
+	const pickems = normalizeUserPickems(payload.pickems);
+
+	const update: Record<string, unknown> = {
+		$set: {
+			username: payload.username,
+			discriminator: payload.discriminator ?? null,
+			globalName: payload.globalName ?? null,
+			avatar: payload.avatar ?? null,
+			email: payload.email ?? null,
+			collections,
+			updatedAt: now,
+			lastLoginAt: now
+		},
+		$setOnInsert: {
+			userId: payload.userId,
+			createdAt: now
+		}
+	};
+
+	if (pickems) {
+		(update.$set as Record<string, unknown>).pickems = pickems;
+	}
+
+	const result = await collection.findOneAndUpdate({ userId: payload.userId }, update, {
+		upsert: true,
+		returnDocument: 'after'
+	});
+
+	if (result.value) {
+		return result.value as WithId<UserDocument>;
+	}
+
+	return {
+		userId: payload.userId,
+		username: payload.username,
+		discriminator: payload.discriminator ?? null,
+		globalName: payload.globalName ?? null,
+		avatar: payload.avatar ?? null,
+		email: payload.email ?? null,
+		collections,
+		pickems: pickems ?? [],
+		createdAt: now,
+		updatedAt: now,
+		lastLoginAt: now
+	};
+}
+
+function sanitizeStagePickInput(
+	stage: StagePickInput,
+	timestamp: string
+): UserStagePickRecord | null {
+	if (!stage || typeof stage !== 'object' || typeof stage.stageId !== 'string') return null;
+	const stageId = stage.stageId.trim();
+	if (!stageId.length || !Array.isArray(stage.picks)) return null;
+
+	const sanitizedPicks = stage.picks
+		.map((pick) => sanitizeStageBucketPickInput(pick, timestamp))
+		.filter((pick): pick is NonNullable<ReturnType<typeof sanitizeStageBucketPickInput>> =>
+			Boolean(pick)
+		);
+
+	return {
+		stageId,
+		picks: sanitizedPicks,
+		lastUpdatedAt: timestamp
+	};
+}
+
+function sanitizeStageBucketPickInput(
+	pick: StageBucketPickInput,
+	timestamp: string
+): UserStageBucketPick | null {
+	if (
+		!pick ||
+		typeof pick !== 'object' ||
+		typeof pick.bucketId !== 'string' ||
+		typeof pick.slotId !== 'string' ||
+		!Array.isArray(pick.selectionIds)
+	) {
+		return null;
+	}
+
+	const bucketId = pick.bucketId.trim();
+	const slotId = pick.slotId.trim();
+	if (!bucketId.length || !slotId.length) return null;
+
+	const selectionIds = Array.from(
+		new Set(
+			pick.selectionIds
+				.filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+				.map((value) => value.trim())
+		)
+	);
+
+	return {
+		bucketId,
+		slotId,
+		selectionIds,
+		imageUrl:
+			typeof pick.imageUrl === 'string' || pick.imageUrl === null
+				? (pick.imageUrl ?? null)
+				: undefined,
+		metadata:
+			pick.metadata && typeof pick.metadata === 'object'
+				? (pick.metadata as Record<string, unknown>)
+				: undefined,
+		updatedAt: timestamp
+	};
+}
+
+function sanitizeCrystalBallAnswerInput(
+	answer: CrystalBallAnswerInput,
+	timestamp: string
+): UserCrystalBallAnswer | null {
+	if (!answer || typeof answer !== 'object' || typeof answer.questionId !== 'string') return null;
+	const questionId = answer.questionId.trim();
+	if (!questionId.length) return null;
+
+	const answerIds = answer.answerIds
+		? Array.from(
+				new Set(
+					answer.answerIds
+						.filter(
+							(value): value is string => typeof value === 'string' && value.trim().length > 0
+						)
+						.map((value) => value.trim())
+				)
+			)
+		: undefined;
+
+	return {
+		questionId,
+		answerIds,
+		customAnswer:
+			typeof answer.customAnswer === 'string' ||
+			typeof answer.customAnswer === 'number' ||
+			answer.customAnswer === null
+				? answer.customAnswer
+				: undefined,
+		imageUrl:
+			typeof answer.imageUrl === 'string' || answer.imageUrl === null
+				? (answer.imageUrl ?? null)
+				: undefined,
+		note: typeof answer.note === 'string' ? answer.note : undefined,
+		metadata:
+			answer.metadata && typeof answer.metadata === 'object'
+				? (answer.metadata as Record<string, unknown>)
+				: undefined,
+		updatedAt: timestamp
+	};
+}
+
+function mergePickems(
+	existing: UserPickems,
+	payload: SaveUserPickemsInput,
+	timestamp: string
+): UserPickems {
+	const clone =
+		existing && existing.length
+			? (JSON.parse(JSON.stringify(existing)) as UserPickems)
+			: ([] as UserPickems);
+
+	let collectionEntry = clone.find((entry) => entry.collectionId === payload.collectionId);
+	if (!collectionEntry) {
+		collectionEntry = { collectionId: payload.collectionId, tournaments: [] };
+		clone.push(collectionEntry);
+	}
+
+	let tournamentEntry = collectionEntry.tournaments.find(
+		(entry) => entry.tournamentId === payload.tournamentId
+	);
+	if (!tournamentEntry) {
+		tournamentEntry = { tournamentId: payload.tournamentId, stages: [] };
+		collectionEntry.tournaments.push(tournamentEntry);
+	}
+
+	if (payload.crystalBall) {
+		const sanitizedAnswers = Array.isArray(payload.crystalBall.answers)
+			? payload.crystalBall.answers
+					.map((answer) => sanitizeCrystalBallAnswerInput(answer, timestamp))
+					.filter(
+						(answer): answer is NonNullable<ReturnType<typeof sanitizeCrystalBallAnswerInput>> =>
+							Boolean(answer)
+					)
+			: [];
+
+		tournamentEntry.crystalBall = {
+			answers: sanitizedAnswers,
+			version: payload.crystalBall.version ?? tournamentEntry.crystalBall?.version ?? 1,
+			lastUpdatedAt: timestamp
+		};
+	}
+
+	if (payload.stages) {
+		const sanitizedStages = payload.stages
+			.map((stage) => sanitizeStagePickInput(stage, timestamp))
+			.filter((stage): stage is NonNullable<ReturnType<typeof sanitizeStagePickInput>> =>
+				Boolean(stage)
+			);
+
+		if (!tournamentEntry.stages) tournamentEntry.stages = [];
+
+		for (const stage of sanitizedStages) {
+			const existingStageIndex = tournamentEntry.stages.findIndex(
+				(entry) => entry.stageId === stage.stageId
+			);
+			if (existingStageIndex !== -1) {
+				tournamentEntry.stages[existingStageIndex] = stage;
+			} else {
+				tournamentEntry.stages.push(stage);
+			}
+		}
+	}
+
+	return normalizeUserPickems(clone) ?? [];
+}
+
+export async function saveUserPickems(
+	userId: string,
+	payload: SaveUserPickemsInput
+): Promise<UserPickems> {
+	const collection = await getUsersCollection();
+	const now = new Date();
+	const timestamp = now.toISOString();
+
+	const existing = await collection.findOne({ userId });
+	if (!existing) {
+		throw new Error(`[users] Cannot save pickems for unknown user "${userId}".`);
+	}
+
+	const basePickems = normalizeUserPickems(existing.pickems) ?? [];
+	const mergedPickems = mergePickems(basePickems, payload, timestamp);
+	const updatedCollections = normalizeCollections([
+		...((existing.collections ?? []) as string[]),
+		payload.collectionId
+	]);
+
+	await collection.updateOne(
+		{ userId },
+		{
+			$set: {
+				pickems: mergedPickems,
+				collections: updatedCollections,
+				updatedAt: now,
+				lastLoginAt: now
+			}
+		}
+	);
+
+	return mergedPickems;
+}

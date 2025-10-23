@@ -59,7 +59,7 @@
 				{/if}
 
 				<div
-					class="flex min-w-max items-start gap-1.5 px-2 pb-3 pt-2 lg:gap-2 lg:px-2.5 2xl:gap-2.5"
+					class="flex min-w-max items-start gap-1.5 px-2 pt-2 pb-3 lg:gap-2 lg:px-2.5 2xl:gap-2.5"
 				>
 					{#each swissColumns as col}
 						<section
@@ -68,7 +68,7 @@
 							role="list"
 						>
 							<header
-								class="sticky top-0 z-20 -mx-0.5 flex h-6 items-center justify-center rounded-md bg-black/55 px-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60 shadow-[0_1px_0_rgba(255,255,255,0.03)] backdrop-blur-sm md:mx-0"
+								class="sticky top-0 z-20 -mx-0.5 flex h-6 items-center justify-center rounded-md bg-black/55 px-1.5 text-[10px] font-semibold tracking-[0.16em] text-white/60 uppercase shadow-[0_1px_0_rgba(255,255,255,0.03)] backdrop-blur-sm md:mx-0"
 							>
 								Round {col.round}
 							</header>
@@ -113,7 +113,7 @@
 
 				{#if hasCollapsed}
 					<div class="mb-4 flex flex-wrap items-center gap-2 px-0.5">
-						<span class="text-[11px] uppercase tracking-wide text-white/40">Collapsed rounds</span>
+						<span class="text-[11px] tracking-wide text-white/40 uppercase">Collapsed rounds</span>
 						{#each collapsed as col}
 							<button
 								type="button"

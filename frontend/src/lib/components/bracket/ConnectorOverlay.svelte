@@ -82,10 +82,7 @@
 				let dropX = startX + dropPad;
 				let finalX =
 					endX -
-					Math.max(
-						minFinalLeg,
-						Math.min(deltaX * 0.25 + (edge.toLane === 'finals' ? 40 : 0), 160)
-					);
+					Math.max(minFinalLeg, Math.min(deltaX * 0.25 + (edge.toLane === 'finals' ? 40 : 0), 160));
 
 				finalX = Math.min(finalX, endX - 12);
 				if (finalX <= dropX + minFinalLeg) {
@@ -150,9 +147,9 @@
 		if (frame) cancelAnimationFrame(frame);
 	});
 
-	$: matches, scheduleUpdate();
-	$: $matchRects, scheduleUpdate();
-	$: $hoveredMatchId, scheduleUpdate();
+	$: (matches, scheduleUpdate());
+	$: ($matchRects, scheduleUpdate());
+	$: ($hoveredMatchId, scheduleUpdate());
 </script>
 
 <div class="pointer-events-none absolute inset-0 z-10" bind:this={rootEl}>
@@ -175,13 +172,11 @@
 				<path
 					d={path.d}
 					fill="none"
-					stroke={
-						path.hovered
-							? 'rgba(255,255,255,1)'
-							: path.isLoser
-								? 'rgba(255,255,255,0.1)'
-								: 'rgba(255,255,255,0.18)'
-					}
+					stroke={path.hovered
+						? 'rgba(255,255,255,1)'
+						: path.isLoser
+							? 'rgba(255,255,255,0.1)'
+							: 'rgba(255,255,255,0.18)'}
 					stroke-width={path.hovered ? 3 : path.isLoser ? 1.8 : 2.1}
 					stroke-dasharray={path.dashed ? '6 4' : undefined}
 					marker-end={path.hovered && !path.isLoser ? 'url(#connector-arrow-hover)' : undefined}
@@ -196,6 +191,9 @@
 
 <style>
 	path {
-		transition: stroke 0.2s ease, stroke-width 0.2s ease, stroke-dashoffset 0.3s ease;
+		transition:
+			stroke 0.2s ease,
+			stroke-width 0.2s ease,
+			stroke-dashoffset 0.3s ease;
 	}
 </style>
