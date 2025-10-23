@@ -15,6 +15,7 @@ declare global {
 				email: string | null;
 				collections: string[];
 				discriminator: string | null;
+				pickems?: Record<string, unknown>;
 			} | null;
 		}
 	}

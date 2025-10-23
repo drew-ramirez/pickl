@@ -10,6 +10,7 @@ import {
 	parseStateCookie
 } from '$lib/server/auth/session';
 import { error, redirect } from '@sveltejs/kit';
+import { upsertDiscordUser } from '$lib/server/mongo/users-repository';
 
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
 const DISCORD_USER_URL = 'https://discord.com/api/users/@me';
@@ -110,15 +111,27 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 	const mergedCollections = new Set<string>(existingSession?.collections ?? []);
 	if (desiredCollection) mergedCollections.add(desiredCollection);
 
-	const sessionPayload = createSessionPayload({
+	const userRecord = await upsertDiscordUser({
 		userId: user.id,
 		username: user.username,
 		discriminator: user.discriminator ?? null,
 		globalName: user.global_name ?? null,
 		avatar: user.avatar ?? null,
 		email: user.email ?? null,
-		collections: Array.from(mergedCollections),
-		createdAt: existingSession?.createdAt
+		collections: Array.from(mergedCollections)
+	});
+
+	const sessionPayload = createSessionPayload({
+		userId: userRecord.userId,
+		username: userRecord.username,
+		discriminator: userRecord.discriminator ?? null,
+		globalName: userRecord.globalName ?? null,
+		avatar: userRecord.avatar ?? null,
+		email: userRecord.email ?? null,
+		collections: userRecord.collections ?? [],
+		pickems: userRecord.pickems ?? undefined,
+		createdAt:
+			existingSession?.createdAt ?? userRecord.createdAt?.toISOString() ?? new Date().toISOString()
 	});
 
 	const cookieName = getSessionCookieName();

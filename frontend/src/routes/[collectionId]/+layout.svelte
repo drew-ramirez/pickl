@@ -21,6 +21,7 @@
 				avatar: string | null;
 				discriminator: string | null;
 				collections: string[];
+				pickems?: Record<string, unknown>;
 			} | null;
 			hasCollectionAccess?: boolean;
 		};

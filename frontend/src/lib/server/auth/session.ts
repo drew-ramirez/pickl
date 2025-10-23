@@ -42,6 +42,7 @@ export interface SessionPayload {
 	avatar?: string | null;
 	email?: string | null;
 	collections: string[];
+	pickems?: Record<string, unknown>;
 	createdAt: string;
 	expiresAt: string;
 }
@@ -104,6 +105,7 @@ export function createSessionPayload(
 		avatar: partial.avatar ?? null,
 		email: partial.email ?? null,
 		collections: uniqueCollections,
+		pickems: partial.pickems ?? undefined,
 		createdAt: partial.createdAt ?? now.toISOString(),
 		expiresAt: expires.toISOString()
 	};
