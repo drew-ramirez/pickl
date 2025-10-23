@@ -268,6 +268,6 @@
 
 	<p class="text-xs text-slate-500">
 		All values are mock data to illustrate layout. Real numbers will come from parsed post-game
-		scoreboards and be filtered by share links.
+		scoreboards scoped to the active collection.
 	</p>
 </section>
