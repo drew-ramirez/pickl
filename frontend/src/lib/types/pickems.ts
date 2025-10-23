@@ -82,6 +82,7 @@ export interface UserCrystalBallAnswer {
 	pointsAwarded?: number;
 	imageUrl?: string | null;
 	note?: string | null;
+	metadata?: Record<string, unknown>;
 	updatedAt: string;
 }
 
@@ -92,6 +93,7 @@ export interface UserStageBucketPick {
 	pointsAwarded?: number;
 	updatedAt: string;
 	metadata?: Record<string, unknown>;
+	imageUrl?: string | null;
 }
 
 export interface UserStagePickRecord {
@@ -116,3 +118,35 @@ export interface UserCollectionPickems {
 }
 
 export type UserPickems = UserCollectionPickems[];
+
+export interface CrystalBallAnswerInput {
+	questionId: string;
+	answerIds?: string[];
+	customAnswer?: string | number | null;
+	imageUrl?: string | null;
+	note?: string | null;
+	metadata?: Record<string, unknown>;
+}
+
+export interface StageBucketPickInput {
+	bucketId: string;
+	slotId: string;
+	selectionIds: string[];
+	imageUrl?: string | null;
+	metadata?: Record<string, unknown>;
+}
+
+export interface StagePickInput {
+	stageId: string;
+	picks: StageBucketPickInput[];
+}
+
+export interface SaveUserPickemsInput {
+	collectionId: string;
+	tournamentId: string;
+	crystalBall?: {
+		version?: number;
+		answers: CrystalBallAnswerInput[];
+	};
+	stages?: StagePickInput[];
+}

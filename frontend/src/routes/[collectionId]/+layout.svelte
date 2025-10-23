@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { setContext } from 'svelte';
 	import { collectionContextKey } from '$lib/stores/collections';
+	import type { UserPickems } from '$lib/types/pickems';
 
 	const { data, children } = $props<{
 		data: {
@@ -21,7 +22,7 @@
 				avatar: string | null;
 				discriminator: string | null;
 				collections: string[];
-				pickems?: Record<string, unknown>;
+				pickems?: UserPickems;
 			} | null;
 			hasCollectionAccess?: boolean;
 		};

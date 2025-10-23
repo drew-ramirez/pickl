@@ -1,5 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { createHmac, timingSafeEqual } from 'crypto';
+import type { UserPickems } from '$lib/types/pickems';
 
 const SESSION_COOKIE = 'tc_session';
 const STATE_COOKIE = 'tc_oauth_state';
@@ -42,7 +43,7 @@ export interface SessionPayload {
 	avatar?: string | null;
 	email?: string | null;
 	collections: string[];
-	pickems?: Record<string, unknown>;
+	pickems?: UserPickems;
 	createdAt: string;
 	expiresAt: string;
 }
@@ -89,7 +90,7 @@ export function decodeSession(cookieValue: string | undefined | null): SessionPa
 
 export function createSessionPayload(
 	partial: Pick<SessionPayload, 'userId' | 'username'> &
-		Partial<Omit<SessionPayload, 'userId' | 'username' | 'createdAt' | 'expiresAt'>>
+		Partial<Omit<SessionPayload, 'userId' | 'username' | 'expiresAt'>>
 ): SessionPayload {
 	const existingCollections = Array.isArray(partial.collections) ? partial.collections : [];
 	const uniqueCollections = Array.from(new Set(existingCollections.filter(Boolean)));
