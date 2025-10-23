@@ -12,7 +12,9 @@
 
 <section class="mx-auto max-w-[1400px] space-y-5 px-6 py-10">
 	<header class="flex flex-col gap-2">
-		<p class="text-xs font-semibold tracking-[0.45em] text-slate-500 uppercase">Tournament Brackets</p>
+		<p class="text-xs font-semibold tracking-[0.45em] text-slate-500 uppercase">
+			Tournament Brackets
+		</p>
 		<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
 			{data.collection.name} Bracket
 		</h1>

@@ -2,9 +2,18 @@
 	import { page } from '$app/stores';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
 
-	export let data: { collection: { collectionId: string; name: string }; stats: StatsPageData };
+	export let data: {
+		collection: { collectionId: string; name: string };
+		tournaments: Array<{
+			tournamentId: string;
+			name: string;
+			stages: Array<{ stageId: string; name: string; format?: string }>;
+		}>;
+		stats: StatsPageData;
+	};
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
+	const tournaments = data.tournaments ?? [];
 
 	const {
 		overviewMetrics,

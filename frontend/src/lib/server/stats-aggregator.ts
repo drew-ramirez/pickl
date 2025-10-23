@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 import { hasMongoConfiguration } from './mongo/client';
-import { listGames } from './mongo/games-repository';
+import { listGames, type GameScope } from './mongo/games-repository';
 
 type MaybeNumber = number | undefined | null;
 
@@ -163,8 +163,6 @@ export interface StatsPageData {
 		total: number;
 	};
 }
-
-type GameScope = 'pickup' | 'tournament';
 
 interface LoadedGame {
 	id: string;
@@ -389,7 +387,14 @@ async function loadGamesFromMongo(collectionId?: string): Promise<LoadedGame[]> 
 					? document.slug
 					: document._id.toString();
 			const virtualPath = path.join('mongo', `${slug}.json`);
-			const scope: GameScope = document.tournamentId ? 'tournament' : 'pickup';
+			const scope: GameScope =
+				document.scope === 'tournament'
+					? 'tournament'
+					: document.scope === 'pickup'
+						? 'pickup'
+						: document.tournamentId
+							? 'tournament'
+							: 'pickup';
 			const gameCollectionId =
 				collectionId ??
 				(Array.isArray(document.collectionIds) && document.collectionIds.length

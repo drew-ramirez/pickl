@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { getCollectionById, upsertCollection } from '$lib/server/mongo/collections-repository';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
+import { listTournaments } from '$lib/server/mongo/tournaments-repository';
 
 const FALLBACK_NAME = 'Default Collection';
 
@@ -13,14 +14,17 @@ export const load: LayoutServerLoad = async ({ params }) => {
 			collection: {
 				collectionId,
 				name: collectionId === 'default' ? FALLBACK_NAME : collectionId
-			}
+			},
+			tournaments: []
 		};
 	}
 
 	const existing = await getCollectionById(collectionId);
 	if (existing) {
+		const tournaments = await listTournaments(collectionId);
 		return {
-			collection: existing
+			collection: existing,
+			tournaments
 		};
 	}
 
@@ -30,8 +34,10 @@ export const load: LayoutServerLoad = async ({ params }) => {
 			collectionId: 'default',
 			name: FALLBACK_NAME
 		});
+		const tournaments = await listTournaments('default');
 		return {
-			collection: created
+			collection: created,
+			tournaments
 		};
 	}
 

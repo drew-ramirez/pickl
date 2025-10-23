@@ -7,6 +7,7 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 
 	return {
 		collection: parentData.collection,
+		tournaments: parentData.tournaments ?? [],
 		players: stats.playerDetails
 	};
 };

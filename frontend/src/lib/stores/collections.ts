@@ -2,9 +2,20 @@ import { derived } from 'svelte/store';
 import { page } from '$app/stores';
 import { getContext } from 'svelte';
 
+export type CollectionTournament = {
+	tournamentId: string;
+	name: string;
+	stages: Array<{
+		stageId: string;
+		name: string;
+		format?: string;
+	}>;
+};
+
 export type CollectionContext = {
 	id: string;
 	name: string;
+	tournaments: CollectionTournament[];
 };
 
 export const collectionContextKey = Symbol('collectionContext');
@@ -24,7 +35,8 @@ export const useCollection = (): CollectionContext => {
 
 	return {
 		id: fallbackId,
-		name: fallbackId
+		name: fallbackId,
+		tournaments: []
 	};
 };
 

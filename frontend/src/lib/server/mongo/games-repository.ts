@@ -2,6 +2,8 @@ import { env } from '$env/dynamic/private';
 import { ObjectId, type Collection, type Document, type Filter, type WithId } from 'mongodb';
 import { getDatabase } from './client';
 
+export type GameScope = 'pickup' | 'tournament';
+
 export interface GameSource {
 	type: 'filesystem' | 'manual' | 'upload' | string;
 	reference?: string;
@@ -14,8 +16,10 @@ export interface GameDocument extends Document {
 	leagueId?: string | null;
 	leagueName?: string | null;
 	collectionIds?: string[];
+	scope?: GameScope | string;
 	tournamentId?: string | null;
 	tournamentName?: string | null;
+	tournamentStageId?: string | null;
 	tags?: string[];
 	sources?: GameSource[];
 	meta?: {
@@ -172,16 +176,28 @@ export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameRes
 	};
 }
 
-export async function addCollectionToGame(slug: string, collectionId: string): Promise<void> {
-	if (!collectionId) return;
+export async function addCollectionToGame(
+	slug: string,
+	collectionId?: string,
+	scope?: 'pickup' | 'tournament'
+): Promise<void> {
+	if (!collectionId && !scope) return;
 
 	const collection = await getGamesCollection();
-	await collection.updateOne(
-		{ slug },
-		{
-			$addToSet: {
-				collectionIds: collectionId
-			}
-		}
-	);
+	const update: Record<string, unknown> = {};
+
+	if (collectionId) {
+		update.$addToSet = {
+			collectionIds: collectionId
+		};
+	}
+
+	if (scope) {
+		update.$set = {
+			...(update.$set as Record<string, unknown> | undefined),
+			scope
+		};
+	}
+
+	await collection.updateOne({ slug }, update);
 }

@@ -20,6 +20,8 @@ export type DraftSettings = {
 type ShareControllerOptions = {
 	initialTeams?: Team[];
 	collectionId?: string;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
 };
 
 type ShareController = ReturnType<typeof createShareController>;
@@ -79,6 +81,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	const teams = writable<Team[]>(buildInitialTeams(options));
 	const settings = writable<DraftSettings>(sanitizeSettings());
 	const mode = writable<Mode>('admin');
+	const tournamentId = writable<string | null>(options?.tournamentId ?? null);
+	const tournamentStageId = writable<string | null>(options?.tournamentStageId ?? null);
 
 	let isHydrating = false;
 	let hasLoaded = false;
@@ -169,7 +173,9 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 		const payload = {
 			teams: serializeTeamsForPersistence(get(teams)),
-			settings: sanitizeSettings(get(settings))
+			settings: sanitizeSettings(get(settings)),
+			tournamentId: get(tournamentId),
+			tournamentStageId: get(tournamentStageId)
 		};
 
 		try {
@@ -197,7 +203,12 @@ export const createShareController = (options?: ShareControllerOptions) => {
 			}
 
 			const result: {
-				data: { teams?: PersistedTeam[]; settings?: DraftSettings | null } | null;
+				data: {
+					teams?: PersistedTeam[];
+					settings?: DraftSettings | null;
+					tournamentId?: string | null;
+					tournamentStageId?: string | null;
+				} | null;
 			} = await response.json();
 
 			if (result?.data?.teams || result?.data?.settings) {
@@ -209,6 +220,14 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 				if (result.data.settings) {
 					settings.set(sanitizeSettings(result.data.settings));
+				}
+
+				if ('tournamentId' in result.data) {
+					tournamentId.set(result.data.tournamentId ?? null);
+				}
+
+				if ('tournamentStageId' in result.data) {
+					tournamentStageId.set(result.data.tournamentStageId ?? null);
 				}
 
 				isHydrating = false;
@@ -298,13 +317,25 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		teams: get(self.teams),
 		settings: get(self.settings),
 		mode: get(self.mode),
+		tournamentId: get(self.tournamentId),
+		tournamentStageId: get(self.tournamentStageId),
 		exportJson: get(self.exportJson)
 	});
+
+	const setTournament = (value: string | null) => {
+		tournamentId.set(value?.trim().length ? value : null);
+	};
+
+	const setTournamentStage = (value: string | null) => {
+		tournamentStageId.set(value?.trim().length ? value : null);
+	};
 
 	const api = {
 		teams,
 		settings,
 		mode,
+		tournamentId,
+		tournamentStageId,
 		exportJson,
 		filteredPlayers,
 		assignedIds,
@@ -314,6 +345,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		setSearchTerm,
 		setRoleFilter,
 		setTypeFilter,
+		setTournament,
+		setTournamentStage,
 		getState: () => getState(api)
 	};
 
@@ -323,6 +356,16 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	});
 
 	settings.subscribe(() => {
+		if (isHydrating) return;
+		schedulePersist();
+	});
+
+	tournamentId.subscribe(() => {
+		if (isHydrating) return;
+		schedulePersist();
+	});
+
+	tournamentStageId.subscribe(() => {
 		if (isHydrating) return;
 		schedulePersist();
 	});

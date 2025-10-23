@@ -2,11 +2,24 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
+	type StageInfo = { stageId: string; name: string; format?: string };
+	type TournamentInfo = {
+		tournamentId: string;
+		name: string;
+		stages: StageInfo[];
+	};
+
+	type ScopeOption = { value: string; label: string };
+
 	const { data, children } = $props<{
-		data: { collection: { collectionId: string; name: string } };
+		data: {
+			collection: { collectionId: string; name: string };
+			tournaments: TournamentInfo[];
+		};
 	}>();
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
+	const tournaments = data.tournaments ?? [];
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -51,19 +64,33 @@
 		return $page.url.pathname === targetPath;
 	};
 
-	const allScopeOption = { value: 'all', label: 'All games' };
+	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
+	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
 
-	// Placeholder inhouse seasons – replace with live data when available.
-	const inhouseScopes = [
-		{ value: 'inhouse:season-2025-split-2', label: 'Season 2025 Split 2' },
-		{ value: 'inhouse:season-2025-split-3', label: 'Season 2025 Split 3' }
-	];
+	const inhouseScopes: ScopeOption[] = [];
+	for (const tournament of tournaments) {
+		for (const stage of tournament.stages ?? []) {
+			const format = stage.format ?? '';
+			if (format.startsWith('pickup') || format === 'round-robin') {
+				const value = `inhouse:${tournament.tournamentId}:${stage.stageId}`;
+				if (!inhouseScopes.some((option) => option.value === value)) {
+					inhouseScopes.push({ value, label: stage.name });
+				}
+			}
+		}
+	}
 
-	// Placeholder tournament stages – replace with live data when available.
-	const tournamentScopes = [
-		{ value: 'tournament:season-2025-main', label: 'Season 2024 Winter TCS' },
-		{ value: 'tournament:season-2025-playoffs', label: 'Season 2025 Winter TCS ' }
-	];
+	const tournamentScopes: ScopeOption[] = [];
+	for (const tournament of tournaments) {
+		const stages = tournament.stages?.length
+			? tournament.stages
+			: [{ stageId: 'main', name: 'Main Stage' }];
+
+		for (const stage of stages) {
+			const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
+			tournamentScopes.push({ value, label: `${tournament.name} � ${stage.name}` });
+		}
+	}
 
 	const handleScopeChange = (event: Event) => {
 		const selected = (event.target as HTMLSelectElement).value;
@@ -130,16 +157,21 @@
 							onchange={handleScopeChange}
 						>
 							<option value={allScopeOption.value}>{allScopeOption.label}</option>
-							<optgroup label="Inhouses">
-								{#each inhouseScopes as option}
-									<option value={option.value}>{option.label}</option>
-								{/each}
-							</optgroup>
-							<optgroup label="Tournaments">
-								{#each tournamentScopes as option}
-									<option value={option.value}>{option.label}</option>
-								{/each}
-							</optgroup>
+							<option value={pickupsOption.value}>{pickupsOption.label}</option>
+							{#if inhouseScopes.length}
+								<optgroup label="Inhouses">
+									{#each inhouseScopes as option}
+										<option value={option.value}>{option.label}</option>
+									{/each}
+								</optgroup>
+							{/if}
+							{#if tournamentScopes.length}
+								<optgroup label="Tournaments">
+									{#each tournamentScopes as option}
+										<option value={option.value}>{option.label}</option>
+									{/each}
+								</optgroup>
+							{/if}
 						</select>
 					</div>
 				</div>

@@ -77,9 +77,20 @@ const sanitizePayload = (value: unknown): DraftBoardPayload | null => {
 		teams.push(team);
 	}
 
+	const tournamentId =
+		typeof candidate.tournamentId === 'string' && candidate.tournamentId.trim().length
+			? candidate.tournamentId.trim()
+			: undefined;
+	const tournamentStageId =
+		typeof candidate.tournamentStageId === 'string' && candidate.tournamentStageId.trim().length
+			? candidate.tournamentStageId.trim()
+			: undefined;
+
 	return {
 		teams,
-		settings: sanitizeSettings(candidate.settings)
+		settings: sanitizeSettings(candidate.settings),
+		tournamentId,
+		tournamentStageId
 	};
 };
 
@@ -97,6 +108,8 @@ export const GET: RequestHandler = async ({ params }) => {
 		data: {
 			teams: doc.teams,
 			settings: doc.settings ?? null,
+			tournamentId: doc.tournamentId ?? null,
+			tournamentStageId: doc.tournamentStageId ?? null,
 			updatedAt: doc.updatedAt ?? null
 		}
 	});

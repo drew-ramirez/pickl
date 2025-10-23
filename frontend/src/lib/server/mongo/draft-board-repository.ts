@@ -18,6 +18,8 @@ export interface DraftBoardDocument extends Document {
 	collectionId: string;
 	teams: DraftTeamDocument[];
 	settings?: DraftBoardSettings;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
 	createdAt?: Date;
 	updatedAt?: Date;
 }
@@ -25,6 +27,8 @@ export interface DraftBoardDocument extends Document {
 export interface DraftBoardPayload {
 	teams: DraftTeamDocument[];
 	settings?: DraftBoardSettings;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
 }
 
 function getCollectionName(): string {
@@ -57,6 +61,8 @@ export async function upsertDraftBoard(
 				collectionId,
 				teams: payload.teams,
 				settings: payload.settings,
+				tournamentId: payload.tournamentId ?? null,
+				tournamentStageId: payload.tournamentStageId ?? null,
 				updatedAt: now
 			},
 			$setOnInsert: {

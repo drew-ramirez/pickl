@@ -5,7 +5,14 @@
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { PlayerType, Role } from '$lib/types/player';
 
-	export let data: { collection: { collectionId: string; name: string } };
+	export let data: {
+		collection: { collectionId: string; name: string };
+		tournaments: Array<{
+			tournamentId: string;
+			name: string;
+			stages: Array<{ stageId: string; name: string; format?: string }>;
+		}>;
+	};
 
 	const share = createShareController({ collectionId: data.collection.collectionId });
 
