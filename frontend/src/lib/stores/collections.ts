@@ -1,6 +1,8 @@
 import { derived } from 'svelte/store';
 import { page } from '$app/stores';
 import { getContext } from 'svelte';
+import type { CollectionAssets } from '$lib/types/collection-assets';
+import { createEmptyCollectionAssets } from '$lib/types/collection-assets';
 
 export type CollectionTournament = {
 	tournamentId: string;
@@ -16,6 +18,7 @@ export type CollectionContext = {
 	id: string;
 	name: string;
 	tournaments: CollectionTournament[];
+	assets: CollectionAssets;
 };
 
 export const collectionContextKey = Symbol('collectionContext');
@@ -36,7 +39,8 @@ export const useCollection = (): CollectionContext => {
 	return {
 		id: fallbackId,
 		name: fallbackId,
-		tournaments: []
+		tournaments: [],
+		assets: createEmptyCollectionAssets()
 	};
 };
 
@@ -47,3 +51,5 @@ export const withCollectionPath = (path: string) => {
 	const normalized = path.startsWith('/') ? path : `/${path}`;
 	return `/${id}${normalized === '/' ? '' : normalized}`;
 };
+
+export const useCollectionAssets = () => useCollection().assets;

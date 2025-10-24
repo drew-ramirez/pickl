@@ -3,6 +3,7 @@ import type { LayoutServerLoad } from './$types';
 import { getCollectionById, upsertCollection } from '$lib/server/mongo/collections-repository';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listTournaments } from '$lib/server/mongo/tournaments-repository';
+import { loadCollectionAssets } from '$lib/server/collection-assets';
 
 const FALLBACK_NAME = 'Default Collection';
 
@@ -23,6 +24,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			}
 		: null;
 
+	const assets = await loadCollectionAssets(collectionId);
+
 	if (!hasMongoConfiguration()) {
 		return {
 			collection: {
@@ -31,7 +34,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			},
 			tournaments: [],
 			viewer,
-			hasCollectionAccess
+			hasCollectionAccess,
+			assets
 		};
 	}
 
@@ -42,7 +46,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			collection: existing,
 			tournaments,
 			viewer,
-			hasCollectionAccess
+			hasCollectionAccess,
+			assets
 		};
 	}
 
@@ -57,7 +62,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			collection: created,
 			tournaments,
 			viewer,
-			hasCollectionAccess
+			hasCollectionAccess,
+			assets
 		};
 	}
 

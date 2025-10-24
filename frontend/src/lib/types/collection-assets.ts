@@ -37,3 +37,12 @@ export interface CollectionAssets {
 	version?: number;
 	source?: string;
 }
+
+export const createEmptyCollectionAssets = (): CollectionAssets => ({
+	baseUrl: undefined,
+	champions: {},
+	players: {},
+	playerAliases: {},
+	version: undefined,
+	source: undefined
+});
