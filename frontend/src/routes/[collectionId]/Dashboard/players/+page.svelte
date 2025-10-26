@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PlayerAvatar from '$lib/components/icons/PlayerAvatar.svelte';
+	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
 	import type { PlayerDetail } from '$lib/server/stats-aggregator';
 
 	export let data: { collectionId: string; players: PlayerDetail[] };
@@ -39,7 +41,17 @@
 				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
 					{#each players as player}
 						<tr class="transition hover:bg-slate-900/40">
-							<th class="px-4 py-3 text-left font-medium text-slate-200">{player.name}</th>
+							<th class="px-4 py-3 text-left font-medium text-slate-200">
+								<div class="flex items-center gap-3">
+									<PlayerAvatar
+										player={player.name}
+										class="h-9 w-9 shrink-0 border-slate-800/70 bg-slate-900/70"
+										imageClass="object-cover"
+										placeholderClass="text-[0.65rem]"
+									/>
+									<span>{player.name}</span>
+								</div>
+							</th>
 							<td class="px-4 py-3 text-slate-300">{player.teams}</td>
 							<td class="px-4 py-3 text-slate-300">{player.games}</td>
 							<td class="px-4 py-3 text-slate-300">{player.wins}</td>
@@ -53,7 +65,22 @@
 							<td class="px-4 py-3 text-slate-300">{player.damageShare}</td>
 							<td class="px-4 py-3 text-slate-300">{player.visionScorePerGame}</td>
 							<td class="px-4 py-3 text-slate-300">{player.wardsPerGame}</td>
-							<td class="px-4 py-3 text-slate-300">{player.signatureChampion}</td>
+							<td class="px-4 py-3 text-slate-300">
+								{#if player.signatureChampion && player.signatureChampion !== '--'}
+									<div class="flex items-center gap-2">
+										<ChampionIcon
+											champion={player.signatureChampion}
+											class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
+											imageClass="object-cover"
+											variant="square"
+											framed={false}
+										/>
+										<span>{player.signatureChampion}</span>
+									</div>
+								{:else}
+									<span>{player.signatureChampion}</span>
+								{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>

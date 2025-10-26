@@ -54,7 +54,7 @@ export async function upsertPickEmTemplate(
 		}
 	);
 
-	if (result.value) {
+	if (result?.value) {
 		const { _id, ...rest } = result.value as WithId<PickEmTemplateMongoDocument>;
 		return rest;
 	}

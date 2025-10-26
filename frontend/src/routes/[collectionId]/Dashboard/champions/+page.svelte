@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
 	import type { ChampionDetail } from '$lib/server/stats-aggregator';
 
 	export let data: { collectionId: string; champions: ChampionDetail[] };
@@ -35,7 +36,16 @@
 				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
 					{#each champions as champion}
 						<tr class="transition hover:bg-slate-900/40">
-							<th class="px-4 py-3 text-left font-medium text-slate-200">{champion.champion}</th>
+							<th class="px-4 py-3 text-left font-medium text-slate-200">
+								<div class="flex items-center gap-3">
+									<ChampionIcon
+										champion={champion.champion}
+										class="h-9 w-9 shrink-0 border-slate-800/70 bg-slate-900/70"
+										imageClass="object-cover"
+									/>
+									<span>{champion.champion}</span>
+								</div>
+							</th>
 							<td class="px-4 py-3 text-slate-300">{champion.picks}</td>
 							<td class="px-4 py-3 text-slate-300">{champion.bans}</td>
 							<td class="px-4 py-3 text-slate-300">{champion.presence}</td>

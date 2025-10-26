@@ -10,6 +10,7 @@
 		placeholderClass?: string;
 		alt?: string;
 		lazy?: boolean;
+		framed?: boolean;
 	}
 
 	const assets = useCollectionAssets();
@@ -21,20 +22,28 @@
 		imageClass = '',
 		placeholderClass = '',
 		alt = '',
-		lazy = true
+		lazy = true,
+		framed = true
 	}: Props = $props();
 
-	let resolvedSrc: string | null = null;
-	let attemptedFallback = false;
+	let resolvedSrc = $state<string | null>(null);
+	let attemptedFallback = $state(false);
 
-	$: resolvedSrc = resolveChampionIcon(assets, champion, variant);
+	$effect(() => {
+		attemptedFallback = false;
+		resolvedSrc = resolveChampionIcon(assets, champion, variant);
+	});
 
-	$: computedAlt =
-		alt && alt.trim().length
-			? alt
-			: champion && champion.trim().length
-				? `${champion} icon`
-				: 'Champion icon';
+	let computedAlt = $state('');
+
+	$effect(() => {
+		computedAlt =
+			alt && alt.trim().length
+				? alt
+				: champion && champion.trim().length
+					? `${champion} icon`
+					: 'Champion icon';
+	});
 
 	const fallbackLabel = () => {
 		if (!champion || typeof champion !== 'string' || !champion.trim().length) {
@@ -61,7 +70,9 @@
 	};
 </script>
 
-<div class={`relative overflow-hidden rounded border border-slate-800 bg-slate-950/60 ${className}`}>
+<div
+	class={`relative overflow-hidden rounded ${framed ? 'border border-slate-800 bg-slate-950/60' : ''} ${className}`}
+>
 	{#if resolvedSrc}
 		<img
 			src={resolvedSrc}
@@ -69,11 +80,11 @@
 			loading={lazy ? 'lazy' : 'eager'}
 			decoding="async"
 			class={`h-full w-full object-cover ${imageClass}`}
-			on:error={handleError}
+			onerror={handleError}
 		/>
 	{:else}
 		<div
-			class={`flex h-full w-full items-center justify-center bg-slate-900/60 text-xs font-semibold uppercase tracking-wide text-slate-500 ${placeholderClass}`}
+			class={`flex h-full w-full items-center justify-center ${framed ? 'bg-slate-900/60' : 'bg-transparent'} text-xs font-semibold tracking-wide text-slate-500 uppercase ${placeholderClass}`}
 		>
 			{fallbackLabel()}
 		</div>
