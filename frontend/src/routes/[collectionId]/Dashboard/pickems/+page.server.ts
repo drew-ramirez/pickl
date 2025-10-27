@@ -1,0 +1,46 @@
+import type { PageServerLoad } from './$types';
+import { normalizeUserPickems } from '$lib/server/mongo/users-repository';
+import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
+import type { PickEmTemplateDocument, UserTournamentPickems } from '$lib/types/pickems';
+
+export const load: PageServerLoad = async ({ params, url, parent, locals }) => {
+	const parentData = await parent();
+	const collectionId = params.collectionId ?? 'default';
+	const tournaments = parentData.tournaments ?? [];
+
+	const requestedTournamentId = url.searchParams.get('tournamentId')?.trim();
+	const defaultTournamentId = tournaments[0]?.tournamentId ?? null;
+	const selectedTournamentId = requestedTournamentId?.length
+		? requestedTournamentId
+		: defaultTournamentId;
+
+	let template: PickEmTemplateDocument | null = null;
+	let userTournamentPickems: UserTournamentPickems | null = null;
+
+	if (selectedTournamentId) {
+		template = createDefaultPickemTemplate(collectionId, selectedTournamentId);
+
+		if (locals.session) {
+			const pickems = normalizeUserPickems(locals.session.pickems) ?? [];
+			const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
+			userTournamentPickems =
+				collectionEntry?.tournaments.find((entry) => entry.tournamentId === selectedTournamentId) ??
+				null;
+		}
+	}
+
+	const selectedTournament =
+		tournaments.find((entry) => entry.tournamentId === selectedTournamentId) ?? null;
+
+	return {
+		collectionId,
+		tournaments,
+		selectedTournamentId,
+		selectedTournament,
+		template,
+		userPickems: userTournamentPickems,
+		viewer: parentData.viewer ?? null,
+		hasCollectionAccess: parentData.hasCollectionAccess ?? false,
+		standings: []
+	};
+};

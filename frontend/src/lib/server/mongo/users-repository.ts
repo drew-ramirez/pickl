@@ -1,4 +1,3 @@
-import { env } from '$env/dynamic/private';
 import type { Collection, Document, WithId } from 'mongodb';
 import { getDatabase } from './client';
 import type {
@@ -14,6 +13,14 @@ import type {
 	CrystalBallAnswerInput
 } from '$lib/types/pickems';
 
+export interface CollectionPermission {
+	isAdmin: boolean;
+	canEditPickems?: boolean;
+	canInvite?: boolean;
+}
+
+export type CollectionPermissionMap = Record<string, CollectionPermission>;
+
 export interface UserDocument extends Document {
 	userId: string;
 	username: string;
@@ -22,6 +29,7 @@ export interface UserDocument extends Document {
 	avatar?: string | null;
 	email?: string | null;
 	collections?: string[];
+	collectionPermissions?: CollectionPermissionMap;
 	pickems?: UserPickems;
 	createdAt?: Date;
 	updatedAt?: Date;
@@ -36,11 +44,12 @@ export interface UpsertDiscordUserPayload {
 	avatar?: string | null;
 	email?: string | null;
 	collections?: string[];
+	collectionPermissions?: CollectionPermissionMap;
 	pickems?: UserPickems;
 }
 
 function getCollectionName(): string {
-	return env.MONGODB_USERS_COLLECTION || 'users';
+	return process.env.MONGODB_USERS_COLLECTION || 'users';
 }
 
 async function getUsersCollection(): Promise<Collection<UserDocument>> {
@@ -57,6 +66,64 @@ function normalizeCollections(collections: string[] | undefined): string[] {
 				.map((value) => value.trim())
 		)
 	);
+}
+
+export function normalizeCollectionPermissions(
+	input: CollectionPermissionMap | undefined
+): CollectionPermissionMap {
+	if (!input || typeof input !== 'object') return {};
+
+	const sanitized: CollectionPermissionMap = {};
+	for (const [rawKey, permission] of Object.entries(input)) {
+		if (typeof rawKey !== 'string') continue;
+		const key = rawKey.trim();
+		if (!key.length || !permission || typeof permission !== 'object') continue;
+
+		const fallback = permission as {
+			isAdmin?: unknown;
+			canEditPickems?: unknown;
+			canInvite?: unknown;
+		};
+
+		const isAdmin =
+			typeof permission.isAdmin === 'boolean'
+				? permission.isAdmin
+				: Boolean(fallback.isAdmin);
+
+		const canEditPickems =
+			typeof permission.canEditPickems === 'boolean'
+				? permission.canEditPickems
+				: typeof fallback.canEditPickems === 'boolean'
+					? fallback.canEditPickems
+					: undefined;
+
+		const canInvite =
+			typeof permission.canInvite === 'boolean'
+				? permission.canInvite
+				: typeof fallback.canInvite === 'boolean'
+					? fallback.canInvite
+					: undefined;
+
+		sanitized[key] = {
+			isAdmin,
+			...(canEditPickems === undefined ? {} : { canEditPickems }),
+			...(canInvite === undefined ? {} : { canInvite })
+		};
+	}
+
+	return sanitized;
+}
+
+export interface PickemStanding {
+	userId: string;
+	username: string;
+	displayName: string;
+	totalPoints: number;
+	crystalPoints: number;
+	stagePoints: number;
+	answersSubmitted: number;
+	stagePicksSubmitted: number;
+	lastUpdatedAt: string | null;
 }
 
 export async function getUserById(userId: string): Promise<UserDocument | null> {
@@ -198,6 +265,10 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 	const now = new Date();
 	const collections = normalizeCollections(payload.collections);
 	const pickems = normalizeUserPickems(payload.pickems);
+	const collectionPermissions =
+		payload.collectionPermissions === undefined
+			? undefined
+			: normalizeCollectionPermissions(payload.collectionPermissions);
 
 	const update: Record<string, unknown> = {
 		$set: {
@@ -220,12 +291,16 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		(update.$set as Record<string, unknown>).pickems = pickems;
 	}
 
+	if (collectionPermissions !== undefined) {
+		(update.$set as Record<string, unknown>).collectionPermissions = collectionPermissions;
+	}
+
 	const result = await collection.findOneAndUpdate({ userId: payload.userId }, update, {
 		upsert: true,
 		returnDocument: 'after'
 	});
 
-	if (result.value) {
+	if (result?.value) {
 		return result.value as WithId<UserDocument>;
 	}
 
@@ -237,11 +312,77 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		avatar: payload.avatar ?? null,
 		email: payload.email ?? null,
 		collections,
+		collectionPermissions:
+			collectionPermissions === undefined ? undefined : collectionPermissions,
 		pickems: pickems ?? [],
 		createdAt: now,
 		updatedAt: now,
 		lastLoginAt: now
 	};
+}
+
+function sanitizeCollectionPermission(
+	collectionId: string,
+	permission: CollectionPermission | null | undefined
+): CollectionPermission | null {
+	const trimmed = collectionId.trim();
+	if (!trimmed.length) return null;
+	if (!permission || typeof permission !== 'object') return null;
+
+	const sanitized = normalizeCollectionPermissions({ [trimmed]: permission });
+	return sanitized[trimmed] ?? null;
+}
+
+export async function setUserCollectionPermission(
+	userId: string,
+	collectionId: string,
+	permission: CollectionPermission | null | undefined
+): Promise<CollectionPermission | null> {
+	const collection = await getUsersCollection();
+	const now = new Date();
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return null;
+
+	const sanitized = sanitizeCollectionPermission(trimmedId, permission);
+	const key = `collectionPermissions.${trimmedId}`;
+
+	if (!sanitized) {
+		await collection.updateOne(
+			{ userId },
+			{
+				$unset: { [key]: '' },
+				$set: { updatedAt: now }
+			}
+		);
+		return null;
+	}
+
+	const setPayload: Record<string, unknown> = { [key]: sanitized };
+	setPayload.updatedAt = now;
+
+	await collection.updateOne({ userId }, { $set: setPayload }, { upsert: false });
+
+	return sanitized;
+}
+
+export function getUserCollectionPermission(
+	user: Pick<UserDocument, 'collectionPermissions'> | null | undefined,
+	collectionId: string
+): CollectionPermission | null {
+	if (!user || !user.collectionPermissions) return null;
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return null;
+	const raw = user.collectionPermissions[trimmedId];
+	return raw
+		? normalizeCollectionPermissions({ [trimmedId]: raw })[trimmedId] ?? null
+		: null;
+}
+
+export function isUserCollectionAdmin(
+	user: Pick<UserDocument, 'collectionPermissions'> | null | undefined,
+	collectionId: string
+): boolean {
+	return Boolean(getUserCollectionPermission(user, collectionId)?.isAdmin);
 }
 
 function sanitizeStagePickInput(
@@ -412,6 +553,99 @@ function mergePickems(
 	}
 
 	return normalizeUserPickems(clone) ?? [];
+}
+
+export async function listPickemStandings(
+	collectionId: string,
+	tournamentId: string
+): Promise<PickemStanding[]> {
+	const normalizedCollection = collectionId.trim();
+	const normalizedTournament = tournamentId.trim();
+	if (!normalizedCollection.length || !normalizedTournament.length) return [];
+
+	const collection = await getUsersCollection();
+	const documents = await collection
+		.find(
+			{
+				pickems: { $exists: true },
+				'pickems.collectionId': normalizedCollection,
+				'pickems.tournaments.tournamentId': normalizedTournament
+			},
+			{ projection: { userId: 1, username: 1, globalName: 1, pickems: 1 } }
+		)
+		.toArray();
+
+	const standings: PickemStanding[] = [];
+
+	for (const document of documents) {
+		const pickems = normalizeUserPickems(document.pickems) ?? [];
+		const collectionEntry = pickems.find((entry) => entry.collectionId === normalizedCollection);
+		if (!collectionEntry) continue;
+
+		const tournamentEntry = collectionEntry.tournaments.find(
+			(entry) => entry.tournamentId === normalizedTournament
+		);
+		if (!tournamentEntry) continue;
+
+		const crystalAnswers = tournamentEntry.crystalBall?.answers ?? [];
+		const crystalPoints = crystalAnswers.reduce(
+			(sum, answer) => sum + (answer.pointsAwarded ?? 0),
+			0
+		);
+		const stageRecords = tournamentEntry.stages ?? [];
+		const stagePoints = stageRecords.reduce(
+			(stageSum, stage) =>
+				stageSum +
+				(stage.picks ?? []).reduce(
+					(pickSum, pick) => pickSum + (pick.pointsAwarded ?? 0),
+					0
+				),
+			0
+		);
+
+		const timestamps: number[] = [];
+		if (typeof tournamentEntry.crystalBall?.lastUpdatedAt === 'string') {
+			const parsed = Date.parse(tournamentEntry.crystalBall.lastUpdatedAt);
+			if (Number.isFinite(parsed)) timestamps.push(parsed);
+		}
+		for (const stage of stageRecords) {
+			if (typeof stage.lastUpdatedAt === 'string') {
+				const parsed = Date.parse(stage.lastUpdatedAt);
+				if (Number.isFinite(parsed)) timestamps.push(parsed);
+			}
+		}
+
+		const lastUpdatedAt =
+			timestamps.length > 0 ? new Date(Math.max(...timestamps)).toISOString() : null;
+
+		standings.push({
+			userId: document.userId,
+			username: document.username,
+			displayName: document.globalName ?? document.username,
+			totalPoints: crystalPoints + stagePoints,
+			crystalPoints,
+			stagePoints,
+			answersSubmitted: crystalAnswers.length,
+			stagePicksSubmitted: stageRecords.reduce(
+				(count, stage) => count + (stage.picks?.length ?? 0),
+				0
+			),
+			lastUpdatedAt
+		});
+	}
+
+	return standings.sort((a, b) => {
+		if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+		if (b.crystalPoints !== a.crystalPoints) return b.crystalPoints - a.crystalPoints;
+
+		if (a.lastUpdatedAt && b.lastUpdatedAt) {
+			return Date.parse(a.lastUpdatedAt) - Date.parse(b.lastUpdatedAt);
+		}
+		if (a.lastUpdatedAt) return -1;
+		if (b.lastUpdatedAt) return 1;
+
+		return a.displayName.localeCompare(b.displayName);
+	});
 }
 
 export async function saveUserPickems(

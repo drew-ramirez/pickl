@@ -22,6 +22,7 @@ type ShareControllerOptions = {
 	collectionId?: string;
 	tournamentId?: string | null;
 	tournamentStageId?: string | null;
+	isAdmin?: boolean;
 };
 
 type ShareController = ReturnType<typeof createShareController>;
@@ -80,7 +81,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const teams = writable<Team[]>(buildInitialTeams(options));
 	const settings = writable<DraftSettings>(sanitizeSettings());
-	const mode = writable<Mode>('admin');
+	const canAdmin = options?.isAdmin ?? true;
+	const mode = writable<Mode>(canAdmin ? 'admin' : 'viewer');
 	const tournamentId = writable<string | null>(options?.tournamentId ?? null);
 	const tournamentStageId = writable<string | null>(options?.tournamentStageId ?? null);
 
@@ -241,7 +243,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const assignToSlot = (teamIndex: number, role: Role, player: Player | null) => {
-		if (get(mode) !== 'admin') return;
+		if (!canAdmin || get(mode) !== 'admin') return;
 
 		teams.update((current) =>
 			current.map((team, index) => {
@@ -278,7 +280,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const resetTeams = () => {
-		if (get(mode) !== 'admin') return;
+		if (!canAdmin || get(mode) !== 'admin') return;
 		teams.set(buildInitialTeams(options));
 	};
 

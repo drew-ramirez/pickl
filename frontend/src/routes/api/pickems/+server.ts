@@ -11,6 +11,7 @@ import {
 	saveUserPickems,
 	normalizeUserPickems
 } from '$lib/server/mongo/users-repository';
+import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import type {
 	PickEmTemplateDocument,
 	SaveUserPickemsInput,
@@ -35,10 +36,9 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		throw error(INVALID_REQUEST, 'collectionId and tournamentId are required.');
 	}
 
-	const template = await getPickEmTemplate(collectionId, tournamentId);
-	if (!template) {
-		throw error(404, 'PickEm template not found.');
-	}
+	const template =
+		(await getPickEmTemplate(collectionId, tournamentId)) ??
+		createDefaultPickemTemplate(collectionId, tournamentId);
 
 	const user = await getUserById(session.userId);
 	const pickems = normalizeUserPickems(user?.pickems) ?? [];
@@ -84,10 +84,9 @@ export const POST: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'collectionId and tournamentId are required.');
 	}
 
-	const template = await getPickEmTemplate(payload.collectionId, payload.tournamentId);
-	if (!template) {
-		throw error(404, 'PickEm template not found.');
-	}
+	const template =
+		(await getPickEmTemplate(payload.collectionId, payload.tournamentId)) ??
+		createDefaultPickemTemplate(payload.collectionId, payload.tournamentId);
 
 	const sanitizedSubmission = validateSubmission(template, payload);
 	const updatedPickems = await saveUserPickems(session.userId, sanitizedSubmission);
@@ -102,6 +101,7 @@ export const POST: RequestHandler = async (event) => {
 		collections: Array.from(
 			new Set([...(session.collections ?? []), sanitizedSubmission.collectionId])
 		),
+		collectionPermissions: session.collectionPermissions,
 		pickems: updatedPickems,
 		createdAt: session.createdAt
 	});

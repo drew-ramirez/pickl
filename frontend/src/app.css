@@ -1,1 +1,32 @@
 @import 'tailwindcss';
+/* Reusable dark scrollbar */
+.scrollbar-theme {
+  /* Firefox */
+  scrollbar-width: thin;
+  scrollbar-color: #475569 /* thumb slate-600 */ rgba(2, 6, 23, 0.6) /* track slate-950/60 */;
+}
+
+/* Chromium / WebKit */
+.scrollbar-theme::-webkit-scrollbar {
+  width: 10px;              /* vertical thickness */
+  height: 10px;             /* horizontal thickness */
+}
+
+.scrollbar-theme::-webkit-scrollbar-track {
+  background: rgba(2, 6, 23, 0.6); /* slate-950/60 */
+  border-radius: 9999px;
+}
+
+.scrollbar-theme::-webkit-scrollbar-thumb {
+  background: #475569;             /* slate-600 */
+  border: 2px solid rgba(2, 6, 23, 0.8); /* inset ring to match card bg */
+  border-radius: 9999px;
+}
+
+.scrollbar-theme::-webkit-scrollbar-thumb:hover {
+  background: #64748b; /* slate-500 */
+}
+
+.scrollbar-theme::-webkit-scrollbar-corner {
+  background: rgba(2, 6, 23, 0.8); /* corner square (when both bars show) */
+}

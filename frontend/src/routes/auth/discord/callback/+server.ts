@@ -10,7 +10,7 @@ import {
 	parseStateCookie
 } from '$lib/server/auth/session';
 import { error, redirect } from '@sveltejs/kit';
-import { upsertDiscordUser } from '$lib/server/mongo/users-repository';
+import { upsertDiscordUser, type CollectionPermission } from '$lib/server/mongo/users-repository';
 
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
 const DISCORD_USER_URL = 'https://discord.com/api/users/@me';
@@ -110,6 +110,21 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 	const desiredCollection = (stateRecord.metadata?.collectionId as string | undefined) ?? null;
 	const mergedCollections = new Set<string>(existingSession?.collections ?? []);
 	if (desiredCollection) mergedCollections.add(desiredCollection);
+	const defaultCollectionId = 'TiewhyTCS';
+	// TODO: support dynamic default permissions once multi-collection onboarding is built.
+	mergedCollections.add(defaultCollectionId);
+
+	const mergedPermissions: Record<string, CollectionPermission> = {
+		...(existingSession?.collectionPermissions ?? {})
+	};
+
+	if (!mergedPermissions[defaultCollectionId]) {
+		mergedPermissions[defaultCollectionId] = {
+			isAdmin: false,
+			canEditPickems: true,
+			canInvite: false
+		};
+	}
 
 	const userRecord = await upsertDiscordUser({
 		userId: user.id,
@@ -118,7 +133,8 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 		globalName: user.global_name ?? null,
 		avatar: user.avatar ?? null,
 		email: user.email ?? null,
-		collections: Array.from(mergedCollections)
+		collections: Array.from(mergedCollections),
+		collectionPermissions: mergedPermissions
 	});
 
 	const sessionPayload = createSessionPayload({
@@ -129,6 +145,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 		avatar: userRecord.avatar ?? null,
 		email: userRecord.email ?? null,
 		collections: userRecord.collections ?? [],
+		collectionPermissions: userRecord.collectionPermissions ?? undefined,
 		pickems: userRecord.pickems ?? undefined,
 		createdAt:
 			existingSession?.createdAt ?? userRecord.createdAt?.toISOString() ?? new Date().toISOString()
