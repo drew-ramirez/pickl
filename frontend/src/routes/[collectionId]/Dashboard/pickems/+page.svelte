@@ -2,7 +2,7 @@
 	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-import { champions, ddragonSplash } from '$lib/data/champions';
+import { champions, championLoadscreen, resolveChampion } from '$lib/data/champions';
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
@@ -106,13 +106,41 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		updater: (state: CrystalAnswerState) => CrystalAnswerState
 	) {
 		const current = crystalAnswers[questionId] ?? { answerIds: [], customAnswer: null };
-		crystalAnswers = { ...crystalAnswers, [questionId]: updater({ ...current }) };
+		const updated = updater({ ...current });
+		if (typeof window !== 'undefined') {
+			//console.log('[pickems] setCrystalAnswer', { questionId, current, updated });
+		}
+		crystalAnswers = { ...crystalAnswers, [questionId]: updated };
 		saveError = null;
 	}
 
 	// Adapters to the utils that need current state:
-	const getQuestionSummary = (q: CrystalBallQuestionTemplate) =>
-		_getQuestionSummary(crystalAnswers, q);
+	const getQuestionSummary = (q: CrystalBallQuestionTemplate) => {
+		const state = crystalAnswers[q.questionId];
+		if (!state) {
+			return 'No prediction yet';
+		}
+
+		if (pickerForQuestion(q) === 'champion' && state.answerIds?.length) {
+			const championId = state.answerIds[0];
+			const champion = championId ? resolveChampion(championId) : null;
+			const summary = champion?.displayName ?? championId ?? 'No prediction yet';
+			if (typeof window !== 'undefined') {
+				//console.log('[pickems] summary (champion)', q.questionId, {
+				//	championId,
+				//	summary,
+				//	state
+				//});
+			}
+			return summary;
+		}
+
+		const summary = _getQuestionSummary(crystalAnswers, q);
+		if (typeof window !== 'undefined') {
+			//console.log('[pickems] summary', q.questionId, { summary, state });
+		}
+		return summary;
+	};
 
 	const hasSelections = $derived(_hasSelections(crystalAnswers));
 
@@ -136,10 +164,21 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		if (pickerType === 'champion' && state?.answerIds?.length) {
 			const championId = state.answerIds[0];
 			if (championId) {
-				return ddragonSplash(championId);
+				const url = championLoadscreen(championId);
+				/*console.log('[pickems] artwork', {
+					questionId: question.questionId,
+					championId,
+					url
+				});*/
+				return url
 			}
 		}
 
+		/*console.log('[pickems] artwork', {
+			questionId: question.questionId,
+			state,
+			url: base ?? null
+		});*/
 		return base ?? null;
 	}
 
@@ -165,6 +204,13 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 	}
 
 	function persistModalAnswer(question: CrystalBallQuestionTemplate, value: CrystalAnswerState) {
+		if (typeof window !== 'undefined') {
+			/*console.log('[pickems] persistModalAnswer', {
+				questionId: question.questionId,
+				value
+			});*/
+		}
+
 		setCrystalAnswer(question.questionId, () => ({
 			answerIds: [...(value.answerIds ?? [])],
 			customAnswer:
@@ -359,3 +405,4 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		championCatalog={champions}
 	/>
 {/if}
+

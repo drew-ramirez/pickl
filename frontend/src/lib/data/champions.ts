@@ -173,3 +173,37 @@ export function ddragonSplash(aliasOrName: string, skinIndex = 0): string {
   const alias = c ? c.alias : aliasOrName;
   return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${alias}_${skinIndex}.jpg`;
 }
+
+const LOADSCREEN_NEEDS_ZERO = new Set<string>([
+  'ahri',
+  'anivia',
+  'akali',
+  'corki',
+  'drmundo',
+  'ezreal',
+  'fiddlesticks',
+  'hecarim',
+  'jarvaniv',
+  'kassadin',
+  'katarina',
+  'kayle',
+  'leesin',
+  'lux',
+  'masteryi',
+  'missfortune',
+  'nocturne',
+  'renekton',
+  'shen',
+  'tristana',
+  'vayne',
+  'volibear'
+]);
+
+export function championLoadscreen(aliasOrName: string): string {
+  const champion = resolveChampion(aliasOrName);
+  const alias = (champion ? champion.alias : aliasOrName) ?? '';
+  const slug = alias.toLowerCase();
+  const needsZero = LOADSCREEN_NEEDS_ZERO.has(slug);
+  const filename = `${slug}loadscreen${needsZero ? '_0' : ''}.png`;
+  return `https://raw.communitydragon.org/latest/game/assets/characters/${slug}/skins/base/${filename}`;
+}
