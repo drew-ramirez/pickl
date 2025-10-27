@@ -10,10 +10,8 @@
     "sourceMap": true,
     "strict": true,
     "moduleResolution": "bundler",
-    // 👇 add Node types so `process` etc. are known
     "types": ["node"]
   },
-  // 👇 let the TS server see your one-off scripts too
   "include": ["src", "scripts"]
   // Path aliases are handled by SvelteKit, see docs…
 }
