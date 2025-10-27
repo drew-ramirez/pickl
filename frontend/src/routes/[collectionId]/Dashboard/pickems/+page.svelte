@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { get } from 'svelte/store';
-	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-	import { champions } from '$lib/data/champions';
+import { champions, ddragonSplash } from '$lib/data/champions';
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
@@ -23,6 +22,7 @@ import {
 	getQuestionSummary as _getQuestionSummary,
 	readOptions,
 	hasSelections as _hasSelections,
+	getQuestionThumbnail,
 	type CrystalAnswerState
 } from '$lib/utils/pickems';
 
@@ -42,16 +42,14 @@ let resolvedPickemsFingerprint = $state<string | null>(null);
 	let selectedTournamentId = $state<string | null>(null);
 	const standings = $derived((data.standings ?? []) as PickemStanding[]);
 	let crystalAnswers = $state<Record<string, CrystalAnswerState>>({});
-	let crystalVersion = $state(1);
-	let dirty = $state(false);
+let crystalVersion = $state(1);
 let isSaving = $state(false);
 let saveError = $state<string | null>(null);
-let saveSuccess = $state(false);
 let currentSignature = $state('');
 let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
 let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
 let picker = $state<Picker>(null);
-let pendingSaveSuccess = false;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const crystalSections = $derived(
 		(templateState?.crystalBall?.sections ?? []) as CrystalBallSectionTemplate[]
@@ -87,12 +85,6 @@ let pendingSaveSuccess = false;
 		if (signature !== currentSignature) {
 			currentSignature = signature;
 			initializeState(resolvedPickems);
-			if (pendingSaveSuccess) {
-				saveSuccess = true;
-				pendingSaveSuccess = false;
-			} else {
-				saveSuccess = false;
-			}
 		}
 	});
 
@@ -101,20 +93,12 @@ let pendingSaveSuccess = false;
 
 		if (!templateState) {
 			crystalAnswers = {};
-			dirty = false;
 			saveError = null;
 			return;
 		}
 
 		crystalAnswers = buildInitialCrystalAnswers(crystalSections, picks);
-		dirty = false;
 		saveError = null;
-	}
-
-	function markDirty() {
-		dirty = true;
-		saveError = null;
-		saveSuccess = false;
 	}
 
 	function setCrystalAnswer(
@@ -123,7 +107,7 @@ let pendingSaveSuccess = false;
 	) {
 		const current = crystalAnswers[questionId] ?? { answerIds: [], customAnswer: null };
 		crystalAnswers = { ...crystalAnswers, [questionId]: updater({ ...current }) };
-		markDirty();
+		saveError = null;
 	}
 
 	// Adapters to the utils that need current state:
@@ -138,12 +122,31 @@ let pendingSaveSuccess = false;
 		if (category === 'champions') return 'champion';
 		return 'options';
 	}
+
+	function pickerForQuestion(question: CrystalBallQuestionTemplate): Picker {
+		const metaPicker = (question.metadata as any)?.picker as Picker | undefined;
+		return metaPicker ?? defaultPickerForCategory(question.category);
+	}
+
+	function getQuestionArtwork(question: CrystalBallQuestionTemplate): string | null {
+		const state = crystalAnswers[question.questionId];
+		const pickerType = pickerForQuestion(question);
+		const base = getQuestionThumbnail(question);
+
+		if (pickerType === 'champion' && state?.answerIds?.length) {
+			const championId = state.answerIds[0];
+			if (championId) {
+				return ddragonSplash(championId);
+			}
+		}
+
+		return base ?? null;
+	}
+
 	function openQuestion(question: CrystalBallQuestionTemplate) {
 		if (!canEdit) return;
 
-		// choose picker: metadata.picker overrides category default
-		const metaPicker = (question.metadata as any)?.picker as Picker | undefined;
-		picker = metaPicker ?? defaultPickerForCategory(question.category);
+		picker = pickerForQuestion(question);
 
 		activeQuestion = question;
 
@@ -169,15 +172,56 @@ let pendingSaveSuccess = false;
 					? value.customAnswer
 					: null
 		}));
+		queueAutoSave();
 	}
 
+	function queueAutoSave() {
+		if (!canEdit || !templateState || !selectedTournamentId) return;
+		if (saveTimer) clearTimeout(saveTimer);
+		saveTimer = setTimeout(() => {
+			saveTimer = null;
+			void runAutoSave();
+		}, 400);
+	}
+
+	async function runAutoSave() {
+		if (!templateState || !selectedTournamentId || !canEdit) return;
+
+		isSaving = true;
+		try {
+			const payload = buildPayload();
+			const response = await fetch('/api/pickems', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			});
+
+			if (!response.ok) {
+				const body = await response.json().catch(() => ({}));
+				throw new Error(body?.error ?? 'Failed to save picks.');
+			}
+
+			const body = (await response.json()) as { pickems: UserTournamentPickems | null };
+			resolvedPickems = body.pickems ?? null;
+			resolvedPickemsFingerprint = body.pickems
+				? `${body.pickems.tournamentId ?? ''}|${body.pickems.crystalBall?.version ?? 0}|${JSON.stringify(
+						body.pickems.crystalBall?.answers ?? []
+				  )}`
+				: null;
+			saveError = null;
+		} catch (error) {
+			saveError = error instanceof Error ? error.message : 'Unable to save picks.';
+		} finally {
+			isSaving = false;
+		}
+	}
 	function toggleModalOption(optionId: string) {
 		if (!activeQuestion) return;
 		const current = modalAnswer.answerIds ?? [];
 		let next: CrystalAnswerState;
 
 		if (activeQuestion.answerFormat === 'single-choice') {
-			next = { ...modalAnswer, answerIds: current.includes(optionId) ? [] : [optionId] };
+			next = { ...modalAnswer, answerIds: [optionId] };
 		} else {
 			next = current.includes(optionId)
 				? { ...modalAnswer, answerIds: current.filter((id) => id !== optionId) }
@@ -207,19 +251,6 @@ let pendingSaveSuccess = false;
 		persistModalAnswer(activeQuestion, next);
 	}
 
-	const gotoTournament = async (tournamentId: string | null) => {
-		selectedTournamentId = tournamentId;
-		const current = get(page);
-		const searchParams = new URLSearchParams(current.url.search);
-
-		if (tournamentId) searchParams.set('tournamentId', tournamentId);
-		else searchParams.delete('tournamentId');
-
-		const query = searchParams.toString();
-		const target = `${current.url.pathname}${query.length ? `?${query}` : ''}`;
-		await goto(target, { replaceState: true });
-	};
-
 	function buildPayload(): SaveUserPickemsInput {
 		const answers = Object.entries(crystalAnswers)
 			.map(([questionId, state]) => ({
@@ -247,42 +278,6 @@ let pendingSaveSuccess = false;
 		};
 	}
 
-	async function handleSave() {
-		if (!templateState || !selectedTournamentId || !canEdit) return;
-
-		isSaving = true;
-		saveError = null;
-		saveSuccess = false;
-
-		try {
-			const payload = buildPayload();
-			const response = await fetch('/api/pickems', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(payload)
-			});
-
-			if (!response.ok) {
-				const body = await response.json().catch(() => ({}));
-				throw new Error(body?.error ?? 'Failed to save picks.');
-			}
-
-			const body = (await response.json()) as { pickems: UserTournamentPickems | null };
-			resolvedPickems = body.pickems ?? null;
-			resolvedPickemsFingerprint = body.pickems
-				? `${body.pickems.tournamentId ?? ''}|${body.pickems.crystalBall?.version ?? 0}|${JSON.stringify(
-						body.pickems.crystalBall?.answers ?? []
-					)}`
-				: null;
-			pendingSaveSuccess = true;
-			dirty = false;
-			saveSuccess = true;
-		} catch (error) {
-			saveError = error instanceof Error ? error.message : 'Unable to save picks.';
-		} finally {
-			isSaving = false;
-		}
-	}
 </script>
 
 <svelte:window
@@ -296,18 +291,9 @@ let pendingSaveSuccess = false;
 
 <section class="space-y-8">
 	<PickemsHeader
-		tournaments={tournaments.map((t) => ({ tournamentId: t.tournamentId, name: t.name }))}
-		{selectedTournamentId}
 		selectedTournamentName={selectedTournament?.name ?? null}
-		{canEdit}
-		templateAvailable={Boolean(templateState)}
 		{isSaving}
-		{saveSuccess}
-		{dirty}
 		{saveError}
-		{hasSelections}
-		onSave={handleSave}
-		onSelectTournament={gotoTournament}
 	/>
 
 	{#if tournaments.length === 0}
@@ -340,7 +326,13 @@ let pendingSaveSuccess = false;
 		{/if}
 
 		{#each crystalSections as section}
-			<CrystalSection {section} {getQuestionSummary} {canEdit} onOpenQuestion={openQuestion} />
+        <CrystalSection
+            section={section}
+            getQuestionSummary={getQuestionSummary}
+            canEdit={canEdit}
+            getQuestionArtwork={getQuestionArtwork}
+            onOpenQuestion={openQuestion}
+        />
 		{/each}
 
 		{#if standings.length}

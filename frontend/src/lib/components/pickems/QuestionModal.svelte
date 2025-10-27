@@ -1,37 +1,55 @@
 <script lang="ts">
+  import type { Champion } from '$lib/data/champions';
   import type { CrystalBallQuestionTemplate } from '$lib/types/pickems';
   import type { CrystalAnswerState, GenericOption } from '$lib/utils/pickems';
 
-  // --- required props from page ---
-  export let activeQuestion: CrystalBallQuestionTemplate;
-  export let modalAnswer: CrystalAnswerState;
-  export let readOptions: (q: CrystalBallQuestionTemplate) => GenericOption[];
-  export let toggleModalOption: (id: string) => void;
-  export let closeModal: () => void;
-
-  // which grid to render
-  export let picker: 'champion' | 'player' | 'team' | 'options' | null = null;
-
-  // catalogs (only used for champ/player/team modes)
-  export let championCatalog: { alias: string; displayName: string }[] = [];
-  export let playerCatalog: Array<[string, { gameName: string; profileIconId: number }]> = [];
-  export let teamCatalog: { id: number; name: string; logo: string }[] = [];
+  const {
+    activeQuestion,
+    modalAnswer,
+    readOptions,
+    toggleModalOption,
+    closeModal,
+    picker,
+    championCatalog = [],
+    playerCatalog = [],
+    teamCatalog = []
+  } = $props<{
+    activeQuestion: CrystalBallQuestionTemplate;
+    modalAnswer: CrystalAnswerState;
+    readOptions: (q: CrystalBallQuestionTemplate) => GenericOption[];
+    toggleModalOption: (id: string) => void;
+    closeModal: () => void;
+    picker: 'champion' | 'player' | 'team' | 'options' | null;
+    championCatalog?: { alias: string; displayName: string }[];
+    playerCatalog?: Array<[string, { gameName: string; profileIconId: number }]>;
+    teamCatalog?: { id: number; name: string; logo: string }[];
+  }>();
 
   // local UI
-  let search = '';
+  let search = $state('');
 
-  $: options = readOptions?.(activeQuestion) ?? [];
-
-  $: filteredChamps =
-    championCatalog.filter((c) =>
-      (c.displayName + ' ' + c.alias).toLowerCase().includes(search.toLowerCase())
-    );
-  $: filteredPlayers =
-    playerCatalog.filter(([, p]) => p.gameName.toLowerCase().includes(search.toLowerCase()));
-  $: filteredTeams =
-    teamCatalog.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()));
-  $: filteredOptions =
-    options.filter((o) => (o.label ?? o.id).toLowerCase().includes(search.toLowerCase()));
+  const options = $derived(readOptions?.(activeQuestion) ?? []);
+  const filteredChamps = $derived(
+    championCatalog.filter((champ: Champion) =>
+      (champ.displayName + ' ' + champ.alias).toLowerCase().includes(search.toLowerCase())
+    )
+  );
+  const filteredPlayers = $derived(
+    playerCatalog.filter(
+      ([, player]: [string, { gameName: string; profileIconId: number }]) =>
+        player.gameName.toLowerCase().includes(search.toLowerCase())
+    )
+  );
+  const filteredTeams = $derived(
+    teamCatalog.filter((team: { id: number; name: string; logo: string }) =>
+      team.name.toLowerCase().includes(search.toLowerCase())
+    )
+  );
+  const filteredOptions = $derived(
+    options.filter((option: GenericOption) =>
+      (option.label ?? option.id).toLowerCase().includes(search.toLowerCase())
+    )
+  );
 
   const ddVersion = '15.1.1';
   const cdragonSquare = (alias: string) =>
@@ -39,9 +57,68 @@
   const ddragonProfile = (id: number) =>
     `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${id}.png`;
 
-  $: selectedIds = modalAnswer?.answerIds ?? [];
-  const isSelected = (id: string) => selectedIds.includes(id);
-  const pick = (id: string) => toggleModalOption(id);
+  let previewIds = $state<string[]>(modalAnswer?.answerIds ?? []);
+  let lastAnswerKey = '';
+
+  $effect(() => {
+    const key = JSON.stringify(modalAnswer?.answerIds ?? []);
+    if (key !== lastAnswerKey) {
+      previewIds = [...(modalAnswer?.answerIds ?? [])];
+      lastAnswerKey = key;
+    }
+  });
+
+  const resolveLabel = (id: string): string => {
+    if (picker === 'champion') {
+      const champ = championCatalog.find(
+        (c: Champion) => c.alias === id || c.displayName === id
+      );
+      return champ?.displayName ?? id;
+    }
+
+    if (picker === 'player') {
+      const entry = playerCatalog.find(
+        ([key]: [string, { gameName: string; profileIconId: number }]) => key === id
+      );
+      return entry?.[1].gameName ?? id;
+    }
+
+    if (picker === 'team') {
+      const team = teamCatalog.find(
+        (t: { id: number; name: string; logo: string }) => String(t.id) === id
+      );
+      return team?.name ?? id;
+    }
+
+    const opts = readOptions?.(activeQuestion) ?? [];
+    return opts.find((o: GenericOption) => o.id === id)?.label ?? id;
+  };
+
+  const getCurrentSummary = () => {
+    if (previewIds.length > 0) return previewIds.map(resolveLabel).join(', ');
+    if (modalAnswer?.customAnswer !== null && modalAnswer?.customAnswer !== undefined) {
+      return String(modalAnswer.customAnswer);
+    }
+    return 'No selection yet';
+  };
+
+  const isSelected = (id: string) => previewIds.includes(id);
+
+  const applyPreview = (id: string) => {
+    if (activeQuestion?.answerFormat === 'single-choice') {
+      previewIds = [id];
+      return;
+    }
+
+    previewIds = previewIds.includes(id)
+      ? previewIds.filter((existing) => existing !== id)
+      : [...previewIds, id];
+  };
+
+  const pick = (id: string) => {
+    applyPreview(id);
+    toggleModalOption(id);
+  };
 
   const handleBackdropClick = (event: MouseEvent) => {
     if (event.target === event.currentTarget) closeModal();
@@ -53,12 +130,16 @@
       closeModal();
     }
   };
+
+  const handleDialogPointerDown = (event: PointerEvent) => {
+    event.stopPropagation();
+  };
 </script>
 
 <div
   class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-3"
-  on:click={handleBackdropClick}
-  on:keydown={handleBackdropKeydown}
+  onclick={handleBackdropClick}
+  onkeydown={handleBackdropKeydown}
   role="button"
   tabindex="0"
   aria-label="Close prediction picker"
@@ -66,8 +147,9 @@
   <!-- smaller max width -->
   <div
     class="w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-[0_30px_70px_rgba(10,12,28,0.7)]"
-    on:pointerdown|stopPropagation
-    role="dialog"
+
+    onpointerdown={handleDialogPointerDown}
+    role="dialog" tabindex="-1"
     aria-modal="true"
   >
     <header class="space-y-1">
@@ -91,6 +173,12 @@
         />
       </label>
     </div>
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+      <span class="uppercase tracking-[0.3em] text-slate-500">Current</span>
+      <span class="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5 text-slate-200">
+        {getCurrentSummary()}
+      </span>
+    </div>
 
     <!-- SCROLLABLE body -->
     <div class="mt-4 max-h-[65vh] overflow-y-auto pr-1">
@@ -104,7 +192,7 @@
                   ? 'border-indigo-500/60 bg-indigo-500/20'
                   : 'border-slate-800 bg-slate-950 hover:border-indigo-400 hover:bg-indigo-500/15'
               }`}
-              on:click={() => pick(c.alias)}
+              onclick={() => pick(c.alias)}
             >
               <img class="h-14 w-14 rounded-md object-cover" src={cdragonSquare(c.alias)} alt={c.displayName} loading="lazy" decoding="async" />
               <span class="mt-1 w-16 truncate text-[11px] text-slate-200 text-center">{c.displayName}</span>
@@ -125,7 +213,7 @@
                   ? 'border-indigo-500/60 bg-indigo-500/20'
                   : 'border-slate-800 bg-slate-950 hover:border-indigo-400 hover:bg-indigo-500/15'
               }`}
-              on:click={() => pick(key)}
+              onclick={() => pick(key)}
             >
               <img class="h-14 w-14 rounded-full object-cover" src={ddragonProfile(p.profileIconId)} alt={p.gameName} loading="lazy" decoding="async" />
               <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{p.gameName}</span>
@@ -146,7 +234,7 @@
                   ? 'border-indigo-500/60 bg-indigo-500/20'
                   : 'border-slate-800 bg-slate-950 hover:border-indigo-400 hover:bg-indigo-500/15'
               }`}
-              on:click={() => pick(String(t.id))}
+              onclick={() => pick(String(t.id))}
             >
               <img class="h-14 w-14 rounded-md object-cover" src={t.logo} alt={t.name} loading="lazy" decoding="async" />
               <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{t.name}</span>
@@ -168,7 +256,7 @@
                   ? 'border-indigo-500/60 bg-indigo-500/20'
                   : 'border-slate-800 bg-slate-950 hover:border-indigo-400 hover:bg-indigo-500/15'
               }`}
-              on:click={() => pick(o.id)}
+              onclick={() => pick(o.id)}
             >
               {#if o.imageUrl}
                 <img class="h-14 w-14 rounded-md object-cover" src={o.imageUrl} alt={o.label} loading="lazy" decoding="async" />
@@ -191,7 +279,7 @@
       <button
         type="button"
         class="rounded-md border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
-        on:click={closeModal}
+        onclick={closeModal}
       >
         Exit
       </button>

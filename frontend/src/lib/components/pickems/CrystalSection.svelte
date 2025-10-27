@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { CrystalBallQuestionTemplate, CrystalBallSectionTemplate } from '$lib/types/pickems';
-  import { getQuestionThumbnail } from '$lib/utils/pickems';
 
   export let section: CrystalBallSectionTemplate;
   export let getQuestionSummary: (q: CrystalBallQuestionTemplate) => string;
+  export let getQuestionArtwork: (q: CrystalBallQuestionTemplate) => string | null;
   export let canEdit: boolean;
   export let onOpenQuestion: (q: CrystalBallQuestionTemplate) => void;
 
@@ -25,16 +25,18 @@
     {#each section.questions ?? [] as question}
       <div class="flex flex-col gap-4 rounded-2xl border border-slate-900/70 bg-slate-900/40 p-6 shadow-[0_12px_35px_rgba(10,12,28,0.45)]">
         <div class="relative h-36 overflow-hidden rounded-xl bg-gradient-to-br from-slate-800/60 via-slate-900/60 to-slate-950/80">
-          {#if getQuestionThumbnail(question)}
+          {#if getQuestionArtwork(question)}
             <img
-              src={getQuestionThumbnail(question)!}
+              src={getQuestionArtwork(question)!}
               alt=""
               class="h-full w-full object-cover opacity-80"
               loading="lazy"
               decoding="async"
             />
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent"></div>
+          {:else}
+            <div class="absolute inset-0 bg-gradient-to-br from-slate-800/60 via-slate-900/60 to-slate-950/80"></div>
           {/if}
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent"></div>
         </div>
 
         <div class="space-y-3">
