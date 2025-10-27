@@ -6,9 +6,6 @@
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
-		StageBucketTemplate,
-		StagePickTemplate,
-		StageSlotTemplate,
 		SaveUserPickemsInput,
 		UserTournamentPickems
 	} from '$lib/types/pickems';
@@ -19,53 +16,35 @@
 		customAnswer?: string | number | null;
 	}
 
-	type StageSelectionsState = Record<string, Record<string, Record<string, string[]>>>;
 	type GenericOption = { id: string; label: string; imageUrl?: string | null };
+	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
 
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
 
-	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
-	type StoredCrystalAnswer = NonNullable<
-		NonNullable<UserTournamentPickems['crystalBall']>['answers']
-	>[number];
-	type StoredStagePick = NonNullable<UserTournamentPickems['stages']>[number];
-	type StoredStageBucketPick = StoredStagePick['picks'] extends (infer P)[] ? P : never;
+const tournaments = $derived((data?.tournaments ?? []) as TournamentInfo[]);
+const collectionId = $derived(data.collectionId);
+const canEdit = $derived(Boolean(data.viewer));
+const templateState = $derived(data.template);
 
-	const tournaments = $derived((data?.tournaments ?? []) as TournamentInfo[]);
-	type TemplateState = PageData['template'];
-	type UserPickemsState = PageData['userPickems'];
-
-	let collectionId = $state<string>('');
-	let canEdit = $state(false);
-	let templateState = $state<TemplateState>(null as TemplateState);
-	let userPickemsState = $state<UserPickemsState>(null as UserPickemsState);
-	let selectedTournamentId = $state<string | null>(null);
-	let standings = $state<PickemStanding[]>([]);
-	let crystalAnswers = $state<Record<string, CrystalAnswerState>>({});
-	let stageSelections = $state<StageSelectionsState>({});
-	let crystalVersion = $state(1);
-
-	let dirty = $state(false);
-	let isSaving = $state(false);
-	let saveError = $state<string | null>(null);
-	let saveSuccess = $state(false);
-	let currentSignature = $state('');
-
-	$effect(() => {
-		collectionId = data.collectionId;
-		canEdit = Boolean(data.viewer);
-		templateState = data.template;
-		userPickemsState = data.userPickems;
-		selectedTournamentId = data.selectedTournamentId ?? null;
-		standings = (data.standings ?? []) as PickemStanding[];
-		crystalVersion = userPickemsState?.crystalBall?.version ?? templateState?.revision ?? 1;
-	});
+let resolvedPickems = $state<UserTournamentPickems | null>(null);
+let selectedTournamentId = $state<string | null>(null);
+const standings = $derived((data.standings ?? []) as PickemStanding[]);
+let crystalAnswers = $state<Record<string, CrystalAnswerState>>({});
+let crystalVersion = $state(1);
+let dirty = $state(false);
+let isSaving = $state(false);
+let saveError = $state<string | null>(null);
+let saveSuccess = $state(false);
+let currentSignature = $state('');
+let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
+let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
+let modalError = $state<string | null>(null);
+let pendingSaveSuccess = false;
 
 	const crystalSections = $derived(
 		(templateState?.crystalBall?.sections ?? []) as CrystalBallSectionTemplate[]
 	);
-	const stages = $derived((templateState?.stages ?? []) as StagePickTemplate[]);
 	const selectedTournament = $derived(
 		selectedTournamentId
 			? (tournaments.find((entry) => entry.tournamentId === selectedTournamentId) ?? null)
@@ -73,44 +52,60 @@
 	);
 
 	$effect(() => {
-		const signature = buildSignature(selectedTournamentId, templateState, userPickemsState);
-		if (signature !== currentSignature) {
-			currentSignature = signature;
-			initializeState();
+		const base = data.userPickems ?? null;
+		if (resolvedPickems !== base) {
+			resolvedPickems = base;
+		}
+
+		const nextSelected = data.selectedTournamentId ?? null;
+		if (selectedTournamentId !== nextSelected) {
+			selectedTournamentId = nextSelected;
+		}
+
+		const nextVersion = templateState?.revision ?? resolvedPickems?.crystalBall?.version ?? 1;
+		if (crystalVersion !== nextVersion) {
+			crystalVersion = nextVersion;
 		}
 	});
 
-	const formatTimestamp = (value: string | null): string => {
-		if (!value) return '--';
-		const parsed = Date.parse(value);
-		if (!Number.isFinite(parsed)) return '--';
-
-		return new Intl.DateTimeFormat(undefined, {
-			month: 'short',
-			day: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		}).format(new Date(parsed));
-	};
+	$effect(() => {
+		const signature = buildSignature(selectedTournamentId, templateState, resolvedPickems);
+		if (signature !== currentSignature) {
+			currentSignature = signature;
+			initializeState(resolvedPickems);
+			if (pendingSaveSuccess) {
+				saveSuccess = true;
+				pendingSaveSuccess = false;
+			} else {
+				saveSuccess = false;
+			}
+		}
+	});
 
 	function buildSignature(
 		tournamentId: string | null,
 		template: typeof templateState,
-		pickems: typeof userPickemsState
+		picks: UserTournamentPickems | null
 	) {
 		const revision = template?.revision ?? 0;
-		const answersKey = JSON.stringify(pickems?.crystalBall?.answers ?? []);
-		const stagesKey = JSON.stringify(pickems?.stages ?? []);
-		return `${tournamentId ?? 'none'}|${revision}|${answersKey}|${stagesKey}`;
+		const answersKey = JSON.stringify(picks?.crystalBall?.answers ?? []);
+		return `${tournamentId ?? 'none'}|${revision}|${answersKey}`;
 	}
 
-	function initializeState() {
-		crystalAnswers = buildInitialCrystalAnswers(crystalSections, userPickemsState);
-		stageSelections = buildInitialStageSelections(stages, userPickemsState);
-		crystalVersion = userPickemsState?.crystalBall?.version ?? templateState?.revision ?? 1;
+	function initializeState(picks: UserTournamentPickems | null) {
+		activeQuestion = null;
+		modalError = null;
+
+		if (!templateState) {
+			crystalAnswers = {};
+			dirty = false;
+			saveError = null;
+			return;
+		}
+
+		crystalAnswers = buildInitialCrystalAnswers(crystalSections, picks);
 		dirty = false;
 		saveError = null;
-		saveSuccess = false;
 	}
 
 	function buildInitialCrystalAnswers(
@@ -118,7 +113,7 @@
 		picks: UserTournamentPickems | null
 	): Record<string, CrystalAnswerState> {
 		const state: Record<string, CrystalAnswerState> = {};
-		const answers: StoredCrystalAnswer[] = picks?.crystalBall?.answers ?? [];
+		const answers = picks?.crystalBall?.answers ?? [];
 		for (const section of sections) {
 			for (const question of section.questions ?? []) {
 				const record = answers.find((answer) => answer.questionId === question.questionId);
@@ -127,33 +122,6 @@
 					customAnswer: record?.customAnswer ?? null
 				};
 			}
-		}
-		return state;
-	}
-
-	function buildInitialStageSelections(
-		stageTemplates: StagePickTemplate[],
-		picks: UserTournamentPickems | null
-	): StageSelectionsState {
-		const state: StageSelectionsState = {};
-		const stageEntries: StoredStagePick[] = picks?.stages ?? [];
-		for (const stage of stageTemplates) {
-			const bucketState: Record<string, Record<string, string[]>> = {};
-			const stagePick: StoredStageBucketPick[] =
-				stageEntries.find((entry) => entry.stageId === stage.stageId)?.picks ?? [];
-			for (const bucket of stage.buckets ?? []) {
-				const slotState: Record<string, string[]> = {};
-				for (const slot of bucket.slots ?? []) {
-					const selection =
-						stagePick.find(
-							(entry: StoredStageBucketPick) =>
-								entry.bucketId === bucket.bucketId && entry.slotId === slot.slotId
-						)?.selectionIds ?? [];
-					slotState[slot.slotId] = [...selection];
-				}
-				bucketState[bucket.bucketId] = slotState;
-			}
-			state[stage.stageId] = bucketState;
 		}
 		return state;
 	}
@@ -176,180 +144,153 @@
 		markDirty();
 	}
 
-	function toggleCrystalOption(question: CrystalBallQuestionTemplate, optionId: string) {
-		if (!canEdit) return;
+	function getOptionLabel(question: CrystalBallQuestionTemplate, optionId: string): string {
+		const option = question.options?.find((entry) => entry.optionId === optionId);
+		return option?.label ?? optionId;
+	}
 
+	function getQuestionSummary(question: CrystalBallQuestionTemplate): string {
+		const state = crystalAnswers[question.questionId];
+		if (!state) return 'No prediction yet';
+
+		if (question.answerFormat === 'single-choice') {
+			if (!state.answerIds.length) return 'No prediction yet';
+			return getOptionLabel(question, state.answerIds[0]);
+		}
+
+		if (state.customAnswer !== null && state.customAnswer !== undefined) {
+			return String(state.customAnswer);
+		}
+
+		if (state.answerIds.length) {
+			return state.answerIds.map((id) => getOptionLabel(question, id)).join(', ');
+		}
+
+		return 'No prediction yet';
+	}
+
+	function readOptions(question: CrystalBallQuestionTemplate): GenericOption[] {
+		if (!question.options || !question.options.length) return [];
+		return question.options.map((option) => ({
+			id: option.optionId,
+			label: option.label,
+			imageUrl: option.metadata?.imageUrl as string | undefined
+		}));
+	}
+
+	function getQuestionThumbnail(question: CrystalBallQuestionTemplate): string | null {
+		const thumbnail = (question.metadata as Record<string, unknown> | undefined)?.thumbnail;
+		return typeof thumbnail === 'string' ? thumbnail : null;
+	}
+
+	function openQuestion(question: CrystalBallQuestionTemplate) {
+		if (!canEdit) return;
+		activeQuestion = question;
+		const current = crystalAnswers[question.questionId] ?? { answerIds: [], customAnswer: null };
+		modalAnswer = {
+			answerIds: [...(current.answerIds ?? [])],
+			customAnswer: current.customAnswer ?? null
+		};
+		modalError = null;
+	}
+
+	function closeModal() {
+		activeQuestion = null;
+		modalAnswer = { answerIds: [], customAnswer: null };
+		modalError = null;
+	}
+
+	function toggleModalOption(optionId: string) {
+		if (!activeQuestion) return;
+		const current = modalAnswer.answerIds ?? [];
+
+		if (activeQuestion.answerFormat === 'single-choice') {
+			modalAnswer = {
+				...modalAnswer,
+				answerIds: current.includes(optionId) ? [] : [optionId]
+			};
+			return;
+		}
+
+		if (current.includes(optionId)) {
+			modalAnswer = {
+				...modalAnswer,
+				answerIds: current.filter((id) => id !== optionId)
+			};
+		} else {
+			modalAnswer = {
+				...modalAnswer,
+				answerIds: [...current, optionId]
+			};
+		}
+	}
+
+	function updateModalCustomAnswer(value: string) {
+		if (!activeQuestion) return;
+		const trimmed = value.trim();
+
+		if (activeQuestion.answerFormat === 'numeric') {
+			const numericValue = trimmed.length ? Number(trimmed) : null;
+			modalAnswer = {
+				...modalAnswer,
+				customAnswer: numericValue !== null && Number.isFinite(numericValue) ? numericValue : null
+			};
+		} else {
+			modalAnswer = {
+				...modalAnswer,
+				customAnswer: trimmed.length ? trimmed : null
+			};
+		}
+	}
+
+	function clearModalSelection() {
+		modalAnswer = { answerIds: [], customAnswer: null };
+		modalError = null;
+	}
+
+	function modalMeetsRequirements(question: CrystalBallQuestionTemplate): boolean {
+		const selections = modalAnswer.answerIds ?? [];
+		const minSelections = question.minSelections ?? 0;
 		const maxSelections =
 			question.maxSelections ??
-			(question.answerFormat === 'multi-choice' ? Number.POSITIVE_INFINITY : 1);
-		const minSelections = question.minSelections ?? 0;
+			(question.answerFormat === 'single-choice' ? 1 : Number.POSITIVE_INFINITY);
 
-		setCrystalAnswer(question.questionId, (state) => {
-			const present = state.answerIds.includes(optionId);
+		if (selections.length < minSelections) return false;
+		if (selections.length > maxSelections) return false;
 
-			if (question.answerFormat === 'multi-choice') {
-				if (present) {
-					const next = state.answerIds.filter((id) => id !== optionId);
-					state.answerIds = next.length >= minSelections ? next : [];
-				} else if (state.answerIds.length < maxSelections) {
-					state.answerIds = [...state.answerIds, optionId];
-				}
-			} else {
-				state.answerIds = present ? [] : [optionId];
-			}
-
-			return state;
-		});
-	}
-
-	function updateCrystalCustomAnswer(question: CrystalBallQuestionTemplate, value: string) {
-		if (!canEdit) return;
-
-		const trimmed = value.trim();
-		setCrystalAnswer(question.questionId, (state) => {
-			if (question.answerFormat === 'numeric') {
-				const numericValue = trimmed.length ? Number(trimmed) : null;
-				state.customAnswer =
-					numericValue !== null && Number.isFinite(numericValue) ? numericValue : null;
-			} else {
-				state.customAnswer = trimmed.length ? trimmed : null;
-			}
-			return state;
-		});
-	}
-
-	function getStageSelection(stageId: string, bucketId: string, slotId: string): string[] {
-		return stageSelections[stageId]?.[bucketId]?.[slotId] ?? [];
-	}
-
-	function updateStageSelection(
-		stageId: string,
-		bucketId: string,
-		slotId: string,
-		handler: (current: string[]) => string[]
-	) {
-		const stage = stageSelections[stageId] ? { ...stageSelections[stageId] } : {};
-		const bucket = stage[bucketId] ? { ...stage[bucketId] } : {};
-		const current = bucket[slotId] ? [...bucket[slotId]] : [];
-
-		bucket[slotId] = handler(current);
-		stage[bucketId] = bucket;
-
-		stageSelections = {
-			...stageSelections,
-			[stageId]: stage
-		};
-
-		markDirty();
-	}
-
-	function toggleStageOption(
-		stageId: string,
-		bucket: StageBucketTemplate,
-		slot: StageSlotTemplate,
-		optionId: string
-	) {
-		if (!canEdit) return;
-
-		const maxSelections = slot.maxSelections ?? 1;
-
-		updateStageSelection(stageId, bucket.bucketId, slot.slotId, (current) => {
-			if (current.includes(optionId)) {
-				return current.filter((id) => id !== optionId);
-			}
-
-			if (maxSelections > 0 && current.length >= maxSelections) {
-				return current;
-			}
-
-			return [...current, optionId];
-		});
-	}
-
-	function setStageManualSelections(
-		stageId: string,
-		bucket: StageBucketTemplate,
-		slot: StageSlotTemplate,
-		rawValue: string
-	) {
-		if (!canEdit) return;
-
-		const maxSelections = slot.maxSelections ?? 0;
-		const entries = rawValue
-			.split(',')
-			.map((entry) => entry.trim())
-			.filter((entry) => entry.length > 0);
-		const unique = Array.from(new Set(entries));
-		const constrained = maxSelections > 0 ? unique.slice(0, maxSelections) : unique;
-
-		updateStageSelection(stageId, bucket.bucketId, slot.slotId, () => constrained);
-	}
-
-	function optionFromValue(value: unknown): GenericOption | null {
-		if (!value) return null;
-		if (typeof value === 'string') {
-			return { id: value, label: value };
-		}
-		if (typeof value === 'object') {
-			const record = value as Record<string, unknown>;
-			const id =
-				typeof record.id === 'string'
-					? record.id
-					: typeof record.optionId === 'string'
-						? record.optionId
-						: null;
-			if (!id) return null;
-			const label = typeof record.label === 'string' ? record.label : id;
-			const imageUrl = typeof record.imageUrl === 'string' ? record.imageUrl : null;
-			return { id, label, imageUrl };
-		}
-		return null;
-	}
-
-	function readOptions(metadata: Record<string, unknown> | undefined): GenericOption[] {
-		if (!metadata) return [];
-		const source = (metadata as { options?: unknown }).options;
-		if (!source) return [];
-
-		const options: GenericOption[] = [];
-		if (Array.isArray(source)) {
-			for (const entry of source) {
-				const option = optionFromValue(entry);
-				if (option) options.push(option);
-			}
-			return options;
+		if (!selections.length && question.allowCustomAnswer) {
+			return modalAnswer.customAnswer !== null && modalAnswer.customAnswer !== undefined;
 		}
 
-		if (typeof source === 'object') {
-			for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
-				if (typeof value === 'string') {
-					options.push({ id: key, label: value });
-				} else {
-					const option = optionFromValue({ id: key, ...(value as Record<string, unknown>) });
-					if (option) options.push(option);
-				}
-			}
+		if (!selections.length && !question.allowCustomAnswer) {
+			return modalAnswer.customAnswer !== null && modalAnswer.customAnswer !== undefined;
 		}
 
-		return options;
+		return (
+			selections.length > 0 ||
+			modalAnswer.customAnswer !== null ||
+			modalAnswer.customAnswer !== undefined
+		);
 	}
 
-	function getSlotOptions(bucket: StageBucketTemplate, slot: StageSlotTemplate): GenericOption[] {
-		const bucketOptions = readOptions(bucket.metadata as Record<string, unknown> | undefined);
-		const slotOptions = readOptions(slot.metadata as Record<string, unknown> | undefined);
-		const merged = [...bucketOptions];
+	function confirmModalSelection() {
+		if (!activeQuestion) return;
+		const question = activeQuestion;
 
-		for (const option of slotOptions) {
-			if (!merged.some((entry) => entry.id === option.id)) {
-				merged.push(option);
-			}
+		if (!modalMeetsRequirements(question)) {
+			modalError = 'Please complete your selection before saving.';
+			return;
 		}
 
-		return merged;
-	}
+		setCrystalAnswer(question.questionId, () => ({
+			answerIds: [...(modalAnswer.answerIds ?? [])],
+			customAnswer:
+				modalAnswer.customAnswer !== undefined && modalAnswer.customAnswer !== null
+					? modalAnswer.customAnswer
+					: null
+		}));
 
-	function isOptionSelected(questionId: string, optionId: string): boolean {
-		return crystalAnswers[questionId]?.answerIds.includes(optionId) ?? false;
+		closeModal();
 	}
 
 	const gotoTournament = async (tournamentId: string | null) => {
@@ -367,6 +308,36 @@
 		const target = `${current.url.pathname}${query.length ? `?${query}` : ''}`;
 		await goto(target, { replaceState: true });
 	};
+
+	function buildPayload(): SaveUserPickemsInput {
+		const answers = Object.entries(crystalAnswers)
+			.map(([questionId, state]) => ({
+				questionId,
+				answerIds: (state.answerIds ?? []).filter((id) => id.trim().length > 0),
+				customAnswer:
+					state.customAnswer !== null && state.customAnswer !== undefined
+						? state.customAnswer
+						: null
+			}))
+			.filter(
+				(entry) =>
+					entry.answerIds.length > 0 ||
+					(entry.customAnswer !== null &&
+						entry.customAnswer !== undefined &&
+						`${entry.customAnswer}`.length > 0)
+			);
+
+		return {
+			collectionId,
+			tournamentId: selectedTournamentId ?? '',
+			crystalBall: templateState?.crystalBall
+				? {
+						version: crystalVersion ?? templateState.revision ?? 1,
+						answers
+					}
+				: undefined
+		};
+	}
 
 	async function handleSave() {
 		if (!templateState || !selectedTournamentId || !canEdit) return;
@@ -389,9 +360,9 @@
 			}
 
 			const body = (await response.json()) as { pickems: UserTournamentPickems | null };
-			userPickemsState = body.pickems ?? null;
-			currentSignature = buildSignature(selectedTournamentId, templateState, userPickemsState);
-			initializeState();
+			resolvedPickems = body.pickems ?? null;
+			pendingSaveSuccess = true;
+			dirty = false;
 			saveSuccess = true;
 		} catch (error) {
 			saveError = error instanceof Error ? error.message : 'Unable to save picks.';
@@ -400,59 +371,23 @@
 		}
 	}
 
-	function buildPayload(): SaveUserPickemsInput {
-		const answers = Object.entries(crystalAnswers)
-			.map(([questionId, state]) => ({
-				questionId,
-				answerIds: state.answerIds.filter((id) => id.trim().length > 0),
-				customAnswer:
-					typeof state.customAnswer === 'number'
-						? state.customAnswer
-						: typeof state.customAnswer === 'string'
-							? state.customAnswer.trim()
-							: null
-			}))
-			.filter(
-				(entry) =>
-					entry.answerIds.length > 0 ||
-					(entry.customAnswer !== null &&
-						entry.customAnswer !== undefined &&
-						`${entry.customAnswer}`.length > 0)
-			);
-
-		const stagePayload = templateState
-			? stages.map((stage) => {
-					const buckets = stageSelections[stage.stageId] ?? {};
-					const picks = Object.entries(buckets).flatMap(([bucketId, slots]) =>
-						Object.entries(slots).map(([slotId, selectionIds]) => ({
-							bucketId,
-							slotId,
-							selectionIds: selectionIds.filter((id) => id.trim().length > 0)
-						}))
-					);
-
-					return {
-						stageId: stage.stageId,
-						picks
-					};
-				})
-			: [];
-
-		const payload: SaveUserPickemsInput = {
-			collectionId,
-			tournamentId: selectedTournamentId ?? '',
-			crystalBall: templateState?.crystalBall
-				? {
-						version: crystalVersion ?? templateState.revision ?? 1,
-						answers
-					}
-				: undefined,
-			stages: stagePayload
-		};
-
-		return payload;
+	function hasSelections(): boolean {
+		return Object.values(crystalAnswers).some((state) => {
+			const hasOptions = Boolean(state.answerIds?.length);
+			const hasCustom = state.customAnswer !== null && state.customAnswer !== undefined;
+			return hasOptions || hasCustom;
+		});
 	}
 </script>
+
+<svelte:window
+	onkeydown={(event) => {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closeModal();
+		}
+	}}
+/>
 
 <section class="space-y-8">
 	<header
@@ -482,9 +417,7 @@
 						<option value="">No tournaments available</option>
 					{:else}
 						{#each tournaments as tournament}
-							<option value={tournament.tournamentId}>
-								{tournament.name}
-							</option>
+							<option value={tournament.tournamentId}>{tournament.name}</option>
 						{/each}
 					{/if}
 				</select>
@@ -506,21 +439,23 @@
 				</button>
 				<div class="flex items-center gap-2 text-xs text-slate-500">
 					{#if saveError}
-						<span class="rounded-full bg-red-500/10 px-2 py-0.5 text-red-300">
-							{saveError}
-						</span>
+						<span class="rounded-full bg-red-500/10 px-2 py-0.5 text-red-300">{saveError}</span>
 					{:else if saveSuccess && !dirty}
-						<span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
-							Picks saved
-						</span>
+						<span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-300"
+							>Picks saved</span
+						>
 					{:else if dirty}
-						<span class="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-200">
-							Unsaved changes
-						</span>
+						<span class="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-200"
+							>Unsaved changes</span
+						>
+					{:else if hasSelections()}
+						<span class="rounded-full bg-slate-800/70 px-2 py-0.5 text-slate-400"
+							>All changes saved</span
+						>
 					{:else}
-						<span class="rounded-full bg-slate-800/70 px-2 py-0.5 text-slate-400">
-							All changes saved
-						</span>
+						<span class="rounded-full bg-slate-800/70 px-2 py-0.5 text-slate-400"
+							>No predictions yet</span
+						>
 					{/if}
 				</div>
 			</div>
@@ -551,244 +486,78 @@
 			<div
 				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
 			>
-				Log in to save your predictions. You can browse the template in read-only mode.
+				Sign in with Discord to save your predictions. You can browse the template in read-only
+				mode.
 			</div>
 		{/if}
 
-		{#if crystalSections.length}
-			<section class="space-y-6">
-				<header class="space-y-1">
-					<h3 class="text-xl font-semibold text-slate-100">Crystal Ball</h3>
-					<p class="text-sm text-slate-400">
-						Long-term predictions worth bonus points. Fill out as many or as few as you like.
-					</p>
+		{#each crystalSections as section}
+			<section class="space-y-5">
+				<header>
+					<h3 class="text-xl font-semibold text-slate-100">{section.title}</h3>
+					{#if section.description}
+						<p class="text-sm text-slate-400">{section.description}</p>
+					{/if}
 				</header>
-				<div class="space-y-6">
-					{#each crystalSections as section}
-						<div class="space-y-4">
-							<div>
-								<h4 class="text-lg font-semibold text-slate-100">{section.title}</h4>
-								{#if section.description}
-									<p class="text-sm text-slate-400">{section.description}</p>
+				<div class="grid gap-6 lg:grid-cols-5">
+					{#each section.questions ?? [] as question}
+						<div
+							class="flex flex-col gap-4 rounded-2xl border border-slate-900/70 bg-slate-900/40 p-6 shadow-[0_12px_35px_rgba(10,12,28,0.45)]"
+						>
+							<div
+								class="relative h-36 overflow-hidden rounded-xl bg-gradient-to-br from-slate-800/60 via-slate-900/60 to-slate-950/80"
+							>
+								{#if getQuestionThumbnail(question)}
+									<img
+										src={getQuestionThumbnail(question)}
+										alt=""
+										class="h-full w-full object-cover opacity-80"
+										loading="lazy"
+										decoding="async"
+									/>
 								{/if}
+								<div
+									class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent"
+								></div>
 							</div>
-							<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-								{#each section.questions ?? [] as question}
-									<article
-										class="flex h-full flex-col gap-4 rounded-xl border border-slate-900/70 bg-slate-900/40 p-4"
+							<div class="space-y-3">
+								<div class="space-y-1">
+									<p class="text-sm font-semibold text-slate-100">{question.prompt}</p>
+									{#if question.subtitle}
+										<p class="text-xs text-slate-500">{question.subtitle}</p>
+									{/if}
+								</div>
+								<div class="flex items-center gap-2 text-xs text-slate-400">
+									<span
+										class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-200"
+										>{question.points ?? 0} pts</span
 									>
-										<div class="space-y-2">
-											<div class="flex items-start justify-between gap-3">
-												<div>
-													<h5 class="text-base font-semibold text-slate-100">
-														{question.prompt}
-													</h5>
-													{#if question.subtitle}
-														<p class="text-xs text-slate-500">{question.subtitle}</p>
-													{/if}
-												</div>
-												{#if question.points}
-													<span
-														class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200"
-													>
-														+{question.points} pts
-													</span>
-												{/if}
-											</div>
-										</div>
-
-										{#if question.options && question.options.length}
-											<div class="flex flex-wrap gap-2">
-												{#each question.options as option}
-													<button
-														type="button"
-														class={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs transition ${
-															isOptionSelected(question.questionId, option.optionId)
-																? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-100'
-																: 'border-slate-800/80 bg-slate-950 text-slate-300 hover:border-slate-700'
-														} ${!canEdit ? 'cursor-not-allowed opacity-60' : ''}`}
-														onclick={() => toggleCrystalOption(question, option.optionId)}
-														disabled={!canEdit}
-														aria-pressed={isOptionSelected(question.questionId, option.optionId)}
-													>
-														{#if option.imageUrl}
-															<img
-																src={option.imageUrl}
-																alt={option.label}
-																class="h-6 w-6 rounded-full object-cover"
-																loading="lazy"
-																decoding="async"
-															/>
-														{/if}
-														<span>{option.label}</span>
-													</button>
-												{/each}
-											</div>
-										{/if}
-
-										{#if question.allowCustomAnswer || question.answerFormat === 'numeric' || question.answerFormat === 'text'}
-											<label class="block space-y-1">
-												<span class="text-xs tracking-wide text-slate-500 uppercase">
-													{question.allowCustomAnswer ? 'Custom answer' : 'Prediction'}
-												</span>
-												<input
-													type={question.answerFormat === 'numeric' ? 'number' : 'text'}
-													class="w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200 focus:border-emerald-500/60 focus:ring-1 focus:ring-emerald-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-													value={typeof crystalAnswers[question.questionId]?.customAnswer ===
-													'number'
-														? (crystalAnswers[question.questionId]?.customAnswer ?? '')
-														: ((crystalAnswers[question.questionId]?.customAnswer as
-																| string
-																| undefined) ?? '')}
-													oninput={(event) =>
-														updateCrystalCustomAnswer(question, event.currentTarget.value)}
-													placeholder={question.answerFormat === 'numeric'
-														? 'Enter a number'
-														: 'Type your prediction'}
-													disabled={!canEdit}
-												/>
-											</label>
-										{/if}
-									</article>
-								{/each}
+									<span class="rounded-full border border-slate-800/70 bg-slate-900/60 px-3 py-1"
+										>{getQuestionSummary(question)}</span
+									>
+								</div>
+								<button
+									type="button"
+									class="inline-flex items-center justify-center rounded-md border border-indigo-500/50 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-100 transition hover:border-indigo-400 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900/40 disabled:text-slate-500"
+									onclick={() => openQuestion(question)}
+									disabled={!canEdit}
+								>
+									{canEdit ? 'Make selection' : 'Sign in to pick'}
+								</button>
 							</div>
 						</div>
 					{/each}
 				</div>
 			</section>
-		{/if}
-
-		{#if stages.length}
-			<section class="space-y-6">
-				<header class="space-y-1">
-					<h3 class="text-xl font-semibold text-slate-100">Stage Buckets</h3>
-					<p class="text-sm text-slate-400">
-						Lock in bracket predictions, role players, or matchup outcomes. Slots respect the
-						template&#39;s per-stage rules.
-					</p>
-				</header>
-				<div class="space-y-6">
-					{#each stages as stage}
-						<div class="space-y-4 rounded-xl border border-slate-900/70 bg-slate-900/30 p-5">
-							<div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-								<div>
-									<h4 class="text-lg font-semibold text-slate-100">{stage.name}</h4>
-									{#if stage.description}
-										<p class="text-sm text-slate-400">{stage.description}</p>
-									{/if}
-								</div>
-								<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-									{#if stage.format}
-										<span class="rounded-full border border-slate-800 bg-slate-900/50 px-3 py-1">
-											Format: {stage.format}
-										</span>
-									{/if}
-									{#if typeof stage.pointsAvailable === 'number'}
-										<span
-											class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-200"
-										>
-											{stage.pointsAvailable} pts available
-										</span>
-									{/if}
-								</div>
-							</div>
-
-							<div class="grid gap-5 md:grid-cols-2">
-								{#each stage.buckets ?? [] as bucket}
-									<div class="space-y-3 rounded-lg border border-slate-900/70 bg-slate-950/40 p-4">
-										<div class="space-y-1">
-											<h5 class="text-base font-semibold text-slate-100">{bucket.title}</h5>
-											{#if bucket.description}
-												<p class="text-sm text-slate-400">{bucket.description}</p>
-											{/if}
-											<p class="text-xs tracking-wide text-slate-500 uppercase">
-												Max entries: {bucket.maxEntries}
-											</p>
-										</div>
-
-										<div class="space-y-4">
-											{#each bucket.slots ?? [] as slot}
-												<div class="space-y-2">
-													<div class="flex items-start justify-between gap-2">
-														<div>
-															<p class="text-sm font-semibold text-slate-200">{slot.label}</p>
-															{#if slot.description}
-																<p class="text-xs text-slate-500">{slot.description}</p>
-															{/if}
-														</div>
-														<p class="text-[11px] tracking-wide text-slate-500 uppercase">
-															Max {slot.maxSelections ?? 1}
-														</p>
-													</div>
-													{#if getSlotOptions(bucket, slot).length}
-														<div class="flex flex-wrap gap-2">
-															{#each getSlotOptions(bucket, slot) as option}
-																<button
-																	type="button"
-																	class={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs transition ${
-																		getStageSelection(
-																			stage.stageId,
-																			bucket.bucketId,
-																			slot.slotId
-																		).includes(option.id)
-																			? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-100'
-																			: 'border-slate-800/80 bg-slate-950 text-slate-300 hover:border-slate-700'
-																	} ${!canEdit ? 'cursor-not-allowed opacity-60' : ''}`}
-																	onclick={() =>
-																		toggleStageOption(stage.stageId, bucket, slot, option.id)}
-																	disabled={!canEdit}
-																>
-																	{#if option.imageUrl}
-																		<img
-																			src={option.imageUrl}
-																			alt={option.label}
-																			class="h-6 w-6 rounded-full object-cover"
-																			loading="lazy"
-																			decoding="async"
-																		/>
-																	{/if}
-																	<span>{option.label}</span>
-																</button>
-															{/each}
-														</div>
-													{/if}
-													<input
-														type="text"
-														class="w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200 focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-														value={getStageSelection(
-															stage.stageId,
-															bucket.bucketId,
-															slot.slotId
-														).join(', ')}
-														oninput={(event) =>
-															setStageManualSelections(
-																stage.stageId,
-																bucket,
-																slot,
-																event.currentTarget.value
-															)}
-														placeholder="Enter selection IDs, separated by commas"
-														disabled={!canEdit}
-													/>
-												</div>
-											{/each}
-										</div>
-									</div>
-								{/each}
-							</div>
-						</div>
-					{/each}
-				</div>
-			</section>
-		{/if}
+		{/each}
 
 		{#if standings.length}
 			<section class="space-y-4">
 				<header class="space-y-1">
 					<h3 class="text-xl font-semibold text-slate-100">Pick&#39;Em Standings</h3>
 					<p class="text-sm text-slate-400">
-						Scores reflect awarded points across crystal ball and stage buckets. Updates refresh
-						when admins grade submissions.
+						Scores reflect awarded points across crystal ball entries. Updates refresh when admins
+						grade predictions.
 					</p>
 				</header>
 				<div class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30">
@@ -820,7 +589,11 @@
 									<td class="px-4 py-3 text-slate-300">{entry.stagePoints}</td>
 									<td class="px-4 py-3 text-slate-300">{entry.answersSubmitted}</td>
 									<td class="px-4 py-3 text-slate-300">{entry.stagePicksSubmitted}</td>
-									<td class="px-4 py-3 text-slate-300">{formatTimestamp(entry.lastUpdatedAt)}</td>
+									<td class="px-4 py-3 text-slate-300"
+										>{entry.lastUpdatedAt
+											? new Date(entry.lastUpdatedAt).toLocaleString()
+											: '--'}</td
+									>
 								</tr>
 							{/each}
 						</tbody>
@@ -835,13 +608,99 @@
 				automatically.
 			</div>
 		{/if}
-
-		{#if !crystalSections.length && !stages.length}
-			<div
-				class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-			>
-				This template does not include any crystal ball questions or stage buckets yet.
-			</div>
-		{/if}
 	{/if}
 </section>
+
+{#if activeQuestion}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4">
+		<div
+			class="w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-[0_30px_70px_rgba(10,12,28,0.7)]"
+		>
+			<header class="space-y-2">
+				<p class="text-xs tracking-[0.3em] text-slate-500 uppercase">Prediction</p>
+				<h3 class="text-2xl font-semibold text-slate-100">{activeQuestion.prompt}</h3>
+				{#if activeQuestion.subtitle}
+					<p class="text-sm text-slate-400">{activeQuestion.subtitle}</p>
+				{/if}
+			</header>
+			<div class="mt-4 space-y-6 text-sm">
+				{#if activeQuestion.options && activeQuestion.options.length}
+					<div class="space-y-3">
+						<p class="text-xs tracking-wide text-slate-500 uppercase">Select an option</p>
+						<div class="grid gap-3 sm:grid-cols-2">
+							{#each readOptions(activeQuestion) as option}
+								<button
+									type="button"
+									class={`flex items-center justify-between rounded-lg border px-4 py-3 text-left transition hover:border-indigo-400 hover:bg-indigo-500/15 ${
+										modalAnswer.answerIds?.includes(option.id)
+											? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-100'
+											: 'border-slate-800/70 bg-slate-950 text-slate-200'
+									}`}
+									onclick={() => toggleModalOption(option.id)}
+								>
+									<span>{option.label}</span>
+									{#if modalAnswer.answerIds?.includes(option.id)}
+										<span class="text-xs tracking-wide text-emerald-300 uppercase">Selected</span>
+									{/if}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				{#if activeQuestion.allowCustomAnswer || activeQuestion.answerFormat === 'numeric' || activeQuestion.answerFormat === 'text'}
+					<div class="space-y-2">
+						<p class="text-xs tracking-wide text-slate-500 uppercase">
+							{activeQuestion.answerFormat === 'numeric' ? 'Enter a number' : 'Custom prediction'}
+						</p>
+						<input
+							type={activeQuestion.answerFormat === 'numeric' ? 'number' : 'text'}
+							class="w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/40 focus:outline-none"
+							value={typeof modalAnswer.customAnswer === 'number'
+								? (modalAnswer.customAnswer ?? '')
+								: ((modalAnswer.customAnswer as string | null) ?? '')}
+							oninput={(event) => updateModalCustomAnswer(event.currentTarget.value)}
+							placeholder={activeQuestion.answerFormat === 'numeric'
+								? 'Enter a number'
+								: 'Type your answer'}
+						/>
+					</div>
+				{/if}
+
+				{#if modalError}
+					<div
+						class="rounded-lg border border-red-500/60 bg-red-500/10 px-3 py-2 text-sm text-red-200"
+					>
+						{modalError}
+					</div>
+				{/if}
+			</div>
+
+			<footer class="mt-6 flex flex-wrap justify-between gap-3">
+				<button
+					type="button"
+					class="rounded-md border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
+					onclick={clearModalSelection}
+				>
+					Clear selection
+				</button>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						class="rounded-md border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
+						onclick={closeModal}
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-emerald-500/60 bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/30"
+						onclick={confirmModalSelection}
+					>
+						Save selection
+					</button>
+				</div>
+			</footer>
+		</div>
+	</div>
+{/if}
