@@ -80,11 +80,7 @@
 			</span>
 		{/if}
 
-		{#if player.wantsCaptain}
-			<span class="rounded-full border border-pink-500/40 bg-pink-500/10 px-2 py-1 text-pink-200">
-				Captain Interested
-			</span>
-		{/if}
+		
 	</div>
 
 	{#if player.notes}

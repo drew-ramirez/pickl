@@ -15,14 +15,14 @@
 
 		return [
 			{
-				href: draftHref,
-				label: 'Draft Board',
-				active: activePath === draftHref
-			},
-			{
 				href: dashboardHref,
 				label: 'Dashboard',
 				active: activePath.startsWith(dashboardHref)
+			},
+			{
+				href: draftHref,
+				label: 'Draft Board',
+				active: activePath === draftHref
 			},
 			{
 				href: bracketHref,

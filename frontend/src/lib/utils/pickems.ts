@@ -1,0 +1,124 @@
+// src/lib/utils/pickems.ts
+import type {
+  CrystalBallQuestionTemplate,
+  CrystalBallSectionTemplate
+} from '$lib/types/pickems';
+import type { UserTournamentPickems } from '$lib/types/pickems';
+
+export interface CrystalAnswerState {
+  answerIds: string[];
+  customAnswer?: string | number | null;
+}
+
+export type GenericOption = { id: string; label: string; imageUrl?: string | null };
+
+export function buildSignature(
+  tournamentId: string | null,
+  template: { revision?: number } | null | undefined,
+  picks: UserTournamentPickems | null
+) {
+  const revision = template?.revision ?? 0;
+  const answersKey = JSON.stringify(picks?.crystalBall?.answers ?? []);
+  return `${tournamentId ?? 'none'}|${revision}|${answersKey}`;
+}
+
+export function buildInitialCrystalAnswers(
+  sections: CrystalBallSectionTemplate[],
+  picks: UserTournamentPickems | null
+): Record<string, CrystalAnswerState> {
+  const state: Record<string, CrystalAnswerState> = {};
+  const answers = picks?.crystalBall?.answers ?? [];
+  for (const section of sections) {
+    for (const question of section.questions ?? []) {
+      const record = answers.find((a) => a.questionId === question.questionId);
+      state[question.questionId] = {
+        answerIds: record?.answerIds ?? [],
+        customAnswer: record?.customAnswer ?? null
+      };
+    }
+  }
+  return state;
+}
+
+export function getOptionLabel(
+  question: CrystalBallQuestionTemplate,
+  optionId: string
+): string {
+  const option = question.options?.find((o) => o.optionId === optionId);
+  return option?.label ?? optionId;
+}
+
+export function getQuestionSummary(
+  crystalAnswers: Record<string, CrystalAnswerState>,
+  question: CrystalBallQuestionTemplate
+): string {
+  const state = crystalAnswers[question.questionId];
+  if (!state) return 'No prediction yet';
+
+  if (question.answerFormat === 'single-choice') {
+    if (!state.answerIds.length) return 'No prediction yet';
+    return getOptionLabel(question, state.answerIds[0]);
+  }
+
+  if (state.customAnswer !== null && state.customAnswer !== undefined) {
+    return String(state.customAnswer);
+  }
+
+  if (state.answerIds.length) {
+    return state.answerIds.map((id) => getOptionLabel(question, id)).join(', ');
+  }
+
+  return 'No prediction yet';
+}
+
+export function readOptions(question: CrystalBallQuestionTemplate): GenericOption[] {
+  if (!question.options || !question.options.length) return [];
+  return question.options.map((option) => ({
+    id: option.optionId,
+    label: option.label,
+    imageUrl: option.metadata?.imageUrl as string | undefined
+  }));
+}
+
+export function getQuestionThumbnail(question: CrystalBallQuestionTemplate): string | null {
+  const thumbnail = (question.metadata as Record<string, unknown> | undefined)?.thumbnail;
+  return typeof thumbnail === 'string' ? thumbnail : null;
+}
+
+export function modalMeetsRequirements(
+  question: CrystalBallQuestionTemplate,
+  modalAnswer: CrystalAnswerState
+): boolean {
+  const selections = modalAnswer.answerIds ?? [];
+  const minSelections = question.minSelections ?? 0;
+  const maxSelections =
+    question.maxSelections ??
+    (question.answerFormat === 'single-choice' ? 1 : Number.POSITIVE_INFINITY);
+
+  if (selections.length < minSelections) return false;
+  if (selections.length > maxSelections) return false;
+
+  if (!selections.length && question.allowCustomAnswer) {
+    return modalAnswer.customAnswer !== null && modalAnswer.customAnswer !== undefined;
+  }
+
+  if (!selections.length && !question.allowCustomAnswer) {
+    return modalAnswer.customAnswer !== null && modalAnswer.customAnswer !== undefined;
+  }
+
+  return (
+    selections.length > 0 ||
+    modalAnswer.customAnswer !== null ||
+    modalAnswer.customAnswer !== undefined
+  );
+}
+
+export function hasSelections(
+  crystalAnswers: Record<string, CrystalAnswerState>
+): boolean {
+  return Object.values(crystalAnswers).some((state) => {
+    const hasOptions = Boolean(state.answerIds?.length);
+    const hasCustom = state.customAnswer !== null && state.customAnswer !== undefined;
+    return hasOptions || hasCustom;
+  });
+}

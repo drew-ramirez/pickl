@@ -15,11 +15,23 @@
 		data: {
 			collection: { collectionId: string; name: string };
 			tournaments: TournamentInfo[];
+			viewer: {
+				id: string;
+				username: string;
+				globalName: string | null;
+				email: string | null;
+				avatar: string | null;
+				collections: string[];
+				discriminator: string | null;
+				pickems?: unknown;
+				isCollectionAdmin: boolean;
+			} | null;
 		};
 	}>();
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments = data.tournaments ?? [];
+	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -125,23 +137,32 @@
 					</h1>
 				</div>
 				<p class="max-w-2xl text-sm text-slate-400">
-					Dive into parsed match reports, sortable stat grids, and player-level breakdowns.
+					Explore aggregated data from Player to Champion-level grid breakdowns.
 				</p>
 				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-					<nav class="flex flex-wrap gap-2 text-xs font-semibold">
-						{#each tabs() as tab}
-							<a
-								href={tab.href}
-								class={`rounded-full border px-4 py-1.5 transition ${
-									isActive(tab.href)
-										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-								}`}
+					<div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+						{#if isCollectionAdmin}
+							<span
+								class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 uppercase tracking-[0.35em] text-emerald-200"
 							>
-								{tab.label}
-							</a>
-						{/each}
-					</nav>
+								Admin Mode
+							</span>
+						{/if}
+						<nav class="flex flex-wrap gap-2">
+							{#each tabs() as tab}
+								<a
+									href={tab.href}
+									class={`rounded-full border px-4 py-1.5 transition ${
+										isActive(tab.href)
+											? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+											: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+									}`}
+								>
+									{tab.label}
+								</a>
+							{/each}
+						</nav>
+					</div>
 
 					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
 						<label

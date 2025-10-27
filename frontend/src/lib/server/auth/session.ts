@@ -1,6 +1,8 @@
 import { env } from '$env/dynamic/private';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { UserPickems } from '$lib/types/pickems';
+import type { CollectionPermissionMap } from '$lib/server/mongo/users-repository';
+import { normalizeCollectionPermissions } from '$lib/server/mongo/users-repository';
 
 const SESSION_COOKIE = 'tc_session';
 const STATE_COOKIE = 'tc_oauth_state';
@@ -43,6 +45,7 @@ export interface SessionPayload {
 	avatar?: string | null;
 	email?: string | null;
 	collections: string[];
+	collectionPermissions?: CollectionPermissionMap;
 	pickems?: UserPickems;
 	createdAt: string;
 	expiresAt: string;
@@ -94,6 +97,10 @@ export function createSessionPayload(
 ): SessionPayload {
 	const existingCollections = Array.isArray(partial.collections) ? partial.collections : [];
 	const uniqueCollections = Array.from(new Set(existingCollections.filter(Boolean)));
+	const permissions =
+		partial.collectionPermissions && typeof partial.collectionPermissions === 'object'
+			? normalizeCollectionPermissions(partial.collectionPermissions)
+			: undefined;
 
 	const now = new Date();
 	const expires = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000);
@@ -106,6 +113,8 @@ export function createSessionPayload(
 		avatar: partial.avatar ?? null,
 		email: partial.email ?? null,
 		collections: uniqueCollections,
+		collectionPermissions:
+			permissions && Object.keys(permissions).length > 0 ? permissions : undefined,
 		pickems: partial.pickems ?? undefined,
 		createdAt: partial.createdAt ?? now.toISOString(),
 		expiresAt: expires.toISOString()

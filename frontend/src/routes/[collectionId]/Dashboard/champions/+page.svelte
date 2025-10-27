@@ -1,9 +1,155 @@
 <script lang="ts">
-	import type { ChampionDetail } from '$lib/server/stats-aggregator';
+	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
+	import type { ChampionDetail, ChampionAnalyticsEntry } from '$lib/server/stats-aggregator';
 
-	export let data: { collectionId: string; champions: ChampionDetail[] };
+	type SortDirection = 'asc' | 'desc';
+	type ChampionSortKey =
+		| 'champion'
+		| 'picks'
+		| 'bans'
+		| 'presence'
+		| 'banRate'
+		| 'wins'
+		| 'losses'
+		| 'winRate'
+		| 'kda'
+		| 'averageGameTime'
+		| 'csPerMin'
+		| 'damagePerMin'
+		| 'goldPerMin';
 
-	const champions = data.champions;
+	type ChampionHeader = {
+		key: ChampionSortKey;
+		shortLabel: string;
+		tooltip: string;
+		align?: 'left' | 'right';
+	};
+
+	const props = $props<{
+		data: {
+			collectionId: string;
+			champions: ChampionDetail[];
+			championAnalytics: ChampionAnalyticsEntry[];
+		};
+	}>();
+
+	const champions = $derived<ChampionDetail[]>(props.data?.champions ?? []);
+	const analytics = $derived<ChampionAnalyticsEntry[]>(props.data?.championAnalytics ?? []);
+	const analyticsByChampion = $derived<Map<string, ChampionAnalyticsEntry>>(
+		new Map(analytics.map((entry) => [entry.champion, entry]))
+	);
+
+	let championSort = $state<{ key: ChampionSortKey; direction: SortDirection }>({
+		key: 'presence',
+		direction: 'desc'
+	});
+
+	const championHeaders: ChampionHeader[] = [
+		{ key: 'champion', shortLabel: 'CHAMPION', tooltip: 'Champion name' },
+		{ key: 'picks', shortLabel: 'PICKS', tooltip: 'Total games picked', align: 'right' },
+		{ key: 'bans', shortLabel: 'BANS', tooltip: 'Total games banned', align: 'right' },
+		{ key: 'presence', shortLabel: 'PRESESNCE', tooltip: 'Pick + ban rate', align: 'right' },
+		{ key: 'banRate', shortLabel: 'BAN%', tooltip: 'Ban rate', align: 'right' },
+		{ key: 'wins', shortLabel: 'WIN', tooltip: 'Wins', align: 'right' },
+		{ key: 'losses', shortLabel: 'LOSS', tooltip: 'Losses', align: 'right' },
+		{ key: 'winRate', shortLabel: 'WIN RATE', tooltip: 'Win rate', align: 'right' },
+		{ key: 'kda', shortLabel: 'KDA', tooltip: 'K/D/A ratio', align: 'right' },
+		{
+			key: 'averageGameTime',
+			shortLabel: 'AVG GAME TIME',
+			tooltip: 'Average game length',
+			align: 'right'
+		},
+		{ key: 'csPerMin', shortLabel: 'CS / MIN', tooltip: 'CS per minute', align: 'right' },
+		{
+			key: 'damagePerMin',
+			shortLabel: 'DAMAGE / MIN',
+			tooltip: 'Damage per minute',
+			align: 'right'
+		},
+		{ key: 'goldPerMin', shortLabel: 'GOLD / MIN', tooltip: 'Gold per minute', align: 'right' }
+	];
+
+	// --- One-line template ---
+	const NAME_COL = '160px'; // fixed champion column (adjust to taste)
+	const FLEX_COL = 'minmax(84px,1fr)'; // all other columns share leftover space
+	const colTemplate = $derived(
+		championHeaders.map((_, i) => (i === 0 ? NAME_COL : FLEX_COL)).join(' ')
+	);
+
+	const isRight = (key: ChampionSortKey) =>
+		(championHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
+
+	const sortedChampions = $derived<ChampionDetail[]>(
+		[...champions].sort((a, b) =>
+			compareChampionRows(a, b, championSort.key, championSort.direction)
+		)
+	);
+
+	const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => number | string> = {
+		champion: (row) => row.champion.toLowerCase(),
+		picks: (row) => row.picks,
+		bans: (row) => row.bans,
+		presence: (row) => row.presenceValue,
+		banRate: (row) => percentToNumber(getBanRate(row.champion)),
+		wins: (row) => row.wins,
+		losses: (row) => row.losses,
+		winRate: (row) => percentToNumber(row.winRate),
+		kda: (row) => parseKdaValue(row.kda),
+		averageGameTime: (row) => durationToSeconds(row.averageGameTime),
+		csPerMin: (row) => parseNumber(row.csPerMin),
+		damagePerMin: (row) => parseNumber(row.damagePerMin),
+		goldPerMin: (row) => parseNumber(row.goldPerMin)
+	};
+
+	function setChampionSort(key: ChampionSortKey) {
+		if (championSort.key === key) {
+			const nextDirection: SortDirection = championSort.direction === 'desc' ? 'asc' : 'desc';
+			championSort = { ...championSort, direction: nextDirection };
+			return;
+		}
+		championSort = { key, direction: 'desc' };
+	}
+
+	function compareChampionRows(
+		a: ChampionDetail,
+		b: ChampionDetail,
+		key: ChampionSortKey,
+		direction: SortDirection
+	) {
+		const valueA = championSortAccessors[key](a);
+		const valueB = championSortAccessors[key](b);
+		const order = direction === 'desc' ? -1 : 1;
+		if (typeof valueA === 'string' && typeof valueB === 'string')
+			return valueA.localeCompare(valueB) * order;
+		return ((valueA as number) - (valueB as number)) * order;
+	}
+
+	function percentToNumber(value: string | null | undefined): number {
+		if (!value) return 0;
+		const parsed = Number.parseFloat(value.replace('%', '').trim());
+		return Number.isFinite(parsed) ? parsed : 0;
+	}
+	function parseNumber(value: string | number | null | undefined): number {
+		if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+		if (!value) return 0;
+		const parsed = Number.parseFloat(String(value).replace(/,/g, '').trim());
+		return Number.isFinite(parsed) ? parsed : 0;
+	}
+	function durationToSeconds(value: string | null | undefined): number {
+		if (!value) return 0;
+		const m = /^(\d+):(\d{2})$/.exec(value.trim());
+		if (!m) return 0;
+		return Number(m[1]) * 60 + Number(m[2]);
+	}
+	function parseKdaValue(value: string | null | undefined): number {
+		if (!value) return 0;
+		if (value.toLowerCase() === 'perfect') return Number.POSITIVE_INFINITY;
+		return parseNumber(value);
+	}
+	function getBanRate(championName: string): string {
+		return analyticsByChampion.get(championName)?.banRate ?? '--';
+	}
 </script>
 
 <section class="space-y-6">
@@ -15,48 +161,112 @@
 		<div
 			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
 		>
-			<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-				<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
-					<tr>
-						<th class="px-4 py-3 text-left">Champion</th>
-						<th class="px-4 py-3 text-left">Picks</th>
-						<th class="px-4 py-3 text-left">Bans</th>
-						<th class="px-4 py-3 text-left">Presence</th>
-						<th class="px-4 py-3 text-left">Wins</th>
-						<th class="px-4 py-3 text-left">Losses</th>
-						<th class="px-4 py-3 text-left">Win Rate</th>
-						<th class="px-4 py-3 text-left">KDA</th>
-						<th class="px-4 py-3 text-left">Avg Game Time</th>
-						<th class="px-4 py-3 text-left">CS / Min</th>
-						<th class="px-4 py-3 text-left">Damage / Min</th>
-						<th class="px-4 py-3 text-left">Gold / Min</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
-					{#each champions as champion}
-						<tr class="transition hover:bg-slate-900/40">
-							<th class="px-4 py-3 text-left font-medium text-slate-200">{champion.champion}</th>
-							<td class="px-4 py-3 text-slate-300">{champion.picks}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.bans}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.presence}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.wins}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.losses}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.winRate}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.kda}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.averageGameTime}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.csPerMin}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.damagePerMin}</td>
-							<td class="px-4 py-3 text-slate-300">{champion.goldPerMin}</td>
-						</tr>
+			<!-- vertical scroll area so sticky header works -->
+			<div class="scrollbar-theme max-h-[82vh] overflow-auto">
+				<!-- HEADER (solid bg, sticky) -->
+				<div
+					class="sticky top-0 z-20 bg-slate-950 text-xs uppercase tracking-wide text-slate-400"
+					style={`--cols:${colTemplate}`}
+				>
+					<div class="grid [grid-template-columns:var(--cols)]">
+						{#each championHeaders as header, i}
+							<div
+								class={`px-4 py-3 ${isRight(header.key) ? 'text-right' : 'text-left'} ${header.key !== 'champion' ? 'tabular-nums' : ''} ${
+									i === 0 ? 'sticky left-0 z-30 bg-slate-950' : ''
+								}`}
+							>
+								<button
+									type="button"
+									class={`group inline-flex w-full items-center gap-1 text-xs font-semibold tracking-tight transition
+                          ${isRight(header.key) ? 'justify-end' : 'justify-start'}
+                          ${championSort.key === header.key ? 'text-slate-200' : 'hover:text-slate-200'}`}
+									onclick={() => setChampionSort(header.key)}
+									title={header.tooltip}
+									aria-label={`Sort by ${header.tooltip}`}
+								>
+									<span class="whitespace-nowrap">{header.shortLabel}</span>
+									<span class="inline-flex h-2.5 w-2.5 items-center justify-center">
+										<svg
+											class={`h-full w-full text-slate-300 transition-all
+                              ${championSort.direction === 'desc' ? '' : 'rotate-180'}
+                              ${championSort.key === header.key ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'}`}
+											viewBox="0 0 12 12"
+											aria-hidden="true"
+										>
+											<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
+										</svg>
+									</span>
+								</button>
+							</div>
+						{/each}
+					</div>
+				</div>
+
+				<!-- ROWS -->
+				<div class="divide-y divide-slate-900/60 bg-slate-950/30" style={`--cols:${colTemplate}`}>
+					{#each sortedChampions as c}
+						<div class="grid transition [grid-template-columns:var(--cols)] hover:bg-slate-900/40">
+							<!-- sticky first column with stronger bg + right border -->
+							<div
+								class="sticky left-0 z-10 border-r border-slate-900/70 bg-slate-950/90 px-3 py-2 text-left text-slate-200"
+							>
+								<div class="flex min-w-0 items-center gap-2">
+									<ChampionIcon
+										champion={c.champion}
+										class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
+										imageClass="object-cover"
+									/>
+									<span class="truncate">{c.champion}</span>
+								</div>
+							</div>
+
+							<!-- numeric cells -->
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.picks}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.bans}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.presence}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{getBanRate(c.champion)}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.wins}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.losses}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.winRate}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.kda}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.averageGameTime}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.csPerMin}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.damagePerMin}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.goldPerMin}
+							</div>
+						</div>
 					{/each}
-				</tbody>
-			</table>
+				</div>
+			</div>
 		</div>
 	{:else}
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400"
 		>
-			No champion data yet. Add a parsed game JSON to start building the analytics grid.
+			No champion data yet. 
 		</div>
 	{/if}
 </section>

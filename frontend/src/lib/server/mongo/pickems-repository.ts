@@ -11,6 +11,7 @@ function getCollectionName(): string {
 	return env.MONGODB_PICKEMS_COLLECTION || 'pickem_templates';
 }
 
+
 async function getPickemTemplatesCollection(): Promise<Collection<PickEmTemplateMongoDocument>> {
 	const db = await getDatabase();
 	return db.collection<PickEmTemplateMongoDocument>(getCollectionName());
@@ -32,6 +33,7 @@ export async function upsertPickEmTemplate(
 ): Promise<PickEmTemplateDocument> {
 	const collection = await getPickemTemplatesCollection();
 	const now = new Date();
+	const { createdAt: _omitCreatedAt, ...templateWithoutCreatedAt } = template;
 
 	const result = await collection.findOneAndUpdate(
 		{
@@ -40,8 +42,7 @@ export async function upsertPickEmTemplate(
 		},
 		{
 			$set: {
-				...template,
-				createdAt: template.createdAt ?? now,
+				...templateWithoutCreatedAt,
 				updatedAt: now
 			},
 			$setOnInsert: {
@@ -54,7 +55,7 @@ export async function upsertPickEmTemplate(
 		}
 	);
 
-	if (result.value) {
+	if (result?.value) {
 		const { _id, ...rest } = result.value as WithId<PickEmTemplateMongoDocument>;
 		return rest;
 	}

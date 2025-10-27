@@ -22,7 +22,7 @@ export interface GameDocument extends Document {
 	leagueId?: string | null;
 	leagueName?: string | null;
 	collectionIds?: string[];
-	scope?: GameScope | string;
+	scope?: GameScope | string | null;
 	tournamentId?: string | null;
 	tournamentName?: string | null;
 	tournamentStageId?: string | null;

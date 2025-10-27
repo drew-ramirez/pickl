@@ -25,13 +25,15 @@
 				pickems?: UserPickems;
 			} | null;
 			hasCollectionAccess?: boolean;
+			assets: import('$lib/types/collection-assets').CollectionAssets;
 		};
 	}>();
 
 	setContext(collectionContextKey, {
 		id: data.collection.collectionId,
 		name: data.collection.name,
-		tournaments: data.tournaments
+		tournaments: data.tournaments,
+		assets: data.assets
 	});
 </script>
 
