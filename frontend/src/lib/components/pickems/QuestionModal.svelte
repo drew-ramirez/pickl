@@ -5,12 +5,9 @@
   // --- required props from page ---
   export let activeQuestion: CrystalBallQuestionTemplate;
   export let modalAnswer: CrystalAnswerState;
-  export let modalError: string | null;
   export let readOptions: (q: CrystalBallQuestionTemplate) => GenericOption[];
   export let toggleModalOption: (id: string) => void;
-  export let clearModalSelection: () => void;
   export let closeModal: () => void;
-  export let confirmModalSelection: () => void;
 
   // which grid to render
   export let picker: 'champion' | 'player' | 'team' | 'options' | null = null;
@@ -166,36 +163,14 @@
       {/if}
     </div>
 
-    {#if modalError}
-      <div class="mt-3 rounded-lg border border-red-500/60 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-        {modalError}
-      </div>
-    {/if}
-
-    <footer class="mt-5 flex flex-wrap justify-between gap-2">
+    <footer class="mt-5 flex justify-end">
       <button
         type="button"
         class="rounded-md border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
-        on:click={clearModalSelection}
+        on:click={closeModal}
       >
-        Clear selection
+        Exit
       </button>
-      <div class="flex gap-2">
-        <button
-          type="button"
-          class="rounded-md border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
-          on:click={closeModal}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="rounded-md border border-emerald-500/60 bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/30"
-          on:click={confirmModalSelection}
-        >
-          Save selection
-        </button>
-      </div>
     </footer>
   </div>
 </div>

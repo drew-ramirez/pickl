@@ -6,6 +6,11 @@
   export let getQuestionSummary: (q: CrystalBallQuestionTemplate) => string;
   export let canEdit: boolean;
   export let onOpenQuestion: (q: CrystalBallQuestionTemplate) => void;
+
+  const open = (question: CrystalBallQuestionTemplate) => {
+    if (!canEdit) return;
+    onOpenQuestion?.(question);
+  };
 </script>
 
 <section class="space-y-5">
@@ -52,7 +57,7 @@
           <button
             type="button"
             class="inline-flex items-center justify-center rounded-md border border-indigo-500/50 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-100 transition hover:border-indigo-400 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900/40 disabled:text-slate-500"
-            onclick={() => onOpenQuestion(question)}
+            on:click={() => open(question)}
             disabled={!canEdit}
           >
             {canEdit ? 'Make selection' : 'Sign in to pick'}

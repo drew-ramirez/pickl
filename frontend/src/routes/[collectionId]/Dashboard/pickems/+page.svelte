@@ -17,17 +17,15 @@
 	import StandingsTable from '$lib/components/pickems/StandingsTable.svelte';
 	import QuestionModal from '$lib/components/pickems/QuestionModal.svelte';
 
-	import {
-		buildSignature,
-		buildInitialCrystalAnswers,
-		getQuestionSummary as _getQuestionSummary,
-		readOptions,
-		modalMeetsRequirements,
-		hasSelections as _hasSelections,
-		type CrystalAnswerState
-	} from '$lib/utils/pickems';
+import {
+	buildSignature,
+	buildInitialCrystalAnswers,
+	getQuestionSummary as _getQuestionSummary,
+	readOptions,
+	hasSelections as _hasSelections,
+	type CrystalAnswerState
+} from '$lib/utils/pickems';
 
-	type GenericOption = { id: string; label: string; imageUrl?: string | null };
 	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
 	type Picker = 'champion' | 'player' | 'team' | 'options' | null;
 
@@ -39,21 +37,21 @@
 	const canEdit = $derived(Boolean(data.viewer));
 	const templateState = $derived(data.template);
 
-	let resolvedPickems = $state<UserTournamentPickems | null>(null);
+let resolvedPickems = $state<UserTournamentPickems | null>(null);
+let resolvedPickemsFingerprint = $state<string | null>(null);
 	let selectedTournamentId = $state<string | null>(null);
 	const standings = $derived((data.standings ?? []) as PickemStanding[]);
 	let crystalAnswers = $state<Record<string, CrystalAnswerState>>({});
 	let crystalVersion = $state(1);
 	let dirty = $state(false);
-	let isSaving = $state(false);
-	let saveError = $state<string | null>(null);
-	let saveSuccess = $state(false);
-	let currentSignature = $state('');
-	let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
-	let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
-	let modalError = $state<string | null>(null);
-	let picker = $state<Picker>(null);
-	let pendingSaveSuccess = false;
+let isSaving = $state(false);
+let saveError = $state<string | null>(null);
+let saveSuccess = $state(false);
+let currentSignature = $state('');
+let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
+let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
+let picker = $state<Picker>(null);
+let pendingSaveSuccess = false;
 
 	const crystalSections = $derived(
 		(templateState?.crystalBall?.sections ?? []) as CrystalBallSectionTemplate[]
@@ -66,7 +64,16 @@
 
 	$effect(() => {
 		const base = data.userPickems ?? null;
-		if (resolvedPickems !== base) resolvedPickems = base;
+		const nextFingerprint = base
+			? `${base.tournamentId ?? ''}|${base.crystalBall?.version ?? 0}|${JSON.stringify(
+					base.crystalBall?.answers ?? []
+				)}`
+			: null;
+
+		if (resolvedPickemsFingerprint !== nextFingerprint) {
+			resolvedPickems = base;
+			resolvedPickemsFingerprint = nextFingerprint;
+		}
 
 		const nextSelected = data.selectedTournamentId ?? null;
 		if (selectedTournamentId !== nextSelected) selectedTournamentId = nextSelected;
@@ -91,7 +98,6 @@
 
 	function initializeState(picks: UserTournamentPickems | null) {
 		activeQuestion = null;
-		modalError = null;
 
 		if (!templateState) {
 			crystalAnswers = {};
@@ -145,70 +151,60 @@
 		const current = crystalAnswers[question.questionId] ?? { answerIds: [], customAnswer: null };
 		modalAnswer = {
 			answerIds: [...(current.answerIds ?? [])],
-			customAnswer: null // no text answers in tile pickers
+			customAnswer: current.customAnswer ?? null
 		};
-		modalError = null;
 	}
 
 	function closeModal() {
 		activeQuestion = null;
 		picker = null;
 		modalAnswer = { answerIds: [], customAnswer: null };
-		modalError = null;
+	}
+
+	function persistModalAnswer(question: CrystalBallQuestionTemplate, value: CrystalAnswerState) {
+		setCrystalAnswer(question.questionId, () => ({
+			answerIds: [...(value.answerIds ?? [])],
+			customAnswer:
+				value.customAnswer !== undefined && value.customAnswer !== null
+					? value.customAnswer
+					: null
+		}));
 	}
 
 	function toggleModalOption(optionId: string) {
 		if (!activeQuestion) return;
 		const current = modalAnswer.answerIds ?? [];
+		let next: CrystalAnswerState;
 
 		if (activeQuestion.answerFormat === 'single-choice') {
-			modalAnswer = { ...modalAnswer, answerIds: current.includes(optionId) ? [] : [optionId] };
-			return;
+			next = { ...modalAnswer, answerIds: current.includes(optionId) ? [] : [optionId] };
+		} else {
+			next = current.includes(optionId)
+				? { ...modalAnswer, answerIds: current.filter((id) => id !== optionId) }
+				: { ...modalAnswer, answerIds: [...current, optionId] };
 		}
 
-		modalAnswer = current.includes(optionId)
-			? { ...modalAnswer, answerIds: current.filter((id) => id !== optionId) }
-			: { ...modalAnswer, answerIds: [...current, optionId] };
+		modalAnswer = next;
+		persistModalAnswer(activeQuestion, next);
 	}
 
 	function updateModalCustomAnswer(value: string) {
 		if (!activeQuestion) return;
 		const trimmed = value.trim();
+		let next: CrystalAnswerState;
 
 		if (activeQuestion.answerFormat === 'numeric') {
 			const numericValue = trimmed.length ? Number(trimmed) : null;
-			modalAnswer = {
+			next = {
 				...modalAnswer,
 				customAnswer: numericValue !== null && Number.isFinite(numericValue) ? numericValue : null
 			};
 		} else {
-			modalAnswer = { ...modalAnswer, customAnswer: trimmed.length ? trimmed : null };
-		}
-	}
-
-	function clearModalSelection() {
-		modalAnswer = { answerIds: [], customAnswer: null };
-		modalError = null;
-	}
-
-	function confirmModalSelection() {
-		if (!activeQuestion) return;
-		const q = activeQuestion;
-
-		if (!modalMeetsRequirements(q, modalAnswer)) {
-			modalError = 'Please complete your selection before saving.';
-			return;
+			next = { ...modalAnswer, customAnswer: trimmed.length ? trimmed : null };
 		}
 
-		setCrystalAnswer(q.questionId, () => ({
-			answerIds: [...(modalAnswer.answerIds ?? [])],
-			customAnswer:
-				modalAnswer.customAnswer !== undefined && modalAnswer.customAnswer !== null
-					? modalAnswer.customAnswer
-					: null
-		}));
-
-		closeModal();
+		modalAnswer = next;
+		persistModalAnswer(activeQuestion, next);
 	}
 
 	const gotoTournament = async (tournamentId: string | null) => {
@@ -273,6 +269,11 @@
 
 			const body = (await response.json()) as { pickems: UserTournamentPickems | null };
 			resolvedPickems = body.pickems ?? null;
+			resolvedPickemsFingerprint = body.pickems
+				? `${body.pickems.tournamentId ?? ''}|${body.pickems.crystalBall?.version ?? 0}|${JSON.stringify(
+						body.pickems.crystalBall?.answers ?? []
+					)}`
+				: null;
 			pendingSaveSuccess = true;
 			dirty = false;
 			saveSuccess = true;
@@ -359,12 +360,9 @@
 	<QuestionModal
 		{activeQuestion}
 		{modalAnswer}
-		{modalError}
 		{readOptions}
 		{toggleModalOption}
-		{clearModalSelection}
 		{closeModal}
-		{confirmModalSelection}
 		picker={picker}
 		championCatalog={champions}
 	/>
