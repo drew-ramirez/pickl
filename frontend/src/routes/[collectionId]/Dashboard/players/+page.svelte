@@ -28,12 +28,12 @@
 		align?: 'left' | 'right';
 	}
 
-const props = $props<{
-	data: { collectionId: string; players: PlayerDetail[]; isTournamentScope: boolean };
-}>();
+	const props = $props<{
+		data: { collectionId: string; players: PlayerDetail[]; isTournamentScope: boolean };
+	}>();
 
-const players = $derived<PlayerDetail[]>(props.data?.players ?? []);
-const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
+	const players = $derived<PlayerDetail[]>(props.data?.players ?? []);
+	const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
 
 	let playerSort = $state<{ key: PlayerSortKey; direction: SortDirection }>({
 		key: 'winRate',
@@ -43,11 +43,16 @@ const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
 	const basePlayerHeaders = [
 		{ key: 'name', shortLabel: 'PLAYER', tooltip: 'Player name' },
 		{ key: 'teams', shortLabel: 'TM', tooltip: 'Teams played for' },
-		{ key: 'games', shortLabel: 'GMS', tooltip: 'Total games played', align: 'right' },
-		{ key: 'wins', shortLabel: 'W', tooltip: 'Total wins', align: 'right' },
-		{ key: 'losses', shortLabel: 'L', tooltip: 'Total losses', align: 'right' },
+		{ key: 'games', shortLabel: 'GAME', tooltip: 'Total games played', align: 'right' },
+		{ key: 'wins', shortLabel: 'WIN', tooltip: 'Total wins', align: 'right' },
+		{ key: 'losses', shortLabel: 'LOSS', tooltip: 'Total losses', align: 'right' },
 		{ key: 'winRate', shortLabel: 'WR%', tooltip: 'Win rate percentage', align: 'right' },
-		{ key: 'kda', shortLabel: 'KDA', tooltip: 'Average kills/deaths/assists ratio', align: 'right' },
+		{
+			key: 'kda',
+			shortLabel: 'KDA',
+			tooltip: 'Average kills/deaths/assists ratio',
+			align: 'right'
+		},
 		{
 			key: 'averageGameTime',
 			shortLabel: 'AVG GT',
@@ -61,7 +66,7 @@ const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
 			tooltip: 'Damage to champions per minute',
 			align: 'right'
 		},
-		{ key: 'goldPerMin', shortLabel: 'G/M', tooltip: 'Gold earned per minute', align: 'right' },
+		{ key: 'goldPerMin', shortLabel: 'GP/M', tooltip: 'Gold earned per minute', align: 'right' },
 		{
 			key: 'damageShare',
 			shortLabel: 'DMG%',
@@ -77,21 +82,33 @@ const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
 		{ key: 'wardsPerGame', shortLabel: 'WRD/G', tooltip: 'Wards placed per game', align: 'right' },
 		{
 			key: 'signatureChampion',
-			shortLabel: 'SIG',
+			shortLabel: 'SIGNATURE',
 			tooltip: 'Signature champion pick',
 			align: 'left'
 		}
 	] satisfies PlayerHeader[];
 
-const playerHeaders = $derived<PlayerHeader[]>(
-	showTeamsColumn
-		? basePlayerHeaders
-		: basePlayerHeaders.filter((header) => header.key !== 'teams')
-);
+	const playerHeaders = $derived<PlayerHeader[]>(
+		showTeamsColumn ? basePlayerHeaders : basePlayerHeaders.filter((h) => h.key !== 'teams')
+	);
 
-const sortedPlayers = $derived<PlayerDetail[]>(
-	[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
-);
+	// ---------- one-line column template (flex leftover) ----------
+	const NAME_COL = '200px'; // fixed avatar+name column
+	const NUM_COL = 'minmax(84px,1fr)'; // numeric columns
+	const SIG_COL = 'minmax(150px,1fr)'; // signature champ column (icon + text)
+
+	const colTemplate = $derived(
+		playerHeaders
+			.map((h, i) => (i === 0 ? NAME_COL : h.key === 'signatureChampion' ? SIG_COL : NUM_COL))
+			.join(' ')
+	);
+
+	const isRight = (key: PlayerSortKey) =>
+		(playerHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
+
+	const sortedPlayers = $derived<PlayerDetail[]>(
+		[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
+	);
 
 	const playerSortAccessors: Record<PlayerSortKey, (row: PlayerDetail) => number | string> = {
 		name: (row) => row.name.toLowerCase(),
@@ -113,11 +130,9 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 
 	function setPlayerSort(key: PlayerSortKey) {
 		if (playerSort.key === key) {
-			const nextDirection: SortDirection = playerSort.direction === 'desc' ? 'asc' : 'desc';
-			playerSort = { ...playerSort, direction: nextDirection };
+			playerSort = { ...playerSort, direction: playerSort.direction === 'desc' ? 'asc' : 'desc' };
 			return;
 		}
-
 		playerSort = { key, direction: 'desc' };
 	}
 
@@ -133,75 +148,101 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 		key: PlayerSortKey,
 		direction: SortDirection
 	) {
-		const valueA = playerSortAccessors[key](a);
-		const valueB = playerSortAccessors[key](b);
+		const A = playerSortAccessors[key](a);
+		const B = playerSortAccessors[key](b);
 		const order = direction === 'desc' ? -1 : 1;
-
-		if (typeof valueA === 'string' && typeof valueB === 'string') {
-			return valueA.localeCompare(valueB) * order;
-		}
-
-		return ((valueA as number) - (valueB as number)) * order;
+		if (typeof A === 'string' && typeof B === 'string') return A.localeCompare(B) * order;
+		return ((A as number) - (B as number)) * order;
 	}
 
-	function percentToNumber(value: string | null | undefined): number {
+	// small helpers
+	function percentToNumber(value: string | null | undefined) {
 		if (!value) return 0;
-		const parsed = Number.parseFloat(value.replace('%', '').trim());
-		return Number.isFinite(parsed) ? parsed : 0;
+		const n = Number.parseFloat(value.replace('%', '').trim());
+		return Number.isFinite(n) ? n : 0;
 	}
-
-	function parseNumber(value: string | number | null | undefined): number {
+	function parseNumber(value: string | number | null | undefined) {
 		if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
 		if (!value) return 0;
-
-		const parsed = Number.parseFloat(value.replace(/,/g, '').trim());
-		return Number.isFinite(parsed) ? parsed : 0;
+		const n = Number.parseFloat(String(value).replace(/,/g, '').trim());
+		return Number.isFinite(n) ? n : 0;
 	}
-
-	function durationToSeconds(value: string | null | undefined): number {
+	function durationToSeconds(value: string | null | undefined) {
 		if (!value) return 0;
-		const match = /^(\d+):(\d{2})$/.exec(value.trim());
-		if (!match) return 0;
-		const minutes = Number.parseInt(match[1], 10);
-		const seconds = Number.parseInt(match[2], 10);
-		return minutes * 60 + seconds;
+		const m = /^(\d+):(\d{2})$/.exec(value.trim());
+		return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
 	}
-
-	function parseKdaValue(value: string | null | undefined): number {
+	function parseKdaValue(value: string | null | undefined) {
 		if (!value) return 0;
 		if (value.toLowerCase() === 'perfect') return Number.POSITIVE_INFINITY;
 		return parseNumber(value);
+	}
+
+	// render helper for row cells
+	function getCell(p: PlayerDetail, key: PlayerSortKey) {
+		switch (key) {
+			case 'name':
+				return p.name;
+			case 'teams':
+				return p.teams;
+			case 'games':
+				return p.games;
+			case 'wins':
+				return p.wins;
+			case 'losses':
+				return p.losses;
+			case 'winRate':
+				return p.winRate;
+			case 'kda':
+				return p.kda;
+			case 'averageGameTime':
+				return p.averageGameTime;
+			case 'csPerMin':
+				return p.csPerMin;
+			case 'damagePerMin':
+				return p.damagePerMin;
+			case 'goldPerMin':
+				return p.goldPerMin;
+			case 'damageShare':
+				return p.damageShare;
+			case 'visionScorePerGame':
+				return p.visionScorePerGame;
+			case 'wardsPerGame':
+				return p.wardsPerGame;
+			case 'signatureChampion':
+				return p.signatureChampion;
+		}
 	}
 </script>
 
 <section class="space-y-6">
 	<header class="space-y-2">
 		<h2 class="text-2xl font-semibold text-slate-100">Player Analytics</h2>
-		<p class="text-sm text-slate-400"></p>
 	</header>
 
 	{#if players.length}
 		<div
 			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
 		>
-			<table class="min-w-full table-fixed divide-y divide-slate-900/60 text-sm">
-				<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
-					<tr>
-						{#each playerHeaders as header}
-							<th
-								class={`px-4 py-3 ${
-									header.align === 'right' ? 'text-right' : 'text-left'
+			<!-- vertical scroller so sticky header works -->
+			<div class="scrollbar-theme max-h-[82vh] overflow-auto">
+				<!-- HEADER (solid, sticky) -->
+				<div
+					class="sticky top-0 z-20 bg-slate-950 text-xs uppercase tracking-wide text-slate-400"
+					style={`--cols:${colTemplate}`}
+				>
+					<div class="grid [grid-template-columns:var(--cols)]">
+						{#each playerHeaders as header, i}
+							<div
+								class={`px-4 py-3 ${isRight(header.key) ? 'text-right' : 'text-left'} ${header.key !== 'name' ? 'tabular-nums' : ''} ${
+									i === 0 ? 'sticky left-0 z-30 bg-slate-950' : ''
 								}`}
 							>
 								<button
 									type="button"
-									class={`group flex items-center gap-1 text-xs font-semibold uppercase tracking-tight transition ${
-										header.align === 'right' ? 'justify-end' : 'justify-start'
-									} ${
-										playerSort.key === header.key
-											? 'text-slate-200'
-											: 'text-slate-500 hover:text-slate-300'
-									}`}
+									class={`group inline-flex w-full items-center gap-1 text-xs font-semibold tracking-tight transition
+                          ${isRight(header.key) ? 'justify-end' : 'justify-start'}
+                          ${playerSort.key === header.key ? 'text-slate-200' : 'hover:text-slate-200'}`}
 									onclick={() => setPlayerSort(header.key)}
 									title={header.tooltip}
 									aria-label={`Sort by ${header.tooltip}`}
@@ -209,13 +250,9 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 									<span class="whitespace-nowrap">{header.shortLabel}</span>
 									<span class="inline-flex h-2.5 w-2.5 items-center justify-center">
 										<svg
-											class={`h-full w-full text-slate-300 transition-all ${
-												playerSort.direction === 'desc' ? '' : 'rotate-180'
-											} ${
-												playerSort.key === header.key
-													? 'opacity-100'
-													: 'opacity-0 group-hover:opacity-40'
-											}`}
+											class={`h-full w-full text-slate-300 transition-all
+                              ${playerSort.direction === 'desc' ? '' : 'rotate-180'}
+                              ${playerSort.key === header.key ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'}`}
 											viewBox="0 0 12 12"
 											aria-hidden="true"
 										>
@@ -223,83 +260,63 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 										</svg>
 									</span>
 								</button>
-							</th>
+							</div>
 						{/each}
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
+					</div>
+				</div>
+
+				<!-- ROWS -->
+				<div
+					class="divide-y divide-slate-900/60 bg-slate-950/30 pb-12"
+					style={`--cols:${colTemplate}`}
+				>
 					{#each sortedPlayers as player}
-						<tr class="transition hover:bg-slate-900/40">
-							<th class="px-4 py-3 text-left font-medium text-slate-200">
-								<div class="flex items-center gap-3">
+						<div class="grid transition [grid-template-columns:var(--cols)] hover:bg-slate-900/40">
+							<!-- sticky name column -->
+							<div
+								class="sticky left-0 z-10 border-r border-slate-900/70 bg-slate-950/90 px-3 py-2 text-left text-slate-200"
+							>
+								<div class="flex min-w-0 items-center gap-3">
 									<PlayerAvatar
 										player={player.name}
 										class="h-9 w-9 shrink-0 border-slate-800/70 bg-slate-900/70"
 										imageClass="object-cover"
 										placeholderClass="text-[0.65rem]"
 									/>
-									<span>{player.name}</span>
+									<span class="truncate">{player.name}</span>
 								</div>
-							</th>
-							{#if showTeamsColumn}
-								<td class="px-4 py-3 text-slate-300 whitespace-nowrap">{player.teams}</td>
-							{/if}
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.games}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.wins}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.losses}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.winRate}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.kda}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.averageGameTime}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.csPerMin}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.damagePerMin}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.goldPerMin}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.damageShare}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.visionScorePerGame}
-							</td>
-							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
-								{player.wardsPerGame}
-							</td>
-							<td class="px-4 py-3 text-slate-300 whitespace-nowrap">
-								{#if player.signatureChampion && player.signatureChampion !== '--'}
-									<div class="flex items-center gap-2">
-										<ChampionIcon
-											champion={player.signatureChampion}
-											class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
-											imageClass="object-cover"
-											variant="square"
-											framed={false}
-										/>
-										<span>{player.signatureChampion}</span>
+							</div>
+
+							{#each playerHeaders.slice(1) as h}
+								{#if h.key === 'signatureChampion'}
+									<div class="whitespace-nowrap px-4 py-2 text-left text-slate-300">
+										{#if player.signatureChampion && player.signatureChampion !== '--'}
+											<div class="flex min-w-0 items-center gap-2">
+												<ChampionIcon
+													champion={player.signatureChampion}
+													class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
+													imageClass="object-cover"
+													variant="square"
+													framed={false}
+												/>
+												<span class="truncate">{player.signatureChampion}</span>
+											</div>
+										{:else}
+											<span>{player.signatureChampion}</span>
+										{/if}
 									</div>
 								{:else}
-									<span>{player.signatureChampion}</span>
+									<div
+										class={`px-4 py-2 ${isRight(h.key) ? 'text-right' : 'text-left'} whitespace-nowrap text-slate-300 ${isRight(h.key) ? 'tabular-nums' : ''}`}
+									>
+										{getCell(player, h.key)}
+									</div>
 								{/if}
-							</td>
-						</tr>
+							{/each}
+						</div>
 					{/each}
-				</tbody>
-			</table>
+				</div>
+			</div>
 		</div>
 	{:else}
 		<div
