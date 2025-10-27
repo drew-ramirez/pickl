@@ -81,7 +81,7 @@ interface PlayerHighlight {
 	damagePerGame: string;
 }
 
-interface ChampionAnalyticsEntry {
+export interface ChampionAnalyticsEntry {
 	champion: string;
 	pickRate: string;
 	banRate: string;

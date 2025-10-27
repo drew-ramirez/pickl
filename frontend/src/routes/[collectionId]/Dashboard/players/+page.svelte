@@ -3,9 +3,160 @@
 	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
 	import type { PlayerDetail } from '$lib/server/stats-aggregator';
 
-	export let data: { collectionId: string; players: PlayerDetail[] };
+	type SortDirection = 'asc' | 'desc';
+	type PlayerSortKey =
+		| 'name'
+		| 'teams'
+		| 'games'
+		| 'wins'
+		| 'losses'
+		| 'winRate'
+		| 'kda'
+		| 'averageGameTime'
+		| 'csPerMin'
+		| 'damagePerMin'
+		| 'goldPerMin'
+		| 'damageShare'
+		| 'visionScorePerGame'
+		| 'wardsPerGame'
+		| 'signatureChampion';
 
-	const players = data.players;
+	interface PlayerHeader {
+		key: PlayerSortKey;
+		shortLabel: string;
+		tooltip: string;
+		align?: 'left' | 'right';
+	}
+
+const props = $props<{ data: { collectionId: string; players: PlayerDetail[] } }>();
+
+const players = $derived<PlayerDetail[]>(props.data?.players ?? []);
+
+	let playerSort = $state<{ key: PlayerSortKey; direction: SortDirection }>({
+		key: 'winRate',
+		direction: 'desc'
+	});
+
+	const playerHeaders = [
+		{ key: 'name', shortLabel: 'PLAYER', tooltip: 'Player name' },
+		{ key: 'teams', shortLabel: 'TM', tooltip: 'Teams played for' },
+		{ key: 'games', shortLabel: 'GMS', tooltip: 'Total games played', align: 'right' },
+		{ key: 'wins', shortLabel: 'W', tooltip: 'Total wins', align: 'right' },
+		{ key: 'losses', shortLabel: 'L', tooltip: 'Total losses', align: 'right' },
+		{ key: 'winRate', shortLabel: 'WR%', tooltip: 'Win rate percentage', align: 'right' },
+		{ key: 'kda', shortLabel: 'KDA', tooltip: 'Average kills/deaths/assists ratio', align: 'right' },
+		{
+			key: 'averageGameTime',
+			shortLabel: 'AVG GT',
+			tooltip: 'Average game length played',
+			align: 'right'
+		},
+		{ key: 'csPerMin', shortLabel: 'CS/M', tooltip: 'Creep score per minute', align: 'right' },
+		{
+			key: 'damagePerMin',
+			shortLabel: 'DMG/M',
+			tooltip: 'Damage to champions per minute',
+			align: 'right'
+		},
+		{ key: 'goldPerMin', shortLabel: 'G/M', tooltip: 'Gold earned per minute', align: 'right' },
+		{
+			key: 'damageShare',
+			shortLabel: 'DMG%',
+			tooltip: 'Share of team damage dealt',
+			align: 'right'
+		},
+		{
+			key: 'visionScorePerGame',
+			shortLabel: 'VSN/G',
+			tooltip: 'Vision score per game',
+			align: 'right'
+		},
+		{ key: 'wardsPerGame', shortLabel: 'WRD/G', tooltip: 'Wards placed per game', align: 'right' },
+		{
+			key: 'signatureChampion',
+			shortLabel: 'SIG',
+			tooltip: 'Signature champion pick',
+			align: 'left'
+		}
+	] satisfies PlayerHeader[];
+
+const sortedPlayers = $derived<PlayerDetail[]>(
+	[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
+);
+
+	const playerSortAccessors: Record<PlayerSortKey, (row: PlayerDetail) => number | string> = {
+		name: (row) => row.name.toLowerCase(),
+		teams: (row) => row.teams.toLowerCase(),
+		games: (row) => row.games,
+		wins: (row) => row.wins,
+		losses: (row) => row.losses,
+		winRate: (row) => percentToNumber(row.winRate),
+		kda: (row) => parseKdaValue(row.kda),
+		averageGameTime: (row) => durationToSeconds(row.averageGameTime),
+		csPerMin: (row) => parseNumber(row.csPerMin),
+		damagePerMin: (row) => parseNumber(row.damagePerMin),
+		goldPerMin: (row) => parseNumber(row.goldPerMin),
+		damageShare: (row) => percentToNumber(row.damageShare),
+		visionScorePerGame: (row) => parseNumber(row.visionScorePerGame),
+		wardsPerGame: (row) => parseNumber(row.wardsPerGame),
+		signatureChampion: (row) => row.signatureChampion.toLowerCase()
+	};
+
+	function setPlayerSort(key: PlayerSortKey) {
+		if (playerSort.key === key) {
+			const nextDirection: SortDirection = playerSort.direction === 'desc' ? 'asc' : 'desc';
+			playerSort = { ...playerSort, direction: nextDirection };
+			return;
+		}
+
+		playerSort = { key, direction: 'desc' };
+	}
+
+	function comparePlayerRows(
+		a: PlayerDetail,
+		b: PlayerDetail,
+		key: PlayerSortKey,
+		direction: SortDirection
+	) {
+		const valueA = playerSortAccessors[key](a);
+		const valueB = playerSortAccessors[key](b);
+		const order = direction === 'desc' ? -1 : 1;
+
+		if (typeof valueA === 'string' && typeof valueB === 'string') {
+			return valueA.localeCompare(valueB) * order;
+		}
+
+		return ((valueA as number) - (valueB as number)) * order;
+	}
+
+	function percentToNumber(value: string | null | undefined): number {
+		if (!value) return 0;
+		const parsed = Number.parseFloat(value.replace('%', '').trim());
+		return Number.isFinite(parsed) ? parsed : 0;
+	}
+
+	function parseNumber(value: string | number | null | undefined): number {
+		if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+		if (!value) return 0;
+
+		const parsed = Number.parseFloat(value.replace(/,/g, '').trim());
+		return Number.isFinite(parsed) ? parsed : 0;
+	}
+
+	function durationToSeconds(value: string | null | undefined): number {
+		if (!value) return 0;
+		const match = /^(\d+):(\d{2})$/.exec(value.trim());
+		if (!match) return 0;
+		const minutes = Number.parseInt(match[1], 10);
+		const seconds = Number.parseInt(match[2], 10);
+		return minutes * 60 + seconds;
+	}
+
+	function parseKdaValue(value: string | null | undefined): number {
+		if (!value) return 0;
+		if (value.toLowerCase() === 'perfect') return Number.POSITIVE_INFINITY;
+		return parseNumber(value);
+	}
 </script>
 
 <section class="space-y-6">
@@ -19,27 +170,46 @@
 			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
 		>
 			<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-				<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
+				<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
 					<tr>
-						<th class="px-4 py-3 text-left">Player</th>
-						<th class="px-4 py-3 text-left">Teams</th>
-						<th class="px-4 py-3 text-left">Games</th>
-						<th class="px-4 py-3 text-left">Wins</th>
-						<th class="px-4 py-3 text-left">Losses</th>
-						<th class="px-4 py-3 text-left">Win Rate</th>
-						<th class="px-4 py-3 text-left">KDA</th>
-						<th class="px-4 py-3 text-left">Avg Game Time</th>
-						<th class="px-4 py-3 text-left">CS / Min</th>
-						<th class="px-4 py-3 text-left">Damage / Min</th>
-						<th class="px-4 py-3 text-left">Gold / Min</th>
-						<th class="px-4 py-3 text-left">Damage Share</th>
-						<th class="px-4 py-3 text-left">Vision / Game</th>
-						<th class="px-4 py-3 text-left">Wards / Game</th>
-						<th class="px-4 py-3 text-left">Signature</th>
+						{#each playerHeaders as header}
+							<th
+								class={`px-4 py-3 ${
+									header.align === 'right' ? 'text-right' : 'text-left'
+								}`}
+							>
+								<button
+									type="button"
+									class={`flex items-center gap-1 text-xs font-semibold uppercase tracking-tight transition ${
+										header.align === 'right' ? 'justify-end' : 'justify-start'
+									} ${
+										playerSort.key === header.key
+											? 'text-slate-200'
+											: 'text-slate-500 hover:text-slate-300'
+									}`}
+									onclick={() => setPlayerSort(header.key)}
+									title={header.tooltip}
+									aria-label={`Sort by ${header.tooltip}`}
+								>
+									<span>{header.shortLabel}</span>
+									{#if playerSort.key === header.key}
+										<svg
+											class={`h-2.5 w-2.5 text-slate-300 transition-transform ${
+												playerSort.direction === 'desc' ? '' : 'rotate-180'
+											}`}
+											viewBox="0 0 12 12"
+											aria-hidden="true"
+										>
+											<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
+										</svg>
+									{/if}
+								</button>
+							</th>
+						{/each}
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
-					{#each players as player}
+					{#each sortedPlayers as player}
 						<tr class="transition hover:bg-slate-900/40">
 							<th class="px-4 py-3 text-left font-medium text-slate-200">
 								<div class="flex items-center gap-3">
@@ -53,18 +223,18 @@
 								</div>
 							</th>
 							<td class="px-4 py-3 text-slate-300">{player.teams}</td>
-							<td class="px-4 py-3 text-slate-300">{player.games}</td>
-							<td class="px-4 py-3 text-slate-300">{player.wins}</td>
-							<td class="px-4 py-3 text-slate-300">{player.losses}</td>
-							<td class="px-4 py-3 text-slate-300">{player.winRate}</td>
-							<td class="px-4 py-3 text-slate-300">{player.kda}</td>
-							<td class="px-4 py-3 text-slate-300">{player.averageGameTime}</td>
-							<td class="px-4 py-3 text-slate-300">{player.csPerMin}</td>
-							<td class="px-4 py-3 text-slate-300">{player.damagePerMin}</td>
-							<td class="px-4 py-3 text-slate-300">{player.goldPerMin}</td>
-							<td class="px-4 py-3 text-slate-300">{player.damageShare}</td>
-							<td class="px-4 py-3 text-slate-300">{player.visionScorePerGame}</td>
-							<td class="px-4 py-3 text-slate-300">{player.wardsPerGame}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.games}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.wins}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.losses}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.winRate}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.kda}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.averageGameTime}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.csPerMin}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.damagePerMin}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.goldPerMin}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.damageShare}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.visionScorePerGame}</td>
+							<td class="px-4 py-3 text-right text-slate-300">{player.wardsPerGame}</td>
 							<td class="px-4 py-3 text-slate-300">
 								{#if player.signatureChampion && player.signatureChampion !== '--'}
 									<div class="flex items-center gap-2">
