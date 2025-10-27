@@ -28,16 +28,19 @@
 		align?: 'left' | 'right';
 	}
 
-const props = $props<{ data: { collectionId: string; players: PlayerDetail[] } }>();
+const props = $props<{
+	data: { collectionId: string; players: PlayerDetail[]; isTournamentScope: boolean };
+}>();
 
 const players = $derived<PlayerDetail[]>(props.data?.players ?? []);
+const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
 
 	let playerSort = $state<{ key: PlayerSortKey; direction: SortDirection }>({
 		key: 'winRate',
 		direction: 'desc'
 	});
 
-	const playerHeaders = [
+	const basePlayerHeaders = [
 		{ key: 'name', shortLabel: 'PLAYER', tooltip: 'Player name' },
 		{ key: 'teams', shortLabel: 'TM', tooltip: 'Teams played for' },
 		{ key: 'games', shortLabel: 'GMS', tooltip: 'Total games played', align: 'right' },
@@ -80,6 +83,12 @@ const players = $derived<PlayerDetail[]>(props.data?.players ?? []);
 		}
 	] satisfies PlayerHeader[];
 
+const playerHeaders = $derived<PlayerHeader[]>(
+	showTeamsColumn
+		? basePlayerHeaders
+		: basePlayerHeaders.filter((header) => header.key !== 'teams')
+);
+
 const sortedPlayers = $derived<PlayerDetail[]>(
 	[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
 );
@@ -109,8 +118,14 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 			return;
 		}
 
-		playerSort = { key, direction: 'desc' };
+	playerSort = { key, direction: 'desc' };
+}
+
+$effect(() => {
+	if (!showTeamsColumn && playerSort.key === 'teams') {
+		playerSort = { key: 'winRate', direction: 'desc' };
 	}
+});
 
 	function comparePlayerRows(
 		a: PlayerDetail,
@@ -222,7 +237,9 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 									<span>{player.name}</span>
 								</div>
 							</th>
-							<td class="px-4 py-3 text-slate-300">{player.teams}</td>
+							{#if showTeamsColumn}
+								<td class="px-4 py-3 text-slate-300">{player.teams}</td>
+							{/if}
 							<td class="px-4 py-3 text-right text-slate-300">{player.games}</td>
 							<td class="px-4 py-3 text-right text-slate-300">{player.wins}</td>
 							<td class="px-4 py-3 text-right text-slate-300">{player.losses}</td>

@@ -24,13 +24,14 @@
 		align?: 'left' | 'right';
 	}
 
-	const props = $props<{
-		data: {
-			collectionId: string;
-			champions: ChampionDetail[];
-			championAnalytics: ChampionAnalyticsEntry[];
-		};
-	}>();
+const props = $props<{
+	data: {
+		collectionId: string;
+		champions: ChampionDetail[];
+		championAnalytics: ChampionAnalyticsEntry[];
+		isTournamentScope: boolean;
+	};
+}>();
 
 const champions = $derived<ChampionDetail[]>(props.data?.champions ?? []);
 const analytics = $derived<ChampionAnalyticsEntry[]>(props.data?.championAnalytics ?? []);
