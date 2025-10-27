@@ -80,18 +80,30 @@ export function normalizeCollectionPermissions(
 		const key = rawKey.trim();
 		if (!key.length || !permission || typeof permission !== 'object') continue;
 
+		const fallback = permission as {
+			isAdmin?: unknown;
+			canEditPickems?: unknown;
+			canInvite?: unknown;
+		};
+
 		const isAdmin =
 			typeof permission.isAdmin === 'boolean'
 				? permission.isAdmin
-				: Boolean((permission as Record<string, unknown>).isAdmin);
+				: Boolean(fallback.isAdmin);
 
 		const canEditPickems =
 			typeof permission.canEditPickems === 'boolean'
 				? permission.canEditPickems
-				: undefined;
+				: typeof fallback.canEditPickems === 'boolean'
+					? fallback.canEditPickems
+					: undefined;
 
 		const canInvite =
-			typeof permission.canInvite === 'boolean' ? permission.canInvite : undefined;
+			typeof permission.canInvite === 'boolean'
+				? permission.canInvite
+				: typeof fallback.canInvite === 'boolean'
+					? fallback.canInvite
+					: undefined;
 
 		sanitized[key] = {
 			isAdmin,
@@ -346,13 +358,10 @@ export async function setUserCollectionPermission(
 		return null;
 	}
 
-	await collection.updateOne(
-		{ userId },
-		{
-			$set: { [key]: sanitized, updatedAt: now }
-		},
-		{ upsert: false }
-	);
+	const setPayload: Record<string, unknown> = { [key]: sanitized };
+	setPayload.updatedAt = now;
+
+	await collection.updateOne({ userId }, { $set: setPayload }, { upsert: false });
 
 	return sanitized;
 }
