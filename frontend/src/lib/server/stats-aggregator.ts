@@ -1177,7 +1177,7 @@ export async function loadStats(
 					};
 				})
 				.sort((a, b) => b.avgShare - a.avgShare || b.kda - a.kda)
-				.slice(0, 3)
+				.slice(0, 5)
 				.map(({ name, note }) => ({ name, note }));
 
 			return {

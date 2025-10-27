@@ -387,7 +387,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 			<div
 				class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400"
 			>
-				No standings have been recorded yet. Once admins award points, the leaderboard will refresh
+				No standings have been recorded yet.
 				automatically.
 			</div>
 		{/if}

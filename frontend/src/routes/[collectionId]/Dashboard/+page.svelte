@@ -47,7 +47,7 @@
 	<section id="overview" class="scroll-mt-40 space-y-8">
 		<header class="space-y-1">
 			<h1 class="text-2xl font-semibold text-slate-100">
-				{collectionName} Tournament Overview
+				{collectionName} Overview
 			</h1>
 			<p class="text-sm text-slate-400">
 				{#if lastUpdated}
@@ -102,14 +102,10 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-100">Team Performance Snapshot</h2>
 					<p class="text-sm text-slate-500">
-						Wins, gold, objective pressure, and top contributors aggregated across all parsed
+						Wins, gold, objective pressure, and top contributors aggregated across all
 						matches.
 					</p>
 				</div>
-				<span class="rounded-md border border-slate-800 px-3 py-1.5 text-xs text-slate-400">
-					{totalGames}
-					{totalGames === 1 ? 'game' : 'games'}
-				</span>
 			</header>
 
 			{#if teamSummaries.length}
@@ -166,7 +162,7 @@
 				</div>
 			{:else}
 				<p class="mt-4 text-sm text-slate-400">
-					Add more parsed matches to surface team summaries and top contributors.
+					Add more matches to surface team summaries and top contributors.
 				</p>
 			{/if}
 		</div>
@@ -175,7 +171,7 @@
 	<section id="champions" class="mt-12 scroll-mt-40 space-y-8">
 		<header class="flex flex-col gap-2">
 			<h2 class="text-2xl font-semibold text-slate-100">Pick & Ban Champion Analytics</h2>
-			<p class="max-w-3xl text-sm text-slate-400">Real-time pick, ban, and win rate trends.</p>
+			<p class="max-w-3xl text-sm text-slate-400">Top pick, ban, and winrate trends.</p>
 		</header>
 
 		{#if championAnalytics.length}
@@ -221,7 +217,7 @@
 			</div>
 		{:else}
 			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				No champion data yet. Parse your first match to light up this grid.
+				No champion data yet.
 			</p>
 		{/if}
 	</section>
@@ -230,7 +226,7 @@
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
 			<p class="text-sm text-slate-400">
-				Player level rollups | KDA, contribution share, and vision control | calculated across all
+				Player highlights | KDA, contribution, and vision control | calculated across all
 				games.
 			</p>
 		</header>
@@ -300,7 +296,7 @@
 			</div>
 		{:else}
 			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				Player highlight cards will unlock once at least one scoreboard has been processed.
+				No matches for highlights
 			</p>
 		{/if}
 	</section>

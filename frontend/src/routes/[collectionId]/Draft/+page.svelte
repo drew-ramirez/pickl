@@ -12,9 +12,15 @@
 			name: string;
 			stages: Array<{ stageId: string; name: string; format?: string }>;
 		}>;
+		viewer?: { isCollectionAdmin?: boolean };
 	};
 
-	const share = createShareController({ collectionId: data.collection.collectionId });
+	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+
+	const share = createShareController({
+		collectionId: data.collection.collectionId,
+		isAdmin: isCollectionAdmin
+	});
 
 	const {
 		teams,
@@ -52,28 +58,30 @@
 			<p class="text-xs font-semibold tracking-[0.5em] text-slate-500 uppercase">
 				Tournament Draft Board
 			</p>
-			<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-				<div class="space-y-1.5">
-					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
-						{data.collection.name} Draft Board
-					</h1>
-					<p class="text-sm text-slate-400">
-						Drag players into roster slots and refine via filters
-					</p>
-				</div>
-				<div class="flex flex-wrap items-center gap-2">
-					<span
-						class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
-							$mode === 'admin'
-								? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
-								: 'border-slate-700/80 bg-slate-800/60 text-slate-300'
-						}`}
-					>
-						{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
-					</span>
+				<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+					<div class="space-y-1.5">
+						<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
+							{data.collection.name} Draft Board
+						</h1>
+						<p class="text-sm text-slate-400">
+							Drag players into roster slots and refine via filters
+						</p>
+					</div>
+					{#if isCollectionAdmin}
+						<div class="flex flex-wrap items-center gap-2">
+							<span
+								class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
+									$mode === 'admin'
+										? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
+										: 'border-slate-700/80 bg-slate-800/60 text-slate-300'
+								}`}
+							>
+								{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
+							</span>
+						</div>
+					{/if}
 				</div>
 			</div>
-		</div>
 	</header>
 
 	<form

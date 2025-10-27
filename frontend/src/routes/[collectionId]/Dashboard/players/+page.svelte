@@ -43,7 +43,7 @@
 	const basePlayerHeaders = [
 		{ key: 'name', shortLabel: 'PLAYER', tooltip: 'Player name' },
 		{ key: 'teams', shortLabel: 'TM', tooltip: 'Teams played for' },
-		{ key: 'games', shortLabel: 'GAME', tooltip: 'Total games played', align: 'right' },
+		{ key: 'games', shortLabel: 'GAMES', tooltip: 'Total games played', align: 'right' },
 		{ key: 'wins', shortLabel: 'WIN', tooltip: 'Total wins', align: 'right' },
 		{ key: 'losses', shortLabel: 'LOSS', tooltip: 'Total losses', align: 'right' },
 		{ key: 'winRate', shortLabel: 'WR%', tooltip: 'Win rate percentage', align: 'right' },
@@ -322,7 +322,7 @@
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400"
 		>
-			No player data yet. Add a parsed game JSON to populate this leaderboard.
+			No player data yet.
 		</div>
 	{/if}
 </section>

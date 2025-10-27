@@ -14,6 +14,14 @@ import type {
 	CrystalBallAnswerInput
 } from '$lib/types/pickems';
 
+export interface CollectionPermission {
+	isAdmin: boolean;
+	canEditPickems?: boolean;
+	canInvite?: boolean;
+}
+
+export type CollectionPermissionMap = Record<string, CollectionPermission>;
+
 export interface UserDocument extends Document {
 	userId: string;
 	username: string;
@@ -22,6 +30,7 @@ export interface UserDocument extends Document {
 	avatar?: string | null;
 	email?: string | null;
 	collections?: string[];
+	collectionPermissions?: CollectionPermissionMap;
 	pickems?: UserPickems;
 	createdAt?: Date;
 	updatedAt?: Date;
@@ -36,6 +45,7 @@ export interface UpsertDiscordUserPayload {
 	avatar?: string | null;
 	email?: string | null;
 	collections?: string[];
+	collectionPermissions?: CollectionPermissionMap;
 	pickems?: UserPickems;
 }
 
@@ -57,6 +67,40 @@ function normalizeCollections(collections: string[] | undefined): string[] {
 				.map((value) => value.trim())
 		)
 	);
+}
+
+export function normalizeCollectionPermissions(
+	input: CollectionPermissionMap | undefined
+): CollectionPermissionMap {
+	if (!input || typeof input !== 'object') return {};
+
+	const sanitized: CollectionPermissionMap = {};
+	for (const [rawKey, permission] of Object.entries(input)) {
+		if (typeof rawKey !== 'string') continue;
+		const key = rawKey.trim();
+		if (!key.length || !permission || typeof permission !== 'object') continue;
+
+		const isAdmin =
+			typeof permission.isAdmin === 'boolean'
+				? permission.isAdmin
+				: Boolean((permission as Record<string, unknown>).isAdmin);
+
+		const canEditPickems =
+			typeof permission.canEditPickems === 'boolean'
+				? permission.canEditPickems
+				: undefined;
+
+		const canInvite =
+			typeof permission.canInvite === 'boolean' ? permission.canInvite : undefined;
+
+		sanitized[key] = {
+			isAdmin,
+			...(canEditPickems === undefined ? {} : { canEditPickems }),
+			...(canInvite === undefined ? {} : { canInvite })
+		};
+	}
+
+	return sanitized;
 }
 
 export interface PickemStanding {
@@ -210,6 +254,10 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 	const now = new Date();
 	const collections = normalizeCollections(payload.collections);
 	const pickems = normalizeUserPickems(payload.pickems);
+	const collectionPermissions =
+		payload.collectionPermissions === undefined
+			? undefined
+			: normalizeCollectionPermissions(payload.collectionPermissions);
 
 	const update: Record<string, unknown> = {
 		$set: {
@@ -232,6 +280,10 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		(update.$set as Record<string, unknown>).pickems = pickems;
 	}
 
+	if (collectionPermissions !== undefined) {
+		(update.$set as Record<string, unknown>).collectionPermissions = collectionPermissions;
+	}
+
 	const result = await collection.findOneAndUpdate({ userId: payload.userId }, update, {
 		upsert: true,
 		returnDocument: 'after'
@@ -249,11 +301,80 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		avatar: payload.avatar ?? null,
 		email: payload.email ?? null,
 		collections,
+		collectionPermissions:
+			collectionPermissions === undefined ? undefined : collectionPermissions,
 		pickems: pickems ?? [],
 		createdAt: now,
 		updatedAt: now,
 		lastLoginAt: now
 	};
+}
+
+function sanitizeCollectionPermission(
+	collectionId: string,
+	permission: CollectionPermission | null | undefined
+): CollectionPermission | null {
+	const trimmed = collectionId.trim();
+	if (!trimmed.length) return null;
+	if (!permission || typeof permission !== 'object') return null;
+
+	const sanitized = normalizeCollectionPermissions({ [trimmed]: permission });
+	return sanitized[trimmed] ?? null;
+}
+
+export async function setUserCollectionPermission(
+	userId: string,
+	collectionId: string,
+	permission: CollectionPermission | null | undefined
+): Promise<CollectionPermission | null> {
+	const collection = await getUsersCollection();
+	const now = new Date();
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return null;
+
+	const sanitized = sanitizeCollectionPermission(trimmedId, permission);
+	const key = `collectionPermissions.${trimmedId}`;
+
+	if (!sanitized) {
+		await collection.updateOne(
+			{ userId },
+			{
+				$unset: { [key]: '' },
+				$set: { updatedAt: now }
+			}
+		);
+		return null;
+	}
+
+	await collection.updateOne(
+		{ userId },
+		{
+			$set: { [key]: sanitized, updatedAt: now }
+		},
+		{ upsert: false }
+	);
+
+	return sanitized;
+}
+
+export function getUserCollectionPermission(
+	user: Pick<UserDocument, 'collectionPermissions'> | null | undefined,
+	collectionId: string
+): CollectionPermission | null {
+	if (!user || !user.collectionPermissions) return null;
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return null;
+	const raw = user.collectionPermissions[trimmedId];
+	return raw
+		? normalizeCollectionPermissions({ [trimmedId]: raw })[trimmedId] ?? null
+		: null;
+}
+
+export function isUserCollectionAdmin(
+	user: Pick<UserDocument, 'collectionPermissions'> | null | undefined,
+	collectionId: string
+): boolean {
+	return Boolean(getUserCollectionPermission(user, collectionId)?.isAdmin);
 }
 
 function sanitizeStagePickInput(

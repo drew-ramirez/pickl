@@ -101,6 +101,7 @@ export const POST: RequestHandler = async (event) => {
 		collections: Array.from(
 			new Set([...(session.collections ?? []), sanitizedSubmission.collectionId])
 		),
+		collectionPermissions: session.collectionPermissions,
 		pickems: updatedPickems,
 		createdAt: session.createdAt
 	});

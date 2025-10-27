@@ -11,7 +11,7 @@
     <h2 class="text-2xl font-semibold text-slate-100">Pick&#39;Ems</h2>
     <p class="text-sm text-slate-400">
       {#if selectedTournamentName}
-        Submit your predictions for {selectedTournamentName}. Changes are saved per collection and tournament.
+        Submit your predictions for {selectedTournamentName}.
       {:else}
         Select a tournament to start submitting your predictions.
       {/if}

@@ -4,6 +4,7 @@ import { getCollectionById, upsertCollection } from '$lib/server/mongo/collectio
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listTournaments } from '$lib/server/mongo/tournaments-repository';
 import { loadCollectionAssets } from '$lib/server/collection-assets';
+import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 
 const FALLBACK_NAME = 'Default Collection';
 
@@ -11,6 +12,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
 	const hasCollectionAccess = session?.collections.includes(collectionId) ?? false;
+	const isCollectionAdmin = session ? isUserCollectionAdmin(session, collectionId) : false;
 	const viewer = session
 		? {
 				id: session.userId,
@@ -20,7 +22,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 				avatar: session.avatar ?? null,
 				collections: session.collections,
 				discriminator: session.discriminator ?? null,
-				pickems: session.pickems ?? undefined
+				pickems: session.pickems ?? undefined,
+				isCollectionAdmin
 			}
 		: null;
 
@@ -35,6 +38,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			tournaments: [],
 			viewer,
 			hasCollectionAccess,
+			isCollectionAdmin,
 			assets
 		};
 	}
@@ -47,6 +51,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			tournaments,
 			viewer,
 			hasCollectionAccess,
+			isCollectionAdmin,
 			assets
 		};
 	}
@@ -63,6 +68,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			tournaments,
 			viewer,
 			hasCollectionAccess,
+			isCollectionAdmin,
 			assets
 		};
 	}

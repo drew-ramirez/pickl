@@ -48,7 +48,7 @@
 		{ key: 'champion', shortLabel: 'CHAMPION', tooltip: 'Champion name' },
 		{ key: 'picks', shortLabel: 'PICKS', tooltip: 'Total games picked', align: 'right' },
 		{ key: 'bans', shortLabel: 'BANS', tooltip: 'Total games banned', align: 'right' },
-		{ key: 'presence', shortLabel: 'PRES%', tooltip: 'Pick + ban rate', align: 'right' },
+		{ key: 'presence', shortLabel: 'PRESESNCE', tooltip: 'Pick + ban rate', align: 'right' },
 		{ key: 'banRate', shortLabel: 'BAN%', tooltip: 'Ban rate', align: 'right' },
 		{ key: 'wins', shortLabel: 'WIN', tooltip: 'Wins', align: 'right' },
 		{ key: 'losses', shortLabel: 'LOSS', tooltip: 'Losses', align: 'right' },
@@ -266,7 +266,7 @@
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400"
 		>
-			No champion data yet. Add a parsed game JSON to start building the analytics grid.
+			No champion data yet. 
 		</div>
 	{/if}
 </section>
