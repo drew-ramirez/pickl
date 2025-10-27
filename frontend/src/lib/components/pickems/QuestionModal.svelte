@@ -23,15 +23,15 @@
   $: options = readOptions?.(activeQuestion) ?? [];
 
   $: filteredChamps =
-    championCatalog.filter(c =>
+    championCatalog.filter((c) =>
       (c.displayName + ' ' + c.alias).toLowerCase().includes(search.toLowerCase())
     );
   $: filteredPlayers =
     playerCatalog.filter(([, p]) => p.gameName.toLowerCase().includes(search.toLowerCase()));
   $: filteredTeams =
-    teamCatalog.filter(t => t.name.toLowerCase().includes(search.toLowerCase()));
+    teamCatalog.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()));
   $: filteredOptions =
-    options.filter(o => (o.label ?? o.id).toLowerCase().includes(search.toLowerCase()));
+    options.filter((o) => (o.label ?? o.id).toLowerCase().includes(search.toLowerCase()));
 
   const ddVersion = '15.1.1';
   const cdragonSquare = (alias: string) =>
@@ -39,13 +39,37 @@
   const ddragonProfile = (id: number) =>
     `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${id}.png`;
 
-  const isSelected = (id: string) => !!(modalAnswer?.answerIds ?? []).includes(id);
+  $: selectedIds = modalAnswer?.answerIds ?? [];
+  const isSelected = (id: string) => selectedIds.includes(id);
   const pick = (id: string) => toggleModalOption(id);
+
+  const handleBackdropClick = (event: MouseEvent) => {
+    if (event.target === event.currentTarget) closeModal();
+  };
+
+  const handleBackdropKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      closeModal();
+    }
+  };
 </script>
 
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-3">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-3"
+  on:click={handleBackdropClick}
+  on:keydown={handleBackdropKeydown}
+  role="button"
+  tabindex="0"
+  aria-label="Close prediction picker"
+>
   <!-- smaller max width -->
-  <div class="w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-[0_30px_70px_rgba(10,12,28,0.7)]">
+  <div
+    class="w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-[0_30px_70px_rgba(10,12,28,0.7)]"
+    on:pointerdown|stopPropagation
+    role="dialog"
+    aria-modal="true"
+  >
     <header class="space-y-1">
       <p class="text-[10px] tracking-[0.3em] text-slate-500 uppercase">Prediction</p>
       <h3 class="text-xl font-semibold text-slate-100">{activeQuestion.prompt}</h3>
