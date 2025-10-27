@@ -11,7 +11,6 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
 		collection: parentData.collection,
 		tournaments: parentData.tournaments ?? [],
 		champions: stats.championDetails,
-		championAnalytics: stats.championAnalytics,
-		isTournamentScope: scope?.scope === 'tournament'
+		championAnalytics: stats.championAnalytics
 	};
 };

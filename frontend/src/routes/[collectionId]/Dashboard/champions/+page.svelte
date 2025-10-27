@@ -8,6 +8,7 @@
 		| 'picks'
 		| 'bans'
 		| 'presence'
+		| 'banRate'
 		| 'wins'
 		| 'losses'
 		| 'winRate'
@@ -17,94 +18,80 @@
 		| 'damagePerMin'
 		| 'goldPerMin';
 
-	interface ChampionHeader {
+	type ChampionHeader = {
 		key: ChampionSortKey;
 		shortLabel: string;
 		tooltip: string;
 		align?: 'left' | 'right';
-	}
-
-const props = $props<{
-	data: {
-		collectionId: string;
-		champions: ChampionDetail[];
-		championAnalytics: ChampionAnalyticsEntry[];
-		isTournamentScope: boolean;
 	};
-}>();
 
-const champions = $derived<ChampionDetail[]>(props.data?.champions ?? []);
-const analytics = $derived<ChampionAnalyticsEntry[]>(props.data?.championAnalytics ?? []);
+	const props = $props<{
+		data: {
+			collectionId: string;
+			champions: ChampionDetail[];
+			championAnalytics: ChampionAnalyticsEntry[];
+		};
+	}>();
+
+	const champions = $derived<ChampionDetail[]>(props.data?.champions ?? []);
+	const analytics = $derived<ChampionAnalyticsEntry[]>(props.data?.championAnalytics ?? []);
+	const analyticsByChampion = $derived<Map<string, ChampionAnalyticsEntry>>(
+		new Map(analytics.map((entry) => [entry.champion, entry]))
+	);
 
 	let championSort = $state<{ key: ChampionSortKey; direction: SortDirection }>({
 		key: 'presence',
 		direction: 'desc'
 	});
 
-	const championHeaders = [
-		{ key: 'champion', shortLabel: 'CHAMP', tooltip: 'Champion name' },
-		{ key: 'picks', shortLabel: 'PCKS', tooltip: 'Total games champion was picked', align: 'right' },
-		{ key: 'bans', shortLabel: 'BANS', tooltip: 'Total games champion was banned', align: 'right' },
-		{
-			key: 'presence',
-			shortLabel: 'PRS%',
-			tooltip: 'Pick plus ban rate as a percentage',
-			align: 'right'
-		},
-		{ key: 'wins', shortLabel: 'W', tooltip: 'Number of wins recorded', align: 'right' },
-		{ key: 'losses', shortLabel: 'L', tooltip: 'Number of losses recorded', align: 'right' },
-		{ key: 'winRate', shortLabel: 'WR%', tooltip: 'Win rate percentage', align: 'right' },
-		{
-			key: 'kda',
-			shortLabel: 'KDA',
-			tooltip: 'Average kills/deaths/assists ratio',
-			align: 'right'
-		},
+	const championHeaders: ChampionHeader[] = [
+		{ key: 'champion', shortLabel: 'CHAMPION', tooltip: 'Champion name' },
+		{ key: 'picks', shortLabel: 'PICKS', tooltip: 'Total games picked', align: 'right' },
+		{ key: 'bans', shortLabel: 'BANS', tooltip: 'Total games banned', align: 'right' },
+		{ key: 'presence', shortLabel: 'PRES%', tooltip: 'Pick + ban rate', align: 'right' },
+		{ key: 'banRate', shortLabel: 'BAN%', tooltip: 'Ban rate', align: 'right' },
+		{ key: 'wins', shortLabel: 'WIN', tooltip: 'Wins', align: 'right' },
+		{ key: 'losses', shortLabel: 'LOSS', tooltip: 'Losses', align: 'right' },
+		{ key: 'winRate', shortLabel: 'WIN RATE', tooltip: 'Win rate', align: 'right' },
+		{ key: 'kda', shortLabel: 'KDA', tooltip: 'K/D/A ratio', align: 'right' },
 		{
 			key: 'averageGameTime',
-			shortLabel: 'AVG GT',
-			tooltip: 'Average game length when picked',
+			shortLabel: 'AVG GAME TIME',
+			tooltip: 'Average game length',
 			align: 'right'
 		},
-		{ key: 'csPerMin', shortLabel: 'CS/M', tooltip: 'Creep score per minute', align: 'right' },
+		{ key: 'csPerMin', shortLabel: 'CS / MIN', tooltip: 'CS per minute', align: 'right' },
 		{
 			key: 'damagePerMin',
-			shortLabel: 'DMG/M',
-			tooltip: 'Damage to champions per minute',
+			shortLabel: 'DAMAGE / MIN',
+			tooltip: 'Damage per minute',
 			align: 'right'
 		},
-		{ key: 'goldPerMin', shortLabel: 'G/M', tooltip: 'Gold earned per minute', align: 'right' }
-	] satisfies ChampionHeader[];
+		{ key: 'goldPerMin', shortLabel: 'GOLD / MIN', tooltip: 'Gold per minute', align: 'right' }
+	];
 
-const sortedChampions = $derived<ChampionDetail[]>(
-	[...champions].sort((a, b) => compareChampionRows(a, b, championSort.key, championSort.direction))
-);
+	// --- One-line template ---
+	const NAME_COL = '160px'; // fixed champion column (adjust to taste)
+	const FLEX_COL = 'minmax(84px,1fr)'; // all other columns share leftover space
+	const colTemplate = $derived(
+		championHeaders.map((_, i) => (i === 0 ? NAME_COL : FLEX_COL)).join(' ')
+	);
 
-	interface BanRateLeader extends ChampionAnalyticsEntry {
-		bans: number;
-	}
+	const isRight = (key: ChampionSortKey) =>
+		(championHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
 
-const banRateLeaders = $derived<BanRateLeader[]>(
-	(() => {
-		const banCounts = new Map(champions.map((detail) => [detail.champion, detail.bans]));
-
-		return analytics
-			.slice()
-			.sort((a, b) => percentToNumber(b.banRate) - percentToNumber(a.banRate))
-			.filter((entry) => percentToNumber(entry.banRate) > 0)
-			.slice(0, 10)
-			.map((entry) => ({
-				...entry,
-				bans: banCounts.get(entry.champion) ?? 0
-			}));
-	})()
-);
+	const sortedChampions = $derived<ChampionDetail[]>(
+		[...champions].sort((a, b) =>
+			compareChampionRows(a, b, championSort.key, championSort.direction)
+		)
+	);
 
 	const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => number | string> = {
 		champion: (row) => row.champion.toLowerCase(),
 		picks: (row) => row.picks,
 		bans: (row) => row.bans,
 		presence: (row) => row.presenceValue,
+		banRate: (row) => percentToNumber(getBanRate(row.champion)),
 		wins: (row) => row.wins,
 		losses: (row) => row.losses,
 		winRate: (row) => percentToNumber(row.winRate),
@@ -121,7 +108,6 @@ const banRateLeaders = $derived<BanRateLeader[]>(
 			championSort = { ...championSort, direction: nextDirection };
 			return;
 		}
-
 		championSort = { key, direction: 'desc' };
 	}
 
@@ -134,11 +120,8 @@ const banRateLeaders = $derived<BanRateLeader[]>(
 		const valueA = championSortAccessors[key](a);
 		const valueB = championSortAccessors[key](b);
 		const order = direction === 'desc' ? -1 : 1;
-
-		if (typeof valueA === 'string' && typeof valueB === 'string') {
+		if (typeof valueA === 'string' && typeof valueB === 'string')
 			return valueA.localeCompare(valueB) * order;
-		}
-
 		return ((valueA as number) - (valueB as number)) * order;
 	}
 
@@ -147,28 +130,25 @@ const banRateLeaders = $derived<BanRateLeader[]>(
 		const parsed = Number.parseFloat(value.replace('%', '').trim());
 		return Number.isFinite(parsed) ? parsed : 0;
 	}
-
 	function parseNumber(value: string | number | null | undefined): number {
 		if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
 		if (!value) return 0;
-
-		const parsed = Number.parseFloat(value.replace(/,/g, '').trim());
+		const parsed = Number.parseFloat(String(value).replace(/,/g, '').trim());
 		return Number.isFinite(parsed) ? parsed : 0;
 	}
-
 	function durationToSeconds(value: string | null | undefined): number {
 		if (!value) return 0;
-		const match = /^(\d+):(\d{2})$/.exec(value.trim());
-		if (!match) return 0;
-		const minutes = Number.parseInt(match[1], 10);
-		const seconds = Number.parseInt(match[2], 10);
-		return minutes * 60 + seconds;
+		const m = /^(\d+):(\d{2})$/.exec(value.trim());
+		if (!m) return 0;
+		return Number(m[1]) * 60 + Number(m[2]);
 	}
-
 	function parseKdaValue(value: string | null | undefined): number {
 		if (!value) return 0;
 		if (value.toLowerCase() === 'perfect') return Number.POSITIVE_INFINITY;
 		return parseNumber(value);
+	}
+	function getBanRate(championName: string): string {
+		return analyticsByChampion.get(championName)?.banRate ?? '--';
 	}
 </script>
 
@@ -178,114 +158,109 @@ const banRateLeaders = $derived<BanRateLeader[]>(
 	</header>
 
 	{#if champions.length}
-		<div class="space-y-6">
-			<div
-				class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
-			>
-				<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-					<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
-						<tr>
-							{#each championHeaders as header}
-								<th
-									class={`px-4 py-3 ${
-										header.align === 'right' ? 'text-right' : 'text-left'
-									}`}
-								>
-									<button
-										type="button"
-										class={`flex items-center gap-1 text-xs font-semibold uppercase tracking-tight transition ${
-											header.align === 'right' ? 'justify-end' : 'justify-start'
-										} ${
-											championSort.key === header.key
-												? 'text-slate-200'
-												: 'text-slate-500 hover:text-slate-300'
-										}`}
-										onclick={() => setChampionSort(header.key)}
-										title={header.tooltip}
-										aria-label={`Sort by ${header.tooltip}`}
-									>
-										<span>{header.shortLabel}</span>
-										{#if championSort.key === header.key}
-											<svg
-												class={`h-2.5 w-2.5 text-slate-300 transition-transform ${
-													championSort.direction === 'desc' ? '' : 'rotate-180'
-												}`}
-												viewBox="0 0 12 12"
-												aria-hidden="true"
-											>
-												<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
-											</svg>
-										{/if}
-									</button>
-								</th>
-							{/each}
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
-						{#each sortedChampions as champion}
-							<tr class="transition hover:bg-slate-900/40">
-								<th class="px-4 py-3 text-left font-medium text-slate-200">
-									<div class="flex items-center gap-3">
-										<ChampionIcon
-											champion={champion.champion}
-											class="h-9 w-9 shrink-0 border-slate-800/70 bg-slate-900/70"
-											imageClass="object-cover"
-										/>
-										<span>{champion.champion}</span>
-									</div>
-								</th>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.picks}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.bans}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.presence}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.wins}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.losses}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.winRate}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.kda}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.averageGameTime}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.csPerMin}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.damagePerMin}</td>
-								<td class="px-4 py-3 text-right text-slate-300">{champion.goldPerMin}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-
-			{#if banRateLeaders.length}
+		<div
+			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
+		>
+			<!-- vertical scroll area so sticky header works -->
+			<div class="scrollbar-theme max-h-[82vh] overflow-auto">
+				<!-- HEADER (solid bg, sticky) -->
 				<div
-					class="overflow-hidden rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
+					class="sticky top-0 z-20 bg-slate-950 text-xs uppercase tracking-wide text-slate-400"
+					style={`--cols:${colTemplate}`}
 				>
-					<div class="border-b border-slate-900/60 bg-slate-950/60 px-4 py-3">
-						<h3 class="text-sm font-semibold uppercase tracking-wide text-slate-200">
-							Ban Rate Spotlight
-						</h3>
-						<p class="text-xs text-slate-400">Most banned champions across recorded games.</p>
+					<div class="grid [grid-template-columns:var(--cols)]">
+						{#each championHeaders as header, i}
+							<div
+								class={`px-4 py-3 ${isRight(header.key) ? 'text-right' : 'text-left'} ${header.key !== 'champion' ? 'tabular-nums' : ''} ${
+									i === 0 ? 'sticky left-0 z-30 bg-slate-950' : ''
+								}`}
+							>
+								<button
+									type="button"
+									class={`group inline-flex w-full items-center gap-1 text-xs font-semibold tracking-tight transition
+                          ${isRight(header.key) ? 'justify-end' : 'justify-start'}
+                          ${championSort.key === header.key ? 'text-slate-200' : 'hover:text-slate-200'}`}
+									onclick={() => setChampionSort(header.key)}
+									title={header.tooltip}
+									aria-label={`Sort by ${header.tooltip}`}
+								>
+									<span class="whitespace-nowrap">{header.shortLabel}</span>
+									<span class="inline-flex h-2.5 w-2.5 items-center justify-center">
+										<svg
+											class={`h-full w-full text-slate-300 transition-all
+                              ${championSort.direction === 'desc' ? '' : 'rotate-180'}
+                              ${championSort.key === header.key ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'}`}
+											viewBox="0 0 12 12"
+											aria-hidden="true"
+										>
+											<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
+										</svg>
+									</span>
+								</button>
+							</div>
+						{/each}
 					</div>
-					<ul class="divide-y divide-slate-900/50">
-						{#each banRateLeaders as entry (entry.champion)}
-							<li class="flex items-center justify-between px-4 py-3 text-sm">
-								<div class="flex items-center gap-3">
+				</div>
+
+				<!-- ROWS -->
+				<div class="divide-y divide-slate-900/60 bg-slate-950/30" style={`--cols:${colTemplate}`}>
+					{#each sortedChampions as c}
+						<div class="grid transition [grid-template-columns:var(--cols)] hover:bg-slate-900/40">
+							<!-- sticky first column with stronger bg + right border -->
+							<div
+								class="sticky left-0 z-10 border-r border-slate-900/70 bg-slate-950/90 px-3 py-2 text-left text-slate-200"
+							>
+								<div class="flex min-w-0 items-center gap-2">
 									<ChampionIcon
-										champion={entry.champion}
+										champion={c.champion}
 										class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
 										imageClass="object-cover"
 									/>
-									<div>
-										<p class="font-medium text-slate-200">{entry.champion}</p>
-										<p class="text-xs text-slate-400">
-											Pick rate {entry.pickRate} | Presence {entry.presence}
-										</p>
-									</div>
+									<span class="truncate">{c.champion}</span>
 								</div>
-								<div class="text-right">
-									<p class="text-base font-semibold text-slate-100">{entry.banRate}</p>
-									<p class="text-xs text-slate-500">Bans {entry.bans}</p>
-								</div>
-							</li>
-						{/each}
-					</ul>
+							</div>
+
+							<!-- numeric cells -->
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.picks}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.bans}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.presence}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{getBanRate(c.champion)}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.wins}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.losses}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.winRate}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.kda}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.averageGameTime}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.csPerMin}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.damagePerMin}
+							</div>
+							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+								{c.goldPerMin}
+							</div>
+						</div>
+					{/each}
 				</div>
-			{/if}
+			</div>
 		</div>
 	{:else}
 		<div

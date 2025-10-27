@@ -118,14 +118,14 @@ const sortedPlayers = $derived<PlayerDetail[]>(
 			return;
 		}
 
-	playerSort = { key, direction: 'desc' };
-}
-
-$effect(() => {
-	if (!showTeamsColumn && playerSort.key === 'teams') {
-		playerSort = { key: 'winRate', direction: 'desc' };
+		playerSort = { key, direction: 'desc' };
 	}
-});
+
+	$effect(() => {
+		if (!showTeamsColumn && playerSort.key === 'teams') {
+			playerSort = { key: 'winRate', direction: 'desc' };
+		}
+	});
 
 	function comparePlayerRows(
 		a: PlayerDetail,
@@ -184,7 +184,7 @@ $effect(() => {
 		<div
 			class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30 shadow-lg shadow-slate-950/50"
 		>
-			<table class="min-w-full divide-y divide-slate-900/60 text-sm">
+			<table class="min-w-full table-fixed divide-y divide-slate-900/60 text-sm">
 				<thead class="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-500">
 					<tr>
 						{#each playerHeaders as header}
@@ -195,7 +195,7 @@ $effect(() => {
 							>
 								<button
 									type="button"
-									class={`flex items-center gap-1 text-xs font-semibold uppercase tracking-tight transition ${
+									class={`group flex items-center gap-1 text-xs font-semibold uppercase tracking-tight transition ${
 										header.align === 'right' ? 'justify-end' : 'justify-start'
 									} ${
 										playerSort.key === header.key
@@ -206,18 +206,22 @@ $effect(() => {
 									title={header.tooltip}
 									aria-label={`Sort by ${header.tooltip}`}
 								>
-									<span>{header.shortLabel}</span>
-									{#if playerSort.key === header.key}
+									<span class="whitespace-nowrap">{header.shortLabel}</span>
+									<span class="inline-flex h-2.5 w-2.5 items-center justify-center">
 										<svg
-											class={`h-2.5 w-2.5 text-slate-300 transition-transform ${
+											class={`h-full w-full text-slate-300 transition-all ${
 												playerSort.direction === 'desc' ? '' : 'rotate-180'
+											} ${
+												playerSort.key === header.key
+													? 'opacity-100'
+													: 'opacity-0 group-hover:opacity-40'
 											}`}
 											viewBox="0 0 12 12"
 											aria-hidden="true"
 										>
 											<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
 										</svg>
-									{/if}
+									</span>
 								</button>
 							</th>
 						{/each}
@@ -238,21 +242,45 @@ $effect(() => {
 								</div>
 							</th>
 							{#if showTeamsColumn}
-								<td class="px-4 py-3 text-slate-300">{player.teams}</td>
+								<td class="px-4 py-3 text-slate-300 whitespace-nowrap">{player.teams}</td>
 							{/if}
-							<td class="px-4 py-3 text-right text-slate-300">{player.games}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.wins}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.losses}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.winRate}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.kda}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.averageGameTime}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.csPerMin}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.damagePerMin}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.goldPerMin}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.damageShare}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.visionScorePerGame}</td>
-							<td class="px-4 py-3 text-right text-slate-300">{player.wardsPerGame}</td>
-							<td class="px-4 py-3 text-slate-300">
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.games}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.wins}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.losses}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.winRate}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.kda}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.averageGameTime}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.csPerMin}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.damagePerMin}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.goldPerMin}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.damageShare}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.visionScorePerGame}
+							</td>
+							<td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+								{player.wardsPerGame}
+							</td>
+							<td class="px-4 py-3 text-slate-300 whitespace-nowrap">
 								{#if player.signatureChampion && player.signatureChampion !== '--'}
 									<div class="flex items-center gap-2">
 										<ChampionIcon
