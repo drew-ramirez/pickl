@@ -1,4 +1,3 @@
-import { env } from '$env/dynamic/private';
 import type { Collection, Document, WithId } from 'mongodb';
 import { getDatabase } from './client';
 import type {
@@ -50,7 +49,7 @@ export interface UpsertDiscordUserPayload {
 }
 
 function getCollectionName(): string {
-	return env.MONGODB_USERS_COLLECTION || 'users';
+	return process.env.MONGODB_USERS_COLLECTION || 'users';
 }
 
 async function getUsersCollection(): Promise<Collection<UserDocument>> {
