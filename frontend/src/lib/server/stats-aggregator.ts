@@ -202,6 +202,82 @@ export interface StatsPageData {
 	};
 }
 
+const STATS_CACHE_TTL_MS = 30_000;
+
+type CacheKey = string;
+
+interface StatsCacheEntry {
+	data: StatsPageData;
+	expiresAt: number;
+	collectionId: string;
+	scopeKey: string;
+}
+
+const statsCache = new Map<CacheKey, StatsCacheEntry>();
+const statsCachePromises = new Map<CacheKey, Promise<StatsPageData>>();
+
+function normalizeCollectionId(collectionId?: string): string {
+	return collectionId?.trim().toLowerCase() || 'default';
+}
+
+function createScopeCacheKey(scope?: StatsScopeFilter): string {
+	if (!scope) return 'all';
+	const parts = [`scope:${scope.scope ?? 'all'}`];
+	if (scope.tournamentId) {
+		parts.push(`tournament:${scope.tournamentId}`);
+	}
+	if (scope.tournamentStageId) {
+		parts.push(`stage:${scope.tournamentStageId}`);
+	}
+	return parts.join('|');
+}
+
+function createStatsCacheKey(collectionId?: string, scope?: StatsScopeFilter): CacheKey {
+	return `${normalizeCollectionId(collectionId)}::${createScopeCacheKey(scope)}`;
+}
+
+function isCacheActive(): boolean {
+	return STATS_CACHE_TTL_MS > 0;
+}
+
+function prunePendingPromises(predicate: (key: CacheKey) => boolean): void {
+	for (const key of statsCachePromises.keys()) {
+		if (predicate(key)) {
+			statsCachePromises.delete(key);
+		}
+	}
+}
+
+export function invalidateStatsCache(options: { collectionId?: string; scope?: StatsScopeFilter } = {}): void {
+	if (!statsCache.size && !statsCachePromises.size) return;
+
+	const normalizedCollection = options.collectionId
+		? normalizeCollectionId(options.collectionId)
+		: undefined;
+	const scopeKey = options.scope ? createScopeCacheKey(options.scope) : undefined;
+
+	if (!normalizedCollection && !scopeKey) {
+		statsCache.clear();
+		statsCachePromises.clear();
+		return;
+	}
+
+	for (const [key, entry] of statsCache.entries()) {
+		const matchesCollection = normalizedCollection ? entry.collectionId === normalizedCollection : true;
+		const matchesScope = scopeKey ? entry.scopeKey === scopeKey : true;
+		if (matchesCollection && matchesScope) {
+			statsCache.delete(key);
+		}
+	}
+
+	prunePendingPromises((key) => {
+		const [keyCollection, keyScope] = key.split('::');
+		const matchesCollection = normalizedCollection ? keyCollection === normalizedCollection : true;
+		const matchesScope = scopeKey ? keyScope === scopeKey : true;
+		return matchesCollection && matchesScope;
+	});
+}
+
 interface LoadedGame {
 	id: string;
 	path: string;
@@ -621,6 +697,51 @@ function determineWinningTeamIndices(game: LoadedGame): Set<number> {
 }
 
 export async function loadStats(
+	collectionId?: string,
+	scope?: StatsScopeFilter
+): Promise<StatsPageData> {
+	const useCache = isCacheActive();
+	const cacheKey = createStatsCacheKey(collectionId, scope);
+
+	if (useCache) {
+		const cached = statsCache.get(cacheKey);
+		if (cached && cached.expiresAt > Date.now()) {
+			return cached.data;
+		}
+
+		const pending = statsCachePromises.get(cacheKey);
+		if (pending) {
+			return pending;
+		}
+	}
+
+	const computePromise = buildStats(collectionId, scope);
+
+	if (useCache) {
+		statsCachePromises.set(cacheKey, computePromise);
+	}
+
+	try {
+		const result = await computePromise;
+
+		if (useCache) {
+			statsCache.set(cacheKey, {
+				data: result,
+				expiresAt: Date.now() + STATS_CACHE_TTL_MS,
+				collectionId: normalizeCollectionId(collectionId),
+				scopeKey: createScopeCacheKey(scope)
+			});
+		}
+
+		return result;
+	} finally {
+		if (useCache) {
+			statsCachePromises.delete(cacheKey);
+		}
+	}
+}
+
+async function buildStats(
 	collectionId?: string,
 	scope?: StatsScopeFilter
 ): Promise<StatsPageData> {
