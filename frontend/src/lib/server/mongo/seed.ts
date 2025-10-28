@@ -3,6 +3,7 @@ import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 import type { UpsertGameResult, GameScope } from './games-repository';
 import { addCollectionToGame, upsertGame, type UpsertGamePayload } from './games-repository';
+import { invalidateStatsCache } from '../stats-aggregator';
 
 const CANDIDATE_DIRS = [
 	path.resolve(process.cwd(), 'static', 'games'),
@@ -149,6 +150,8 @@ export async function seedGamesFromFilesystem(options: SeedOptions = {}): Promis
 			});
 		}
 	}
+
+	invalidateStatsCache();
 
 	return {
 		processed: files.length,

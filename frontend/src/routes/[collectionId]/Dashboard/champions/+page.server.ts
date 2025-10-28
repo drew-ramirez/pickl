@@ -1,16 +1,13 @@
 import type { PageServerLoad } from './$types';
-import { loadStats } from '$lib/server/stats-aggregator';
-import { parseDashboardScope } from '../scope-filter';
 
-export const load: PageServerLoad = async ({ params, parent, url }) => {
+export const load: PageServerLoad = async ({ parent }) => {
 	const parentData = await parent();
-	const scope = parseDashboardScope(url.searchParams.get('scope'));
-	const stats = await loadStats(params.collectionId, scope);
+	const stats = parentData.stats;
 
 	return {
 		collection: parentData.collection,
 		tournaments: parentData.tournaments ?? [],
-		champions: stats.championDetails,
-		championAnalytics: stats.championAnalytics
+		champions: stats?.championDetails ?? [],
+		championAnalytics: stats?.championAnalytics ?? []
 	};
 };
