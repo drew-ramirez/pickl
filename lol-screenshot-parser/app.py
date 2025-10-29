@@ -16,16 +16,17 @@ python app.py --images ./screens/2025-10-24-Game1 \
   --roster-file ./roster.json \
   --out ./output.json
 """
-
-import argparse, json, os, re, sys
+import argparse, json, os, re, sys, difflib
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Iterable, DefaultDict
+from collections import defaultdict
 from PIL import Image
 import numpy as np
 import cv2
 from pathlib import Path
 import pytesseract
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
 # ----------------------------- Data models -----------------------------
 
 @dataclass
@@ -36,10 +37,10 @@ class PlayerMap:
 
 @dataclass
 class ParseConfig:
-    team1_side: str                  # which side is "TEAM 1" in screenshot header
+    team1_side: str
     blue_bans: List[str]
     red_bans: List[str]
-    roster: List[PlayerMap]          # 10 items: 5 Blue then 5 Red (order can be anything; we'll take first 5 per team)
+    roster: List[PlayerMap]
 
 @dataclass
 class PartialState:
@@ -48,7 +49,8 @@ class PartialState:
     stats2: Optional[Dict[str, Any]] = None
     stats3: Optional[Dict[str, Any]] = None
 
-# -------- Debugging utilities --------
+# ----------------------------- Debugging -----------------------------
+
 class Debugger:
     def __init__(self, img: np.ndarray, out_dir: str, name: str,
                  enabled: bool=False, dump_crops: bool=False, ocr_boxes: bool=False):
@@ -76,14 +78,13 @@ class Debugger:
     def rect_abs(self, top:int, left:int, bottom:int, right:int, label:str, color=(0,255,0), thickness=1):
         if not self.enabled: return
         cv2.rectangle(self.canvas, (left,top), (right,bottom), color, thickness)
-        cv2.putText(self.canvas, label, (left+2, top+14), cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
+        if label:
+            cv2.putText(self.canvas, label, (left+2, top+14), cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
 
-    def draw_cols(self, y1: float, y2: float, cols: list, row_label: str, color=(255,0,0)):
+    def draw_cols(self, y1_abs: int, y2_abs: int, rects: list, row_label: str, color=(255,0,0)):
         if not self.enabled: return
-        # outline the whole band
-        self.rect_pct(y1, y2, 0.24, 0.985, row_label, color=(0,128,255))
-        # outline each column crop box
-        for i,(top,left,bottom,right) in enumerate(cols):
+        self.rect_abs(y1_abs, int(self.w*0.24), y2_abs, int(self.w*0.985), row_label, color=(0,128,255))
+        for i,(top,left,bottom,right) in enumerate(rects):
             self.rect_abs(top, left, bottom, right, f"{row_label}[{i}]", color=color, thickness=1)
 
     def save_annotated(self, suffix: str="annotated"):
@@ -102,7 +103,7 @@ class Debugger:
                 f.write(text)
 
     def overlay_ocr_boxes(self, img: np.ndarray, label: str="ocr"):
-        if not (self.enabled and self.ocr_boxes): 
+        if not (self.enabled and self.ocr_boxes):
             return
         try:
             data = pytesseract.image_to_data(
@@ -111,10 +112,8 @@ class Debugger:
             )
         except Exception:
             return
-
         n = len(data.get("level", []))
         for i in range(n):
-            # conf may be '', '-1', '92.5', 92, None, etc.
             conf_raw = data.get("conf", [""] * n)[i]
             try:
                 conf = float(conf_raw)
@@ -122,17 +121,14 @@ class Debugger:
                 conf = -1.0
             if conf < 0:
                 continue
-
             x  = int(data.get("left",  [0]*n)[i])
             y  = int(data.get("top",   [0]*n)[i])
             w  = int(data.get("width", [0]*n)[i])
             h  = int(data.get("height",[0]*n)[i])
             cv2.rectangle(self.canvas, (x, y), (x+w, y+h), (0, 0, 255), 1)
-
         cv2.putText(self.canvas, f"[{label}] boxes",
                     (10, self.h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (0, 0, 255), 1, cv2.LINE_AA)
-
 
 # ----------------------------- OCR helpers -----------------------------
 
@@ -143,40 +139,38 @@ def imread(fp: str) -> np.ndarray:
     return img
 
 def ocr(img: np.ndarray, psm=6, allow: Optional[str]=None) -> str:
-    """Return plain OCR text as a string."""
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     cfg = f'--oem 3 --psm {psm}'
     if allow:
         cfg += f' -c tessedit_char_whitelist={allow}'
     return pytesseract.image_to_string(rgb, config=cfg)
 
-def ocr_num_best(cell: np.ndarray, allow_digits="0123456789", psm=7) -> Tuple[Optional[int], str]:
-    """
-    Numeric OCR helper: try a few preprocess passes and return (int_or_none, raw_text).
-    Use this ONLY for numeric cells. For page classification/header, use `ocr()`.
-    """
-    trials = []
+def ocr_data(img: np.ndarray, psm=6) -> Dict[str, List]:
+    """Low-level OCR with word boxes."""
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    return pytesseract.image_to_data(rgb, output_type=pytesseract.Output.DICT, config=f'--oem 3 --psm {psm}')
 
+def ocr_num_best(cell: np.ndarray, allow_digits="0123456789", psm=7) -> Tuple[Optional[int], str]:
+    trials = []
     def _text(nimg):
         return pytesseract.image_to_string(
             cv2.cvtColor(nimg, cv2.COLOR_BGR2RGB),
             config=f'--oem 3 --psm {psm} -c tessedit_char_whitelist={allow_digits}'
         )
-
     # 1) as-is
     trials.append((cell, _text(cell)))
     # 2) scale up 2x
     up = cv2.resize(cell, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     trials.append((up, _text(up)))
-    # 3) grayscale + adaptive threshold
+    # 3) CLAHE + Otsu
     gray = cv2.cvtColor(up, cv2.COLOR_BGR2GRAY)
-    thr = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 21, 10)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8)).apply(gray)
+    _, thr = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     thr_bgr = cv2.cvtColor(thr, cv2.COLOR_GRAY2BGR)
     trials.append((thr_bgr, _text(thr_bgr)))
     # 4) inverted
     inv = cv2.bitwise_not(thr_bgr)
     trials.append((inv, _text(inv)))
-
     best_val, best_txt = None, ""
     for _, txt in trials:
         m = re.search(r"[\d,]+", txt.replace("O","0"))
@@ -199,16 +193,159 @@ def band(img: np.ndarray, y1: float, y2: float, x1: float=0.0, x2: float=1.0) ->
     h, w = img.shape[:2]
     return img[int(h*y1):int(h*y2), int(w*x1):int(w*x2)]
 
-def split_10_columns(img: np.ndarray, y1: float, y2: float, x1: float=0.24, x2: float=0.985) -> List[Tuple[int,int,int,int]]:
-    h, w = img.shape[:2]
-    top = int(h*y1); bot = int(h*y2)
+# ----------------------------- Fuzzy helpers -----------------------------
+
+def norm_text(s: str) -> str:
+    s = s.lower()
+    s = re.sub(r"[^a-z0-9\s/]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+def best_line_match(query: str, lines: List[Tuple[str, Tuple[int,int,int,int]]], cutoff: float=0.78) -> Optional[Tuple[str, Tuple[int,int,int,int], float]]:
+    qn = norm_text(query)
+    best = None
+    best_score = 0.0
+    for text, bbox in lines:
+        score = difflib.SequenceMatcher(None, qn, norm_text(text)).ratio()
+        if score > best_score:
+            best = (text, bbox, score)
+            best_score = score
+    if best and best[2] >= cutoff:
+        return best
+    return None
+
+def ocr_lines_from_left_gutter(img: np.ndarray, x1_pct=0.02, x2_pct=0.24, y1_pct=0.18, y2_pct=0.95, psm=6) -> List[Tuple[str, Tuple[int,int,int,int]]]:
+    """Return [(line_text, (top,left,bottom,right))] for left gutter region where row labels live."""
+    h,w = img.shape[:2]
+    x1, x2 = int(w*x1_pct), int(w*x2_pct)
+    y1, y2 = int(h*y1_pct), int(h*y2_pct)
+    roi = img[y1:y2, x1:x2]
+    data = ocr_data(roi, psm=psm)
+    # group words into lines
+    key_fields = ["page_num","block_num","par_num","line_num"]
+    grouped: DefaultDict[Tuple[int,int,int,int], List[int]] = defaultdict(list)
+    n = len(data["level"])
+    for i in range(n):
+        try:
+            conf = float(data["conf"][i])
+        except:
+            conf = -1.0
+        if conf < 0:
+            continue
+        key = tuple(int(data[k][i]) for k in key_fields)
+        grouped[key].append(i)
+    lines = []
+    for _, idxs in grouped.items():
+        xs = [int(data["left"][i]) for i in idxs]
+        ys = [int(data["top"][i]) for i in idxs]
+        ws = [int(data["width"][i]) for i in idxs]
+        hs = [int(data["height"][i]) for i in idxs]
+        words = [data["text"][i] for i in idxs if data["text"][i].strip()]
+        if not words: continue
+        left  = min(xs) + x1
+        top   = min(ys) + y1
+        right = max(xs[i] + ws[i] for i in range(len(xs))) + x1
+        bottom= max(ys[i] + hs[i] for i in range(len(ys))) + y1
+        lines.append((" ".join(words), (top, left, bottom, right)))
+    return lines
+
+# ----------------------------- Column detection -----------------------------
+
+def detect_portrait_centers(img: np.ndarray, tries: List[Tuple[float,float, float,float]] = None) -> Optional[List[int]]:
+    """
+    Try to find the 10 champion portrait centers near top of stats pages.
+    Returns sorted list of x centers (absolute px) or None.
+    """
+    h,w = img.shape[:2]
+    if tries is None:
+        tries = [
+            (0.20, 0.34, 0.22, 0.98),
+            (0.16, 0.36, 0.20, 0.98),
+            (0.22, 0.38, 0.22, 0.98),
+        ]
+    candidates = []
+    for (y1p,y2p,x1p,x2p) in tries:
+        roi = band(img, y1p, y2p, x1p, x2p)
+        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+        gray = cv2.medianBlur(gray, 5)
+        # HoughCircles params tuned loosely; finalize by spacing & count
+        rows_guess = max(16, int(min(h,w) * 0.018))
+        cols_guess = max(40, int(min(h,w) * 0.045))
+        circles = cv2.HoughCircles(
+            gray, cv2.HOUGH_GRADIENT, dp=1.2,
+            minDist=int(w*0.06),
+            param1=80, param2=20,
+            minRadius=int(rows_guess*0.6), maxRadius=int(cols_guess*1.6)
+        )
+        if circles is None:
+            continue
+        circ = np.uint16(np.around(circles))[0]
+        # map to full-image coords
+        xs = sorted([int(x1p*w + c[0]) for c in circ])
+        # filter by horizontal spacing (~ equal spacing)
+        xs = sorted(xs)
+        # simple non-maximum suppression by spacing
+        filtered = []
+        for x in xs:
+            if not filtered or abs(x - filtered[-1]) > int(w*0.03):
+                filtered.append(x)
+        if len(filtered) >= 9:  # accept 9-12, will trim/snap to 10 later
+            candidates.append(filtered)
+    if not candidates:
+        return None
+    # choose candidate with count closest to 10 and best even spacing
+    best = None
+    best_score = 1e9
+    for xs in candidates:
+        # interpolate to exactly 10 by picking the best-spaced subset
+        if len(xs) > 10:
+            # greedy prune near-duplicates until 10 remain
+            xs2 = xs[:]
+            while len(xs2) > 10:
+                diffs = [xs2[i+1]-xs2[i] for i in range(len(xs2)-1)]
+                idx = int(np.argmin(diffs))
+                # remove the closer of the pair to balance
+                if idx+2 < len(xs2) and diffs[idx] > diffs[idx+1]:
+                    xs2.pop(idx+1)
+                else:
+                    xs2.pop(idx)
+            xs_use = xs2
+        elif len(xs) < 10:
+            # can't upsample reliably; skip this candidate
+            continue
+        else:
+            xs_use = xs
+        # score by variance of neighbor gaps
+        gaps = np.diff(xs_use)
+        score = np.var(gaps)
+        if score < best_score:
+            best_score = score
+            best = xs_use
+    return best
+
+def rects_from_centers(y1_abs: int, y2_abs: int, centers: List[int], w: int, pad_px: int = None) -> List[Tuple[int,int,int,int]]:
+    """Build per-column rects from x centers using neighbor midpoints."""
+    if pad_px is None:
+        pad_px = max(4, int(w * 0.004))
+    rects = []
+    for i, cx in enumerate(centers):
+        if i == 0:
+            left = max(0, int((centers[i] + centers[i]) / 2 - (centers[i+1]-centers[i]) / 2))
+        else:
+            left = int((centers[i-1] + centers[i]) / 2)
+        if i == len(centers)-1:
+            right = min(w, int((centers[i] + centers[i]) / 2 + (centers[i]-centers[i-1]) / 2))
+        else:
+            right = int((centers[i] + centers[i+1]) / 2)
+        left = max(0, left - pad_px)
+        right = min(w, right + pad_px)
+        rects.append((y1_abs, left, y2_abs, right))
+    return rects
+
+def split_10_columns_fixed(h: int, w: int, y1_abs: int, y2_abs: int, x1: float=0.24, x2: float=0.985) -> List[Tuple[int,int,int,int]]:
     L = int(w*x1); R = int(w*x2)
     cw = (R - L) // 10
-    return [(top, L+i*cw, bot, L+(i+1)*cw) for i in range(10)]
-
-def crop_rect(img: np.ndarray, rect: Tuple[int,int,int,int]) -> np.ndarray:
-    top,left,bottom,right = rect
-    return img[top:bottom, left:right]
+    return [(y1_abs, L+i*cw, y2_abs, L+(i+1)*cw) for i in range(10)]
 
 # ----------------------------- Page classification -----------------------------
 
@@ -222,18 +359,86 @@ def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
     return {"game_time": game_time, "date": date, "result_word": result}
 
 def classify(img: np.ndarray) -> str:
-    # Read a big middle band as plain text (NOT numeric OCR helper)
     mid = band(img, 0.16, 0.95, 0.0, 1.0)
     t = ocr(mid, psm=6).lower()
-
     if "combat" in t and "damage dealt" in t:
         return "stats1"
-    if "damage taken and healed" in t:
+    if "damage taken and healed" in t or "self mitigated" in t:
         return "stats2"
     if "vision" in t and "income" in t:
         return "stats3"
     return "scoreboard"
 
+# ----------------------------- Label anchoring -----------------------------
+
+STATS1_LABELS = {
+    "kda_str": ["kda"],
+    "largest_spree": ["largest killing spree","largest spree","killing spree"],
+    "largest_multi": ["largest multi kill","largest multikill","multi kill"],
+    "cc_score": ["crowd control score","cc score","crowd control"],
+    "tdtc": ["total damage to champions","damage to champions total","total to champions"],
+    "phys_to_champ": ["physical damage dealt to champions","physical to champions","physical dmg to champions"],
+    "magic_to_champ": ["magic damage dealt to champions","magic to champions","magic dmg to champions"],
+    "true_to_champ": ["true damage dealt to champions","true to champions","true dmg to champions"],
+    "total_dealt": ["total damage dealt","total dealt"],
+    "phys_dealt": ["physical damage dealt","physical dealt"],
+    "magic_dealt": ["magic damage dealt","magic dealt"],
+    "true_dealt": ["true damage dealt","true dealt"],
+}
+
+STATS2_LABELS = {
+    "largest_critical_strike": ["largest critical strike","largest crit","largest critical"],
+    "total_damage_to_turrets": ["damage to turrets","total damage to turrets"],
+    "total_damage_to_objectives": ["damage to objectives","total damage to objectives"],
+    "damage_healed": ["healing done","damage healed","healed"],
+    "damage_taken": ["damage taken","dmg taken"],
+    "physical_damage_taken": ["physical damage taken","physical taken"],
+    "magic_damage_taken": ["magic damage taken","magic taken"],
+    "true_damage_taken": ["true damage taken","true taken"],
+    "self_mitigated_damage": ["self mitigated damage","self mitigated"],
+}
+
+STATS3_LABELS = {
+    "vision_score": ["vision score"],
+    "wards_placed": ["wards placed"],
+    "wards_destroyed": ["wards destroyed"],
+    "control_wards_purchased": ["control wards purchased","control wards"],
+    "gold_earned": ["gold earned"],
+    "gold_spent": ["gold spent"],
+    "minions_killed": ["minions killed"],
+    "neutral_minions_killed": ["neutral minions killed"],
+    "neutral_minions_killed_in_team_jungle": ["neutral minions killed in team jungle","team jungle"],
+    "neutral_minions_killed_in_enemy_jungle": ["neutral minions killed in enemy jungle","enemy jungle"],
+    "towers_destroyed": ["towers destroyed","turrets destroyed","towers"],
+    "inhibitors_destroyed": ["inhibitors destroyed","inhibitors"],
+}
+
+def find_row_bands(img: np.ndarray, label_synonyms: Dict[str, List[str]], dbg: Optional[Debugger]=None,
+                   band_half_px: int=None) -> Dict[str, Tuple[int,int]]:
+    """
+    For each expected canonical key, try to locate its label line in the left gutter and
+    produce a (top,bottom) absolute pixel band around it.
+    """
+    h, w = img.shape[:2]
+    if band_half_px is None:
+        band_half_px = max(10, int(0.012 * h))  # ~1.2% of height
+    lines = ocr_lines_from_left_gutter(img)
+    out: Dict[str, Tuple[int,int]] = {}
+    for key, syns in label_synonyms.items():
+        best: Optional[Tuple[str, Tuple[int,int,int,int], float]] = None
+        for s in syns:
+            cand = best_line_match(s, lines, cutoff=0.75 if len(s) < 10 else 0.8)
+            if cand and (best is None or cand[2] > best[2]):
+                best = cand
+        if best:
+            (top,left,bottom,right) = best[1]
+            ymid = (top + bottom) // 2
+            topb = max(0, ymid - band_half_px)
+            bott = min(h, ymid + band_half_px)
+            out[key] = (topb, bott)
+            if dbg and dbg.enabled:
+                dbg.rect_abs(topb, int(w*0.02), bott, int(w*0.24), f"row:{key}", color=(0,200,255))
+    return out
 
 # ----------------------------- Parsers -----------------------------
 
@@ -241,31 +446,32 @@ def parse_scoreboard(img: np.ndarray, team1_side: str, dbg: Optional[Debugger]=N
     h, w = img.shape[:2]
     head = header_info(img)
 
+    # Team gold (coarse)
     gold_strip = band(img, 0.20, 0.31, 0.50, 0.88)
     gold_text = ocr(gold_strip, psm=6)
     nums = [int(n.replace(",", "")) for n in re.findall(r"\d{2,3},?\d{0,3}", gold_text)]
     team1_gold = nums[0] if nums else None
     team2_gold = nums[1] if len(nums) > 1 else None
 
+    # Team K/D/A (coarse)
     kda_strip = band(img, 0.20, 0.31, 0.12, 0.48)
     kda_text = ocr(kda_strip, psm=6)
     triplets = re.findall(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", kda_text)
     t1 = tuple(map(int, triplets[0])) if triplets else (None, None, None)
     t2 = tuple(map(int, triplets[1])) if len(triplets) > 1 else (None, None, None)
 
+    # Objectives (coarse)
     obj_strip = band(img, 0.30, 0.76, 0.80, 1.0)
     obj_text = ocr(obj_strip, psm=6)
     digits = [int(n) for n in re.findall(r"\b\d+\b", obj_text)]
     team1_objs = digits[0:6] if len(digits) >= 12 else [None]*6
     team2_objs = digits[6:12] if len(digits) >= 12 else [None]*6
 
-    #DEBUGGING
     if dbg and dbg.enabled:
         dbg.rect_pct(0.00, 0.14, 0.00, 1.00, "HEADER", color=(0,255,255))
         dbg.rect_pct(0.20, 0.31, 0.50, 0.88, "TEAM GOLD", color=(0,200,255))
         dbg.rect_pct(0.20, 0.31, 0.12, 0.48, "TEAM K/D/A", color=(0,200,255))
         dbg.rect_pct(0.30, 0.76, 0.80, 1.00, "BANS/OBJECTIVES", color=(0,200,255))
-
 
     result_word = head.get("result_word")
     if result_word and team1_side in ("Blue Side", "Red Side"):
@@ -273,16 +479,14 @@ def parse_scoreboard(img: np.ndarray, team1_side: str, dbg: Optional[Debugger]=N
     else:
         winner_side = None
 
-    #DEBUGGING
     if dbg and dbg.enabled and dbg.ocr_boxes:
         dbg.overlay_ocr_boxes(img, "scoreboard")
     if dbg and dbg.enabled:
         dbg.save_annotated("scoreboard")
 
-
     return {
         "meta": {
-            "result": winner_side,          # "Blue Side" | "Red Side" | None
+            "result": winner_side,
             "map": "Summoner's Rift",
             "queue": "Custom",
             "game_time": head.get("game_time"),
@@ -294,125 +498,76 @@ def parse_scoreboard(img: np.ndarray, team1_side: str, dbg: Optional[Debugger]=N
         "team1_objs": team1_objs, "team2_objs": team2_objs
     }
 
-def parse_stats1(img: np.ndarray, dbg: Optional[Debugger]=None) -> Dict[str, Any]:
-    """
-    Reads COMBAT + DAMAGE DEALT page.
-    Returns {"stats1": {...}} where inner dict has the per-row arrays.
-    """
-    out: Dict[str, List[Optional[int]]] = {}
-
-    rows = {
-        "kda_str": (0.36, 0.40, False),
-        "largest_spree": (0.42, 0.455, True),
-        "largest_multi": (0.465, 0.49, True),
-        "cc_score": (0.51, 0.54, True),
-        "tdtc": (0.585, 0.615, True),
-        "phys_to_champ": (0.62, 0.65, True),
-        "magic_to_champ": (0.655, 0.685, True),
-        "true_to_champ": (0.690, 0.720, True),
-        "total_dealt": (0.735, 0.765, True),
-        "phys_dealt": (0.770, 0.800, True),
-        "magic_dealt": (0.805, 0.835, True),
-        "true_dealt": (0.840, 0.868, True),
-    }
-
-    for row_name, (y1, y2, isnum) in rows.items():
-        rects = split_10_columns(img, y1, y2)
-        if dbg and dbg.enabled:
-            dbg.draw_cols(y1, y2, rects, f"stats1:{row_name}")
-
-        if row_name == "kda_str":
-            out["kda_str_str"] = []
-            for idx, r in enumerate(rects):
-                cell = crop_rect(img, r)
-                raw = ocr(cell, psm=7, allow="0123456789/")  # STRING OCR for K/D/A
-                m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw.replace("O", "0"))
-                ok = m.group(0).replace(" ", "") if m else None
-                out["kda_str_str"].append(ok)
-                if dbg: dbg.save_crop(cell, "stats1", row_name, idx, text=raw)
-        else:
-            vals: List[Optional[int]] = []
-            for idx, r in enumerate(rects):
-                cell = crop_rect(img, r)
-                # NUMERIC OCR helper — NOTE param is allow_digits, not "allow"
-                val, raw = ocr_num_best(cell, allow_digits="0123456789", psm=7)
-                vals.append(val)
-                if dbg: dbg.save_crop(cell, "stats1", row_name, idx, text=raw)
-            out[row_name] = vals
-
-    if dbg and dbg.enabled and dbg.ocr_boxes:
-        dbg.overlay_ocr_boxes(img, "stats1")
+def read_row_values(img: np.ndarray, yband: Tuple[int,int], centers: Optional[List[int]], dbg: Optional[Debugger], row_label: str) -> List[np.ndarray]:
+    """Return list of cell crops for the 10 columns for a given row y-band."""
+    h,w = img.shape[:2]
+    top, bot = yband
+    if centers and len(centers) == 10:
+        rects = rects_from_centers(top, bot, centers, w)
+    else:
+        rects = split_10_columns_fixed(h, w, top, bot)
     if dbg and dbg.enabled:
-        dbg.save_annotated("stats1")
+        dbg.draw_cols(top, bot, rects, f"row:{row_label}")
+    return [crop(img, *r) for r in rects]
 
-    return {"stats1": out}
+def parse_stats_generic(img: np.ndarray, labels: Dict[str, List[str]], is_stats1=False, dbg: Optional[Debugger]=None, page_tag:str="stats") -> Dict[str, Any]:
+    """
+    Shared engine for stats pages:
+    - find anchors in left gutter
+    - detect columns from portraits (with fallback)
+    - OCR cells per row
+    """
+    h,w = img.shape[:2]
+    # 1) detect portrait centers
+    centers = detect_portrait_centers(img)
+    # 2) anchor rows by left labels
+    bands = find_row_bands(img, labels, dbg)
+    out: Dict[str, Any] = {}
+    # 3) read per-row values
+    for key in labels.keys():
+        if key not in bands:
+            # missing label => fill 10 Nones
+            if key == "kda_str" and is_stats1:
+                out["kda_str_str"] = [None]*10
+            else:
+                out[key] = [None]*10
+            continue
+        cells = read_row_values(img, bands[key], centers, dbg, key)
+        vals: List[Optional[int]] = []
+        if is_stats1 and key == "kda_str":
+            kdas: List[Optional[str]] = []
+            for idx, cell in enumerate(cells):
+                raw = ocr(cell, psm=7, allow="0123456789/ ")
+                m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw.replace("O","0"))
+                ok = m.group(0).replace(" ", "") if m else None
+                kdas.append(ok)
+                if dbg: dbg.save_crop(cell, "stats1", "kda_str", idx, text=raw)
+            out["kda_str_str"] = kdas
+        else:
+            for idx, cell in enumerate(cells):
+                val, raw = ocr_num_best(cell)
+                vals.append(val)
+                if dbg:
+                    sec = page_tag
+                    dbg.save_crop(cell, sec, key, idx, text=raw)
+            out[key] = vals
+    if dbg and dbg.enabled and dbg.ocr_boxes:
+        dbg.overlay_ocr_boxes(img, page_tag)
+    if dbg and dbg.enabled:
+        dbg.save_annotated(page_tag)
+    return out
 
+def parse_stats1(img: np.ndarray, dbg: Optional[Debugger]=None) -> Dict[str, Any]:
+    inner = parse_stats_generic(img, STATS1_LABELS, is_stats1=True, dbg=dbg, page_tag="stats1")
+    return {"stats1": inner}
 
 def parse_stats2(img: np.ndarray, dbg: Optional[Debugger]=None) -> Dict[str, Any]:
-    data: Dict[str, List[Optional[int]]] = {}
-    bands = {
-        "total_damage_to_turrets": (0.27, 0.31),
-        "total_damage_to_objectives": (0.315, 0.35),
-        "damage_healed": (0.38, 0.42),
-        "damage_taken": (0.43, 0.47),
-        "physical_damage_taken": (0.48, 0.515),
-        "magic_damage_taken": (0.52, 0.555),
-        "true_damage_taken": (0.56, 0.59),
-        "self_mitigated_damage": (0.595, 0.63),
-    }
-    for row_name,(y1,y2) in bands.items():
-        rects = split_10_columns(img, y1, y2)
-        if dbg and dbg.enabled:
-            dbg.draw_cols(y1, y2, rects, f"stats2:{row_name}")
-        vals=[]
-        for idx, r in enumerate(rects):
-            cell = crop_rect(img, r)
-            val, raw = ocr_num_best(cell)
-            vals.append(val)
-            if dbg: dbg.save_crop(cell, "stats2", row_name, idx, text=raw)
-        data[row_name]=vals
-
-    if dbg and dbg.enabled and dbg.ocr_boxes:
-        dbg.overlay_ocr_boxes(img, "stats2")
-    if dbg and dbg.enabled:
-        dbg.save_annotated("stats2")
-    return {"stats2": data}
-
+    inner = parse_stats_generic(img, STATS2_LABELS, is_stats1=False, dbg=dbg, page_tag="stats2")
+    return {"stats2": inner}
 
 def parse_stats3(img: np.ndarray, dbg: Optional[Debugger]=None) -> Dict[str, Any]:
-    rows = [
-        ("vision_score", 0.30, 0.34),
-        ("wards_placed", 0.345, 0.375),
-        ("wards_destroyed", 0.38, 0.41),
-        ("control_wards_purchased", 0.415, 0.445),
-        ("gold_earned", 0.47, 0.50),
-        ("gold_spent", 0.505, 0.535),
-        ("minions_killed", 0.54, 0.57),
-        ("neutral_minions_killed", 0.575, 0.605),
-        ("neutral_minions_killed_in_team_jungle", 0.61, 0.64),
-        ("neutral_minions_killed_in_enemy_jungle", 0.645, 0.675),
-        ("towers_destroyed", 0.70, 0.73),
-        ("inhibitors_destroyed", 0.735, 0.765),
-    ]
-    data: Dict[str, List[Optional[int]]] = {}
-    for row_name,y1,y2 in rows:
-        rects = split_10_columns(img, y1, y2)
-        if dbg and dbg.enabled:
-            dbg.draw_cols(y1, y2, rects, f"stats3:{row_name}")
-        vals=[]
-        for idx, r in enumerate(rects):
-            cell = crop_rect(img, r)
-            val, raw = ocr_num_best(cell)
-            vals.append(val)
-            if dbg: dbg.save_crop(cell, "stats3", row_name, idx, text=raw)
-        data[row_name]=vals
-
-    if dbg and dbg.enabled and dbg.ocr_boxes:
-        dbg.overlay_ocr_boxes(img, "stats3")
-    if dbg and dbg.enabled:
-        dbg.save_annotated("stats3")
-    return {"stats3": data}
-
+    inner = parse_stats_generic(img, STATS3_LABELS, is_stats1=False, dbg=dbg, page_tag="stats3")
+    return {"stats3": inner}
 
 # ----------------------------- Merge -----------------------------
 
@@ -443,13 +598,11 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
         "misc": {"towers_destroyed": None,"inhibitors_destroyed": None}
     } for _ in range(10)]
 
-    # === fill from stats1 (state.stats1 is already the INNER dict) ===
+    # === fill from stats1 (inner dict) ===
     if state.stats1:
-        s1 = state.stats1  # <- KEY FIX: no ["stats1"] indexing
-        # K/D/A strings
+        s1 = state.stats1
         for i, k in enumerate(s1.get("kda_str_str", [None]*10)):
             players[i]["combat"]["kda"] = k
-        # numeric rows mapping
         maps1 = {
             "largest_spree": ("combat", "largest_killing_spree"),
             "largest_multi": ("combat", "largest_multi_kill"),
@@ -462,25 +615,34 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             "phys_dealt": ("damage_dealt", "physical_dealt"),
             "magic_dealt": ("damage_dealt", "magic_dealt"),
             "true_dealt": ("damage_dealt", "true_dealt"),
+            "largest_critical_strike": ("damage_dealt", "largest_critical_strike"),
         }
         for key,(sect,field) in maps1.items():
-            vec = s1.get(key, [None]*10)
-            for i,val in enumerate(vec):
-                players[i][sect][field] = val
+            if key in s1:
+                vec = s1.get(key, [None]*10)
+                for i,val in enumerate(vec):
+                    players[i][sect][field] = val
 
-    # === fill from stats2 (already INNER dict) ===
+    # === fill from stats2 ===
     if state.stats2:
         s2 = state.stats2
-        for i,val in enumerate(s2.get("total_damage_to_turrets",[None]*10)):
-            players[i]["damage_dealt"]["total_damage_to_turrets"]=val
-        for i,val in enumerate(s2.get("total_damage_to_objectives",[None]*10)):
-            players[i]["damage_dealt"]["total_damage_to_objectives"]=val
-        for key in ["damage_healed","damage_taken","physical_damage_taken","magic_damage_taken","true_damage_taken","self_mitigated_damage"]:
-            vec = s2.get(key,[None]*10)
-            for i,val in enumerate(vec):
-                players[i]["damage_taken_and_healed"][key] = val
+        if "total_damage_to_turrets" in s2:
+            for i,val in enumerate(s2.get("total_damage_to_turrets",[None]*10)):
+                players[i]["damage_dealt"]["total_damage_to_turrets"]=val
+        if "total_damage_to_objectives" in s2:
+            for i,val in enumerate(s2.get("total_damage_to_objectives",[None]*10)):
+                players[i]["damage_dealt"]["total_damage_to_objectives"]=val
+        for key in ["largest_critical_strike","damage_healed","damage_taken",
+                    "physical_damage_taken","magic_damage_taken","true_damage_taken","self_mitigated_damage"]:
+            if key in s2:
+                vec = s2.get(key,[None]*10)
+                for i,val in enumerate(vec):
+                    if key == "largest_critical_strike":
+                        players[i]["damage_dealt"][key] = val
+                    else:
+                        players[i]["damage_taken_and_healed"][key] = val
 
-    # === fill from stats3 (already INNER dict) ===
+    # === fill from stats3 ===
     if state.stats3:
         s3 = state.stats3
         for key in ["vision_score","wards_placed","wards_destroyed","control_wards_purchased"]:
@@ -494,7 +656,7 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             vec = s3.get(key,[None]*10)
             for i,val in enumerate(vec): players[i]["misc"][key] = val
 
-    # Build team objects from roster mapping
+    # Build team objects from roster mapping (order is left→right columns: 0..4 Blue, 5..9 Red)
     blue_roster = [p for p in cfg.roster if p.team == "Blue Side"][:5]
     red_roster  = [p for p in cfg.roster if p.team == "Red Side"][:5]
 
@@ -570,7 +732,6 @@ def load_config(path: Optional[str], args) -> ParseConfig:
 
     return ParseConfig(team1_side=team1_side, blue_bans=blue_bans, red_bans=red_bans, roster=roster)
 
-
 def main():
     ap = argparse.ArgumentParser(description="Parse a folder of LoL screenshots into one JSON.")
     ap.add_argument("--images", required=True, help="Folder with the 4 screenshots (any order).")
@@ -605,18 +766,16 @@ def main():
         kind = classify(img)
         print(f"[classify] {Path(fp).name} -> {kind}")
         dbg = Debugger(img, args.debug_dir, Path(fp).stem,
-                    enabled=args.debug, dump_crops=args.dump_crops, ocr_boxes=args.ocr_boxes)
+                       enabled=args.debug, dump_crops=args.dump_crops, ocr_boxes=args.ocr_boxes)
 
         if kind == "scoreboard" and state.scoreboard is None:
             state.scoreboard = parse_scoreboard(img, cfg.team1_side, dbg)
         elif kind == "stats1" and state.stats1 is None:
-            state.stats1 = parse_stats1(img, dbg)["stats1"]   # inner dict
+            state.stats1 = parse_stats1(img, dbg)["stats1"]
         elif kind == "stats2" and state.stats2 is None:
             state.stats2 = parse_stats2(img, dbg)["stats2"]
         elif kind == "stats3" and state.stats3 is None:
             state.stats3 = parse_stats3(img, dbg)["stats3"]
-
-
 
     missing = [k for k,v in vars(state).items() if v is None]
     if missing:
