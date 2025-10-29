@@ -1,0 +1,18 @@
+{
+  "team1_side": "Red Side",
+  "blue_bans": ["Rengar", "Vel'Koz", "Nautilus", "Varus", "Nasus"],
+  "red_bans": ["Mordekaiser", "Aatroax", "Bard", "Syndra", "Morgana"],
+  "roster": [
+    { "team": "Blue Side", "summoner": "tiewhy",    "champion": "Hwei" },
+    { "team": "Blue Side", "summoner": "teeger92",      "champion": "Ashe" },
+    { "team": "Blue Side", "summoner": "Schmendrick","champion": "Brand" },
+    { "team": "Blue Side", "summoner": "Arker","champion": "Jax" },
+    { "team": "Blue Side", "summoner": "JustYikeThings",       "champion": "Shen" },
+
+    { "team": "Red Side",  "summoner": "Tree Otter",          "champion": "Ezreal" },
+    { "team": "Red Side",  "summoner": "smøkingQuacc",        "champion": "Alistar" },
+    { "team": "Red Side",  "summoner": "Zekbone","champion": "Darius" },
+    { "team": "Red Side",  "summoner": "Takopi",        "champion": "Ziggs" },
+    { "team": "Red Side",  "summoner": "CrazyMojo",      "champion": "Amumu" }
+  ]
+}
