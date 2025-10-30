@@ -8,7 +8,7 @@ Implements:
 - Stats: test both side hypotheses (left=Red/right=Blue) vs (left=Blue/right=Red)
 - Per-team 5v5 assignment (roster ↔ stats columns) using KDA from scoreboard
 - Choose hypothesis with lower total assignment cost + team kills sanity check
-- Result derived from team1_side × (Victory|Defeat)
+- Result derived from team1_side x (Victory|Defeat)
 - Row-label anchoring for stats tabs; portrait-based column centers with fallback
 - Same CLI/flags/output schema as your version
 
@@ -290,7 +290,7 @@ def band(
 
 def norm_text(s: str) -> str:
     s = s.lower()
-    s = re.sub(r"[^a-z0-9\s/_-]+", " ", s)
+    s = re.sub(r"[^a-z0-9\s/_+-]+", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
@@ -311,8 +311,8 @@ def best_line_match(
     return None
 
 
-def ocr_lines_from_left_gutter(
-    img: np.ndarray, x1_pct=0.02, x2_pct=0.24, y1_pct=0.18, y2_pct=0.95, psm=6
+def ocr_lines_from_region(
+    img: np.ndarray, x1_pct=0.0, x2_pct=1.0, y1_pct=0.0, y2_pct=1.0, psm=6
 ) -> List[Tuple[str, Tuple[int, int, int, int]]]:
     h, w = img.shape[:2]
     x1, x2 = int(w * x1_pct), int(w * x2_pct)
@@ -346,6 +346,12 @@ def ocr_lines_from_left_gutter(
         bottom = max(ys[i] + hs[i] for i in range(len(ys))) + y1
         lines.append((" ".join(words), (top, left, bottom, right)))
     return lines
+
+
+def ocr_lines_from_left_gutter(
+    img: np.ndarray, x1_pct=0.02, x2_pct=0.24, y1_pct=0.18, y2_pct=0.95, psm=6
+) -> List[Tuple[str, Tuple[int, int, int, int]]]:
+    return ocr_lines_from_region(img, x1_pct, x2_pct, y1_pct, y2_pct, psm)
 
 
 # ----------------------------- Column detection (stats) -----------------------------
@@ -414,7 +420,7 @@ def rects_from_centers(
     y1_abs: int, y2_abs: int, centers: List[int], w: int, pad_px: int = None
 ) -> List[Tuple[int, int, int, int]]:
     if pad_px is None:
-        pad_px = max(4, int(w * 0.004))
+        pad_px = max(6, int(w * 0.005))
     rects = []
     for i, cx in enumerate(centers):
         if i == 0:
@@ -425,8 +431,10 @@ def rects_from_centers(
             right = int(cx + (cx - centers[i - 1]) / 2)
         else:
             right = int((cx + centers[i + 1]) / 2)
-        left = max(0, left - pad_px)
-        right = min(w, right + pad_px)
+        # widen outermost cells more to avoid clipping first/last digits
+        extra = pad_px * (2 if (i == 0 or i == len(centers) - 1) else 1)
+        left = max(0, left - extra)
+        right = min(w, right + extra)
         rects.append((y1_abs, left, y2_abs, right))
     return rects
 
@@ -437,7 +445,16 @@ def split_10_columns_fixed(
     L = int(w * x1)
     R = int(w * x2)
     cw = (R - L) // 10
-    return [(y1_abs, L + i * cw, y2_abs, L + (i + 1) * cw) for i in range(10)]
+    rects = []
+    for i in range(10):
+        left = L + i * cw
+        right = L + (i + 1) * cw
+        pad = max(6, int(w * 0.005))
+        extra = pad * (2 if (i == 0 or i == 9) else 1)
+        rects.append(
+            (y1_abs, max(0, left - extra), min(h, y2_abs), min(w, right + extra))
+        )
+    return rects
 
 
 # ----------------------------- Page classification -----------------------------
@@ -539,7 +556,12 @@ STATS3_LABELS = {
         "enemy jungle",
     ],
     "towers_destroyed": ["towers destroyed", "turrets destroyed", "towers"],
-    "inhibitors_destroyed": ["inhibitors destroyed", "inhibitors"],
+    "inhibitors_destroyed": [
+        "inhibitors destroyed",
+        "inhibitors",
+        "inhibitor destroyed",
+        "inhibitors destro",
+    ],  # looser
 }
 
 
@@ -551,18 +573,21 @@ def find_row_bands(
 ) -> Dict[str, Tuple[int, int]]:
     h, w = img.shape[:2]
     if band_half_px is None:
-        band_half_px = max(10, int(0.012 * h))
+        band_half_px = max(12, int(0.014 * h))  # thicker bands
     lines = ocr_lines_from_left_gutter(img)
     out: Dict[str, Tuple[int, int]] = {}
+    raw_midlines: Dict[str, int] = {}
+
     for key, syns in label_synonyms.items():
         best: Optional[Tuple[str, Tuple[int, int, int, int], float]] = None
         for s in syns:
-            cand = best_line_match(s, lines, cutoff=0.75 if len(s) < 10 else 0.8)
+            cand = best_line_match(s, lines, cutoff=0.70 if len(s) < 10 else 0.78)
             if cand and (best is None or cand[2] > best[2]):
                 best = cand
         if best:
             (top, left, bottom, right) = best[1]
             ymid = (top + bottom) // 2
+            raw_midlines[key] = ymid
             topb = max(0, ymid - band_half_px)
             bott = min(h, ymid + band_half_px)
             out[key] = (topb, bott)
@@ -575,14 +600,44 @@ def find_row_bands(
                     f"row:{key}",
                     color=(0, 200, 255),
                 )
-    return out
+
+    # Fallback: infer inhibitors row from towers row if missing
+    if "inhibitors_destroyed" not in out and "towers_destroyed" in out:
+        ttop, tbot = out["towers_destroyed"]
+        row_h = tbot - ttop
+        topb = min(h - 1, tbot + max(4, int(0.12 * row_h)))
+        bott = min(h, topb + row_h)
+        out["inhibitors_destroyed"] = (topb, bott)
+        if dbg and dbg.enabled:
+            dbg.rect_abs(
+                topb,
+                int(w * 0.02),
+                bott,
+                int(w * 0.24),
+                "row:inhibitors_fallback",
+                color=(0, 160, 255),
+            )
+
+    # Ensure bands don't overlap excessively (push down if needed)
+    # Sort by top
+    items = sorted(out.items(), key=lambda kv: kv[1][0])
+    fixed: Dict[str, Tuple[int, int]] = {}
+    last_bottom = -1
+    for key, (topb, bott) in items:
+        if topb <= last_bottom:
+            delta = last_bottom - topb + 2
+            topb += delta
+            bott = min(h, bott + delta)
+        fixed[key] = (topb, bott)
+        last_bottom = bott
+    return fixed
 
 
-# ----------------------------- Scoreboard per-player rows -----------------------------
+# ----------------------------- Scoreboard: anchors -----------------------------
 
 
 def scoreboard_row_bands(img: np.ndarray) -> List[Tuple[int, int]]:
-    """Heuristic: body rows area split into 10 lines."""
+    """Heuristic body rows split into 10; still used for per-player rows."""
     h, w = img.shape[:2]
     top = int(h * 0.32)
     bot = int(h * 0.88)
@@ -593,6 +648,89 @@ def scoreboard_row_bands(img: np.ndarray) -> List[Tuple[int, int]]:
         y2 = top + (i + 1) * band_h - int(0.06 * band_h)
         rows.append((y1, y2))
     return rows
+
+
+def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
+    """Find 'TEAM 1' and 'TEAM 2' label boxes."""
+    lines = ocr_lines_from_region(img, 0.0, 1.0, 0.14, 0.40, psm=6)
+    labels = {}
+    for text, bbox in lines:
+        nt = norm_text(text)
+        if "team 1" in nt and "team 10" not in nt:
+            labels["TEAM 1"] = bbox
+        if "team 2" in nt and "team 20" not in nt:
+            labels["TEAM 2"] = bbox
+    return labels
+
+
+def read_team_row_totals(
+    img: np.ndarray, label_bbox: Tuple[int, int, int, int]
+) -> Tuple[Optional[Tuple[int, int, int]], Optional[int]]:
+    """Given the label row bbox, read team KDA (left mid) & gold (right) within the same y band."""
+    h, w = img.shape[:2]
+    top, left, bottom, right = label_bbox
+    ypad = max(6, int(0.01 * h))
+    y1 = max(0, top - ypad)
+    y2 = min(h, bottom + ypad)
+
+    # KDA: within typical left-mid area
+    kda_roi = img[y1:y2, int(w * 0.12) : int(w * 0.48)]
+    kdatxt = ocr(kda_roi, psm=6, allow="0123456789/ ")
+    trip = re.search(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", kdatxt.replace("O", "0"))
+    kda_t = tuple(map(int, trip.groups())) if trip else (None, None, None)
+
+    # Gold: right-side digits with commas
+    gold_roi = img[y1:y2, int(w * 0.50) : int(w * 0.88)]
+    gtxt = ocr(gold_roi, psm=6, allow="0123456789, ")
+    gnums = re.findall(r"\d{1,3}(?:,\d{3})+", gtxt)
+    gold = int(gnums[0].replace(",", "")) if gnums else None
+
+    return kda_t, gold
+
+
+def read_objectives_six(
+    img: np.ndarray,
+) -> Tuple[List[Optional[int]], List[Optional[int]]]:
+    """Anchor to two 'BANS + OBJECTIVES' labels and read 6 numbers beneath each (top=TEAM1, bottom=TEAM2)."""
+    h, w = img.shape[:2]
+    lines = ocr_lines_from_region(
+        img, 0.60, 1.0, 0.25, 0.86, psm=6
+    )  # right side where labels live
+    labels = []
+    for text, bbox in lines:
+        if "bans" in norm_text(text) and "objective" in norm_text(text):
+            labels.append(bbox)
+    labels = sorted(labels, key=lambda b: b[0])  # top to bottom
+
+    def read_six(bbox):
+        top, left, bottom, right = bbox
+        y1 = min(h - 1, bottom + max(4, int(0.006 * h)))
+        y2 = min(h, y1 + max(14, int(0.04 * h)))
+        # search wider to be safe
+        roi = img[y1:y2, int(w * 0.70) : int(w * 0.99)]
+        t = ocr(roi, psm=6, allow="0123456789, ")
+        nums = [
+            int(x.replace(",", "")) for x in re.findall(r"\d{1,3}(?:,\d{3})*|\d+", t)
+        ]
+        if len(nums) >= 6:
+            return nums[:6]
+        # fallback: expand leftwards
+        roi2 = img[y1:y2, int(w * 0.60) : int(w * 0.99)]
+        t2 = ocr(roi2, psm=6, allow="0123456789, ")
+        nums2 = [
+            int(x.replace(",", "")) for x in re.findall(r"\d{1,3}(?:,\d{3})*|\d+", t2)
+        ]
+        return (nums2 + [None] * 6)[:6]
+
+    if len(labels) >= 2:
+        top6 = read_six(labels[0])
+        bot6 = read_six(labels[1])
+        return top6, bot6
+    # fallback: None lists
+    return [None] * 6, [None] * 6
+
+
+# ----------------------------- Scoreboard per-player rows -----------------------------
 
 
 def find_best_kda_window(
@@ -628,12 +766,10 @@ def read_scoreboard_kdas(
 ) -> List[Optional[str]]:
     kdastrs = []
     for i, (y1, y2) in enumerate(row_bands):
-        cell = img[y1:y2, x1:x2]
+        cell = img[max(0, y1 - 2) : min(img.shape[0], y2 + 2), x1:x2]  # small y padding
         raw = ocr(cell, psm=7, allow="0123456789/ ")
         m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw.replace("O", "0"))
         kdastrs.append(m.group(0).replace(" ", "") if m else None)
-        if dbg:
-            dbg.save_crop(cell, "scoreboard", f"kda_row_{i}", 0, text=raw)
     return kdastrs
 
 
@@ -643,14 +779,12 @@ def read_scoreboard_names(
     h, w = img.shape[:2]
     x1, x2 = int(w * 0.07), int(w * 0.27)
     names = []
-    for i, (y1, y2) in enumerate(row_bands):
+    for y1, y2 in row_bands:
         cell = img[y1:y2, x1:x2]
         raw = ocr(cell, psm=7)
         toks = re.findall(r"[A-Za-z0-9][A-Za-z0-9\s_]*", raw)
         name = max((t.strip() for t in toks), key=lambda s: len(s), default=None)
         names.append(name)
-        if dbg:
-            dbg.save_crop(cell, "scoreboard", f"name_row_{i}", 0, text=raw)
     return names
 
 
@@ -683,27 +817,48 @@ def parse_scoreboard(
     h, w = img.shape[:2]
     head = header_info(img)
 
-    # Team aggregates
-    gold_strip = band(img, 0.20, 0.31, 0.50, 0.88)
-    gold_text = ocr(gold_strip, psm=6)
-    nums = [int(n.replace(",", "")) for n in re.findall(r"\d{2,3},?\d{0,3}", gold_text)]
-    team1_gold = nums[0] if nums else None
-    team2_gold = nums[1] if len(nums) > 1 else None
+    # Anchored totals via TEAM 1 / TEAM 2
+    labels = find_team_labels(img)
+    team1_kda = team2_kda = (None, None, None)
+    team1_gold = team2_gold = None
+    if "TEAM 1" in labels:
+        team1_kda, team1_gold = read_team_row_totals(img, labels["TEAM 1"])
+    if "TEAM 2" in labels:
+        team2_kda, team2_gold = read_team_row_totals(img, labels["TEAM 2"])
 
-    kda_strip = band(img, 0.20, 0.31, 0.12, 0.48)
-    kda_text = ocr(kda_strip, psm=6)
-    triplets = re.findall(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", kda_text)
-    t1 = tuple(map(int, triplets[0])) if triplets else (None, None, None)
-    t2 = tuple(map(int, triplets[1])) if len(triplets) > 1 else (None, None, None)
+    # Fallback wide-strip if anchors failed
+    if (
+        all(x is None for x in team1_kda)
+        or all(x is None for x in team2_kda)
+        or team1_gold is None
+        or team2_gold is None
+    ):
+        gold_strip = band(img, 0.20, 0.31, 0.50, 0.88)
+        gold_text = ocr(gold_strip, psm=6)
+        nums = [
+            int(n.replace(",", "")) for n in re.findall(r"\d{2,3},?\d{0,3}", gold_text)
+        ]
+        team1_gold = (
+            team1_gold if team1_gold is not None else (nums[0] if nums else None)
+        )
+        team2_gold = (
+            team2_gold
+            if team2_gold is not None
+            else (nums[1] if len(nums) > 1 else None)
+        )
 
-    obj_strip = band(img, 0.30, 0.76, 0.80, 1.0)
-    obj_text = ocr(obj_strip, psm=6)
-    digits = [int(n) for n in re.findall(r"\b\d+\b", obj_text)]
-    # Many clients show 7 numbers per side here; keep them as-is if present
-    team1_objs = digits[0:7] if len(digits) >= 14 else [None] * 7
-    team2_objs = digits[7:14] if len(digits) >= 14 else [None] * 7
+        kda_strip = band(img, 0.20, 0.31, 0.12, 0.48)
+        kda_text = ocr(kda_strip, psm=6)
+        triplets = re.findall(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", kda_text)
+        if all(x is None for x in team1_kda) and len(triplets) > 0:
+            team1_kda = tuple(map(int, triplets[0]))
+        if all(x is None for x in team2_kda) and len(triplets) > 1:
+            team2_kda = tuple(map(int, triplets[1]))
 
-    # Per-player rows
+    # Objectives: two "BANS + OBJECTIVES" labels => 6 nums each
+    top6, bot6 = read_objectives_six(img)
+
+    # Per-player rows (names + KDAs)
     rows = scoreboard_row_bands(img)
     kx1, kx2 = find_best_kda_window(img, rows)
     kdastrs = read_scoreboard_kdas(img, rows, kx1, kx2, dbg)
@@ -717,7 +872,7 @@ def parse_scoreboard(
         team = top_side if i < 5 else bottom_side
         per_player.append({"row": i, "team": team, "name": names[i], "kda": kdastrs[i]})
 
-    # Winner side from header
+    # Winner side
     result_word = head.get("result_word")
     if result_word and team1_side in ("Blue Side", "Red Side"):
         winner_side = (
@@ -728,9 +883,17 @@ def parse_scoreboard(
     else:
         winner_side = None
 
+    # Map team1/team2 to actual Blue/Red
+    if team1_side == "Blue Side":
+        blue_kda, red_kda = team1_kda, team2_kda
+        blue_gold, red_gold = team1_gold, team2_gold
+        blue_objs, red_objs = top6, bot6
+    else:
+        blue_kda, red_kda = team2_kda, team1_kda
+        blue_gold, red_gold = team2_gold, team1_gold
+        blue_objs, red_objs = bot6, top6
+
     if dbg and dbg.enabled:
-        dbg.rect_pct(0.00, 0.14, 0.00, 1.00, "HEADER", color=(0, 255, 255))
-        dbg.rect_pct(0.30, 0.76, 0.80, 1.00, "BANS/OBJECTIVES", color=(0, 200, 255))
         if dbg.ocr_boxes:
             dbg.overlay_ocr_boxes(img, "scoreboard")
         dbg.save_annotated("scoreboard")
@@ -744,16 +907,21 @@ def parse_scoreboard(
             "date": head.get("date"),
             "game_id": None,
         },
-        "team1_kda": t1,
-        "team2_kda": t2,
+        "team1_kda": team1_kda,
+        "team2_kda": team2_kda,
         "team1_gold": team1_gold,
         "team2_gold": team2_gold,
-        "team1_objs": team1_objs,
-        "team2_objs": team2_objs,
+        "team1_objs": top6 if team1_side == "Blue Side" else bot6,
+        "team2_objs": bot6 if team1_side == "Blue Side" else top6,
         "rows": per_player,
         "top_side": top_side,
         "bottom_side": bottom_side,
+        "blue_totals": {"kda": blue_kda, "gold": blue_gold, "objs": blue_objs},
+        "red_totals": {"kda": red_kda, "gold": red_gold, "objs": red_objs},
     }
+
+
+# ----------------------------- Stats parsers -----------------------------
 
 
 def read_row_values(
@@ -765,6 +933,10 @@ def read_row_values(
 ) -> List[np.ndarray]:
     h, w = img.shape[:2]
     top, bot = yband
+    # Y padding to avoid clipping lower/upper digit strokes
+    ypad = max(3, int(0.004 * h))
+    top = max(0, top - ypad)
+    bot = min(h, bot + ypad)
     if centers and len(centers) == 10:
         rects = rects_from_centers(top, bot, centers, w)
     else:
@@ -797,8 +969,23 @@ def parse_stats_generic(
         if is_stats1 and key == "kda_str":
             kdas: List[Optional[str]] = []
             for idx, cell in enumerate(cells):
+                # First pass
                 raw = ocr(cell, psm=7, allow="0123456789/ ")
                 m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw.replace("O", "0"))
+                if not m:
+                    # Salvage: if '/d+/d+' (leading digit missing), widen by scaling and re-OCR
+                    if re.search(r"^\s*/\s*\d+\s*/\s*\d+\s*$", raw):
+                        up = cv2.copyMakeBorder(cell, 0, 0, 8, 8, cv2.BORDER_REPLICATE)
+                        raw2 = ocr(up, psm=6, allow="0123456789/ ")
+                        m = re.search(
+                            r"\d+\s*/\s*\d+\s*/\s*\d+", raw2.replace("O", "0")
+                        )
+                    # Second pass anyway
+                    if not m:
+                        raw2 = ocr(cell, psm=6, allow="0123456789/ ")
+                        m = re.search(
+                            r"\d+\s*/\s*\d+\s*/\s*\d+", raw2.replace("O", "0")
+                        )
                 ok = m.group(0).replace(" ", "") if m else None
                 kdas.append(ok)
                 if dbg:
@@ -874,13 +1061,10 @@ def build_sb_kda_targets(
 ) -> Dict[str, List[Optional[str]]]:
     """Return per-team list (length 5) of scoreboard KDAs aligned to roster order."""
     rows = scoreboard.get("rows", [])
-    # Map each row's (team, name) to KDA
-    # Align to roster order: for team, find that summoner in the first 5 of cfg.roster entries
     blue_roster = [p for p in cfg.roster if p.team == "Blue Side"][:5]
     red_roster = [p for p in cfg.roster if p.team == "Red Side"][:5]
 
     def find_row_kda_for_name(team: str, summ: str) -> Optional[str]:
-        # search top/bottom rows by team tag
         for r in rows:
             if r.get("team") == team and r.get("name"):
                 if (
@@ -914,31 +1098,33 @@ def assignment_cost(
 
 def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
     """
-    Try both hypotheses for which team owns the left half of the stats:
+    Try both hypotheses:
       H1: left=Red, right=Blue
       H2: left=Blue, right=Red
-    For each, do per-team assignment vs scoreboard KDAs; compute:
-      total_cost = red_cost + blue_cost
-      kill_mismatch = |sum(stats_kills_red)-team_red_kills| + |sum(stats_kills_blue)-team_blue_kills|
-    Pick the hypothesis with lower (total_cost, kill_mismatch).
+    For each, per-team assignment vs scoreboard KDAs.
+    Score by (total_cost, kill_mismatch) and pick best.
     """
     assert state.stats1 is not None and state.scoreboard is not None
 
     stats_kda = state.stats1.get("kda_str_str", [None] * 10)
-    targets = build_sb_kda_targets(
-        state.scoreboard, cfg
-    )  # per-team targets in roster order
+    targets = build_sb_kda_targets(state.scoreboard, cfg)
 
-    # Scoreboard team kills
-    t1 = state.scoreboard.get("team1_kda", (None, None, None))
-    t2 = state.scoreboard.get("team2_kda", (None, None, None))
-    # Determine which tuple maps to Blue/Red based on team1_side
-    if cfg.team1_side == "Blue Side":
-        blue_team_kills = t1[0]
-        red_team_kills = t2[0]
-    else:
-        blue_team_kills = t2[0]
-        red_team_kills = t1[0]
+    # Scoreboard team kills from anchored totals (preferred) or header tuples
+    blue_team_kills = state.scoreboard.get("blue_totals", {}).get(
+        "kda", (None, None, None)
+    )[0]
+    red_team_kills = state.scoreboard.get("red_totals", {}).get(
+        "kda", (None, None, None)
+    )[0]
+    if blue_team_kills is None or red_team_kills is None:
+        t1 = state.scoreboard.get("team1_kda", (None, None, None))
+        t2 = state.scoreboard.get("team2_kda", (None, None, None))
+        if cfg.team1_side == "Blue Side":
+            blue_team_kills = blue_team_kills or t1[0]
+            red_team_kills = red_team_kills or t2[0]
+        else:
+            blue_team_kills = blue_team_kills or t2[0]
+            red_team_kills = red_team_kills or t1[0]
 
     hypotheses = [
         {"left": "Red Side", "right": "Blue Side"},
@@ -947,17 +1133,14 @@ def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
     results = []
 
     for hyp in hypotheses:
-        # Columns split by hypothesis
-        cols_left = list(range(0, 5))
-        cols_right = list(range(5, 10))
-        cols_for_team = {hyp["left"]: cols_left, hyp["right"]: cols_right}
-        # For each team, extract the 5 stats KDAs in this half
-        team_cols_kda = {}
-        for team in ["Blue Side", "Red Side"]:
-            cols = cols_for_team[team]
-            team_cols_kda[team] = [stats_kda[c] for c in cols]
+        cols_for_team = {
+            hyp["left"]: list(range(0, 5)),
+            hyp["right"]: list(range(5, 10)),
+        }
+        team_cols_kda = {
+            team: [stats_kda[c] for c in cols] for team, cols in cols_for_team.items()
+        }
 
-        # Per-team assignment vs scoreboard targets
         red_cost, red_perm = assignment_cost(
             targets["Red Side"], team_cols_kda["Red Side"]
         )
@@ -968,7 +1151,6 @@ def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             blue_cost if blue_perm else 1_000_000
         )
 
-        # Build mapped column lists in roster order
         mapped_cols_red = (
             [cols_for_team["Red Side"][red_perm[i]] for i in range(5)]
             if red_perm
@@ -980,11 +1162,8 @@ def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             else list(range(0, 5))
         )
 
-        # Team kills from mapped stats (sum of kills parsed from KDA)
         def sum_kills(mapped_cols: List[int]) -> Optional[int]:
-            ks = []
-            for c in mapped_cols:
-                ks.append(parse_kills(stats_kda[c]))
+            ks = [parse_kills(stats_kda[c]) for c in mapped_cols]
             return None if any(k is None for k in ks) else sum(ks)
 
         red_stats_kills = sum_kills(mapped_cols_red)
@@ -1008,15 +1187,12 @@ def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             }
         )
 
-    # Choose best by (total_cost, kill_mismatch)
     results.sort(key=lambda r: (r["total_cost"], r["kill_mismatch"]))
     best = results[0]
-    # If costs tie but kill mismatch worse, pick the other
     if len(results) > 1 and results[0]["total_cost"] == results[1]["total_cost"]:
         if results[1]["kill_mismatch"] < results[0]["kill_mismatch"]:
             best = results[1]
-
-    return best  # contains hyp, mapped_cols per team
+    return best
 
 
 # ----------------------------- Merge -----------------------------
@@ -1156,44 +1332,40 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
 
     # Compute best side hypothesis and per-team column mapping
     if not state.stats1:
-        # If stats1 missing, just fallback to half-split identity
         mapped_cols = {"Red Side": list(range(0, 5)), "Blue Side": list(range(5, 10))}
     else:
-        best = choose_hypothesis(state, cfg)  # contains hyp + mapped_cols per team
+        best = choose_hypothesis(state, cfg)
         mapped_cols = best["mapped_cols"]
 
     # Build teams using roster order + mapped columns
     blue_roster = [p for p in cfg.roster if p.team == "Blue Side"][:5]
     red_roster = [p for p in cfg.roster if p.team == "Red Side"][:5]
 
-    if cfg.team1_side == "Blue Side":
-        blue_kda = state.scoreboard["team1_kda"]
-        red_kda = state.scoreboard["team2_kda"]
-        blue_gold = state.scoreboard["team1_gold"]
-        red_gold = state.scoreboard["team2_gold"]
-        blue_objs = state.scoreboard["team1_objs"]
-        red_objs = state.scoreboard["team2_objs"]
-    else:
-        blue_kda = state.scoreboard["team2_kda"]
-        red_kda = state.scoreboard["team1_kda"]
-        blue_gold = state.scoreboard["team2_gold"]
-        red_gold = state.scoreboard["team1_gold"]
-        blue_objs = state.scoreboard["team2_objs"]
-        red_objs = state.scoreboard["team1_objs"]
+    # Totals already anchored in parse_scoreboard()
+    blue_tot = state.scoreboard.get("blue_totals", {})
+    red_tot = state.scoreboard.get("red_totals", {})
+
+    def roster_targets_from_scoreboard(team: str) -> List[Optional[str]]:
+        return build_sb_kda_targets(state.scoreboard, cfg)[team]
 
     def bake_team(
         name: str,
         roster5: List[PlayerMap],
         mapped_cols_for_team: List[int],
-        kda_tup,
-        gold,
-        objs,
+        totals,
         bans,
     ):
         out_players = []
+        # For KDA backfill
+        targets = roster_targets_from_scoreboard(name)
         for i, p in enumerate(roster5):
             col_idx = mapped_cols_for_team[i]
             base = col_buckets[col_idx]
+            # Backfill KDA if null/invalid with scoreboard per-player KDA (targets[i])
+            kda_val = base["combat"]["kda"]
+            if not (kda_val and re.match(r"^\d+/\d+/\d+$", kda_val)):
+                if targets and i < len(targets) and targets[i]:
+                    base["combat"]["kda"] = targets[i].replace(" ", "")
             out_players.append(
                 {
                     "team": name,
@@ -1207,11 +1379,9 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
                     "misc": base["misc"],
                 }
             )
-        kda = (
-            list(kda_tup)
-            if all(isinstance(x, int) for x in kda_tup)
-            else [None, None, None]
-        )
+        kda = list(totals.get("kda", (None, None, None)))
+        gold = totals.get("gold")
+        objs = totals.get("objs", [None] * 6)
         return {
             "name": name,
             "kills_deaths_assists": kda,
@@ -1222,22 +1392,10 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
         }
 
     blue_team = bake_team(
-        "Blue Side",
-        blue_roster,
-        mapped_cols["Blue Side"],
-        blue_kda,
-        blue_gold,
-        blue_objs,
-        cfg.blue_bans,
+        "Blue Side", blue_roster, mapped_cols["Blue Side"], blue_tot, cfg.blue_bans
     )
     red_team = bake_team(
-        "Red Side",
-        red_roster,
-        mapped_cols["Red Side"],
-        red_kda,
-        red_gold,
-        red_objs,
-        cfg.red_bans,
+        "Red Side", red_roster, mapped_cols["Red Side"], red_tot, cfg.red_bans
     )
 
     return {"meta": meta, "teams": [blue_team, red_team]}
@@ -1260,7 +1418,6 @@ def load_config(path: Optional[str], args) -> ParseConfig:
         red_bans = cfg.get("red_bans", [])
         roster = [PlayerMap(**p) for p in cfg.get("roster", [])]
 
-    # overrides
     if args.blue_bans:
         blue_bans = [b.strip() for b in args.blue_bans.split(",") if b.strip()]
     if args.red_bans:
