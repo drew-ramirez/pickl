@@ -470,16 +470,47 @@ def split_10_columns_fixed(
 
 
 def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
-    head = band(img, 0.0, 0.14, 0.0, 1.0)
-    t = ocr(head, psm=6)
-    lines = [ln.strip() for ln in t.splitlines() if ln.strip()]
-    game_time = next((ln for ln in lines if re.match(r"^\d{1,2}:\d{2}$", ln)), None)
-    date = next((ln for ln in lines if re.match(r"^\d{2}/\d{2}/\d{4}$", ln)), None)
-    result = (
-        "Victory"
-        if any("victory" in ln.lower() for ln in lines)
-        else ("Defeat" if any("defeat" in ln.lower() for ln in lines) else None)
-    )
+    h, w = img.shape[:2]
+    head = band(img, 0.08, 0.22, 0.0, 1.0)
+    # Try multiple preprocessing strategies because the golden header text is faint
+    crops = [head]
+    crops.append(cv2.resize(head, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC))
+    gray = cv2.cvtColor(crops[-1], cv2.COLOR_BGR2GRAY)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+    _, thr = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    thr_bgr = cv2.cvtColor(thr, cv2.COLOR_GRAY2BGR)
+    crops.extend([thr_bgr, cv2.bitwise_not(thr_bgr)])
+
+    lines: List[str] = []
+    for crop in crops:
+        txt = ocr(crop, psm=6)
+        lines.extend([ln.strip() for ln in txt.splitlines() if ln.strip()])
+
+    # Look for time and date using relaxed patterns
+    time_pattern = re.compile(r"\b\d{1,2}[:.]\d{2}\b")
+    date_pattern = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b")
+    game_time = next((time_pattern.search(ln.replace(" ", ""))).group(0) if time_pattern.search(ln.replace(" ", "")) else None for ln in lines if time_pattern.search(ln.replace(" ", "")))
+    if game_time and "." in game_time:
+        game_time = game_time.replace(".", ":")
+    date_raw = next((date_pattern.search(ln)).group(0) for ln in lines if date_pattern.search(ln))
+    if date_raw and len(date_raw.split("/")[-1]) == 2:
+        # Expand YY -> 20YY
+        parts = date_raw.split("/")
+        year = int(parts[2])
+        parts[2] = f"{2000 + year:04d}"
+        date_raw = "/".join(parts)
+    date = date_raw
+
+    result = None
+    for ln in lines:
+        low = ln.lower()
+        if "victory" in low:
+            result = "Victory"
+            break
+        if "defeat" in low:
+            result = "Defeat"
+            break
+
     return {"game_time": game_time, "date": date, "result_word": result}
 
 
