@@ -22,7 +22,7 @@ python app.py --images ./screens/Game1 \
 
 import argparse, json, os, re, sys, difflib, itertools
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple, Iterable, DefaultDict
+from typing import Any, Dict, List, Optional, Tuple, Iterable, DefaultDict, Set
 from collections import defaultdict
 import numpy as np
 import cv2
@@ -652,81 +652,275 @@ def scoreboard_row_bands(img: np.ndarray) -> List[Tuple[int, int]]:
 
 def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
     """Find 'TEAM 1' and 'TEAM 2' label boxes."""
-    lines = ocr_lines_from_region(img, 0.0, 1.0, 0.14, 0.40, psm=6)
-    labels = {}
-    for text, bbox in lines:
-        nt = norm_text(text)
-        if "team 1" in nt and "team 10" not in nt:
-            labels["TEAM 1"] = bbox
-        if "team 2" in nt and "team 20" not in nt:
-            labels["TEAM 2"] = bbox
+    search_windows = [
+        (0.0, 1.0, 0.14, 0.40, 6),
+        (0.0, 1.0, 0.35, 0.70, 7),
+        (0.0, 1.0, 0.10, 0.90, 7),
+    ]
+    labels: Dict[str, Tuple[int, int, int, int]] = {}
+    for x1p, x2p, y1p, y2p, psm in search_windows:
+        lines = ocr_lines_from_region(img, x1p, x2p, y1p, y2p, psm=psm)
+        for text, bbox in lines:
+            nt = norm_text(text)
+            if "team 1" in nt and "team 10" not in nt and "TEAM 1" not in labels:
+                labels["TEAM 1"] = bbox
+            if "team 2" in nt and "team 20" not in nt and "TEAM 2" not in labels:
+                labels["TEAM 2"] = bbox
+        if "TEAM 1" in labels and "TEAM 2" in labels:
+            break
     return labels
 
+def _best_gold_from_band(
+    img: np.ndarray,
+    y1: int,
+    y2: int,
+    dbg: Optional[Debugger] = None,
+    tag: str = "",
+) -> Optional[int]:
+    """Scan several x-windows and return the largest comma-number in the band."""
+    h, w = img.shape[:2]
+    x_windows = [
+        (0.42, 0.76),
+        (0.45, 0.78),
+        (0.48, 0.80),
+        (0.50, 0.86),
+    ]
+    best = None
+    best_snapshot: Optional[Tuple[np.ndarray, str]] = None
+    for idx, (x1p, x2p) in enumerate(x_windows):
+        x1, x2 = int(w * x1p), int(w * x2p)
+        roi = img[y1:y2, x1:x2]
+        raw_txt = ocr(roi, psm=6)
+        cleaned = raw_txt.replace(" ", "").replace(".", ",").replace("O", "0")
+        nums = [
+            int(x.replace(",", ""))
+            for x in re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,6}", cleaned)
+        ]
+        num_best = None
+        if not nums:
+            val, _ = ocr_num_best(roi, allow_digits="0123456789,", psm=7)
+            if val is not None:
+                nums.append(val)
+                num_best = val
+        if dbg and dbg.enabled and dbg.dump_crops:
+            info = f"raw={raw_txt}\nclean={cleaned}\nnums={nums}"
+            if num_best is not None:
+                info += f"\nnum_best={num_best}"
+            dbg.save_crop(roi, "scoreboard_totals", f"{tag}_band", idx, text=info)
+        if nums:
+            cand = max(nums)  # gold is the biggest number in this band
+            best = cand if best is None else max(best, cand)
+            if best_snapshot is None or cand >= _snapshot_value(best_snapshot):
+                best_snapshot = (
+                    roi.copy(),
+                    f"raw={raw_txt}\nclean={cleaned}\nchosen={cand}",
+                )
+    if dbg and dbg.enabled and dbg.dump_crops and best_snapshot:
+        roi, info = best_snapshot
+        dbg.save_crop(roi, "scoreboard_totals", f"{tag}_band_best", 99, text=info)
+    return best
 
+
+def _snapshot_value(snapshot: Tuple[np.ndarray, str]) -> int:
+    m = re.search(r"chosen=(\d+)", snapshot[1])
+    return int(m.group(1)) if m else -1
+
+
+#REPLACE 1)
 def read_team_row_totals(
-    img: np.ndarray, label_bbox: Tuple[int, int, int, int]
+    img: np.ndarray,
+    label_bbox: Tuple[int, int, int, int],
+    dbg: Optional[Debugger] = None,
+    tag: str = "",
 ) -> Tuple[Optional[Tuple[int, int, int]], Optional[int]]:
-    """Given the label row bbox, read team KDA (left mid) & gold (right) within the same y band."""
+    """Given the 'TEAM X' bbox, read KDA (left-mid) and GOLD (right) from the same row band."""
     h, w = img.shape[:2]
     top, left, bottom, right = label_bbox
-    ypad = max(6, int(0.01 * h))
+
+    # Generous vertical pad so we never miss the row
+    ypad = max(10, int(0.02 * h))
     y1 = max(0, top - ypad)
     y2 = min(h, bottom + ypad)
 
-    # KDA: within typical left-mid area
-    kda_roi = img[y1:y2, int(w * 0.12) : int(w * 0.48)]
-    kdatxt = ocr(kda_roi, psm=6, allow="0123456789/ ")
-    trip = re.search(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", kdatxt.replace("O", "0"))
-    kda_t = tuple(map(int, trip.groups())) if trip else (None, None, None)
+    # KDA: left-mid area (try two windows)
+    kda = (None, None, None)
+    kda_debug_roi: Optional[np.ndarray] = None
+    kda_debug_text = ""
+    for attempt, (kx1p, kx2p) in enumerate([(0.12, 0.48), (0.18, 0.52)]):
+        kx1, kx2 = int(w * kx1p), int(w * kx2p)
+        kroi = img[y1:y2, kx1:kx2]
+        ktxt = ocr(kroi, psm=6, allow="0123456789/ ")
+        m = re.search(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", ktxt.replace("O", "0"))
+        kda_debug_roi = kroi
+        kda_debug_text = ktxt
+        if dbg and dbg.enabled and dbg.dump_crops:
+            dbg.save_crop(
+                kroi,
+                "scoreboard_totals",
+                f"{tag}_kda_attempt",
+                attempt,
+                text=f"raw={ktxt}",
+            )
+        if m:
+            kda = tuple(map(int, m.groups()))
+            break
+    if dbg and dbg.enabled and dbg.dump_crops and kda_debug_roi is not None:
+        dbg.save_crop(
+            kda_debug_roi,
+            "scoreboard_totals",
+            f"{tag}_kda_final",
+            0,
+            text=f"raw={kda_debug_text}\nparsed={kda}",
+        )
 
-    # Gold: right-side digits with commas
-    gold_roi = img[y1:y2, int(w * 0.50) : int(w * 0.88)]
-    gtxt = ocr(gold_roi, psm=6, allow="0123456789, ")
-    gnums = re.findall(r"\d{1,3}(?:,\d{3})+", gtxt)
-    gold = int(gnums[0].replace(",", "")) if gnums else None
+    # GOLD: scan several right-side windows and pick the biggest comma-number
+    gold = _best_gold_from_band(img, y1, y2, dbg=dbg, tag=f"{tag}_gold")
 
-    return kda_t, gold
+    return kda, gold
 
 
-def read_objectives_six(
-    img: np.ndarray,
-) -> Tuple[List[Optional[int]], List[Optional[int]]]:
-    """Anchor to two 'BANS + OBJECTIVES' labels and read 6 numbers beneath each (top=TEAM1, bottom=TEAM2)."""
+def _extract_vertical_six(img: np.ndarray, x1: int, x2: int, y1: int, y2: int) -> List[Optional[int]]:
+    """
+    Read a vertical stack of 6 numbers inside [y1:y2, x1:x2].
+    Cluster OCR tokens by Y to form 6 lines (top→bottom). One number per line.
+    """
     h, w = img.shape[:2]
-    lines = ocr_lines_from_region(
-        img, 0.60, 1.0, 0.25, 0.86, psm=6
-    )  # right side where labels live
-    labels = []
-    for text, bbox in lines:
-        if "bans" in norm_text(text) and "objective" in norm_text(text):
-            labels.append(bbox)
-    labels = sorted(labels, key=lambda b: b[0])  # top to bottom
+    roi = img[y1:y2, x1:x2]
+    data = ocr_data(roi, psm=6)
+    tokens = []
+    n = len(data.get("text", []))
+    for i in range(n):
+        txt = (data["text"][i] or "").strip()
+        try:
+            conf = float(data["conf"][i])
+        except:
+            conf = -1.0
+        if conf < 0: 
+            continue
+        if not re.fullmatch(r"\d{1,3}(?:,\d{3})*|\d+", txt):
+            continue
+        # Keep y (top) in absolute image coords
+        y = y1 + int(data["top"][i])
+        x = x1 + int(data["left"][i])
+        val = int(txt.replace(",", ""))
+        tokens.append((y, x, val))
 
-    def read_six(bbox):
+    if not tokens:
+        return [None] * 6
+
+    # Sort by Y, then group into lines using a small vertical threshold
+    tokens.sort(key=lambda t: t[0])
+    dy = max(8, int(0.018 * h))  # line separation threshold
+    lines: List[List[Tuple[int,int,int]]] = []
+    for t in tokens:
+        if not lines or (t[0] - lines[-1][-1][0]) > dy:
+            lines.append([t])
+        else:
+            lines[-1].append(t)
+
+    # If too many/few lines, normalize to 6 by merging/splitting heuristically
+    # Keep the top-most 6 lines; if <6, we'll try to refit later
+    lines = lines[:6]
+
+    # Choose one number per line: prefer the left-most (stable) and < 20 as a sanity
+    out = []
+    for line in lines:
+        line.sort(key=lambda t: t[1])  # left-most first
+        vals = [v for (_, _, v) in line]
+        # Prefer values < 20 (objective counts)
+        small = [v for v in vals if v <= 20]
+        out.append((small or vals)[0] if vals else None)
+
+    # If still not 6 values, pad
+    while len(out) < 6:
+        out.append(None)
+    return out[:6]
+
+#REPLACE 2)
+def read_objectives_six(
+    img: np.ndarray, dbg: Optional[Debugger] = None
+) -> Tuple[List[Optional[int]], List[Optional[int]]]:
+    """
+    Find the two 'BANS + OBJECTIVES' labels; for each block, read a VERTICAL stack of 6 numbers.
+    Return (top_block_six, bottom_block_six).
+    """
+    h, w = img.shape[:2]
+    # Find labels on the right side
+    lines = ocr_lines_from_region(img, 0.58, 1.0, 0.22, 0.90, psm=6)
+    strict = [
+        bbox
+        for (text, bbox) in lines
+        if "bans" in norm_text(text) and "objective" in norm_text(text)
+    ]
+    labels: List[Tuple[int, int, int, int]]
+    if len(strict) >= 2:
+        labels = strict
+    else:
+        candidates: List[Tuple[Tuple[int, int, int, int], Set[str]]] = []
+        for text, bbox in lines:
+            tokens = set(norm_text(text).split())
+            if tokens & {"ban", "bans", "objective", "objectives"}:
+                candidates.append((bbox, tokens))
+        candidates.sort(key=lambda item: item[0][0])
+        merged: List[Tuple[Tuple[int, int, int, int], Set[str]]] = []
+        gap = max(8, int(0.015 * h))
+        for bbox, tokens in candidates:
+            top, left, bottom, right = bbox
+            if merged:
+                prev_bbox, prev_tokens = merged[-1]
+                if top <= prev_bbox[2] + gap:
+                    merged_bbox = (
+                        min(prev_bbox[0], top),
+                        min(prev_bbox[1], left),
+                        max(prev_bbox[2], bottom),
+                        max(prev_bbox[3], right),
+                    )
+                    merged[-1] = (merged_bbox, prev_tokens | tokens)
+                    continue
+            merged.append((bbox, tokens))
+        labels = [
+            bbox
+            for bbox, tokens in merged
+            if tokens & {"ban", "bans"} and tokens & {"objective", "objectives"}
+        ]
+    labels.sort(key=lambda b: b[0])  # by top Y
+
+    def block_numbers(bbox: Tuple[int, int, int, int], label: str) -> List[Optional[int]]:
         top, left, bottom, right = bbox
-        y1 = min(h - 1, bottom + max(4, int(0.006 * h)))
-        y2 = min(h, y1 + max(14, int(0.04 * h)))
-        # search wider to be safe
-        roi = img[y1:y2, int(w * 0.70) : int(w * 0.99)]
-        t = ocr(roi, psm=6, allow="0123456789, ")
-        nums = [
-            int(x.replace(",", "")) for x in re.findall(r"\d{1,3}(?:,\d{3})*|\d+", t)
-        ]
-        if len(nums) >= 6:
-            return nums[:6]
-        # fallback: expand leftwards
-        roi2 = img[y1:y2, int(w * 0.60) : int(w * 0.99)]
-        t2 = ocr(roi2, psm=6, allow="0123456789, ")
-        nums2 = [
-            int(x.replace(",", "")) for x in re.findall(r"\d{1,3}(?:,\d{3})*|\d+", t2)
-        ]
-        return (nums2 + [None] * 6)[:6]
+        # Make a tall band starting a little below the label; stop well before the next block
+        y1 = min(h - 1, bottom + max(6, int(0.008 * h)))
+        y2 = min(h, y1 + max(80, int(0.25 * h)))  # generous; we'll cluster by Y
+        # Try a couple x-ranges (tight then wider)
+        for attempt, (x1p, x2p) in enumerate([(0.72, 0.99), (0.66, 0.99)]):
+            x1, x2 = int(w * x1p), int(w * x2p)
+            vals = _extract_vertical_six(img, x1, x2, y1, y2)
+            if dbg and dbg.enabled and dbg.dump_crops:
+                roi = img[y1:y2, x1:x2]
+                dbg.save_crop(
+                    roi,
+                    "scoreboard_objectives",
+                    label,
+                    attempt,
+                    text=f"vals={vals}",
+                )
+            # Sanity: 6 numbers and none absurdly large
+            if sum(v is not None for v in vals) >= 4 and all((v is None or v <= 20) for v in vals):
+                if dbg and dbg.enabled and dbg.dump_crops:
+                    dbg.save_crop(
+                        img[y1:y2, x1:x2],
+                        "scoreboard_objectives",
+                        f"{label}_selected",
+                        99,
+                        text=f"vals={vals}",
+                    )
+                return vals
+        return [None] * 6
 
     if len(labels) >= 2:
-        top6 = read_six(labels[0])
-        bot6 = read_six(labels[1])
+        top6 = block_numbers(labels[0], "top")
+        bot6 = block_numbers(labels[1], "bottom")
         return top6, bot6
-    # fallback: None lists
+
     return [None] * 6, [None] * 6
 
 
@@ -822,9 +1016,13 @@ def parse_scoreboard(
     team1_kda = team2_kda = (None, None, None)
     team1_gold = team2_gold = None
     if "TEAM 1" in labels:
-        team1_kda, team1_gold = read_team_row_totals(img, labels["TEAM 1"])
+        team1_kda, team1_gold = read_team_row_totals(
+            img, labels["TEAM 1"], dbg=dbg, tag="team1"
+        )
     if "TEAM 2" in labels:
-        team2_kda, team2_gold = read_team_row_totals(img, labels["TEAM 2"])
+        team2_kda, team2_gold = read_team_row_totals(
+            img, labels["TEAM 2"], dbg=dbg, tag="team2"
+        )
 
     # Fallback wide-strip if anchors failed
     if (
@@ -833,19 +1031,64 @@ def parse_scoreboard(
         or team1_gold is None
         or team2_gold is None
     ):
-        gold_strip = band(img, 0.20, 0.31, 0.50, 0.88)
-        gold_text = ocr(gold_strip, psm=6)
-        nums = [
-            int(n.replace(",", "")) for n in re.findall(r"\d{2,3},?\d{0,3}", gold_text)
+        gold_strip = band(img, 0.18, 0.55, 0.46, 0.92)
+        gold_data = ocr_data(gold_strip, psm=6)
+        base_y = int(h * 0.18)
+        gold_tokens: List[Tuple[int, int]] = []
+        for i in range(len(gold_data.get("text", []))):
+            txt = (gold_data["text"][i] or "").strip()
+            if not txt:
+                continue
+            cleaned = txt.replace(" ", "").replace(".", ",").replace("O", "0")
+            if not re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{4,6}", cleaned):
+                continue
+            val = int(cleaned.replace(",", ""))
+            abs_y = base_y + int(gold_data["top"][i])
+            gold_tokens.append((abs_y, val))
+        gold_tokens.sort(key=lambda t: t[0])
+        grouped_vals: List[int] = []
+        if gold_tokens:
+            thresh = max(12, int(0.02 * h))
+            group_start = gold_tokens[0][0]
+            current_vals = [gold_tokens[0][1]]
+            for y, val in gold_tokens[1:]:
+                if y - group_start > thresh:
+                    grouped_vals.append(max(current_vals))
+                    group_start = y
+                    current_vals = [val]
+                else:
+                    current_vals.append(val)
+            grouped_vals.append(max(current_vals))
+        if grouped_vals:
+            if team1_gold is None:
+                team1_gold = grouped_vals[0]
+            if team2_gold is None and len(grouped_vals) > 1:
+                team2_gold = grouped_vals[1]
+        fallback_notes = [
+            f"tokens={gold_tokens}",
+            f"grouped_vals={grouped_vals}",
         ]
-        team1_gold = (
-            team1_gold if team1_gold is not None else (nums[0] if nums else None)
-        )
-        team2_gold = (
-            team2_gold
-            if team2_gold is not None
-            else (nums[1] if len(nums) > 1 else None)
-        )
+        if team1_gold is None or team2_gold is None:
+            gold_text = ocr(gold_strip, psm=6)
+            nums = [
+                int(n.replace(",", ""))
+                for n in re.findall(r"\d{2,3},?\d{0,3}", gold_text.replace(".", ","))
+            ]
+            if team1_gold is None and nums:
+                team1_gold = nums[0]
+            if team2_gold is None and len(nums) > 1:
+                team2_gold = nums[1]
+            fallback_notes.append(f"wide_nums={nums}")
+        fallback_notes.append(f"team1_gold={team1_gold}")
+        fallback_notes.append(f"team2_gold={team2_gold}")
+        if dbg and dbg.enabled and dbg.dump_crops:
+            dbg.save_crop(
+                gold_strip,
+                "scoreboard_totals",
+                "fallback_gold_strip",
+                0,
+                text="\n".join(fallback_notes),
+            )
 
         kda_strip = band(img, 0.20, 0.31, 0.12, 0.48)
         kda_text = ocr(kda_strip, psm=6)
@@ -854,9 +1097,17 @@ def parse_scoreboard(
             team1_kda = tuple(map(int, triplets[0]))
         if all(x is None for x in team2_kda) and len(triplets) > 1:
             team2_kda = tuple(map(int, triplets[1]))
+        if dbg and dbg.enabled and dbg.dump_crops:
+            dbg.save_crop(
+                kda_strip,
+                "scoreboard_totals",
+                "fallback_kda_strip",
+                0,
+                text=f"text={kda_text}\ntriplets={triplets}",
+            )
 
     # Objectives: two "BANS + OBJECTIVES" labels => 6 nums each
-    top6, bot6 = read_objectives_six(img)
+    top6, bot6 = read_objectives_six(img, dbg=dbg)
 
     # Per-player rows (names + KDAs)
     rows = scoreboard_row_bands(img)
