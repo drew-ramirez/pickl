@@ -227,10 +227,13 @@ def ocr(img: np.ndarray, psm=6, allow: Optional[str] = None) -> str:
     return pytesseract.image_to_string(rgb, config=cfg)
 
 
-def ocr_data(img: np.ndarray, psm=6) -> Dict[str, List]:
+def ocr_data(img: np.ndarray, psm=6, allow: Optional[str] = None) -> Dict[str, List]:
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    cfg = f"--oem 3 --psm {psm}"
+    if allow:
+        cfg += f" -c tessedit_char_whitelist={allow}"
     return pytesseract.image_to_data(
-        rgb, output_type=pytesseract.Output.DICT, config=f"--oem 3 --psm {psm}"
+        rgb, output_type=pytesseract.Output.DICT, config=cfg
     )
 
 
@@ -259,7 +262,10 @@ def ocr_num_best(
     for _, txt in trials:
         m = re.search(r"[\d,]+", txt.replace("O", "0"))
         if m:
-            val = int(m.group(0).replace(",", ""))
+            cleaned = m.group(0).replace(",", "")
+            if not cleaned:
+                continue
+            val = int(cleaned)
             best_val, best_txt = val, txt
             break
     return best_val, best_txt
@@ -271,7 +277,10 @@ def extract_int(text: str) -> Optional[int]:
     m = re.search(r"[\d,]+", text.replace("O", "0"))
     if not m:
         return None
-    return int(m.group(0).replace(",", ""))
+    cleaned = m.group(0).replace(",", "")
+    if not cleaned:
+        return None
+    return int(cleaned)
 
 
 def crop(img: np.ndarray, top: int, left: int, bottom: int, right: int) -> np.ndarray:
@@ -652,22 +661,41 @@ def scoreboard_row_bands(img: np.ndarray) -> List[Tuple[int, int]]:
 
 def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
     """Find 'TEAM 1' and 'TEAM 2' label boxes."""
+    h, _ = img.shape[:2]
     search_windows = [
         (0.0, 1.0, 0.14, 0.40, 6),
-        (0.0, 1.0, 0.35, 0.70, 7),
-        (0.0, 1.0, 0.10, 0.90, 7),
+        (0.0, 1.0, 0.33, 0.72, 6),
+        (0.0, 1.0, 0.08, 0.92, 7),
     ]
     labels: Dict[str, Tuple[int, int, int, int]] = {}
+    candidates: List[Tuple[Tuple[int, int, int, int], str]] = []
+    seen_tops: List[int] = []
+    y_thresh = max(14, int(0.025 * h))
     for x1p, x2p, y1p, y2p, psm in search_windows:
         lines = ocr_lines_from_region(img, x1p, x2p, y1p, y2p, psm=psm)
+        for target, key in (("TEAM 1", "TEAM 1"), ("TEAM 2", "TEAM 2")):
+            if key in labels:
+                continue
+            match = best_line_match(target, lines, cutoff=0.35)
+            if match:
+                labels[key] = match[1]
         for text, bbox in lines:
             nt = norm_text(text)
-            if "team 1" in nt and "team 10" not in nt and "TEAM 1" not in labels:
-                labels["TEAM 1"] = bbox
-            if "team 2" in nt and "team 20" not in nt and "TEAM 2" not in labels:
-                labels["TEAM 2"] = bbox
+            if "team" not in nt:
+                continue
+            top = bbox[0]
+            if any(abs(top - t) < y_thresh for t in seen_tops):
+                continue
+            candidates.append((bbox, text))
+            seen_tops.append(top)
         if "TEAM 1" in labels and "TEAM 2" in labels:
             break
+    if "TEAM 1" not in labels or "TEAM 2" not in labels:
+        candidates.sort(key=lambda item: item[0][0])
+        if "TEAM 1" not in labels and candidates:
+            labels["TEAM 1"] = candidates[0][0]
+        if "TEAM 2" not in labels and len(candidates) > 1:
+            labels["TEAM 2"] = candidates[1][0]
     return labels
 
 def _best_gold_from_band(
@@ -680,10 +708,14 @@ def _best_gold_from_band(
     """Scan several x-windows and return the largest comma-number in the band."""
     h, w = img.shape[:2]
     x_windows = [
-        (0.42, 0.76),
-        (0.45, 0.78),
-        (0.48, 0.80),
-        (0.50, 0.86),
+        (0.32, 0.58),
+        (0.34, 0.60),
+        (0.36, 0.62),
+        (0.38, 0.64),
+        (0.40, 0.66),
+        (0.42, 0.70),
+        (0.45, 0.74),
+        (0.48, 0.78),
     ]
     best = None
     best_snapshot: Optional[Tuple[np.ndarray, str]] = None
@@ -707,8 +739,10 @@ def _best_gold_from_band(
             if num_best is not None:
                 info += f"\nnum_best={num_best}"
             dbg.save_crop(roi, "scoreboard_totals", f"{tag}_band", idx, text=info)
-        if nums:
-            cand = max(nums)  # gold is the biggest number in this band
+        pick = [n for n in nums if n >= 25000]
+        pool = pick or nums
+        if pool:
+            cand = max(pool)  # team gold should dominate this band
             best = cand if best is None else max(best, cand)
             if best_snapshot is None or cand >= _snapshot_value(best_snapshot):
                 best_snapshot = (
@@ -786,7 +820,7 @@ def _extract_vertical_six(img: np.ndarray, x1: int, x2: int, y1: int, y2: int) -
     """
     h, w = img.shape[:2]
     roi = img[y1:y2, x1:x2]
-    data = ocr_data(roi, psm=6)
+    data = ocr_data(roi, psm=7, allow="0123456789")
     tokens = []
     n = len(data.get("text", []))
     for i in range(n):
@@ -806,7 +840,7 @@ def _extract_vertical_six(img: np.ndarray, x1: int, x2: int, y1: int, y2: int) -
         tokens.append((y, x, val))
 
     if not tokens:
-        return [None] * 6
+        return _extract_vertical_six_contours(img, x1, x2, y1, y2)
 
     # Sort by Y, then group into lines using a small vertical threshold
     tokens.sort(key=lambda t: t[0])
@@ -836,6 +870,76 @@ def _extract_vertical_six(img: np.ndarray, x1: int, x2: int, y1: int, y2: int) -
         out.append(None)
     return out[:6]
 
+
+def _extract_vertical_six_contours(
+    img: np.ndarray, x1: int, x2: int, y1: int, y2: int
+) -> List[Optional[int]]:
+    """Fallback using contour extraction + per-digit OCR for objective stacks."""
+    roi = img[y1:y2, x1:x2]
+    if roi.size == 0:
+        return [None] * 6
+
+    roi_h = max(1, y2 - y1)
+    detections: List[Tuple[float, int]] = []
+    scales = [2.4, 3.0]
+
+    for scale in scales:
+        scaled = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        gray = cv2.cvtColor(scaled, cv2.COLOR_BGR2GRAY)
+        blur = cv2.GaussianBlur(gray, (5, 5), 0)
+        _, thr = cv2.threshold(
+            blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+        )
+        contours, _ = cv2.findContours(thr, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        for cnt in contours:
+            x, y, bw, bh = cv2.boundingRect(cnt)
+            if bw * bh < 50:
+                continue
+            if bh < 12 or bh > scaled.shape[0] * 0.85:
+                continue
+            if bw > scaled.shape[1] * 0.8:
+                continue
+            digit = scaled[y : y + bh, x : x + bw]
+            val, _ = ocr_num_best(digit, allow_digits="0123456789", psm=7)
+            if val is None or val > 12:
+                continue
+            cy = y1 + (y + bh / 2.0) / scale
+            detections.append((cy, val))
+        if len(detections) >= 6:
+            break
+
+    if not detections:
+        return [None] * 6
+
+    detections.sort(key=lambda t: t[0])
+    dy = max(10.0, 0.045 * roi_h)
+    groups: List[List[int]] = []
+    cur_vals: List[int] = []
+    cur_y: Optional[float] = None
+    for cy, val in detections:
+        if cur_vals and cur_y is not None and abs(cy - cur_y) > dy:
+            groups.append(cur_vals)
+            cur_vals = [val]
+            cur_y = cy
+        else:
+            cur_vals.append(val)
+            cur_y = cy if cur_y is None else (cur_y + cy) / 2.0
+    if cur_vals:
+        groups.append(cur_vals)
+
+    out: List[Optional[int]] = []
+    for group in groups[:6]:
+        if not group:
+            out.append(None)
+            continue
+        small = [v for v in group if v <= 20]
+        out.append((small or group)[0])
+
+    while len(out) < 6:
+        out.append(None)
+    if len(out) > 6:
+        out = out[:6]
+    return out
 #REPLACE 2)
 def read_objectives_six(
     img: np.ndarray, dbg: Optional[Debugger] = None
@@ -890,12 +994,24 @@ def read_objectives_six(
         # Make a tall band starting a little below the label; stop well before the next block
         y1 = min(h - 1, bottom + max(6, int(0.008 * h)))
         y2 = min(h, y1 + max(80, int(0.25 * h)))  # generous; we'll cluster by Y
-        # Try a couple x-ranges (tight then wider)
-        for attempt, (x1p, x2p) in enumerate([(0.72, 0.99), (0.66, 0.99)]):
-            x1, x2 = int(w * x1p), int(w * x2p)
-            vals = _extract_vertical_six(img, x1, x2, y1, y2)
+        band_h = max(1, y2 - y1)
+        digits_y1 = min(h - 1, y1 + max(6, int(0.42 * band_h)))
+        digits_y2 = y2
+        label_w = max(10, right - left)
+        pad = max(int(0.015 * w), int(0.06 * label_w))
+        base_left = max(0, right - pad - int(0.28 * label_w))
+        base_right = min(w, right + pad + int(0.08 * label_w))
+        x_ranges = [
+            (base_left, base_right),
+            (max(0, base_left - int(0.02 * w)), base_right),
+            (base_left, min(w, base_right + int(0.02 * w))),
+        ]
+        for attempt, (x1, x2) in enumerate(x_ranges):
+            if x2 - x1 < 12:
+                continue
+            vals = _extract_vertical_six(img, x1, x2, digits_y1, digits_y2)
             if dbg and dbg.enabled and dbg.dump_crops:
-                roi = img[y1:y2, x1:x2]
+                roi = img[digits_y1:digits_y2, x1:x2]
                 dbg.save_crop(
                     roi,
                     "scoreboard_objectives",
@@ -907,7 +1023,7 @@ def read_objectives_six(
             if sum(v is not None for v in vals) >= 4 and all((v is None or v <= 20) for v in vals):
                 if dbg and dbg.enabled and dbg.dump_crops:
                     dbg.save_crop(
-                        img[y1:y2, x1:x2],
+                        img[digits_y1:digits_y2, x1:x2],
                         "scoreboard_objectives",
                         f"{label}_selected",
                         99,

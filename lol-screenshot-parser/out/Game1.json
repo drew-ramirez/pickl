@@ -11,11 +11,11 @@
     {
       "name": "Blue Side",
       "kills_deaths_assists": [
-        null,
-        null,
-        null
+        10,
+        45,
+        9
       ],
-      "team_gold_earned_display": 8774,
+      "team_gold_earned_display": 54307,
       "objectives_from_scoreboard_order": [
         null,
         null,
@@ -291,7 +291,7 @@
         10,
         61
       ],
-      "team_gold_earned_display": 3,
+      "team_gold_earned_display": 69201,
       "objectives_from_scoreboard_order": [
         null,
         null,

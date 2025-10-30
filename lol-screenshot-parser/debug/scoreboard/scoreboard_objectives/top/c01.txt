@@ -1,1 +1,1 @@
-vals=[16237, 9, 12747, None, None, None]
+vals=[None, None, None, None, None, None]
