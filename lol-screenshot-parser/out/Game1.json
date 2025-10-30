@@ -17,10 +17,10 @@
       ],
       "team_gold_earned_display": 54307,
       "objectives_from_scoreboard_order": [
-        null,
-        null,
-        null,
-        null,
+        0,
+        6,
+        0,
+        2,
         null,
         null
       ],
@@ -293,10 +293,10 @@
       ],
       "team_gold_earned_display": 69201,
       "objectives_from_scoreboard_order": [
-        null,
-        null,
-        null,
-        null,
+        5,
+        1,
+        1,
+        1,
         null,
         null
       ],

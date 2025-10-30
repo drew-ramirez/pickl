@@ -846,96 +846,53 @@ def read_team_row_totals(
 
 def _extract_vertical_six(img: np.ndarray, x1: int, x2: int, y1: int, y2: int) -> List[Optional[int]]:
     """
-    Read a vertical stack of 6 numbers inside [y1:y2, x1:x2].
-    Cluster OCR tokens by Y to form 6 lines (top→bottom). One number per line.
+    Read the six objective counters from a horizontal band [y1:y2, x1:x2].
+    The digits sit under their icons, so we upscale the band, threshold (both polarities),
+    collect digit-like contours, OCR each crop, and group detections by x-position.
     """
-    h, w = img.shape[:2]
-    roi = img[y1:y2, x1:x2]
-    data = ocr_data(roi, psm=7, allow="0123456789")
-    tokens = []
-    n = len(data.get("text", []))
-    for i in range(n):
-        txt = (data["text"][i] or "").strip()
-        try:
-            conf = float(data["conf"][i])
-        except:
-            conf = -1.0
-        if conf < 0: 
-            continue
-        if not re.fullmatch(r"\d{1,3}(?:,\d{3})*|\d+", txt):
-            continue
-        # Keep y (top) in absolute image coords
-        y = y1 + int(data["top"][i])
-        x = x1 + int(data["left"][i])
-        val = int(txt.replace(",", ""))
-        tokens.append((y, x, val))
-
-    if not tokens:
-        return _extract_vertical_six_contours(img, x1, x2, y1, y2)
-
-    # Sort by Y, then group into lines using a small vertical threshold
-    tokens.sort(key=lambda t: t[0])
-    dy = max(8, int(0.018 * h))  # line separation threshold
-    lines: List[List[Tuple[int,int,int]]] = []
-    for t in tokens:
-        if not lines or (t[0] - lines[-1][-1][0]) > dy:
-            lines.append([t])
-        else:
-            lines[-1].append(t)
-
-    # If too many/few lines, normalize to 6 by merging/splitting heuristically
-    # Keep the top-most 6 lines; if <6, we'll try to refit later
-    lines = lines[:6]
-
-    # Choose one number per line: prefer the left-most (stable) and < 20 as a sanity
-    out = []
-    for line in lines:
-        line.sort(key=lambda t: t[1])  # left-most first
-        vals = [v for (_, _, v) in line]
-        # Prefer values < 20 (objective counts)
-        small = [v for v in vals if v <= 20]
-        out.append((small or vals)[0] if vals else None)
-
-    # If still not 6 values, pad
-    while len(out) < 6:
-        out.append(None)
-    return out[:6]
-
-
-def _extract_vertical_six_contours(
-    img: np.ndarray, x1: int, x2: int, y1: int, y2: int
-) -> List[Optional[int]]:
-    """Fallback using contour extraction + per-digit OCR for objective stacks."""
     roi = img[y1:y2, x1:x2]
     if roi.size == 0:
         return [None] * 6
 
-    roi_h = max(1, y2 - y1)
     detections: List[Tuple[float, int]] = []
-    scales = [2.4, 3.0]
-
-    for scale in scales:
+    roi_width = max(1, x2 - x1)
+    for scale in (2.2, 3.0, 3.6):
         scaled = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
         gray = cv2.cvtColor(scaled, cv2.COLOR_BGR2GRAY)
         blur = cv2.GaussianBlur(gray, (5, 5), 0)
-        _, thr = cv2.threshold(
-            blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
-        )
-        contours, _ = cv2.findContours(thr, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        for cnt in contours:
-            x, y, bw, bh = cv2.boundingRect(cnt)
-            if bw * bh < 50:
-                continue
-            if bh < 12 or bh > scaled.shape[0] * 0.85:
-                continue
-            if bw > scaled.shape[1] * 0.8:
-                continue
-            digit = scaled[y : y + bh, x : x + bw]
-            val, _ = ocr_num_best(digit, allow_digits="0123456789", psm=7)
-            if val is None or val > 12:
-                continue
-            cy = y1 + (y + bh / 2.0) / scale
-            detections.append((cy, val))
+        for mode in ("inv", "normal"):
+            if mode == "inv":
+                _, thr = cv2.threshold(
+                    blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+                )
+            else:
+                _, thr = cv2.threshold(
+                    blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+                )
+            kernel = cv2.getStructuringElement(
+                cv2.MORPH_RECT, (max(2, int(scale * 0.9)), max(2, int(scale * 0.7)))
+            )
+            thr = cv2.morphologyEx(thr, cv2.MORPH_CLOSE, kernel, iterations=1)
+            contours, _ = cv2.findContours(
+                thr, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            )
+            for cnt in contours:
+                x, y, bw, bh = cv2.boundingRect(cnt)
+                area = bw * bh
+                if area < 25:
+                    continue
+                if bh < 10 or bh > scaled.shape[0] * 0.95:
+                    continue
+                if bw > scaled.shape[1] * 0.45:
+                    continue
+                digit = scaled[y : y + bh, x : x + bw]
+                val, _ = ocr_num_best(digit, allow_digits="0123456789", psm=7)
+                if val is None or val > 25:
+                    continue
+                cx = x1 + (x + bw / 2.0) / scale
+                detections.append((cx, val))
+            if len(detections) >= 6:
+                break
         if len(detections) >= 6:
             break
 
@@ -943,51 +900,48 @@ def _extract_vertical_six_contours(
         return [None] * 6
 
     detections.sort(key=lambda t: t[0])
-    dy = max(10.0, 0.045 * roi_h)
     groups: List[List[int]] = []
-    cur_vals: List[int] = []
-    cur_y: Optional[float] = None
-    for cy, val in detections:
-        if cur_vals and cur_y is not None and abs(cy - cur_y) > dy:
-            groups.append(cur_vals)
-            cur_vals = [val]
-            cur_y = cy
+    bucket: List[int] = []
+    bucket_center: Optional[float] = None
+    spacing = max(8.0, 0.035 * roi_width)
+    for cx, val in detections:
+        if bucket and bucket_center is not None and abs(cx - bucket_center) > spacing:
+            groups.append(bucket)
+            bucket = [val]
+            bucket_center = cx
         else:
-            cur_vals.append(val)
-            cur_y = cy if cur_y is None else (cur_y + cy) / 2.0
-    if cur_vals:
-        groups.append(cur_vals)
+            bucket.append(val)
+            bucket_center = cx if bucket_center is None else (bucket_center + cx) / 2.0
+    if bucket:
+        groups.append(bucket)
 
-    out: List[Optional[int]] = []
+    results: List[Optional[int]] = []
     for group in groups[:6]:
         if not group:
-            out.append(None)
+            results.append(None)
             continue
         small = [v for v in group if v <= 20]
-        out.append((small or group)[0])
+        results.append((small or group)[0])
 
-    while len(out) < 6:
-        out.append(None)
-    if len(out) > 6:
-        out = out[:6]
-    return out
-#REPLACE 2)
-def read_objectives_six(
-    img: np.ndarray, dbg: Optional[Debugger] = None
-) -> Tuple[List[Optional[int]], List[Optional[int]]]:
+    while len(results) < 6:
+        results.append(None)
+    if len(results) > 6:
+        results = results[:6]
+    return results
+
+
+def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tuple[List[Optional[int]], List[Optional[int]]]:
     """
-    Find the two 'BANS + OBJECTIVES' labels; for each block, read a VERTICAL stack of 6 numbers.
-    Return (top_block_six, bottom_block_six).
+    Locate the two "BANS + OBJECTIVES" labels and read the six counters underneath each block.
+    Returns (top_block_values, bottom_block_values).
     """
     h, w = img.shape[:2]
-    # Find labels on the right side
     lines = ocr_lines_from_region(img, 0.58, 1.0, 0.22, 0.90, psm=6)
     strict = [
         bbox
         for (text, bbox) in lines
         if "bans" in norm_text(text) and "objective" in norm_text(text)
     ]
-    labels: List[Tuple[int, int, int, int]]
     if len(strict) >= 2:
         labels = strict
     else:
@@ -1018,31 +972,42 @@ def read_objectives_six(
             for bbox, tokens in merged
             if tokens & {"ban", "bans"} and tokens & {"objective", "objectives"}
         ]
-    labels.sort(key=lambda b: b[0])  # by top Y
+
+    labels.sort(key=lambda b: b[0])
 
     def block_numbers(bbox: Tuple[int, int, int, int], label: str) -> List[Optional[int]]:
         top, left, bottom, right = bbox
-        # Make a tall band starting a little below the label; stop well before the next block
         y1 = min(h - 1, bottom + max(6, int(0.008 * h)))
-        y2 = min(h, y1 + max(80, int(0.25 * h)))  # generous; we'll cluster by Y
+        y2 = min(h, y1 + max(80, int(0.25 * h)))
         band_h = max(1, y2 - y1)
-        digits_y1 = min(h - 1, y1 + max(6, int(0.42 * band_h)))
-        digits_y2 = y2
+        digits_y1 = min(h - 1, y1 + max(8, int(0.48 * band_h)))
+        digits_y2 = min(h, digits_y1 + max(32, int(0.18 * h)))
         label_w = max(10, right - left)
-        pad = max(int(0.015 * w), int(0.06 * label_w))
-        base_left = max(0, right - pad - int(0.28 * label_w))
-        base_right = min(w, right + pad + int(0.08 * label_w))
+        pad = max(int(0.02 * w), int(0.12 * label_w))
+
+        span = max(int(0.10 * w), int(1.00 * label_w))
+        base_left = max(0, right - span)
+        base_right = min(w, right + pad + int(0.12 * w))
+        
+        #LIFE SAVER LITTLE BUMP
+        nudge = int(0.14 * w)  
+        base_left = min(w - 12, base_left + nudge)
+        base_right = min(w,      base_right + nudge)
+
+        y_trim = int(0.10 * band_h)
+        digits_y2 = max(digits_y1 + 12, digits_y2 - y_trim)
+
         x_ranges = [
-            (base_left, base_right),
-            (max(0, base_left - int(0.02 * w)), base_right),
-            (base_left, min(w, base_right + int(0.02 * w))),
+            (base_left, base_right),  
+            (max(0, base_left - int(0.02 * w)), min(w, base_right + int(0.02 * w))),
+            (int(w * 0.85), min(w, int(0.99 * w))),  
         ]
-        for attempt, (x1, x2) in enumerate(x_ranges):
-            if x2 - x1 < 12:
+        for attempt, (x_start, x_end) in enumerate(x_ranges):
+            if x_end - x_start < 12:
                 continue
-            vals = _extract_vertical_six(img, x1, x2, digits_y1, digits_y2)
+            vals = _extract_vertical_six(img, x_start, x_end, digits_y1, digits_y2)
             if dbg and dbg.enabled and dbg.dump_crops:
-                roi = img[digits_y1:digits_y2, x1:x2]
+                roi = img[digits_y1:digits_y2, x_start:x_end]
                 dbg.save_crop(
                     roi,
                     "scoreboard_objectives",
@@ -1050,11 +1015,10 @@ def read_objectives_six(
                     attempt,
                     text=f"vals={vals}",
                 )
-            # Sanity: 6 numbers and none absurdly large
             if sum(v is not None for v in vals) >= 4 and all((v is None or v <= 20) for v in vals):
                 if dbg and dbg.enabled and dbg.dump_crops:
                     dbg.save_crop(
-                        img[digits_y1:digits_y2, x1:x2],
+                        img[digits_y1:digits_y2, x_start:x_end],
                         "scoreboard_objectives",
                         f"{label}_selected",
                         99,
@@ -1065,12 +1029,10 @@ def read_objectives_six(
 
     if len(labels) >= 2:
         top6 = block_numbers(labels[0], "top")
-        bot6 = block_numbers(labels[1], "bottom")
-        return top6, bot6
+        bottom6 = block_numbers(labels[1], "bottom")
+        return top6, bottom6
 
     return [None] * 6, [None] * 6
-
-
 # ----------------------------- Scoreboard per-player rows -----------------------------
 
 
@@ -1923,3 +1885,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

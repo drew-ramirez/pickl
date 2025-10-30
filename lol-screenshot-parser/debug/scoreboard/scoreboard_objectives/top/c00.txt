@@ -1,1 +1,1 @@
-vals=[None, None, None, None, None, None]
+vals=[2, 1, 1, 5, 1, 1]
