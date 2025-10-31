@@ -1,0 +1,6 @@
+raw=A & 2
+
+clean=A&2
+
+nums=[2]
+num_best=2

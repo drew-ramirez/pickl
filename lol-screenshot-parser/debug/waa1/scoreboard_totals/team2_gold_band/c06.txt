@@ -1,0 +1,5 @@
+raw=A & 2
+
+clean=A&2
+
+nums=[]
