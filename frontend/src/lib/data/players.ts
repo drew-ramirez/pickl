@@ -1,6 +1,115 @@
+// $lib/data/players.ts
 import type { Player } from '$lib/types/player';
 
 export const players: Player[] = [
+  {
+    timestamp: '2025-10-03T02:31:05',
+    twitchUsername: 'ChaosScareCrow26',
+    riotId: 'ChaosScareCrow#NA1',
+    peakRank: 'Platinum',
+    lastRank: 'Silver',
+    primaryRole: 'Top',
+    secondaryRole: 'Support',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-03T21:38:27',
+    twitchUsername: 'pippylvr',
+    riotId: 'pippy#vn1',
+    peakRank: 'Emerald',
+    lastRank: 'Platinum',
+    primaryRole: 'Middle',
+    secondaryRole: 'Support',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-07T20:41:16',
+    twitchUsername: 'v0rt3xs',
+    riotId: 'Clobster#Na1',
+    peakRank: 'Master',
+    lastRank: 'Diamond',
+    primaryRole: 'Middle',
+    secondaryRole: 'Bot',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-29T22:16:36',
+    twitchUsername: 'SimplyAydo',
+    riotId: 'Aydo#Aydo',
+    peakRank: 'Grandmaster',
+    lastRank: 'Diamond',
+    primaryRole: 'Middle',
+    secondaryRole: 'Bot',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-04T01:55:47',
+    twitchUsername: 'MaybeSporks',
+    riotId: 'NotSporks#0131',
+    peakRank: 'Grandmaster',
+    lastRank: 'Grandmaster',
+    primaryRole: 'Middle',
+    secondaryRole: 'Support',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-02T23:39:05',
+    twitchUsername: 'vembernono',
+    riotId: 'vembernono#nono',
+    peakRank: 'Emerald',
+    lastRank: 'Platinum',
+    primaryRole: 'Bot',
+    secondaryRole: 'Middle',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-03T02:49:49',
+    twitchUsername: 'Zekbone',
+    riotId: 'Zekbone#ttvGG',
+    peakRank: 'Master',
+    lastRank: 'Diamond',
+    primaryRole: 'Top',
+    secondaryRole: 'Bot',
+    playerType: 'Primary Player',
+    availableDuringSchedule: false,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-04T00:09:51',
+    twitchUsername: 'CrazyMojoooo',
+    riotId: 'CrazyMojo#uwu',
+    peakRank: 'Platinum',
+    lastRank: 'Gold',
+    primaryRole: 'Bot',
+    secondaryRole: 'Top',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-03T22:16:14',
+    twitchUsername: 'LemonBoi_TV',
+    riotId: 'Sir LemonBoi#Ayo',
+    peakRank: 'Gold',
+    lastRank: 'Gold',
+    primaryRole: 'Jungle',
+    secondaryRole: 'Bot',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
   {
     timestamp: '2025-10-05T01:51:51',
     twitchUsername: 'lord_coffee_table',
@@ -95,18 +204,6 @@ export const players: Player[] = [
     secondaryRole: 'Jungle',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-03T02:49:49',
-    twitchUsername: 'Zekbone',
-    riotId: 'Zekbone#ttvGG',
-    peakRank: 'Master',
-    lastRank: 'Diamond',
-    primaryRole: 'Top',
-    secondaryRole: 'Bot',
-    playerType: 'Primary Player',
-    availableDuringSchedule: false,
     wantsCaptain: false
   },
   {
@@ -242,6 +339,18 @@ export const players: Player[] = [
     wantsCaptain: false
   },
   {
+    timestamp: '2025-10-30T19:47:27',
+    twitchUsername: 'embersofchaos11',
+    riotId: 'ChaosQueen#NA',
+    peakRank: 'Silver',
+    lastRank: 'Silver',
+    primaryRole: 'Support',
+    secondaryRole: 'Bot',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: false
+  },
+  {
     timestamp: '2025-10-07T20:42:36',
     twitchUsername: 'beastbruh96',
     riotId: 'BeastBruh96#NA1',
@@ -314,183 +423,15 @@ export const players: Player[] = [
     wantsCaptain: false
   },
   {
-    timestamp: '2025-10-03T02:31:05',
-    twitchUsername: 'ChaosScareCrow26',
-    riotId: 'ChaosScareCrow#NA1',
-    peakRank: 'Platinum',
+    timestamp: '2025-10-31T21:33:12',
+    twitchUsername: 'therailgun',
+    riotId: 'TheRailgun #窓付き',
+    peakRank: 'Emerald',
     lastRank: 'Silver',
-    primaryRole: 'Top',
-    secondaryRole: 'Support',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-03T22:16:14',
-    twitchUsername: 'LemonBoi_TV',
-    riotId: 'Sir LemonBoi#Ayo',
-    peakRank: 'Gold',
-    lastRank: 'Gold',
-    primaryRole: 'Jungle',
-    secondaryRole: 'Bot',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-03T21:38:27',
-    twitchUsername: 'pippylvr',
-    riotId: 'pippy#vn1',
-    peakRank: 'Emerald',
-    lastRank: 'Platinum',
-    primaryRole: 'Middle',
-    secondaryRole: 'Support',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-07T20:41:16',
-    twitchUsername: 'v0rt3xs',
-    riotId: 'Clobster#Na1',
-    peakRank: 'Master',
-    lastRank: 'Diamond',
     primaryRole: 'Middle',
     secondaryRole: 'Bot',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-04T01:55:47',
-    twitchUsername: 'MaybeSporks',
-    riotId: 'NotSporks#0131',
-    peakRank: 'Grandmaster',
-    lastRank: 'Grandmaster',
-    primaryRole: 'Middle',
-    secondaryRole: 'Support',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-04T00:09:51',
-    twitchUsername: 'CrazyMojoooo',
-    riotId: 'CrazyMojo#uwu',
-    peakRank: 'Platinum',
-    lastRank: 'Gold',
-    primaryRole: 'Bot',
-    secondaryRole: 'Top',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-02T23:39:05',
-    twitchUsername: 'vembernono',
-    riotId: 'vembernono#nono',
-    peakRank: 'Emerald',
-    lastRank: 'Platinum',
-    primaryRole: 'Bot',
-    secondaryRole: 'Middle',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-05T05:46:07',
-    twitchUsername: 'DrinkableWaterH2O',
-    riotId: 'DrinakbleWater#1422',
-    peakRank: 'Diamond',
-    lastRank: 'Emerald',
-    primaryRole: 'Top',
-    secondaryRole: 'N/A',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-15T21:44:26',
-    twitchUsername: 'nealg11',
-    riotId: 'Davids#001',
-    peakRank: 'Challenger',
-    lastRank: 'Diamond',
-    primaryRole: 'Jungle',
-    secondaryRole: 'Middle',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: false,
-    wantsCaptain: true
-  },
-  {
-    timestamp: '2025-10-04T02:12:46',
-    twitchUsername: 'takko12',
-    riotId: 'takopi#osin',
-    peakRank: 'Diamond',
-    lastRank: 'Diamond',
-    primaryRole: 'Middle',
-    secondaryRole: 'Bot',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-10T00:46:13',
-    twitchUsername: 'Wenbee',
-    riotId: 'Cha#bee (will probably change soon)',
-    peakRank: 'Challenger',
-    lastRank: 'Platinum',
-    primaryRole: 'Middle',
-    secondaryRole: 'Bot',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-05T14:53:08',
-    twitchUsername: 'vayguh_',
-    riotId: 'Vayguh #Mob',
-    peakRank: 'Bronze',
-    lastRank: 'Bronze',
-    primaryRole: 'Bot',
-    secondaryRole: 'Support',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-05T20:21:50',
-    twitchUsername: 'JNefariel',
-    riotId: 'Nefariel#NA1',
-    peakRank: 'Emerald',
-    lastRank: 'Gold',
-    primaryRole: 'Bot',
-    secondaryRole: 'Support',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-03T00:26:55',
-    twitchUsername: 'kuyariahh',
-    riotId: 'jeriqh#808',
-    peakRank: 'Gold',
-    lastRank: 'Gold',
-    primaryRole: 'Support',
-    secondaryRole: 'Middle',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-09T18:41:53',
-    twitchUsername: 'x9ivy',
-    riotId: 'ivy#imy',
-    peakRank: 'Emerald',
-    lastRank: 'Emerald',
-    primaryRole: 'Support',
-    secondaryRole: 'N/A',
-    playerType: 'Substitute Player',
-    availableDuringSchedule: false,
     wantsCaptain: false
   }
 ];

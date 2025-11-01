@@ -1,3 +1,4 @@
+// $lib/controllers/share-controller.ts
 import { derived, get, writable } from 'svelte/store';
 import { players } from '$lib/data/players';
 import type { Player, PlayerType, Role } from '$lib/types/player';
@@ -11,10 +12,23 @@ import {
 
 type Mode = 'admin' | 'viewer';
 
+export type RankFilter =
+	| 'All'
+	| 'Bronze'
+	| 'Silver'
+	| 'Gold'
+	| 'Platinum'
+	| 'Emerald'
+	| 'Diamond'
+	| 'Master'
+	| 'Grandmaster'
+	| 'Challenger';
+
 export type DraftSettings = {
 	searchTerm: string;
 	roleFilter: Role | 'All';
 	typeFilter: PlayerType | 'All';
+	rankFilter: RankFilter;
 };
 
 type ShareControllerOptions = {
@@ -35,11 +49,24 @@ type PersistedTeam = {
 
 const validRoles: Array<Role | 'All'> = ['All', ...coreRoles];
 const validTypes: Array<PlayerType | 'All'> = ['All', 'Primary Player', 'Substitute Player'];
+const validRanks: RankFilter[] = [
+	'All',
+	'Bronze',
+	'Silver',
+	'Gold',
+	'Platinum',
+	'Emerald',
+	'Diamond',
+	'Master',
+	'Grandmaster',
+	'Challenger'
+];
 
 const defaultSettings: DraftSettings = {
 	searchTerm: '',
 	roleFilter: 'All',
-	typeFilter: 'All'
+	typeFilter: 'All',
+	rankFilter: 'All'
 };
 
 const sanitizeSettings = (settings?: DraftSettings): DraftSettings => ({
@@ -50,7 +77,10 @@ const sanitizeSettings = (settings?: DraftSettings): DraftSettings => ({
 		: defaultSettings.roleFilter,
 	typeFilter: validTypes.includes(settings?.typeFilter as PlayerType | 'All')
 		? (settings?.typeFilter as PlayerType | 'All')
-		: defaultSettings.typeFilter
+		: defaultSettings.typeFilter,
+	rankFilter: validRanks.includes(settings?.rankFilter as RankFilter)
+		? (settings?.rankFilter as RankFilter)
+		: defaultSettings.rankFilter
 });
 
 const cloneTeam = (team: Team, index: number): Team => {
@@ -72,6 +102,31 @@ const buildInitialTeams = (options?: ShareControllerOptions): Team[] => {
 
 	return initialTeams();
 };
+
+// ---- rank helpers -----------------------------------------------------------
+const normalizeRank = (p: Player): RankFilter => {
+	// Try common fields you might have on Player
+	const raw =
+		((p as any).rank ??
+			(p as any).tier ??
+			(p as any).elo ??
+			(p as any).highestRank ??
+			'') as string;
+	const s = String(raw).trim().toLowerCase();
+	if (!s) return 'All';
+
+	if (s.startsWith('bronze')) return 'Bronze';
+	if (s.startsWith('silver')) return 'Silver';
+	if (s.startsWith('gold')) return 'Gold';
+	if (s.startsWith('plat')) return 'Platinum';
+	if (s.startsWith('emerald')) return 'Emerald';
+	if (s.startsWith('diamond')) return 'Diamond';
+	if (s.startsWith('master')) return 'Master';
+	if (s.startsWith('grand') || s === 'gm' || s.startsWith('gm')) return 'Grandmaster';
+	if (s.startsWith('chall')) return 'Challenger';
+	return 'All';
+};
+// ----------------------------------------------------------------------------
 
 export const createShareController = (options?: ShareControllerOptions) => {
 	const collectionId = options?.collectionId ?? 'default';
@@ -118,6 +173,9 @@ export const createShareController = (options?: ShareControllerOptions) => {
 			.filter((player) =>
 				$settings.typeFilter === 'All' ? true : player.playerType === $settings.typeFilter
 			)
+			.filter((player) =>
+				$settings.rankFilter === 'All' ? true : normalizeRank(player) === $settings.rankFilter
+			)
 	);
 
 	const exportJson = derived(teams, ($teams) => rosterExport($teams));
@@ -146,16 +204,16 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const serializeTeamsForPersistence = ($teams: Team[]): PersistedTeam[] =>
-		$teams.map((team, index) => {
+		$teams.map((t, index) => {
 			const fallbackId = `team-${index + 1}`;
 			const fallbackName = `Team ${index + 1}`;
 			const slots = Object.fromEntries(
-				Object.keys(team.slots).map((role) => [role, team.slots[role as Role]?.riotId ?? null])
+				(Object.keys(t.slots) as Role[]).map((role) => [role, t.slots[role]?.riotId ?? null])
 			);
 
 			return {
-				id: team.id || fallbackId,
-				name: team.name || fallbackName,
+				id: t.id || fallbackId,
+				name: t.name || fallbackName,
 				slots
 			};
 		});
@@ -247,16 +305,18 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 		teams.update((current) =>
 			current.map((team, index) => {
-				const slots = { ...team.slots };
-				let changed = false;
+				// Ensure slot shape always comes from createEmptyTeam (handles "N/A" keys)
+				let slots = team.slots;
 
+				// de-dup player across all teams/roles
+				let changed = false;
 				if (player) {
 					for (const slotRole of Object.keys(slots) as Role[]) {
 						if (
 							slots[slotRole]?.riotId === player.riotId &&
 							(index !== teamIndex || slotRole !== role)
 						) {
-							slots[slotRole] = null;
+							slots = { ...slots, [slotRole]: null };
 							changed = true;
 						}
 					}
@@ -265,11 +325,11 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				if (index === teamIndex) {
 					if (player) {
 						if (slots[role]?.riotId !== player.riotId) {
-							slots[role] = player;
+							slots = { ...slots, [role]: player };
 							changed = true;
 						}
 					} else if (slots[role]) {
-						slots[role] = null;
+						slots = { ...slots, [role]: null };
 						changed = true;
 					}
 				}
@@ -283,6 +343,32 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		if (!canAdmin || get(mode) !== 'admin') return;
 		teams.set(buildInitialTeams(options));
 	};
+
+	// ---- new team management -------------------------------------------------
+	const addTeam = (name?: string) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		teams.update((arr) => {
+			const nextName = name ?? `Team ${arr.length + 1}`;
+			const nextId = `team-${arr.length + 1}-${Date.now()}`;
+			const t = createEmptyTeam(nextName, nextId); // guarantees all Role keys present (incl. "N/A")
+			return [...arr, t];
+		});
+	};
+
+	const removeTeam = (index: number) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		teams.update((arr) => arr.filter((_, i) => i !== index));
+	};
+
+	const renameTeam = (index: number, nextName: string) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		teams.update((arr) => {
+			const copy = arr.slice();
+			if (copy[index]) copy[index] = { ...copy[index], name: nextName || copy[index].name };
+			return copy;
+		});
+	};
+	// -------------------------------------------------------------------------
 
 	let initialized = false;
 
@@ -312,6 +398,11 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	const setTypeFilter = (value: PlayerType | 'All') => {
 		if (!validTypes.includes(value)) return;
 		settings.update((current) => ({ ...current, typeFilter: value }));
+	};
+
+	const setRankFilter = (value: RankFilter) => {
+		if (!validRanks.includes(value)) return;
+		settings.update((current) => ({ ...current, rankFilter: value }));
 	};
 
 	const getState = (self: ShareController) => ({
@@ -349,6 +440,13 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		setTypeFilter,
 		setTournament,
 		setTournamentStage,
+
+		// new
+		setRankFilter,
+		addTeam,
+		removeTeam,
+		renameTeam,
+
 		getState: () => getState(api)
 	};
 
