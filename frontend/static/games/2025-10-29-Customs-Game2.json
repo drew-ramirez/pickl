@@ -1,0 +1,564 @@
+{
+  "meta": {
+    "result": "Red Side",
+    "map": "Summoner's Rift",
+    "queue": "Custom",
+    "game_time": "41:19",
+    "date": "10/29/2025",
+    "game_id": null
+  },
+  "teams": [
+    {
+      "name": "Blue Side",
+      "kills_deaths_assists": [
+        30,
+        36,
+        52
+      ],
+      "team_gold_earned_display": 65878,
+      "objectives_from_scoreboard_order": [
+        5,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      "bans": [
+        "Irelia",
+        "Tristana",
+        "Nocturne",
+        "Lissandra",
+        "Jarvan IV"
+      ],
+      "players": [
+        {
+          "team": "Blue Side",
+          "summoner": "CrazyMojo",
+          "champion": "Zed",
+          "combat": {
+            "kda": "10/6/5",
+            "largest_killing_spree": 5,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 15
+          },
+          "damage_dealt": {
+            "total_to_champions": 27036,
+            "physical_to_champions": 24250,
+            "magic_to_champions": 771,
+            "true_to_champions": 2013,
+            "total_dealt": 209686,
+            "physical_dealt": 190957,
+            "magic_dealt": 11360,
+            "true_dealt": 7368,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 3735,
+            "total_damage_to_objectives": 12795
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 5500,
+            "damage_taken": 37152,
+            "physical_damage_taken": 11394,
+            "magic_damage_taken": 25035,
+            "true_damage_taken": 721,
+            "self_mitigated_damage": 36310
+          },
+          "vision": {
+            "vision_score": 26,
+            "wards_placed": 12,
+            "wards_destroyed": 3,
+            "control_wards_purchased": 0
+          },
+          "income_and_minions": {
+            "gold_earned": 14582,
+            "gold_spent": 15920,
+            "minions_killed": 252,
+            "neutral_minions_killed": 0,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 1,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Blue Side",
+          "summoner": "teeger92",
+          "champion": "Sona",
+          "combat": {
+            "kda": "4/6/14",
+            "largest_killing_spree": 4,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 35
+          },
+          "damage_dealt": {
+            "total_to_champions": 16669,
+            "physical_to_champions": 3454,
+            "magic_to_champions": 12544,
+            "true_to_champions": 670,
+            "total_dealt": 33047,
+            "physical_dealt": 7850,
+            "magic_dealt": 22920,
+            "true_dealt": 2276,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 1471,
+            "total_damage_to_objectives": 3521
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 32388,
+            "damage_taken": 29253,
+            "physical_damage_taken": 7399,
+            "magic_damage_taken": 21595,
+            "true_damage_taken": 258,
+            "self_mitigated_damage": 24563
+          },
+          "vision": {
+            "vision_score": 9,
+            "wards_placed": 29,
+            "wards_destroyed": 2,
+            "control_wards_purchased": 0
+          },
+          "income_and_minions": {
+            "gold_earned": 9793,
+            "gold_spent": 9350,
+            "minions_killed": 28,
+            "neutral_minions_killed": 0,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 0,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Blue Side",
+          "summoner": "Zekbone",
+          "champion": "Darius",
+          "combat": {
+            "kda": "8/10/9",
+            "largest_killing_spree": 3,
+            "largest_multi_kill": 2,
+            "crowd_control_score": 44
+          },
+          "damage_dealt": {
+            "total_to_champions": 40212,
+            "physical_to_champions": 29743,
+            "magic_to_champions": 0,
+            "true_to_champions": 10469,
+            "total_dealt": 203155,
+            "physical_dealt": 189787,
+            "magic_dealt": 0,
+            "true_dealt": 13367,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 3189,
+            "total_damage_to_objectives": 13834
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 12322,
+            "damage_taken": 65775,
+            "physical_damage_taken": 21232,
+            "magic_damage_taken": 44023,
+            "true_damage_taken": 519,
+            "self_mitigated_damage": 58910
+          },
+          "vision": {
+            "vision_score": 28,
+            "wards_placed": 14,
+            "wards_destroyed": 2,
+            "control_wards_purchased": 2
+          },
+          "income_and_minions": {
+            "gold_earned": 14007,
+            "gold_spent": 13800,
+            "minions_killed": 222,
+            "neutral_minions_killed": 12,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 1,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Blue Side",
+          "summoner": "tiewhy",
+          "champion": "Zilean",
+          "combat": {
+            "kda": "5/6/13",
+            "largest_killing_spree": 2,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 103
+          },
+          "damage_dealt": {
+            "total_to_champions": 41191,
+            "physical_to_champions": 1894,
+            "magic_to_champions": 39069,
+            "true_to_champions": 228,
+            "total_dealt": 194094,
+            "physical_dealt": 11880,
+            "magic_dealt": 181799,
+            "true_dealt": 414,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 2323,
+            "total_damage_to_objectives": 2323
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 23135,
+            "damage_taken": 47064,
+            "physical_damage_taken": 10758,
+            "magic_damage_taken": 35856,
+            "true_damage_taken": 450,
+            "self_mitigated_damage": 30725
+          },
+          "vision": {
+            "vision_score": 25,
+            "wards_placed": 10,
+            "wards_destroyed": 3,
+            "control_wards_purchased": 0
+          },
+          "income_and_minions": {
+            "gold_earned": 13693,
+            "gold_spent": 12850,
+            "minions_killed": 240,
+            "neutral_minions_killed": 4,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 0,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Blue Side",
+          "summoner": "JustYikeThings",
+          "champion": "Sion",
+          "combat": {
+            "kda": "3/8/11",
+            "largest_killing_spree": 2,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 67
+          },
+          "damage_dealt": {
+            "total_to_champions": 27425,
+            "physical_to_champions": 23315,
+            "magic_to_champions": 2985,
+            "true_to_champions": 1124,
+            "total_dealt": 358699,
+            "physical_dealt": 263659,
+            "magic_dealt": 33756,
+            "true_dealt": 61283,
+            "largest_critical_strike": 870,
+            "total_damage_to_turrets": 2892,
+            "total_damage_to_objectives": 14648
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 21238,
+            "damage_taken": 57876,
+            "physical_damage_taken": 20198,
+            "magic_damage_taken": 36946,
+            "true_damage_taken": 732,
+            "self_mitigated_damage": 53930
+          },
+          "vision": {
+            "vision_score": 24,
+            "wards_placed": 1,
+            "wards_destroyed": 6,
+            "control_wards_purchased": 1
+          },
+          "income_and_minions": {
+            "gold_earned": 13803,
+            "gold_spent": 13175,
+            "minions_killed": 52,
+            "neutral_minions_killed": 187,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 2,
+            "inhibitors_destroyed": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Red Side",
+      "kills_deaths_assists": [
+        36,
+        31,
+        99
+      ],
+      "team_gold_earned_display": 79411,
+      "objectives_from_scoreboard_order": [
+        8,
+        1,
+        3,
+        3,
+        1,
+        3
+      ],
+      "bans": [
+        "Rengar",
+        "Mordekaiser",
+        "Aatrox",
+        "Cho'Gath",
+        "Kha'Zix"
+      ],
+      "players": [
+        {
+          "team": "Red Side",
+          "summoner": "chopsticcs",
+          "champion": "Kayle",
+          "combat": {
+            "kda": "17/8/12",
+            "largest_killing_spree": 8,
+            "largest_multi_kill": 3,
+            "crowd_control_score": 13
+          },
+          "damage_dealt": {
+            "total_to_champions": 55404,
+            "physical_to_champions": 6972,
+            "magic_to_champions": 47531,
+            "true_to_champions": 900,
+            "total_dealt": 259821,
+            "physical_dealt": 39143,
+            "magic_dealt": 215158,
+            "true_dealt": 5519,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 12674,
+            "total_damage_to_objectives": 48379
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 21811,
+            "damage_taken": 36754,
+            "physical_damage_taken": 20935,
+            "magic_damage_taken": 12471,
+            "true_damage_taken": 3348,
+            "self_mitigated_damage": 19395
+          },
+          "vision": {
+            "vision_score": 33,
+            "wards_placed": 15,
+            "wards_destroyed": 4,
+            "control_wards_purchased": 3
+          },
+          "income_and_minions": {
+            "gold_earned": 20737,
+            "gold_spent": 19625,
+            "minions_killed": 211,
+            "neutral_minions_killed": 8,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 5,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Red Side",
+          "summoner": "TheRailgun",
+          "champion": "Ezreal",
+          "combat": {
+            "kda": "9/3/15",
+            "largest_killing_spree": 4,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 2
+          },
+          "damage_dealt": {
+            "total_to_champions": 45199,
+            "physical_to_champions": 23959,
+            "magic_to_champions": 21014,
+            "true_to_champions": 225,
+            "total_dealt": 184826,
+            "physical_dealt": 142356,
+            "magic_dealt": 37317,
+            "true_dealt": 5152,
+            "largest_critical_strike": 868,
+            "total_damage_to_turrets": 2217,
+            "total_damage_to_objectives": 18727
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 4827,
+            "damage_taken": 21183,
+            "physical_damage_taken": 10876,
+            "magic_damage_taken": 8094,
+            "true_damage_taken": 2212,
+            "self_mitigated_damage": 12704
+          },
+          "vision": {
+            "vision_score": 20,
+            "wards_placed": 11,
+            "wards_destroyed": 1,
+            "control_wards_purchased": 0
+          },
+          "income_and_minions": {
+            "gold_earned": 16426,
+            "gold_spent": 16250,
+            "minions_killed": 196,
+            "neutral_minions_killed": 4,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 2,
+            "inhibitors_destroyed": 1
+          }
+        },
+        {
+          "team": "Red Side",
+          "summoner": "RushOppa",
+          "champion": "Rammus",
+          "combat": {
+            "kda": "3/4/27",
+            "largest_killing_spree": 0,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 87
+          },
+          "damage_dealt": {
+            "total_to_champions": 25020,
+            "physical_to_champions": 5919,
+            "magic_to_champions": 18235,
+            "true_to_champions": 865,
+            "total_dealt": 313186,
+            "physical_dealt": 68822,
+            "magic_dealt": 99046,
+            "true_dealt": 145317,
+            "largest_critical_strike": 7,
+            "total_damage_to_turrets": 3308,
+            "total_damage_to_objectives": 54649
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 24264,
+            "damage_taken": 51703,
+            "physical_damage_taken": 31630,
+            "magic_damage_taken": 16533,
+            "true_damage_taken": 3539,
+            "self_mitigated_damage": 122599
+          },
+          "vision": {
+            "vision_score": 25,
+            "wards_placed": 3,
+            "wards_destroyed": 5,
+            "control_wards_purchased": 0
+          },
+          "income_and_minions": {
+            "gold_earned": 14340,
+            "gold_spent": 12100,
+            "minions_killed": 18,
+            "neutral_minions_killed": 201,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 0,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Red Side",
+          "summoner": "Tree Otter",
+          "champion": "Galio",
+          "combat": {
+            "kda": "6/2/23",
+            "largest_killing_spree": 5,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 85
+          },
+          "damage_dealt": {
+            "total_to_champions": 52381,
+            "physical_to_champions": 559,
+            "magic_to_champions": 51432,
+            "true_to_champions": 390,
+            "total_dealt": 247242,
+            "physical_dealt": 8326,
+            "magic_dealt": 233858,
+            "true_dealt": 5057,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 4640,
+            "total_damage_to_objectives": 12551
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 10423,
+            "damage_taken": 43088,
+            "physical_damage_taken": 29713,
+            "magic_damage_taken": 11734,
+            "true_damage_taken": 1641,
+            "self_mitigated_damage": 79879
+          },
+          "vision": {
+            "vision_score": 15,
+            "wards_placed": 10,
+            "wards_destroyed": 1,
+            "control_wards_purchased": 0
+          },
+          "income_and_minions": {
+            "gold_earned": 17477,
+            "gold_spent": 15750,
+            "minions_killed": 309,
+            "neutral_minions_killed": 0,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 1,
+            "inhibitors_destroyed": 0
+          }
+        },
+        {
+          "team": "Red Side",
+          "summoner": "lord coffeetable",
+          "champion": "Karma",
+          "combat": {
+            "kda": "1/14/22",
+            "largest_killing_spree": 0,
+            "largest_multi_kill": 1,
+            "crowd_control_score": 40
+          },
+          "damage_dealt": {
+            "total_to_champions": 23154,
+            "physical_to_champions": 1700,
+            "magic_to_champions": 21453,
+            "true_to_champions": 0,
+            "total_dealt": 54747,
+            "physical_dealt": 6672,
+            "magic_dealt": 37967,
+            "true_dealt": 10107,
+            "largest_critical_strike": 0,
+            "total_damage_to_turrets": 718,
+            "total_damage_to_objectives": 3082
+          },
+          "damage_taken_and_healed": {
+            "damage_healed": 8659,
+            "damage_taken": 43238,
+            "physical_damage_taken": 24419,
+            "magic_damage_taken": 15353,
+            "true_damage_taken": 3466,
+            "self_mitigated_damage": 29243
+          },
+          "vision": {
+            "vision_score": 40,
+            "wards_placed": 18,
+            "wards_destroyed": 2,
+            "control_wards_purchased": 2
+          },
+          "income_and_minions": {
+            "gold_earned": 10431,
+            "gold_spent": 8550,
+            "minions_killed": 24,
+            "neutral_minions_killed": 0,
+            "neutral_minions_killed_in_team_jungle": 0,
+            "neutral_minions_killed_in_enemy_jungle": 0
+          },
+          "misc": {
+            "towers_destroyed": 0,
+            "inhibitors_destroyed": 0
+          }
+        }
+      ]
+    }
+  ]
+}
