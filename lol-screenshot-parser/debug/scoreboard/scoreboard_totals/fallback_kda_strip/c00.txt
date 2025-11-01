@@ -1,3 +1,0 @@
-text=) OVERVIEW STATS GRAPHS RUNES
-
-triplets=[]

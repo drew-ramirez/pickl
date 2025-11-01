@@ -1,6 +1,0 @@
-raw=063 @ A
-
-clean=063@A
-
-nums=[63]
-num_best=63
