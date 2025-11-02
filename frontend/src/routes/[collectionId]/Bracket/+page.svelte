@@ -1,8 +1,7 @@
 <script lang="ts">
-	import BracketToolbar from '$lib/components/bracket/BracketToolbar.svelte';
-	import BracketRulesBar from '$lib/components/bracket/BracketRulesBar.svelte';
 	import BracketPreview from '$lib/components/bracket/BracketPreview.svelte';
 	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
+	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
 	import { setCollectionId } from '$lib/stores/bracket';
 
 	export let data: {
@@ -81,8 +80,7 @@
 
 	{#if activeTab === 'simulator'}
 		<div class="space-y-6">
-			<BracketToolbar />
-			<BracketRulesBar />
+			<DraftBracketControls />
 			<BracketPreview />
 			<BracketGuideCard />
 		</div>

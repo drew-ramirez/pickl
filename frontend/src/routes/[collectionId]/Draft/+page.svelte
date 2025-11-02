@@ -368,7 +368,14 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 				>
 					Remove Last Team
 				</button>
-
+				<button
+					type="button"
+					class="rounded-md border border-pink-600/70 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+					disabled={$mode !== 'admin' || !allTeamsFilled}
+					on:click={openSaveDraftModal}
+				>
+					Save Draft
+				</button>
 				<button
 					type="button"
 					class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -378,14 +385,7 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 					Reset Draft
 				</button>
 
-				<button
-					type="button"
-					class="rounded-md border border-pink-600/70 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
-					disabled={$mode !== 'admin' || !allTeamsFilled}
-					on:click={openSaveDraftModal}
-				>
-					Save Draft
-				</button>
+				
 			</div>
 		{/if}
 	</header>
