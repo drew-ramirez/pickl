@@ -1,26 +1,37 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import TeamCard from '$lib/components/TeamCard.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
-	import type { Team } from '$lib/utils/teams';
+	import { coreRoles, type Team } from '$lib/utils/teams';
 
-	export let data: {
-		collection: { collectionId: string; name: string };
-		tournaments: Array<{
-			tournamentId: string;
+export let data: {
+	collection: { collectionId: string; name: string };
+	tournaments: Array<{
+		tournamentId: string;
+		name: string;
+		stages: Array<{ stageId: string; name: string; format?: string }>;
+		teams?: Array<{
+			id: string;
 			name: string;
-			stages: Array<{ stageId: string; name: string; format?: string }>;
+			players: Array<{
+				role: string;
+				riotId: string | null;
+				twitchUsername: string | null;
+			}>;
 		}>;
-		viewer?: { isCollectionAdmin?: boolean };
-	};
+	}>;
+	viewer?: { isCollectionAdmin?: boolean };
+};
 
-	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+const collectionId = data.collection.collectionId;
+const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
 
-	const share = createShareController({
-		collectionId: data.collection.collectionId,
-		isAdmin: isCollectionAdmin
-	});
+const share = createShareController({
+	collectionId,
+	isAdmin: isCollectionAdmin
+});
 
 	const {
 		teams,
@@ -41,10 +52,140 @@
 		start
 	} = share;
 
-	onMount(start);
+onMount(start);
 
-	// ---------- filter handlers ----------
-	const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).value);
+const stageFormatOptions = [
+	{ value: 'single-elim', label: 'Single Elimination' },
+	{ value: 'double-elim', label: 'Double Elimination' },
+	{ value: 'round-robin', label: 'Round Robin' },
+	{ value: 'swiss', label: 'Swiss' }
+] as const;
+
+let showSaveDraftModal = false;
+let tournamentName = '';
+let stageName = 'Main Stage';
+let stageFormat: (typeof stageFormatOptions)[number]['value'] = stageFormatOptions[0].value;
+let savingTournament = false;
+let saveError: string | null = null;
+let saveSuccess = false;
+let createdTournamentId: string | null = null;
+
+const sanitizeName = (value: string) =>
+	value
+		.replace(/[\u200B-\u200D\uFEFF]/g, '')
+		.replace(/[^a-zA-Z0-9\s\-'&_]/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+
+const normalizeStageId = (value: string) =>
+	value
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '') || 'stage-1';
+
+$: allTeamsFilled =
+	isCollectionAdmin &&
+	$teams.length > 0 &&
+	$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
+
+$: draftedTeamCount = $teams.length;
+
+function resetModalState() {
+	saveError = null;
+	saveSuccess = false;
+	savingTournament = false;
+	createdTournamentId = null;
+}
+
+function openSaveDraftModal() {
+	if (!allTeamsFilled) return;
+	resetModalState();
+	showSaveDraftModal = true;
+	if (!tournamentName) {
+		tournamentName = sanitizeName(`${data.collection.name} Draft ${new Date().getFullYear()}`);
+	}
+}
+
+function closeSaveDraftModal() {
+	showSaveDraftModal = false;
+}
+
+function buildTournamentTeamsPayload() {
+	const currentTeams = get(teams);
+	return currentTeams.map((team) => ({
+		id: team.id,
+		name: sanitizeName(team.name) || team.name,
+		players: coreRoles
+			.map((role) => {
+				const player = team.slots[role];
+				if (!player) return null;
+				const riotId = typeof player.riotId === 'string' ? player.riotId.trim() : null;
+				const twitchUsername =
+					typeof player.twitchUsername === 'string' ? player.twitchUsername.trim() : null;
+				return {
+					role,
+					riotId: riotId && riotId.length ? riotId : null,
+					twitchUsername: twitchUsername && twitchUsername.length ? twitchUsername : null
+				};
+			})
+			.filter(
+				(player): player is { role: Role; riotId: string | null; twitchUsername: string | null } =>
+					Boolean(player)
+			)
+	}));
+}
+
+async function saveDraftAsTournament() {
+	if (!allTeamsFilled || savingTournament) return;
+	saveError = null;
+	saveSuccess = false;
+	savingTournament = true;
+
+	const sanitizedTournamentName = sanitizeName(tournamentName) || 'Drafted Tournament';
+	const sanitizedStageName = sanitizeName(stageName) || 'Main Stage';
+	const stageId = normalizeStageId(sanitizedStageName);
+
+	const payload = {
+		name: sanitizedTournamentName,
+		stages: [
+			{
+				name: sanitizedStageName,
+				stageId,
+				format: stageFormat,
+				order: 1
+			}
+		],
+		teams: buildTournamentTeamsPayload()
+	};
+
+	try {
+		const response = await fetch(`/api/collections/${collectionId}/tournaments`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(payload)
+		});
+
+		if (!response.ok) {
+			const result = await response.json().catch(() => ({}));
+			throw new Error(result?.error ?? 'Failed to save tournament.');
+		}
+
+		const result = (await response.json()) as {
+			data?: { tournamentId?: string | null; name: string };
+		};
+
+		saveSuccess = true;
+		createdTournamentId = result?.data?.tournamentId ?? null;
+	} catch (error) {
+		console.error('[draft-board] Failed to create tournament', error);
+		saveError = error instanceof Error ? error.message : 'Failed to save tournament.';
+	} finally {
+		savingTournament = false;
+	}
+}
+
+// ---------- filter handlers ----------
+const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).value);
 	const onRole = (e: Event) => setRoleFilter((e.target as HTMLSelectElement).value as Role | 'All');
 
 	type RankFilter =
@@ -235,6 +376,15 @@
 					on:click={resetTeams}
 				>
 					Reset Draft
+				</button>
+
+				<button
+					type="button"
+					class="rounded-md border border-pink-600/70 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+					disabled={$mode !== 'admin' || !allTeamsFilled}
+					on:click={openSaveDraftModal}
+				>
+					Save Draft
 				</button>
 			</div>
 		{/if}
@@ -463,4 +613,121 @@
 			</ul>
 		{/if}
 	</section>
+
+	{#if showSaveDraftModal}
+		<div
+			class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+			role="dialog"
+			aria-modal="true"
+		>
+			<div class="w-full max-w-lg rounded-2xl border border-slate-800/70 bg-slate-950/95 p-6 shadow-lg">
+				<header class="flex items-start justify-between">
+					<div>
+						<h2 class="text-lg font-semibold text-slate-100">Save Draft as Tournament</h2>
+						<p class="mt-1 text-sm text-slate-400">
+							All {draftedTeamCount} teams are filled. Name the tournament and choose a bracket
+							format to publish it.
+						</p>
+					</div>
+					<button
+						type="button"
+						class="rounded-full border border-slate-700/70 p-1 text-slate-300 hover:text-slate-100"
+						on:click={closeSaveDraftModal}
+						aria-label="Close"
+					>
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+							<path
+								d="M6 6L18 18M18 6L6 18"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+							/>
+						</svg>
+					</button>
+				</header>
+
+				<form class="mt-5 space-y-4" on:submit|preventDefault={saveDraftAsTournament}>
+					<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+						Tournament Name
+						<input
+							class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+							type="text"
+							placeholder="e.g. Tiewhy TCS Winter 2025"
+							bind:value={tournamentName}
+							required
+							maxlength={120}
+						/>
+					</label>
+
+					<div class="grid gap-4 md:grid-cols-2">
+						<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+							Stage Name
+							<input
+								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+								type="text"
+								placeholder="Main Stage"
+								bind:value={stageName}
+								required
+								maxlength={80}
+							/>
+						</label>
+
+						<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+							Bracket Format
+							<select
+								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+								bind:value={stageFormat}
+							>
+								{#each stageFormatOptions as option}
+									<option value={option.value}>{option.label}</option>
+								{/each}
+							</select>
+						</label>
+					</div>
+
+					{#if saveError}
+						<p class="rounded-md border border-rose-600/70 bg-rose-600/10 px-3 py-2 text-sm text-rose-200">
+							{saveError}
+						</p>
+					{/if}
+
+					{#if saveSuccess}
+						<div class="space-y-3 rounded-md border border-emerald-600/50 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+							<p>Tournament saved! You can continue drafting or head over to set up the bracket.</p>
+							<a
+								class="inline-flex items-center gap-2 rounded-md border border-emerald-400/60 bg-emerald-500/10 px-3 py-1.5 text-emerald-100 hover:border-emerald-300"
+								href={`/${collectionId}/Bracket${createdTournamentId ? `?tournamentId=${createdTournamentId}` : ''}`}
+							>
+								Go generate a Bracket
+								<span aria-hidden="true">→</span>
+							</a>
+						</div>
+					{/if}
+
+					<div class="flex items-center justify-end gap-2 pt-2">
+						<button
+							type="button"
+							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500"
+							on:click={closeSaveDraftModal}
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+							disabled={savingTournament || saveSuccess}
+						>
+							{#if savingTournament}
+								Saving...
+							{:else if saveSuccess}
+								Saved
+							{:else}
+								Save Tournament
+							{/if}
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	{/if}
 </section>

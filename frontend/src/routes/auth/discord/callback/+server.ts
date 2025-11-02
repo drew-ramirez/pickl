@@ -130,9 +130,6 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 			canInvite: false
 		};
 	}
-	console.log('existingSession perms', existingSession?.collectionPermissions);
-	console.log('existingUser perms', existingUser?.collectionPermissions);
-	console.log('mergedPermissions', mergedPermissions);
 	const userRecord = await upsertDiscordUser({
 		userId: user.id,
 		username: user.username,
