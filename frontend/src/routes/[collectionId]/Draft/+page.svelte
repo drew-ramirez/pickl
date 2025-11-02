@@ -39,11 +39,12 @@
 		settings,
 		mode,
 
-		// team actions
-		assignToSlot,
-		resetTeams,
-		addTeam,
-		removeTeam,
+	// team actions
+	assignToSlot,
+	resetTeams,
+	addTeam,
+	removeTeam,
+	autoBalance,
 
 		// controller filters (rank handled locally below)
 		setSearchTerm,
@@ -366,7 +367,15 @@
 					</button>
 					<button
 						type="button"
-						class="rounded-md border border-pink-600/70 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+						class="rounded-md border border-sky-500/60 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:border-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={$mode !== 'admin' || $teams.length === 0}
+						on:click={autoBalance}
+					>
+						Auto-Balance
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={$mode !== 'admin' || !allTeamsFilled}
 						on:click={openSaveDraftModal}
 					>

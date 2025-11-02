@@ -19,9 +19,9 @@ const SAMPLE_TEAMS: Team[] = Array.from({ length: 8 }).map((_, i) => ({
 }));
 
 const createDefaultTeams = () => SAMPLE_TEAMS.map((team) => ({ ...team }));
-const createDefaultConfig = (): ConfigState => ({
-	seriesDefault: 'bo3',
-	bestOfByRound: { 1: 'bo1', 2: 'bo3' },
+const createDefaultConfig = (seriesDefault: SeriesId = 'bo3'): ConfigState => ({
+	seriesDefault,
+	bestOfByRound: { 1: seriesDefault },
 	thirdPlaceMatch: false
 });
 const createDefaultBracket = (): BracketState => ({
@@ -193,3 +193,35 @@ export const resolved = derived(bracket, ($b) => {
 		'teamId' in slot ? (idx.get(slot.teamId) ?? slot.teamId) : resolveSlot(slot, mi, idx);
 	return { nameOf };
 });
+
+function withSeeds(teams: Team[]): Team[] {
+	return teams.map((team, index) => ({
+		id: team.id ?? `team-${index + 1}`,
+		name: team.name ?? `Team ${index + 1}`,
+		seed: team.seed ?? index + 1,
+		logoUrl: team.logoUrl
+	}));
+}
+
+export function loadBracketPreset(options: {
+	teams: Team[];
+	format: FormatId;
+	seriesDefault?: SeriesId;
+	bestOfByRound?: Record<number, SeriesId>;
+}) {
+	const sanitizedTeams = withSeeds(options.teams);
+	const cfg = createDefaultConfig(options.seriesDefault ?? 'bo3');
+	if (options.bestOfByRound) {
+		cfg.bestOfByRound = { ...cfg.bestOfByRound, ...options.bestOfByRound };
+	}
+
+	config.set(cfg);
+	bracket.set({
+		format: options.format,
+		teams: sanitizedTeams,
+		matches: [],
+		rounds: 0
+	});
+
+	build(options.format);
+}
