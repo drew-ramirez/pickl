@@ -1826,6 +1826,12 @@ def main():
         "--ocr-boxes", action="store_true", help="Overlay Tesseract word boxes."
     )
 
+    ap.add_argument(
+        "--nameorder",
+        action="store_true",
+        help="Prefer screenshot role inference from file names (scoreboard/stats tabs).",
+    )
+    
     args = ap.parse_args()
 
     cfg = load_config(args.config, args)
@@ -1843,12 +1849,30 @@ def main():
     if not files:
         raise SystemExit("No image files found in folder.")
 
+    name_hints: Dict[str, str] = {}
+    if args.nameorder:
+        expected = ["scoreboard", "stats1", "stats2", "stats3"]
+        remaining = set(expected)
+        for fp in files:
+            stem = Path(fp).stem.lower()
+            hit = difflib.get_close_matches(stem, list(remaining), n=1, cutoff=0.6)
+            if hit:
+                name_hints[fp] = hit[0]
+                remaining.discard(hit[0])
+        for fp, hint in name_hints.items():
+            print(f"[nameorder] {Path(fp).name} -> {hint}")
+
     # detect pages
     state = PartialState()
     for fp in sorted(files):
         img = imread(fp)
-        kind = classify(img)
-        print(f"[classify] {Path(fp).name} -> {kind}")
+        hinted = name_hints.get(fp) if args.nameorder else None
+        if hinted:
+            kind = hinted
+            print(f"[nameorder] Using hinted type for {Path(fp).name}: {kind}")
+        else:
+            kind = classify(img)
+            print(f"[classify] {Path(fp).name} -> {kind}")
         dbg = Debugger(
             img,
             args.debug_dir,
