@@ -79,7 +79,6 @@
 				<span
 					class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 				>
-					<span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
 					Admin Mode
 				</span>
 			{/if}

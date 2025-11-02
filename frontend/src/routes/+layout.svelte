@@ -88,7 +88,7 @@
 </svelte:head>
 
 <div class="min-h-screen bg-slate-950 text-slate-100">
-	<header class="sticky top-0 z-40 border-b border-slate-900/60 bg-slate-950/85 backdrop-blur">
+	 <header class="sticky top-0 z-[1000] border-b border-slate-900/60 bg-slate-950/85 backdrop-blur">
 		<div class="mx-auto flex max-w-[1400px] flex-col gap-3 px-6 py-4">
 			<div class="flex items-center justify-between gap-6">
 				<a href={baseHref() || '/'} class="flex items-center gap-3">
@@ -141,8 +141,7 @@
 							</button>
 
 							{#if showAccountMenu}
-								<div
-									class="absolute right-0 mt-3 w-56 rounded-xl border border-slate-900/70 bg-slate-950/95 p-4 text-left shadow-[0_18px_50px_rgba(15,23,42,0.55)] backdrop-blur"
+								<div class="absolute right-0 mt-3 w-56 z-[1100] rounded-xl border border-slate-900/70 bg-slate-950/95 p-4 text-left shadow-[0_18px_50px_rgba(15,23,42,0.55)] backdrop-blur"
 									role="menu"
 									tabindex="-1"
 									onclick={(event) => event.stopPropagation()}
