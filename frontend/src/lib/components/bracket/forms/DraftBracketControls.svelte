@@ -33,6 +33,8 @@
 
 	const MIN_TEAMS = 4;
 
+	export let showAdvanced = true;
+
 	let teams = get(bracket).teams.length;
 	let format: FormatId = get(bracket).format;
 
@@ -195,7 +197,8 @@
 <div
 	class="border-white/8 space-y-4 rounded-3xl border bg-white/[0.03] p-6 shadow-[0_24px_80px_rgba(5,12,28,0.45)]"
 >
-	<div class="flex flex-wrap items-center gap-3">
+	{#if showAdvanced}
+		<div class="flex flex-wrap items-center gap-3">
 		<div class="flex items-center gap-1 rounded-2xl bg-white/[0.03] p-1">
 			{#each formats as f}
 				<button
@@ -303,7 +306,8 @@
 				{/if}
 			</div>
 		</div>
-	</div>
+		</div>
+	{/if}
 
 	<div class="pt-3">
 		{#if $maxRounds > 0}
@@ -371,14 +375,16 @@
 					{/key}
 				{/each}
 
-				<div class="flex-1"></div>
-				<button
-					type="button"
-					on:click={() => applyAll('bo3')}
-					class="rounded-lg border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-pink-400/60 hover:text-pink-200"
-				>
-					Apply default to all
-				</button>
+				{#if showAdvanced}
+					<div class="flex-1"></div>
+					<button
+						type="button"
+						on:click={() => applyAll('bo3')}
+						class="rounded-lg border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-pink-400/60 hover:text-pink-200"
+					>
+						Apply default to all
+					</button>
+				{/if}
 			</div>
 		{:else}
 			<p class="text-xs text-slate-400">

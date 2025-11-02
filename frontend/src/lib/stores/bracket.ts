@@ -33,6 +33,13 @@ const createDefaultBracket = (): BracketState => ({
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const configCache = new Map<string, ConfigState>();
 const bracketCache = new Map<string, BracketState>();
+const FIRST_ROUND_LANES = new Set<Match['lane'] | undefined>([undefined, 'upper', 'swiss']);
+
+function isFirstRoundMatch(match: Match): boolean {
+	if (match.round !== 1) return false;
+	if (match.lane === 'lower') return false;
+	return FIRST_ROUND_LANES.has(match.lane);
+}
 
 export const collectionId = writable('default');
 
@@ -224,4 +231,46 @@ export function loadBracketPreset(options: {
 	});
 
 	build(options.format);
+}
+
+export function getFirstRoundMatchups(): Array<{
+	matchId: string;
+	label: string;
+	a: string;
+	b: string;
+}> {
+	const state = get(bracket);
+	let index = 1;
+	return state.matches
+		.filter((match) => isFirstRoundMatch(match))
+		.map((match) => {
+			const label = `Match ${index++}`;
+			const a = 'teamId' in match.a ? match.a.teamId : 'BYE';
+			const b = 'teamId' in match.b ? match.b.teamId : 'BYE';
+			return { matchId: match.id, label, a, b };
+		});
+}
+
+export function setFirstRoundMatchups(
+	matchups: Array<{ matchId: string; a: string; b: string }>
+) {
+	const lookup = new Map(matchups.map((entry) => [entry.matchId, entry]));
+
+	bracket.update((current) => {
+		if (!lookup.size) return current;
+
+		const matches = current.matches.map((match) => {
+			if (!isFirstRoundMatch(match)) return match;
+			const entry = lookup.get(match.id);
+			if (!entry) return match;
+
+			return {
+				...match,
+				a: { teamId: entry.a ?? 'BYE' },
+				b: { teamId: entry.b ?? 'BYE' }
+			};
+		});
+
+		return { ...current, matches };
+	});
 }
