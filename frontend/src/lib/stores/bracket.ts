@@ -19,9 +19,9 @@ const SAMPLE_TEAMS: Team[] = Array.from({ length: 8 }).map((_, i) => ({
 }));
 
 const createDefaultTeams = () => SAMPLE_TEAMS.map((team) => ({ ...team }));
-const createDefaultConfig = (): ConfigState => ({
-	seriesDefault: 'bo3',
-	bestOfByRound: { 1: 'bo1', 2: 'bo3' },
+const createDefaultConfig = (seriesDefault: SeriesId = 'bo3'): ConfigState => ({
+	seriesDefault,
+	bestOfByRound: { 1: seriesDefault },
 	thirdPlaceMatch: false
 });
 const createDefaultBracket = (): BracketState => ({
@@ -33,6 +33,13 @@ const createDefaultBracket = (): BracketState => ({
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const configCache = new Map<string, ConfigState>();
 const bracketCache = new Map<string, BracketState>();
+const FIRST_ROUND_LANES = new Set<Match['lane'] | undefined>([undefined, 'upper', 'swiss']);
+
+function isFirstRoundMatch(match: Match): boolean {
+	if (match.round !== 1) return false;
+	if (match.lane === 'lower') return false;
+	return FIRST_ROUND_LANES.has(match.lane);
+}
 
 export const collectionId = writable('default');
 
@@ -193,3 +200,77 @@ export const resolved = derived(bracket, ($b) => {
 		'teamId' in slot ? (idx.get(slot.teamId) ?? slot.teamId) : resolveSlot(slot, mi, idx);
 	return { nameOf };
 });
+
+function withSeeds(teams: Team[]): Team[] {
+	return teams.map((team, index) => ({
+		id: team.id ?? `team-${index + 1}`,
+		name: team.name ?? `Team ${index + 1}`,
+		seed: team.seed ?? index + 1,
+		logoUrl: team.logoUrl
+	}));
+}
+
+export function loadBracketPreset(options: {
+	teams: Team[];
+	format: FormatId;
+	seriesDefault?: SeriesId;
+	bestOfByRound?: Record<number, SeriesId>;
+}) {
+	const sanitizedTeams = withSeeds(options.teams);
+	const cfg = createDefaultConfig(options.seriesDefault ?? 'bo3');
+	if (options.bestOfByRound) {
+		cfg.bestOfByRound = { ...cfg.bestOfByRound, ...options.bestOfByRound };
+	}
+
+	config.set(cfg);
+	bracket.set({
+		format: options.format,
+		teams: sanitizedTeams,
+		matches: [],
+		rounds: 0
+	});
+
+	build(options.format);
+}
+
+export function getFirstRoundMatchups(): Array<{
+	matchId: string;
+	label: string;
+	a: string;
+	b: string;
+}> {
+	const state = get(bracket);
+	let index = 1;
+	return state.matches
+		.filter((match) => isFirstRoundMatch(match))
+		.map((match) => {
+			const label = `Match ${index++}`;
+			const a = 'teamId' in match.a ? match.a.teamId : 'BYE';
+			const b = 'teamId' in match.b ? match.b.teamId : 'BYE';
+			return { matchId: match.id, label, a, b };
+		});
+}
+
+export function setFirstRoundMatchups(
+	matchups: Array<{ matchId: string; a: string; b: string }>
+) {
+	const lookup = new Map(matchups.map((entry) => [entry.matchId, entry]));
+
+	bracket.update((current) => {
+		if (!lookup.size) return current;
+
+		const matches = current.matches.map((match) => {
+			if (!isFirstRoundMatch(match)) return match;
+			const entry = lookup.get(match.id);
+			if (!entry) return match;
+
+			return {
+				...match,
+				a: { teamId: entry.a ?? 'BYE' },
+				b: { teamId: entry.b ?? 'BYE' }
+			};
+		});
+
+		return { ...current, matches };
+	});
+}

@@ -1090,6 +1090,8 @@ async function buildStats(
 		);
 	}
 
+	const MIN_HIGHLIGHT_GAMES = 10;
+
 	const playerHighlights: PlayerHighlight[] = Array.from(playerAccumulators.values())
 		.map((player) => {
 			const gamesPlayed = Math.max(1, player.games);
@@ -1124,6 +1126,7 @@ async function buildStats(
 				})
 			};
 		})
+		.filter((player) => player.games > MIN_HIGHLIGHT_GAMES)
 		.sort(
 			(a, b) =>
 				(b.performanceScore ?? 0) - (a.performanceScore ?? 0) ||

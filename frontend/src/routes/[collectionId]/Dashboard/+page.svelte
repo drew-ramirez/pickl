@@ -102,8 +102,7 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-100">Team Performance Snapshot</h2>
 					<p class="text-sm text-slate-500">
-						Wins, gold, objective pressure, and top contributors aggregated across all
-						matches.
+						Wins, gold, objective pressure, and top contributors aggregated across all matches.
 					</p>
 				</div>
 			</header>
@@ -138,7 +137,9 @@
 							{#if team.topPerformers.length}
 								<ul class="space-y-2 text-sm text-slate-300">
 									{#each team.topPerformers as performer}
-										<li class="flex items-center gap-3 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2">
+										<li
+											class="flex items-center gap-3 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2"
+										>
 											<PlayerAvatar
 												player={performer.name}
 												class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
@@ -226,8 +227,7 @@
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
 			<p class="text-sm text-slate-400">
-				Player highlights | KDA, contribution, and vision control | calculated across all
-				games.
+				Top Performers | KDA, DMG, CS, Vision, Best Champ | calculated across all games.
 			</p>
 		</header>
 
@@ -253,18 +253,17 @@
 											Games {player.games} - Win rate {player.winRate}
 										</p>
 									</div>
-									<div
-										class="flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/40 px-3 py-1 text-xs text-slate-300"
-									>
-										<ChampionIcon
+									<div class="flex flex-col items-end gap-2 text-xs text-slate-400">
+										<div class="flex items-center gap-1.5 rounded-full border border-slate-700/60 bg-slate-900/50 px-2.5 py-1 text-[11px] uppercase tracking-[0.25em] text-slate-400">
+											<ChampionIcon
 											champion={player.signature}
-											class="h-8 w-8 shrink-0 overflow-hidden rounded-full border-slate-800/60 bg-slate-900/70"
+											class="h-7 w-7 shrink-0 overflow-hidden rounded-full border-slate-800/60 bg-slate-900/70"
 											imageClass="object-cover"
 											variant="square"
 											framed={false}
 										/>
-										<span class="uppercase tracking-wide text-slate-500">Signature</span>
-										<span class="text-sm font-medium text-slate-100">{player.signature}</span>
+											<span class="text-slate-200 tracking-normal">{player.signature}</span>
+										</div>
 									</div>
 								</div>
 							</div>

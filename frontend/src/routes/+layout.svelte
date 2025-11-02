@@ -92,13 +92,11 @@
 		<div class="mx-auto flex max-w-[1400px] flex-col gap-3 px-6 py-4">
 			<div class="flex items-center justify-between gap-6">
 				<a href={baseHref() || '/'} class="flex items-center gap-3">
-					<span class="text-base font-semibold tracking-tight text-slate-200"
-						>Tournament Control</span
-					>
+					<span class="text-base font-semibold tracking-tight text-slate-200">I LOVE CUSTOMS</span>
 					<span
 						class="rounded-full border border-pink-500/40 bg-pink-500/10 px-2 py-0.5 text-[11px] text-pink-200"
 					>
-						Beta
+						!roll
 					</span>
 				</a>
 				<nav class="flex items-center gap-1 text-sm font-medium">

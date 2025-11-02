@@ -69,6 +69,19 @@ const defaultSettings: DraftSettings = {
 	rankFilter: 'All'
 };
 
+const rankWeights: Record<RankFilter, number> = {
+	All: 0,
+	Bronze: 1,
+	Silver: 2,
+	Gold: 3,
+	Platinum: 4,
+	Emerald: 5,
+	Diamond: 6,
+	Master: 7,
+	Grandmaster: 8,
+	Challenger: 9
+};
+
 const sanitizeSettings = (settings?: DraftSettings): DraftSettings => ({
 	searchTerm:
 		typeof settings?.searchTerm === 'string' ? settings.searchTerm : defaultSettings.searchTerm,
@@ -127,6 +140,20 @@ const normalizeRank = (p: Player): RankFilter => {
 	return 'All';
 };
 // ----------------------------------------------------------------------------
+const rankScore = (player: Player): number => rankWeights[normalizeRank(player)] ?? 0;
+
+const serpentineOrder = (size: number): number[] => {
+	const order: number[] = [];
+	let left = 0;
+	let right = size - 1;
+	while (left <= right) {
+		order.push(left);
+		if (left !== right) order.push(right);
+		left += 1;
+		right -= 1;
+	}
+	return order.slice(0, size);
+};
 
 export const createShareController = (options?: ShareControllerOptions) => {
 	const collectionId = options?.collectionId ?? 'default';
@@ -435,6 +462,71 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		start,
 		resetTeams,
 		assignToSlot,
+		autoBalance: () => {
+			if (!canAdmin || get(mode) !== 'admin') return;
+
+			teams.update((current) => {
+				if (!current.length) return current;
+
+				const uniquePlayers = new Map<string, Player>();
+				for (const player of players) {
+					const riotId = player.riotId?.toLowerCase();
+					if (!riotId) continue;
+					uniquePlayers.set(riotId, player);
+				}
+
+				const poolByRole: Record<Role, Player[]> = Object.fromEntries(
+					coreRoles.map((role) => [role, [] as Player[]])
+				) as Record<Role, Player[]>;
+
+				for (const candidate of uniquePlayers.values()) {
+					const primary = candidate.primaryRole as Role;
+					if (!coreRoles.includes(primary)) continue;
+					poolByRole[primary].push(candidate);
+				}
+
+				const balanced = current.map((team, index) => {
+					const base = createEmptyTeam(
+						team.name ?? `Team ${index + 1}`,
+						team.id ?? `team-${index + 1}`
+					);
+					return {
+						...team,
+						slots: base.slots
+					};
+				});
+
+				const order = serpentineOrder(balanced.length);
+				const used = new Set<string>();
+
+				for (const role of coreRoles) {
+					const pool = poolByRole[role];
+					if (!pool?.length) continue;
+
+					const scored = pool
+						.map((player) => ({
+							player,
+							score: rankScore(player) + Math.random() * 0.3
+						}))
+						.sort((a, b) => b.score - a.score)
+						.map((entry) => entry.player);
+
+					let assignIndex = 0;
+					for (const player of scored) {
+						if (assignIndex >= balanced.length) break;
+						const riotId = player.riotId?.toLowerCase();
+						if (!riotId || used.has(riotId)) continue;
+						const teamIndex = order[assignIndex] ?? assignIndex;
+						if (!balanced[teamIndex]) continue;
+						balanced[teamIndex].slots[role] = player;
+						used.add(riotId);
+						assignIndex += 1;
+					}
+				}
+
+				return balanced;
+			});
+		},
 		setSearchTerm,
 		setRoleFilter,
 		setTypeFilter,

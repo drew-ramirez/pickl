@@ -10,8 +10,15 @@
     "sourceMap": true,
     "strict": true,
     "moduleResolution": "bundler",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src", "scripts"]
+  "include": [
+    "src",
+    "scripts",
+    ".svelte-kit/ambient.d.ts",
+    ".svelte-kit/types/**/*.d.ts"
+  ]
   // Path aliases are handled by SvelteKit, see docs…
 }

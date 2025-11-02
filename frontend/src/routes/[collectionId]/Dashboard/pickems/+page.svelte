@@ -2,7 +2,7 @@
 	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-import { champions, championLoadscreen, resolveChampion } from '$lib/data/champions';
+	import { champions, championLoadscreen, resolveChampion } from '$lib/data/champions';
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
@@ -16,15 +16,15 @@ import { champions, championLoadscreen, resolveChampion } from '$lib/data/champi
 	import StandingsTable from '$lib/components/pickems/StandingsTable.svelte';
 	import QuestionModal from '$lib/components/pickems/QuestionModal.svelte';
 
-import {
-	buildSignature,
-	buildInitialCrystalAnswers,
-	getQuestionSummary as _getQuestionSummary,
-	readOptions,
-	hasSelections as _hasSelections,
-	getQuestionThumbnail,
-	type CrystalAnswerState
-} from '$lib/utils/pickems';
+	import {
+		buildSignature,
+		buildInitialCrystalAnswers,
+		getQuestionSummary as _getQuestionSummary,
+		readOptions,
+		hasSelections as _hasSelections,
+		getQuestionThumbnail,
+		type CrystalAnswerState
+	} from '$lib/utils/pickems';
 
 	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
 	type Picker = 'champion' | 'player' | 'team' | 'options' | null;
@@ -37,19 +37,19 @@ import {
 	const canEdit = $derived(Boolean(data.viewer));
 	const templateState = $derived(data.template);
 
-let resolvedPickems = $state<UserTournamentPickems | null>(null);
-let resolvedPickemsFingerprint = $state<string | null>(null);
+	let resolvedPickems = $state<UserTournamentPickems | null>(null);
+	let resolvedPickemsFingerprint = $state<string | null>(null);
 	let selectedTournamentId = $state<string | null>(null);
 	const standings = $derived((data.standings ?? []) as PickemStanding[]);
 	let crystalAnswers = $state<Record<string, CrystalAnswerState>>({});
-let crystalVersion = $state(1);
-let isSaving = $state(false);
-let saveError = $state<string | null>(null);
-let currentSignature = $state('');
-let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
-let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
-let picker = $state<Picker>(null);
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
+	let crystalVersion = $state(1);
+	let isSaving = $state(false);
+	let saveError = $state<string | null>(null);
+	let currentSignature = $state('');
+	let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
+	let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
+	let picker = $state<Picker>(null);
+	let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const crystalSections = $derived(
 		(templateState?.crystalBall?.sections ?? []) as CrystalBallSectionTemplate[]
@@ -170,7 +170,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 					championId,
 					url
 				});*/
-				return url
+				return url;
 			}
 		}
 
@@ -214,9 +214,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		setCrystalAnswer(question.questionId, () => ({
 			answerIds: [...(value.answerIds ?? [])],
 			customAnswer:
-				value.customAnswer !== undefined && value.customAnswer !== null
-					? value.customAnswer
-					: null
+				value.customAnswer !== undefined && value.customAnswer !== null ? value.customAnswer : null
 		}));
 		queueAutoSave();
 	}
@@ -252,7 +250,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 			resolvedPickemsFingerprint = body.pickems
 				? `${body.pickems.tournamentId ?? ''}|${body.pickems.crystalBall?.version ?? 0}|${JSON.stringify(
 						body.pickems.crystalBall?.answers ?? []
-				  )}`
+					)}`
 				: null;
 			saveError = null;
 		} catch (error) {
@@ -323,7 +321,6 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 				: undefined
 		};
 	}
-
 </script>
 
 <svelte:window
@@ -336,11 +333,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 />
 
 <section class="space-y-8">
-	<PickemsHeader
-		selectedTournamentName={selectedTournament?.name ?? null}
-		{isSaving}
-		{saveError}
-	/>
+	<PickemsHeader selectedTournamentName={selectedTournament?.name ?? null} {isSaving} {saveError} />
 
 	{#if tournaments.length === 0}
 		<div
@@ -358,8 +351,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
 		>
-			No Pick&#39;Ems template is available for this tournament yet. Create one to unlock the
-			dashboard.
+			No Pick;Ems template is available for this tournament yet. Create one to unlock the dashboard.
 		</div>
 	{:else}
 		{#if !canEdit}
@@ -372,13 +364,13 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		{/if}
 
 		{#each crystalSections as section}
-        <CrystalSection
-            section={section}
-            getQuestionSummary={getQuestionSummary}
-            canEdit={canEdit}
-            getQuestionArtwork={getQuestionArtwork}
-            onOpenQuestion={openQuestion}
-        />
+			<CrystalSection
+				{section}
+				{getQuestionSummary}
+				{canEdit}
+				{getQuestionArtwork}
+				onOpenQuestion={openQuestion}
+			/>
 		{/each}
 
 		{#if standings.length}
@@ -387,8 +379,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 			<div
 				class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400"
 			>
-				No standings have been recorded yet.
-				automatically.
+				No standings have been recorded yet. automatically.
 			</div>
 		{/if}
 	{/if}
@@ -401,8 +392,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		{readOptions}
 		{toggleModalOption}
 		{closeModal}
-		picker={picker}
+		{picker}
 		championCatalog={champions}
 	/>
 {/if}
-

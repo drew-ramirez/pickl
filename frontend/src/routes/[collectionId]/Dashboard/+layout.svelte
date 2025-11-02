@@ -63,11 +63,9 @@
 			{ href: toHref('/players'), label: 'Players' },
 			{ href: toHref('/champions'), label: 'Champions' }
 		];
-
 		if (scope.startsWith('tournament:')) {
 			items.push({ href: toHref('/pickems'), label: 'Pick Ems' });
 		}
-
 		return items;
 	};
 
@@ -79,15 +77,15 @@
 	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
 	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
 
+	/* -------- Build grouped scope options -------- */
 	const inhouseScopes: ScopeOption[] = [];
 	for (const tournament of tournaments) {
 		for (const stage of tournament.stages ?? []) {
 			const format = stage.format ?? '';
 			if (format.startsWith('pickup') || format === 'round-robin') {
 				const value = `inhouse:${tournament.tournamentId}:${stage.stageId}`;
-				if (!inhouseScopes.some((option) => option.value === value)) {
+				!inhouseScopes.some((o) => o.value === value) &&
 					inhouseScopes.push({ value, label: stage.name });
-				}
 			}
 		}
 	}
@@ -97,106 +95,235 @@
 		const stages = tournament.stages?.length
 			? tournament.stages
 			: [{ stageId: 'main', name: 'Main Stage' }];
-
 		for (const stage of stages) {
 			const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
 			tournamentScopes.push({ value, label: `${tournament.name} - ${stage.name}` });
 		}
 	}
 
-	const handleScopeChange = (event: Event) => {
-		const selected = (event.target as HTMLSelectElement).value;
-		const url = new URL($page.url);
+	/* ---------- Custom dropdown state (View scope) ---------- */
+	type Item = { type: 'option'; value: string; label: string } | { type: 'group'; label: string };
 
-		if (!selected || selected === 'all') {
-			url.searchParams.delete('scope');
-		} else {
-			url.searchParams.set('scope', selected);
+	function buildScopeItems(): Item[] {
+		const items: Item[] = [
+			{ type: 'option', value: allScopeOption.value, label: allScopeOption.label },
+			{ type: 'option', value: pickupsOption.value, label: pickupsOption.label }
+		];
+		if (inhouseScopes.length) {
+			items.push({ type: 'group', label: 'Inhouses' });
+			for (const o of inhouseScopes) items.push({ type: 'option', value: o.value, label: o.label });
 		}
+		if (tournamentScopes.length) {
+			items.push({ type: 'group', label: 'Tournaments' });
+			for (const o of tournamentScopes)
+				items.push({ type: 'option', value: o.value, label: o.label });
+		}
+		return items;
+	}
 
+	let scopeOpen = $state(false);
+	let scopeItems = $state<Item[]>(buildScopeItems());
+	let activeIdx = $state(0);
+
+	function labelForScope(v: string): string {
+		for (const it of scopeItems) if (it.type === 'option' && it.value === v) return it.label;
+		return allScopeOption.label;
+	}
+	function indexOfScope(v: string): number {
+		let idx = scopeItems.findIndex((it) => it.type === 'option' && it.value === v);
+		if (idx === -1) idx = scopeItems.findIndex((it) => it.type === 'option');
+		return Math.max(idx, 0);
+	}
+
+	function openScope() {
+		scopeItems = buildScopeItems();
+		activeIdx = indexOfScope(currentScope());
+		scopeOpen = true;
+	}
+	function closeScope() {
+		scopeOpen = false;
+	}
+
+	function nextSelectable(from: number, dir: 1 | -1): number {
+		const n = scopeItems.length;
+		let i = from;
+		for (let step = 0; step < n; step++) {
+			i = (i + dir + n) % n;
+			if (scopeItems[i]?.type === 'option') return i;
+		}
+		return from;
+	}
+
+	function onScopeButtonKey(e: KeyboardEvent) {
+		if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			openScope();
+		}
+	}
+
+	function onScopeListKey(e: KeyboardEvent) {
+		if (!scopeOpen) return;
+		if (e.key === 'ArrowDown') {
+			e.preventDefault();
+			activeIdx = nextSelectable(activeIdx, 1);
+		} else if (e.key === 'ArrowUp') {
+			e.preventDefault();
+			activeIdx = nextSelectable(activeIdx, -1);
+		} else if (e.key === 'Enter') {
+			e.preventDefault();
+			const it = scopeItems[activeIdx];
+			if (it?.type === 'option') chooseScope(it.value);
+		} else if (e.key === 'Escape' || e.key === 'Tab') {
+			closeScope();
+		}
+	}
+
+	function navigateToScope(selected: string) {
+		const url = new URL($page.url);
+		if (!selected || selected === 'all') url.searchParams.delete('scope');
+		else url.searchParams.set('scope', selected);
 		goto(`${url.pathname}${url.search}`, { replaceState: true, keepFocus: true, noScroll: true });
-	};
+	}
+
+	function chooseScope(value: string) {
+		navigateToScope(value);
+		closeScope();
+	}
+
+	// click-outside via $effect
+	$effect(() => {
+		function onDocPointer(e: PointerEvent) {
+			const t = e.target as HTMLElement;
+			if (!t.closest('[data-popover="scope"]')) closeScope();
+		}
+		document.addEventListener('pointerdown', onDocPointer);
+		return () => document.removeEventListener('pointerdown', onDocPointer);
+	});
 </script>
 
-<div class="relative overflow-hidden bg-slate-950">
+<div class="relative bg-slate-950">
 	<div
 		class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
 	></div>
 
-	<section class="mx-auto w-full max-w-[min(1600px,100vw-4rem)] space-y-10 px-10 py-10">
+	<section class="mx-auto w-full max-w-[1400px] space-y-10 px-6 py-10">
 		<header
-			class="rounded-2xl border border-slate-900/60 bg-slate-900/40 px-6 py-7 shadow-[0_24px_60px_rgba(15,23,42,0.45)] backdrop-blur"
+			class="relative z-[60] overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 		>
-			<div class="space-y-3">
-				<div>
-					<p class="text-xs font-semibold tracking-[0.32em] text-slate-500 uppercase">
-						Collection Analytics
-					</p>
-					<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
-						{collectionName} Dashboard
-					</h1>
-				</div>
-				<p class="max-w-2xl text-sm text-slate-400">
-					Explore aggregated data from Player to Champion-level grid breakdowns.
-				</p>
-				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-					<div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-						{#if isCollectionAdmin}
-							<span
-								class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 uppercase tracking-[0.35em] text-emerald-200"
-							>
-								Admin Mode
-							</span>
-						{/if}
-						<nav class="flex flex-wrap gap-2">
-							{#each tabs() as tab}
-								<a
-									href={tab.href}
-									class={`rounded-full border px-4 py-1.5 transition ${
-										isActive(tab.href)
-											? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-											: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-									}`}
-								>
-									{tab.label}
-								</a>
-							{/each}
-						</nav>
+			<div class="relative z-10">
+				<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+					<div>
+						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
+							Collection Analytics
+						</p>
+						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
+							{collectionName} Dashboard
+						</h1>
 					</div>
 
-					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-						<label
-							class="font-semibold tracking-[0.3em] text-slate-500 uppercase"
-							for="dashboard-scope"
+					{#if isCollectionAdmin}
+						<span
+							class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 						>
-							View:
-						</label>
-						<select
-							id="dashboard-scope"
-							class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-							value={currentScope()}
-							onchange={handleScopeChange}
+							Admin Mode
+						</span>
+					{/if}
+				</div>
+
+				<p class="mt-2 max-w-2xl text-sm text-slate-300">
+					Explore aggregated data from Player to Champion-level grid breakdowns.
+				</p>
+
+				<!-- Tabs (left) + View scope (right) -->
+				<div
+					class="mt-6 flex flex-col gap-4 md:mt-6 md:flex-row md:items-center md:justify-between"
+				>
+					<nav class="flex flex-wrap items-center gap-2">
+						{#each tabs() as tab}
+							<a
+								href={tab.href}
+								class={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+									isActive(tab.href)
+										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_32px_rgba(236,72,153,0.25)]'
+										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+								}`}>{tab.label}</a
+							>
+						{/each}
+					</nav>
+
+					<!-- VIEW scope (custom dark dropdown with groups) -->
+					<div
+						class="flex flex-wrap items-center gap-2 text-xs text-slate-400"
+						data-popover="scope"
+					>
+						<span id="scope-label" class="font-semibold tracking-[0.3em] text-slate-400 uppercase"
+							>View:</span
 						>
-							<option value={allScopeOption.value}>{allScopeOption.label}</option>
-							<option value={pickupsOption.value}>{pickupsOption.label}</option>
-							{#if inhouseScopes.length}
-								<optgroup label="Inhouses">
-									{#each inhouseScopes as option}
-										<option value={option.value}>{option.label}</option>
+
+						<div class="relative">
+							<button
+								id="scope-trigger"
+								type="button"
+								class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06]
+           px-3 py-2 text-sm font-semibold text-slate-100 hover:border-white/20
+           focus:border-pink-400/60 focus:outline-none"
+								aria-haspopup="listbox"
+								aria-expanded={scopeOpen}
+								aria-controls="scope-listbox"
+								aria-labelledby="scope-label scope-trigger"
+								onclick={() => (scopeOpen ? closeScope() : openScope())}
+								onkeydown={onScopeButtonKey}
+							>
+								{labelForScope(currentScope())}
+								<span class="-mr-1 text-slate-400">▾</span>
+							</button>
+
+							{#if scopeOpen}
+								<div
+									id="scope-listbox"
+									role="listbox"
+									tabindex="0"
+									onkeydown={onScopeListKey}
+									aria-labelledby="scope-label"
+									class="absolute right-0 z-[1300] mt-1 w-80 overflow-hidden rounded-xl
+             border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
+             ring-white/8"
+									aria-activedescendant={`scope-opt-${activeIdx}`}
+								>
+									{#each scopeItems as it, i}
+										{#if it.type === 'group'}
+											<div
+												role="presentation"
+												class="px-3 py-1.5 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
+											>
+												{it.label}
+											</div>
+										{:else}
+											<button
+												id={`scope-opt-${i}`}
+												role="option"
+												type="button"
+												aria-selected={currentScope() === it.value}
+												class={`block w-full cursor-pointer px-3 py-2 text-left text-sm
+                    ${i === activeIdx ? 'bg-white/[0.08] text-white' : 'text-slate-200 hover:bg-white/[0.06]'}
+                    ${currentScope() === it.value ? 'font-semibold' : ''}`}
+												onmouseenter={() => (activeIdx = i)}
+												onclick={() => chooseScope(it.value)}
+											>
+												{it.label}
+											</button>
+										{/if}
 									{/each}
-								</optgroup>
+								</div>
 							{/if}
-							{#if tournamentScopes.length}
-								<optgroup label="Tournaments">
-									{#each tournamentScopes as option}
-										<option value={option.value}>{option.label}</option>
-									{/each}
-								</optgroup>
-							{/if}
-						</select>
+						</div>
 					</div>
 				</div>
 			</div>
+
+			<div
+				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+			></div>
 		</header>
 
 		<section>

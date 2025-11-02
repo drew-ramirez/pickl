@@ -1,13 +1,15 @@
 <script lang="ts">
-	import type { Match } from '$lib/types/bracket';
-	import { computeEdges, hoveredMatchId, matchRects } from '$lib/stores/connectors';
-	import { onDestroy, onMount } from 'svelte';
+import type { Match } from '$lib/types/bracket';
+import { computeEdges, hoveredMatchId, matchRects } from '$lib/stores/connectors';
+import { onDestroy, onMount } from 'svelte';
 
 	export let matches: Match[] = [];
 
 	let rootEl: HTMLDivElement | null = null;
 	let resizeObserver: ResizeObserver | null = null;
-	let frame = 0;
+let frame = 0;
+// SSR guard: Svelte runs this component during server rendering, but window isn't available there.
+const isBrowser = typeof window !== 'undefined';
 
 	interface PathRender {
 		key: string;
@@ -23,17 +25,20 @@
 	let svgHeight = 0;
 	let paths: PathRender[] = [];
 
+	// When rendering on the server there is no RAF; skip scheduling until we're in the browser.
 	const scheduleUpdate = () => {
+		if (!isBrowser) return;
 		if (frame) return;
-		frame = requestAnimationFrame(() => {
+		frame = window.requestAnimationFrame(() => {
 			frame = 0;
 			updateContainerRect();
 			computePaths();
 		});
 	};
 
+	// Avoid touching layout metrics until after hydration (SSR doesn't have DOM APIs).
 	function updateContainerRect() {
-		if (!rootEl) return;
+		if (!isBrowser || !rootEl) return;
 		const rect = rootEl.getBoundingClientRect();
 		svgLeft = rect.left;
 		svgTop = rect.top;
@@ -144,7 +149,7 @@
 	});
 
 	onDestroy(() => {
-		if (frame) cancelAnimationFrame(frame);
+		if (frame && isBrowser) window.cancelAnimationFrame(frame);
 	});
 
 	$: (matches, scheduleUpdate());

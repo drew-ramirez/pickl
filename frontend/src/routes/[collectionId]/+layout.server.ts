@@ -11,7 +11,7 @@ const FALLBACK_NAME = 'Default Collection';
 export const load: LayoutServerLoad = async ({ params, locals }) => {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
-	const hasCollectionAccess = session?.collections.includes(collectionId) ?? false;
+	const hasCollectionAccess = session?.collections?.includes(collectionId) ?? false;
 	const isCollectionAdmin = session ? isUserCollectionAdmin(session, collectionId) : false;
 	const viewer = session
 		? {

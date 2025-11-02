@@ -106,10 +106,7 @@
 	const isRight = (key: PlayerSortKey) =>
 		(playerHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
 
-	const sortedPlayers = $derived<PlayerDetail[]>(
-		[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
-	);
-
+	// Accessor map must be defined before the derived list to avoid SSR temporal dead-zone errors.
 	const playerSortAccessors: Record<PlayerSortKey, (row: PlayerDetail) => number | string> = {
 		name: (row) => row.name.toLowerCase(),
 		teams: (row) => row.teams.toLowerCase(),
@@ -127,6 +124,10 @@
 		wardsPerGame: (row) => parseNumber(row.wardsPerGame),
 		signatureChampion: (row) => row.signatureChampion.toLowerCase()
 	};
+
+	const sortedPlayers = $derived<PlayerDetail[]>(
+		[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
+	);
 
 	function setPlayerSort(key: PlayerSortKey) {
 		if (playerSort.key === key) {
@@ -228,7 +229,7 @@
 			<div class="scrollbar-theme max-h-[82vh] overflow-auto">
 				<!-- HEADER (solid, sticky) -->
 				<div
-					class="sticky top-0 z-20 bg-slate-950 text-xs uppercase tracking-wide text-slate-400"
+					class="sticky top-0 z-20 bg-slate-950 text-xs tracking-wide text-slate-400 uppercase"
 					style={`--cols:${colTemplate}`}
 				>
 					<div class="grid [grid-template-columns:var(--cols)]">
@@ -271,7 +272,7 @@
 					style={`--cols:${colTemplate}`}
 				>
 					{#each sortedPlayers as player}
-						<div class="grid transition [grid-template-columns:var(--cols)] hover:bg-slate-900/40">
+						<div class="grid [grid-template-columns:var(--cols)] transition hover:bg-slate-900/40">
 							<!-- sticky name column -->
 							<div
 								class="sticky left-0 z-10 border-r border-slate-900/70 bg-slate-950/90 px-3 py-2 text-left text-slate-200"
@@ -289,7 +290,7 @@
 
 							{#each playerHeaders.slice(1) as h}
 								{#if h.key === 'signatureChampion'}
-									<div class="whitespace-nowrap px-4 py-2 text-left text-slate-300">
+									<div class="px-4 py-2 text-left whitespace-nowrap text-slate-300">
 										{#if player.signatureChampion && player.signatureChampion !== '--'}
 											<div class="flex min-w-0 items-center gap-2">
 												<ChampionIcon

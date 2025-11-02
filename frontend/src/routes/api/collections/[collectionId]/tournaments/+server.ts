@@ -1,4 +1,4 @@
-import { json } from '@sveltejs/kit';
+import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import {
@@ -6,43 +6,75 @@ import {
 	upsertTournament,
 	type UpsertTournamentPayload,
 	type TournamentStageInput,
-	type TournamentStageFormat
+	type TournamentStageFormat,
+	type TournamentTeamInput
 } from '$lib/server/mongo/tournaments-repository';
-import { requireAdmin } from '$lib/server/api/admin-auth';
+import {
+	getUserCollectionPermission,
+	isUserCollectionAdmin
+} from '$lib/server/mongo/users-repository';
+import { env } from '$env/dynamic/private';
 
-export const GET: RequestHandler = async ({ params }) => {
+const hasAdminToken = (event: Parameters<RequestHandler>[0]): boolean => {
+	const expected = env.ADMIN_API_TOKEN;
+	if (!expected) return false;
+
+	const headerToken = event.request.headers.get('x-admin-token');
+	if (headerToken && headerToken === expected) return true;
+
+	const authorization = event.request.headers.get('authorization');
+	if (!authorization) return false;
+	const [scheme, value] = authorization.split(/\s+/);
+	if (!scheme || !value) return false;
+	return scheme.toLowerCase() === 'bearer' && value === expected;
+};
+
+export const GET: RequestHandler = async ({ params, locals }) => {
 	if (!hasMongoConfiguration()) {
 		return json({ data: [] });
 	}
 
 	const collectionId = params.collectionId ?? 'default';
+	const session = locals.session;
+
+	if (session) {
+		const hasAccess =
+			session.collections.includes(collectionId) ||
+			Boolean(getUserCollectionPermission(session, collectionId));
+
+		if (!hasAccess) {
+			throw error(403, 'You do not have access to this collection.');
+		}
+	}
+
 	const tournaments = await listTournaments(collectionId);
 
 	return json({ data: tournaments });
+};
+
+const sanitizeText = (value: unknown): string | null => {
+	if (typeof value !== 'string') return null;
+	const trimmed = value
+		.replace(/[\u200B-\u200D\uFEFF]/g, '')
+		.replace(/[^a-zA-Z0-9\s\-'&_]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	return trimmed.length ? trimmed : null;
 };
 
 const sanitizePayload = (input: unknown): UpsertTournamentPayload | null => {
 	if (!input || typeof input !== 'object') return null;
 	const candidate = input as Record<string, unknown>;
 
-	const name =
-		typeof candidate.name === 'string' && candidate.name.trim().length
-			? candidate.name.trim()
-			: null;
+	const name = sanitizeText(candidate.name);
 	if (!name) return null;
 
 	const tournamentId =
 		typeof candidate.tournamentId === 'string' && candidate.tournamentId.trim().length
 			? candidate.tournamentId.trim()
 			: undefined;
-	const description =
-		typeof candidate.description === 'string' && candidate.description.trim().length
-			? candidate.description.trim()
-			: undefined;
-	const slug =
-		typeof candidate.slug === 'string' && candidate.slug.trim().length
-			? candidate.slug.trim()
-			: undefined;
+	const description = sanitizeText(candidate.description);
+	const slug = sanitizeText(candidate.slug) ?? undefined;
 
 	let stages: UpsertTournamentPayload['stages'];
 	if (Array.isArray(candidate.stages)) {
@@ -61,10 +93,7 @@ const sanitizePayload = (input: unknown): UpsertTournamentPayload | null => {
 		for (const rawStage of candidate.stages) {
 			if (!rawStage || typeof rawStage !== 'object') return null;
 			const stageCandidate = rawStage as Record<string, unknown>;
-			const stageName =
-				typeof stageCandidate.name === 'string' && stageCandidate.name.trim().length
-					? stageCandidate.name.trim()
-					: null;
+			const stageName = sanitizeText(stageCandidate.name);
 			if (!stageName) return null;
 
 			const stagePayload: TournamentStageInput = { name: stageName };
@@ -99,17 +128,83 @@ const sanitizePayload = (input: unknown): UpsertTournamentPayload | null => {
 		}
 	}
 
+	let teams: TournamentTeamInput[] | undefined;
+	if (Array.isArray(candidate.teams)) {
+		const normalizedTeams: TournamentTeamInput[] = [];
+
+		for (const rawTeam of candidate.teams) {
+			if (!rawTeam || typeof rawTeam !== 'object') return null;
+			const teamCandidate = rawTeam as Record<string, unknown>;
+			const teamId =
+				typeof teamCandidate.id === 'string' && teamCandidate.id.trim().length
+					? teamCandidate.id.trim()
+					: null;
+			const teamName = sanitizeText(teamCandidate.name);
+			if (!teamId || !teamName) return null;
+
+			const players: TournamentTeamInput['players'] = [];
+			if (Array.isArray(teamCandidate.players)) {
+				for (const rawPlayer of teamCandidate.players) {
+					if (!rawPlayer || typeof rawPlayer !== 'object') continue;
+					const playerCandidate = rawPlayer as Record<string, unknown>;
+					const role =
+						typeof playerCandidate.role === 'string' && playerCandidate.role.trim().length
+							? playerCandidate.role.trim()
+							: null;
+					if (!role) continue;
+					const riotId =
+						typeof playerCandidate.riotId === 'string' && playerCandidate.riotId.trim().length
+							? playerCandidate.riotId.trim()
+							: null;
+					const twitchUsername =
+						typeof playerCandidate.twitchUsername === 'string' &&
+						playerCandidate.twitchUsername.trim().length
+							? playerCandidate.twitchUsername.trim()
+							: null;
+
+					players.push({
+						role,
+						riotId,
+						twitchUsername
+					});
+				}
+			}
+
+			normalizedTeams.push({
+				id: teamId,
+				name: teamName,
+				players
+			});
+		}
+
+		if (normalizedTeams.length) {
+			teams = normalizedTeams;
+		}
+	}
+
 	return {
 		name,
 		tournamentId,
 		description,
 		slug,
-		stages
+		stages,
+		teams
 	};
 };
 
 export const POST: RequestHandler = async (event) => {
-	requireAdmin(event);
+	const tokenAuthorized = hasAdminToken(event);
+	const collectionId = event.params.collectionId ?? 'default';
+
+	if (!tokenAuthorized) {
+		const session = event.locals.session;
+		if (!session) {
+			throw error(401, 'Authentication required.');
+		}
+		if (!isUserCollectionAdmin(session, collectionId)) {
+			throw error(403, 'Collection admin permissions are required.');
+		}
+	}
 
 	if (!hasMongoConfiguration()) {
 		return json(
@@ -137,7 +232,6 @@ export const POST: RequestHandler = async (event) => {
 		);
 	}
 
-	const collectionId = event.params.collectionId ?? 'default';
 	const result = await upsertTournament(collectionId, payload);
 
 	return json({ data: result }, { status: 201 });

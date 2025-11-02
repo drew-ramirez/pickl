@@ -1,18 +1,18 @@
 {
-  "team1_side": "Red Side",
-  "blue_bans": ["Nocturne", "Rengar", "Zilean", "Rammus", "Mordekaiser"],
-  "red_bans": ["Bard", "Zac", "Gragas", "Sylas", "Viego"],
+  "team1_side": "Blue Side",
+  "blue_bans": ["Twitch", "Nocturne", "Yuumi", "Volibear", "Warwick"],
+  "red_bans": ["Tristana", "Zilean", "Pantheon", "Mordekaiser", "Sylas"],
   "roster": [
-    { "team": "Red Side", "summoner": "lord coffeetable",    "champion": "Karma" },
-    { "team": "Red Side", "summoner": "TheRailgun",      "champion": "Draven" },
-    { "team": "Red Side", "summoner": "Seity528","champion": "Malphite" },
-    { "team": "Red Side", "summoner": "JustYikeThings","champion": "Volibear" },
-    { "team": "Red Side", "summoner": "RushOppa",       "champion": "Teemo" },
+    { "team": "Blue Side", "summoner": "lord coffeetable",    "champion": "Samira" },
+    { "team": "Blue Side", "summoner": "Nerf Pantheon",      "champion": "Tahm Kench" },
+    { "team": "Blue Side", "summoner": "tiewhy","champion": "Morgana" },
+    { "team": "Blue Side", "summoner": "凯文 卡斯兰娜","champion": "Lux" },
+    { "team": "Blue Side", "summoner": "chopsticcs",       "champion": "Darius" },
 
-    { "team": "Blue Side",  "summoner": "tiewhy",          "champion": "Kog'Maw" },
-    { "team": "Blue Side",  "summoner": "smøkingQuacc",        "champion": "Lulu" },
-    { "team": "Blue Side",  "summoner": "Tacoffee","champion": "Darius" },
-    { "team": "Blue Side",  "summoner": "Mouxou",        "champion": "Elise" },
-    { "team": "Blue Side",  "summoner": "teeger92",      "champion": "Zoe" }
+    { "team": "Red Side",  "summoner": "TheRailgun",          "champion": "Irelia" },
+    { "team": "Red Side",  "summoner": "Aydo",        "champion": "Varus" },
+    { "team": "Red Side",  "summoner": "teeger92","champion": "Leona" },
+    { "team": "Red Side",  "summoner": "RushOppa",        "champion": "Vi" },
+    { "team": "Red Side",  "summoner": "Arker",      "champion": "Kassadin" }
   ]
 }
