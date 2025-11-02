@@ -33,12 +33,10 @@
 		resetTeams,
 		addTeam,
 		removeTeam,
-		// renameTeam  // maybe later
 
-		// filters
+		// controller filters (rank handled locally below)
 		setSearchTerm,
 		setRoleFilter,
-		setRankFilter,
 
 		start
 	} = share;
@@ -60,9 +58,54 @@
 		| 'Master'
 		| 'Grandmaster'
 		| 'Challenger';
-	const onRank = (e: Event) => setRankFilter((e.target as HTMLSelectElement).value as RankFilter);
 
-	// OP.GG  & text helpers
+	// Local rank selection (kept on the page so it never blanks the list)
+	let rankSelected: RankFilter = 'All';
+
+	function canonicalRank(val: string | null | undefined): RankFilter {
+		const v = String(val ?? '').toLowerCase();
+		if (v.startsWith('chal')) return 'Challenger';
+		if (v.startsWith('grand')) return 'Grandmaster';
+		if (v.startsWith('mast')) return 'Master';
+		if (v.startsWith('diam')) return 'Diamond';
+		if (v.startsWith('emer')) return 'Emerald';
+		if (v.startsWith('plat')) return 'Platinum';
+		if (v.startsWith('gold')) return 'Gold';
+		if (v.startsWith('silv')) return 'Silver';
+		if (v.startsWith('bron')) return 'Bronze';
+		return 'All';
+	}
+
+	let displayPlayers: any[] = [];
+	$: displayPlayers =
+		rankSelected === 'All'
+			? $filteredPlayers
+			: $filteredPlayers.filter(
+					(p: any) => canonicalRank(p?.peakRank ?? p?.lastRank) === rankSelected
+				);
+
+	// ---------- Captain helpers ----------
+	function isCaptainFlag(v: unknown): boolean {
+		if (typeof v === 'boolean') return v;
+		if (typeof v === 'string') {
+			const s = v.trim().toLowerCase();
+			return s === 'yes' || s === 'true' || s === 'y' || s === '1';
+		}
+		if (typeof v === 'number') return v === 1;
+		return false;
+	}
+
+	const roleOrder: Role[] = ['Top', 'Jungle', 'Middle', 'Bot', 'Support'];
+
+	function captainOf(team: Team) {
+		for (const r of roleOrder) {
+			const p = team.slots[r] as any;
+			if (p && isCaptainFlag(p.wantsCaptain)) return p;
+		}
+		return null;
+	}
+
+	// ---------- OP.GG & text helpers ----------
 	function sanitize(str: string) {
 		return String(str ?? '')
 			.replace(/[\u200B-\u200D\uFEFF\u2066-\u2069]/g, '')
@@ -83,7 +126,6 @@
 		return `https://op.gg/lol/summoners/${region}/${encodeURIComponent(name)}-${encodeURIComponent(tag)}`;
 	}
 
-	// Rank badge colors
 	function rankBadgeClasses(rank?: string | null) {
 		const r = (rank ?? '').toLowerCase();
 		if (r.includes('challenger')) return 'border-blue-400 bg-blue-700/30 text-blue-200';
@@ -109,51 +151,49 @@
 				twitchUsername: player.twitchUsername,
 				peakRank: player.peakRank,
 				primaryRole: player.primaryRole,
-				secondaryRole: player.secondaryRole
+				secondaryRole: player.secondaryRole,
+				// include wantsCaptain so the drop target can read it if needed
+				wantsCaptain: player.wantsCaptain
 			})
 		);
 		dt.setData('text/plain', player.riotId);
 	}
 
-	// captain resolver
-	const roleOrder: Role[] = ['Top', 'Jungle', 'Middle', 'Bot', 'Support'];
-	function captainOf(team: Team) {
-		for (const r of roleOrder) {
-			const p = team.slots[r];
-			if (p?.wantsCaptain) return p;
-		}
-		return null;
+	// Build OP.GG multisearch for a team (default NA)
+	function toOpggMultiUrl(team: Team, region = 'na') {
+		const roles: Role[] = ['Top', 'Jungle', 'Middle', 'Bot', 'Support'];
+		const ids = roles.map((r) => team.slots[r]?.riotId).filter(Boolean) as string[];
+		if (!ids.length) return null;
+		const encoded = ids.map((id) => encodeURIComponent(sanitize(id)).replace(/%20/g, '+'));
+		const query = encoded.join('%2C%2C'); // ",," encoded
+		return `https://op.gg/lol/multisearch/${region}?summoners=${query}`;
 	}
 </script>
 
 <section class="mx-auto max-w-[1480px] space-y-10 px-6 py-12">
 	<!-- HEADER -->
 	<header
-		class="rounded-3xl border border-slate-900/60 bg-slate-900/30 px-6 py-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),_0_24px_60px_rgba(15,23,42,0.45)]"
+		class="relative rounded-3xl border border-slate-900/60 bg-slate-900/30
+           px-6 pb-24 pt-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),_0_24px_60px_rgba(15,23,42,0.45)]
+           md:pb-16"
 	>
 		<div class="space-y-3">
 			<p class="text-xs font-semibold uppercase tracking-[0.5em] text-slate-500">
 				Tournament Draft Board
 			</p>
+
 			<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
 				<div class="space-y-1.5">
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
 						{data.collection.name} Draft Board
 					</h1>
-					<p class="text-sm text-slate-400">
+					<p class="mb-2 text-sm text-slate-400">
 						Drag players into roster slots and refine via filters
-					</p>
-					<!-- explicit perms text -->
-					<p class="text-xs text-slate-500">
-						Viewing as
-						<span class="font-semibold {$mode === 'admin' ? 'text-emerald-300' : 'text-slate-300'}">
-							{$mode === 'admin' ? 'Admin' : 'Viewer'}
-						</span>
 					</p>
 				</div>
 
 				{#if isCollectionAdmin}
-					<div class="flex flex-wrap items-center gap-2">
+					<div class="flex items-center">
 						<span
 							class={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] ${
 								$mode === 'admin'
@@ -163,35 +203,41 @@
 						>
 							{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
 						</span>
-
-						<button
-							type="button"
-							class="ml-2 rounded-md border border-slate-700/70 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-							disabled={$mode !== 'admin'}
-							on:click={() => addTeam()}
-						>
-							Add Team
-						</button>
-						<button
-							type="button"
-							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-							disabled={$mode !== 'admin' || $teams.length === 0}
-							on:click={() => removeTeam(Math.max(0, $teams.length - 1))}
-						>
-							Remove Last Team
-						</button>
-						<button
-							type="button"
-							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-							disabled={$mode !== 'admin'}
-							on:click={resetTeams}
-						>
-							Reset Draft
-						</button>
 					</div>
 				{/if}
 			</div>
 		</div>
+
+		{#if isCollectionAdmin}
+			<div class="absolute bottom-6 left-6 flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+					disabled={$mode !== 'admin'}
+					on:click={() => addTeam()}
+				>
+					Add Team
+				</button>
+
+				<button
+					type="button"
+					class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+					disabled={$mode !== 'admin' || $teams.length === 0}
+					on:click={() => removeTeam(Math.max(0, $teams.length - 1))}
+				>
+					Remove Last Team
+				</button>
+
+				<button
+					type="button"
+					class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
+					disabled={$mode !== 'admin'}
+					on:click={resetTeams}
+				>
+					Reset Draft
+				</button>
+			</div>
+		{/if}
 	</header>
 
 	<!-- TEAM ROSTERS -->
@@ -218,11 +264,53 @@
 					assign={(role, player) => assignToSlot(index, role, player)}
 				/>
 
-				<!-- Team name at bottom -->
+				<!-- Team name + op.gg -->
 				<div
-					class="mt-3 rounded-md border border-slate-800 bg-slate-900/60 px-2 py-1 text-center text-xs font-semibold text-slate-200"
+					class="mt-3 flex items-center justify-between rounded-md border border-slate-800 bg-slate-900/60 px-2 py-1"
 				>
-					{team.name}
+					<div class="min-w-0 truncate text-xs font-semibold text-slate-200">
+						{team.name}
+					</div>
+
+					{#if toOpggMultiUrl(team)}
+						<a
+							class="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
+							href={toOpggMultiUrl(team)}
+							target="_blank"
+							rel="noopener noreferrer"
+							aria-label="Open OP.GG multi-search for {team.name}"
+							draggable="false"
+							on:mousedown|stopPropagation
+							on:click|stopPropagation
+							on:dragstart|stopPropagation
+						>
+							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+								<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+								<path
+									d="M20 20L16.65 16.65"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+								/>
+							</svg>
+						</a>
+					{:else}
+						<span
+							class="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-800/40 text-slate-600 opacity-50"
+							aria-hidden="true"
+							title="Add players to enable multi-search"
+						>
+							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+								<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+								<path
+									d="M20 20L16.65 16.65"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+								/>
+							</svg>
+						</span>
+					{/if}
 				</div>
 			</div>
 		{/each}
@@ -269,8 +357,7 @@
 			Rank
 			<select
 				class="mt-1 w-48 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
-				value={$settings.rankFilter}
-				on:change={onRank}
+				bind:value={rankSelected}
 			>
 				<option value="All">All Ranks</option>
 				<option value="Bronze">Bronze</option>
@@ -288,12 +375,14 @@
 		<div class="ml-auto flex items-center gap-2">
 			<span
 				class="rounded-full border border-slate-800/70 bg-slate-900/60 px-3 py-1 text-xs font-semibold text-slate-200"
-				>{$teams.length} Teams</span
 			>
+				{$teams.length} Teams
+			</span>
 			<span
 				class="rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-200"
-				>{$filteredPlayers.length} Players</span
 			>
+				{displayPlayers.length} Players
+			</span>
 		</div>
 	</form>
 
@@ -301,7 +390,7 @@
 	<section class="rounded-3xl border border-slate-900/50 bg-slate-900/25 p-6">
 		<h3 class="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">Draft Pool</h3>
 
-		{#if $filteredPlayers.length === 0}
+		{#if displayPlayers.length === 0}
 			<p
 				class="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 px-4 py-8 text-center text-sm text-slate-400"
 			>
@@ -311,9 +400,9 @@
 			<ul
 				class="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 			>
-				{#each $filteredPlayers as p}
+				{#each displayPlayers as p}
 					<li>
-						<!-- Card is the drag handle (role=button for a11y) -->
+						<!-- Card is the drag handle -->
 						<div
 							role="button"
 							tabindex="0"

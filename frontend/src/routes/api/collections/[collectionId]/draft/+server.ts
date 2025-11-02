@@ -8,12 +8,33 @@ import {
 	type DraftBoardPayload,
 	type DraftTeamDocument
 } from '$lib/server/mongo/draft-board-repository';
-import { requireAdmin } from '$lib/server/api/admin-auth';
+import {
+	getUserCollectionPermission,
+	isUserCollectionAdmin
+} from '$lib/server/mongo/users-repository';
 
 const ensureMongo = () => {
 	if (!hasMongoConfiguration()) {
 		throw error(503, 'MongoDB is not configured. Set MONGODB_URI to enable this endpoint.');
 	}
+};
+
+const hasAdminApiToken = (event: Parameters<RequestHandler>[0]): boolean => {
+	const expected = env.ADMIN_API_TOKEN;
+	if (!expected) return false;
+
+	const headerToken = event.request.headers.get('x-admin-token');
+	if (headerToken && headerToken === expected) {
+		return true;
+	}
+
+	const authorization = event.request.headers.get('authorization');
+	if (!authorization) return false;
+
+	const [scheme, value] = authorization.split(/\s+/);
+	if (!scheme || !value) return false;
+
+	return scheme.toLowerCase() === 'bearer' && value === expected;
 };
 
 const sanitizeSlots = (value: unknown): Record<string, string | null> | null => {
@@ -94,10 +115,24 @@ const sanitizePayload = (value: unknown): DraftBoardPayload | null => {
 	};
 };
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
 	ensureMongo();
 
 	const collectionId = params.collectionId ?? 'default';
+	const session = locals.session;
+
+	if (!session) {
+		throw error(401, 'Authentication required.');
+	}
+
+	const hasCollectionAccess =
+		session.collections.includes(collectionId) ||
+		Boolean(getUserCollectionPermission(session, collectionId));
+
+	if (!hasCollectionAccess) {
+		throw error(403, 'You do not have access to this collection.');
+	}
+
 	const doc = await getDraftBoard(collectionId);
 
 	if (!doc) {
@@ -118,11 +153,20 @@ export const GET: RequestHandler = async ({ params }) => {
 export const PUT: RequestHandler = async (event) => {
 	ensureMongo();
 
-	if (env.ADMIN_API_TOKEN) {
-		requireAdmin(event);
-	}
-
 	const collectionId = event.params.collectionId ?? 'default';
+	const tokenAuthorized = hasAdminApiToken(event);
+
+	if (!tokenAuthorized) {
+		const session = event.locals.session;
+
+		if (!session) {
+			throw error(401, 'Authentication required.');
+		}
+
+		if (!isUserCollectionAdmin(session, collectionId)) {
+			throw error(403, 'Collection admin permissions are required.');
+		}
+	}
 
 	let body: unknown;
 	try {

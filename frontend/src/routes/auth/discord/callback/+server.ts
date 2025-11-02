@@ -10,7 +10,7 @@ import {
 	parseStateCookie
 } from '$lib/server/auth/session';
 import { error, redirect } from '@sveltejs/kit';
-import { upsertDiscordUser, type CollectionPermission } from '$lib/server/mongo/users-repository';
+import { getUserById, normalizeCollectionPermissions, upsertDiscordUser } from '$lib/server/mongo/users-repository';
 
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
 const DISCORD_USER_URL = 'https://discord.com/api/users/@me';
@@ -107,16 +107,21 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 	}
 
 	const existingSession = decodeSession(cookies.get(getSessionCookieName()));
+	const existingUser = await getUserById(user.id);
 	const desiredCollection = (stateRecord.metadata?.collectionId as string | undefined) ?? null;
-	const mergedCollections = new Set<string>(existingSession?.collections ?? []);
+	const mergedCollections = new Set<string>([
+		...(existingUser?.collections ?? []),
+		...(existingSession?.collections ?? [])
+	]);
 	if (desiredCollection) mergedCollections.add(desiredCollection);
 	const defaultCollectionId = 'TiewhyTCS';
 	// TODO: support dynamic default permissions once multi-collection onboarding is built.
 	mergedCollections.add(defaultCollectionId);
 
-	const mergedPermissions: Record<string, CollectionPermission> = {
-		...(existingSession?.collectionPermissions ?? {})
-	};
+	const mergedPermissions = normalizeCollectionPermissions({
+		...(existingSession?.collectionPermissions ?? {}),
+		...(existingUser?.collectionPermissions ?? {})
+	});
 
 	if (!mergedPermissions[defaultCollectionId]) {
 		mergedPermissions[defaultCollectionId] = {
@@ -125,7 +130,9 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 			canInvite: false
 		};
 	}
-
+	console.log('existingSession perms', existingSession?.collectionPermissions);
+	console.log('existingUser perms', existingUser?.collectionPermissions);
+	console.log('mergedPermissions', mergedPermissions);
 	const userRecord = await upsertDiscordUser({
 		userId: user.id,
 		username: user.username,
@@ -134,7 +141,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 		avatar: user.avatar ?? null,
 		email: user.email ?? null,
 		collections: Array.from(mergedCollections),
-		collectionPermissions: mergedPermissions
+		collectionPermissions: Object.keys(mergedPermissions).length ? mergedPermissions : undefined
 	});
 
 	const sessionPayload = createSessionPayload({
