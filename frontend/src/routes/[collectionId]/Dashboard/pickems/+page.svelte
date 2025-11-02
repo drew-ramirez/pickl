@@ -358,7 +358,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
 		>
-			No Pick&#39;Ems template is available for this tournament yet. Create one to unlock the
+			No Pick;Ems template is available for this tournament yet. Create one to unlock the
 			dashboard.
 		</div>
 	{:else}
