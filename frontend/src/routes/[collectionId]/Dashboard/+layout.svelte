@@ -213,7 +213,7 @@
 			<div class="relative z-10">
 				<div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
 					<div>
-						<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 							Collection Analytics
 						</p>
 						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
@@ -223,7 +223,7 @@
 
 					{#if isCollectionAdmin}
 						<span
-							class="inline-flex h-8 items-center rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 text-xs font-semibold uppercase tracking-[0.35em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
+							class="inline-flex h-8 items-center rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 text-xs font-semibold tracking-[0.35em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 							>Admin Mode</span
 						>
 					{/if}
@@ -255,7 +255,7 @@
 						class="flex flex-wrap items-center gap-2 text-xs text-slate-400"
 						data-popover="scope"
 					>
-						<span id="scope-label" class="font-semibold uppercase tracking-[0.3em] text-slate-400"
+						<span id="scope-label" class="font-semibold tracking-[0.3em] text-slate-400 uppercase"
 							>View:</span
 						>
 
@@ -284,16 +284,16 @@
 									tabindex="0"
 									onkeydown={onScopeListKey}
 									aria-labelledby="scope-label"
-									class="ring-white/8 absolute right-0 z-[1300] mt-1 w-80 overflow-hidden
-             rounded-xl border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)]
-             ring-1"
+									class="absolute right-0 z-[1300] mt-1 w-80 overflow-hidden rounded-xl
+             border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
+             ring-white/8"
 									aria-activedescendant={`scope-opt-${activeIdx}`}
 								>
 									{#each scopeItems as it, i}
 										{#if it.type === 'group'}
 											<div
 												role="presentation"
-												class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400/85"
+												class="px-3 py-1.5 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
 											>
 												{it.label}
 											</div>
@@ -321,7 +321,7 @@
 			</div>
 
 			<div
-				class="h-34 pointer-events-none absolute inset-x-0 top-0 z-0 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-34 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 			></div>
 		</header>
 

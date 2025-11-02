@@ -31,7 +31,7 @@
 	>
 		<div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
 			<div class="space-y-3">
-				<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+				<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 					Tournament Control
 				</p>
 				<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
@@ -43,7 +43,7 @@
 			</div>
 			{#if isCollectionAdmin}
 				<span
-					class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.35em] text-emerald-200"
+					class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-4 py-2 text-xs font-semibold tracking-[0.35em] text-emerald-200 uppercase"
 				>
 					<span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
 					Admin Mode
@@ -65,7 +65,7 @@
 					<span>{tab.label}</span>
 					{#if tab.badge}
 						<span
-							class="rounded-full border border-pink-500/60 bg-pink-500/20 px-2 py-[1px] text-[10px] font-semibold uppercase tracking-[0.25em] text-pink-200"
+							class="rounded-full border border-pink-500/60 bg-pink-500/20 px-2 py-[1px] text-[10px] font-semibold tracking-[0.25em] text-pink-200 uppercase"
 						>
 							{tab.badge}
 						</span>
@@ -74,7 +74,9 @@
 			{/each}
 		</div>
 
-		<div class="pointer-events-none absolute inset-x-0 top-0 z-0 h-34 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"></div>
+		<div
+			class="pointer-events-none absolute inset-x-0 top-0 z-0 h-34 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+		></div>
 	</div>
 
 	{#if activeTab === 'visualizer'}
@@ -88,11 +90,11 @@
 			class="rounded-3xl border border-slate-900/70 bg-slate-950/60 p-10 text-center text-slate-300 shadow-[0_20px_60px_rgba(8,15,33,0.45)]"
 		>
 			<h2 class="text-2xl font-semibold text-slate-100">Live Brackets</h2>
-			<p class="mt-3 text-sm text-slate-400">
-				let me cook
-			</p>
-			<div class="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/70 px-4 py-1.5 text-xs uppercase tracking-[0.3em] text-slate-400">
-				<span class="inline-block h-2 w-2 rounded-full bg-slate-500/70 animate-pulse"></span>
+			<p class="mt-3 text-sm text-slate-400">let me cook</p>
+			<div
+				class="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/70 px-4 py-1.5 text-xs tracking-[0.3em] text-slate-400 uppercase"
+			>
+				<span class="inline-block h-2 w-2 animate-pulse rounded-full bg-slate-500/70"></span>
 				Watch this space
 			</div>
 		</div>

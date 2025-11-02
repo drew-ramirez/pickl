@@ -2,7 +2,11 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '$lib/server/api/admin-auth';
 import { upsertPickEmTemplate } from '$lib/server/mongo/pickems-repository';
-import type { PickEmTemplateDocument, CrystalBallSectionTemplate, StagePickTemplate } from '$lib/types/pickems';
+import type {
+	PickEmTemplateDocument,
+	CrystalBallSectionTemplate,
+	StagePickTemplate
+} from '$lib/types/pickems';
 
 const DEFAULT_COLLECTION = 'default';
 
@@ -118,7 +122,8 @@ const eventSection: CrystalBallSectionTemplate = {
 		{
 			questionId: 'event-reverse-sweeps',
 			category: 'event',
-			prompt: 'How many reverse sweeps will there be in the Worlds Knockout Stage (out of 7 total Bo5s)?',
+			prompt:
+				'How many reverse sweeps will there be in the Worlds Knockout Stage (out of 7 total Bo5s)?',
 			points: 50,
 			answerFormat: 'numeric',
 			allowCustomAnswer: true
@@ -145,7 +150,9 @@ const eventSection: CrystalBallSectionTemplate = {
 	]
 };
 
-const defaultStageTemplate = (teamOptions: { id: string; label: string }[]): StagePickTemplate[] => [
+const defaultStageTemplate = (
+	teamOptions: { id: string; label: string }[]
+): StagePickTemplate[] => [
 	{
 		stageId: 'swiss',
 		name: 'Swiss Stage Advancement',
@@ -273,4 +280,3 @@ export const POST: RequestHandler = async (event) => {
 		{ status: 201 }
 	);
 };
-

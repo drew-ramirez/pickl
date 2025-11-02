@@ -6,32 +6,32 @@
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
 
-export let data: {
-	collection: { collectionId: string; name: string };
-	tournaments: Array<{
-		tournamentId: string;
-		name: string;
-		stages: Array<{ stageId: string; name: string; format?: string }>;
-		teams?: Array<{
-			id: string;
+	export let data: {
+		collection: { collectionId: string; name: string };
+		tournaments: Array<{
+			tournamentId: string;
 			name: string;
-			players: Array<{
-				role: string;
-				riotId: string | null;
-				twitchUsername: string | null;
+			stages: Array<{ stageId: string; name: string; format?: string }>;
+			teams?: Array<{
+				id: string;
+				name: string;
+				players: Array<{
+					role: string;
+					riotId: string | null;
+					twitchUsername: string | null;
+				}>;
 			}>;
 		}>;
-	}>;
-	viewer?: { isCollectionAdmin?: boolean };
-};
+		viewer?: { isCollectionAdmin?: boolean };
+	};
 
-const collectionId = data.collection.collectionId;
-const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+	const collectionId = data.collection.collectionId;
+	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
 
-const share = createShareController({
-	collectionId,
-	isAdmin: isCollectionAdmin
-});
+	const share = createShareController({
+		collectionId,
+		isAdmin: isCollectionAdmin
+	});
 
 	const {
 		teams,
@@ -52,140 +52,142 @@ const share = createShareController({
 		start
 	} = share;
 
-onMount(start);
+	onMount(start);
 
-const stageFormatOptions = [
-	{ value: 'single-elim', label: 'Single Elimination' },
-	{ value: 'double-elim', label: 'Double Elimination' },
-	{ value: 'round-robin', label: 'Round Robin' },
-	{ value: 'swiss', label: 'Swiss' }
-] as const;
+	const stageFormatOptions = [
+		{ value: 'single-elim', label: 'Single Elimination' },
+		{ value: 'double-elim', label: 'Double Elimination' },
+		{ value: 'round-robin', label: 'Round Robin' },
+		{ value: 'swiss', label: 'Swiss' }
+	] as const;
 
-let showSaveDraftModal = false;
-let tournamentName = '';
-let stageName = 'Main Stage';
-let stageFormat: (typeof stageFormatOptions)[number]['value'] = stageFormatOptions[0].value;
-let savingTournament = false;
-let saveError: string | null = null;
-let saveSuccess = false;
-let createdTournamentId: string | null = null;
+	let showSaveDraftModal = false;
+	let tournamentName = '';
+	let stageName = 'Main Stage';
+	let stageFormat: (typeof stageFormatOptions)[number]['value'] = stageFormatOptions[0].value;
+	let savingTournament = false;
+	let saveError: string | null = null;
+	let saveSuccess = false;
+	let createdTournamentId: string | null = null;
 
-const sanitizeName = (value: string) =>
-	value
-		.replace(/[\u200B-\u200D\uFEFF]/g, '')
-		.replace(/[^a-zA-Z0-9\s\-'&_]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
+	const sanitizeName = (value: string) =>
+		value
+			.replace(/[\u200B-\u200D\uFEFF]/g, '')
+			.replace(/[^a-zA-Z0-9\s\-'&_]/g, '')
+			.replace(/\s+/g, ' ')
+			.trim();
 
-const normalizeStageId = (value: string) =>
-	value
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '') || 'stage-1';
+	const normalizeStageId = (value: string) =>
+		value
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-+|-+$/g, '') || 'stage-1';
 
-$: allTeamsFilled =
-	isCollectionAdmin &&
-	$teams.length > 0 &&
-	$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
+	$: allTeamsFilled =
+		isCollectionAdmin &&
+		$teams.length > 0 &&
+		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
 
-$: draftedTeamCount = $teams.length;
+	$: draftedTeamCount = $teams.length;
 
-function resetModalState() {
-	saveError = null;
-	saveSuccess = false;
-	savingTournament = false;
-	createdTournamentId = null;
-}
-
-function openSaveDraftModal() {
-	if (!allTeamsFilled) return;
-	resetModalState();
-	showSaveDraftModal = true;
-	if (!tournamentName) {
-		tournamentName = sanitizeName(`${data.collection.name} Draft ${new Date().getFullYear()}`);
+	function resetModalState() {
+		saveError = null;
+		saveSuccess = false;
+		savingTournament = false;
+		createdTournamentId = null;
 	}
-}
 
-function closeSaveDraftModal() {
-	showSaveDraftModal = false;
-}
-
-function buildTournamentTeamsPayload() {
-	const currentTeams = get(teams);
-	return currentTeams.map((team) => ({
-		id: team.id,
-		name: sanitizeName(team.name) || team.name,
-		players: coreRoles
-			.map((role) => {
-				const player = team.slots[role];
-				if (!player) return null;
-				const riotId = typeof player.riotId === 'string' ? player.riotId.trim() : null;
-				const twitchUsername =
-					typeof player.twitchUsername === 'string' ? player.twitchUsername.trim() : null;
-				return {
-					role,
-					riotId: riotId && riotId.length ? riotId : null,
-					twitchUsername: twitchUsername && twitchUsername.length ? twitchUsername : null
-				};
-			})
-			.filter(
-				(player): player is { role: Role; riotId: string | null; twitchUsername: string | null } =>
-					Boolean(player)
-			)
-	}));
-}
-
-async function saveDraftAsTournament() {
-	if (!allTeamsFilled || savingTournament) return;
-	saveError = null;
-	saveSuccess = false;
-	savingTournament = true;
-
-	const sanitizedTournamentName = sanitizeName(tournamentName) || 'Drafted Tournament';
-	const sanitizedStageName = sanitizeName(stageName) || 'Main Stage';
-	const stageId = normalizeStageId(sanitizedStageName);
-
-	const payload = {
-		name: sanitizedTournamentName,
-		stages: [
-			{
-				name: sanitizedStageName,
-				stageId,
-				format: stageFormat,
-				order: 1
-			}
-		],
-		teams: buildTournamentTeamsPayload()
-	};
-
-	try {
-		const response = await fetch(`/api/collections/${collectionId}/tournaments`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(payload)
-		});
-
-		if (!response.ok) {
-			const result = await response.json().catch(() => ({}));
-			throw new Error(result?.error ?? 'Failed to save tournament.');
+	function openSaveDraftModal() {
+		if (!allTeamsFilled) return;
+		resetModalState();
+		showSaveDraftModal = true;
+		if (!tournamentName) {
+			tournamentName = sanitizeName(`${data.collection.name} Draft ${new Date().getFullYear()}`);
 		}
+	}
 
-		const result = (await response.json()) as {
-			data?: { tournamentId?: string | null; name: string };
+	function closeSaveDraftModal() {
+		showSaveDraftModal = false;
+	}
+
+	function buildTournamentTeamsPayload() {
+		const currentTeams = get(teams);
+		return currentTeams.map((team) => ({
+			id: team.id,
+			name: sanitizeName(team.name) || team.name,
+			players: coreRoles
+				.map((role) => {
+					const player = team.slots[role];
+					if (!player) return null;
+					const riotId = typeof player.riotId === 'string' ? player.riotId.trim() : null;
+					const twitchUsername =
+						typeof player.twitchUsername === 'string' ? player.twitchUsername.trim() : null;
+					return {
+						role,
+						riotId: riotId && riotId.length ? riotId : null,
+						twitchUsername: twitchUsername && twitchUsername.length ? twitchUsername : null
+					};
+				})
+				.filter(
+					(
+						player
+					): player is { role: Role; riotId: string | null; twitchUsername: string | null } =>
+						Boolean(player)
+				)
+		}));
+	}
+
+	async function saveDraftAsTournament() {
+		if (!allTeamsFilled || savingTournament) return;
+		saveError = null;
+		saveSuccess = false;
+		savingTournament = true;
+
+		const sanitizedTournamentName = sanitizeName(tournamentName) || 'Drafted Tournament';
+		const sanitizedStageName = sanitizeName(stageName) || 'Main Stage';
+		const stageId = normalizeStageId(sanitizedStageName);
+
+		const payload = {
+			name: sanitizedTournamentName,
+			stages: [
+				{
+					name: sanitizedStageName,
+					stageId,
+					format: stageFormat,
+					order: 1
+				}
+			],
+			teams: buildTournamentTeamsPayload()
 		};
 
-		saveSuccess = true;
-		createdTournamentId = result?.data?.tournamentId ?? null;
-	} catch (error) {
-		console.error('[draft-board] Failed to create tournament', error);
-		saveError = error instanceof Error ? error.message : 'Failed to save tournament.';
-	} finally {
-		savingTournament = false;
-	}
-}
+		try {
+			const response = await fetch(`/api/collections/${collectionId}/tournaments`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(payload)
+			});
 
-// ---------- filter handlers ----------
-const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).value);
+			if (!response.ok) {
+				const result = await response.json().catch(() => ({}));
+				throw new Error(result?.error ?? 'Failed to save tournament.');
+			}
+
+			const result = (await response.json()) as {
+				data?: { tournamentId?: string | null; name: string };
+			};
+
+			saveSuccess = true;
+			createdTournamentId = result?.data?.tournamentId ?? null;
+		} catch (error) {
+			console.error('[draft-board] Failed to create tournament', error);
+			saveError = error instanceof Error ? error.message : 'Failed to save tournament.';
+		} finally {
+			savingTournament = false;
+		}
+	}
+
+	// ---------- filter handlers ----------
+	const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).value);
 	const onRole = (e: Event) => setRoleFilter((e.target as HTMLSelectElement).value as Role | 'All');
 
 	type RankFilter =
@@ -319,7 +321,7 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 		<div class="relative z-10 space-y-6">
 			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
 				<div class="space-y-2">
-					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 						Tournament Draft Board
 					</p>
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
@@ -332,7 +334,7 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 
 				{#if isCollectionAdmin}
 					<span
-						class={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] ${
+						class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
 							$mode === 'admin'
 								? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
 								: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
@@ -468,11 +470,11 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 		class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-900/60 bg-slate-950/35 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
 	>
 		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500"
+			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
 		>
 			Search
 			<input
-				class="mt-1 w-56 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+				class="mt-1 w-56 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 				type="search"
 				placeholder="Twitch or Riot ID"
 				value={$settings.searchTerm}
@@ -481,11 +483,11 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 		</label>
 
 		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500"
+			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
 		>
 			Primary Role
 			<select
-				class="mt-1 w-44 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+				class="mt-1 w-44 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 				value={$settings.roleFilter}
 				on:change={onRole}
 			>
@@ -499,11 +501,11 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 		</label>
 
 		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500"
+			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
 		>
 			Rank
 			<select
-				class="mt-1 w-48 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+				class="mt-1 w-48 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 				bind:value={rankSelected}
 			>
 				<option value="All">All Ranks</option>
@@ -535,7 +537,7 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 
 	<!-- DRAFT POOL -->
 	<section class="rounded-3xl border border-slate-900/50 bg-slate-900/25 p-6">
-		<h3 class="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">Draft Pool</h3>
+		<h3 class="mb-4 text-sm font-semibold tracking-[0.3em] text-slate-500 uppercase">Draft Pool</h3>
 
 		{#if displayPlayers.length === 0}
 			<p
@@ -560,7 +562,7 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 						>
 							{#if p.peakRank}
 								<span
-									class="absolute right-2 top-2 rounded-sm border px-1.5 py-[1px] text-[10px] {rankBadgeClasses(
+									class="absolute top-2 right-2 rounded-sm border px-1.5 py-[1px] text-[10px] {rankBadgeClasses(
 										p.peakRank
 									)}"
 								>
@@ -583,7 +585,7 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 
 							{#if toOpggUrl(p.riotId)}
 								<a
-									class="absolute bottom-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
+									class="absolute right-1.5 bottom-1.5 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
 									href={toOpggUrl(p.riotId)}
 									target="_blank"
 									rel="noopener noreferrer"
@@ -617,13 +619,15 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 			role="dialog"
 			aria-modal="true"
 		>
-			<div class="w-full max-w-lg rounded-2xl border border-slate-800/70 bg-slate-950/95 p-6 shadow-lg">
+			<div
+				class="w-full max-w-lg rounded-2xl border border-slate-800/70 bg-slate-950/95 p-6 shadow-lg"
+			>
 				<header class="flex items-start justify-between">
 					<div>
 						<h2 class="text-lg font-semibold text-slate-100">Save Draft as Tournament</h2>
 						<p class="mt-1 text-sm text-slate-400">
-							All {draftedTeamCount} teams are filled. Name the tournament and choose a bracket
-							format to publish it.
+							All {draftedTeamCount} teams are filled. Name the tournament and choose a bracket format
+							to publish it.
 						</p>
 					</div>
 					<button
@@ -644,10 +648,10 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 				</header>
 
 				<form class="mt-5 space-y-4" on:submit|preventDefault={saveDraftAsTournament}>
-					<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+					<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
 						Tournament Name
 						<input
-							class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+							class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 							type="text"
 							placeholder="e.g. Tiewhy TCS Winter 2025"
 							bind:value={tournamentName}
@@ -657,10 +661,10 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 					</label>
 
 					<div class="grid gap-4 md:grid-cols-2">
-						<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+						<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
 							Stage Name
 							<input
-								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 								type="text"
 								placeholder="Main Stage"
 								bind:value={stageName}
@@ -669,10 +673,10 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 							/>
 						</label>
 
-						<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+						<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
 							Bracket Format
 							<select
-								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 								bind:value={stageFormat}
 							>
 								{#each stageFormatOptions as option}
@@ -683,13 +687,17 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 					</div>
 
 					{#if saveError}
-						<p class="rounded-md border border-rose-600/70 bg-rose-600/10 px-3 py-2 text-sm text-rose-200">
+						<p
+							class="rounded-md border border-rose-600/70 bg-rose-600/10 px-3 py-2 text-sm text-rose-200"
+						>
 							{saveError}
 						</p>
 					{/if}
 
 					{#if saveSuccess}
-						<div class="space-y-3 rounded-md border border-emerald-600/50 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+						<div
+							class="space-y-3 rounded-md border border-emerald-600/50 bg-emerald-500/10 p-4 text-sm text-emerald-200"
+						>
 							<p>Tournament saved! You can continue drafting or head over to set up the bracket.</p>
 							<a
 								class="inline-flex items-center gap-2 rounded-md border border-emerald-400/60 bg-emerald-500/10 px-3 py-1.5 text-emerald-100 hover:border-emerald-300"

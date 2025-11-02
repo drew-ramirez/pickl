@@ -10,7 +10,11 @@ import {
 	parseStateCookie
 } from '$lib/server/auth/session';
 import { error, redirect } from '@sveltejs/kit';
-import { getUserById, normalizeCollectionPermissions, upsertDiscordUser } from '$lib/server/mongo/users-repository';
+import {
+	getUserById,
+	normalizeCollectionPermissions,
+	upsertDiscordUser
+} from '$lib/server/mongo/users-repository';
 
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
 const DISCORD_USER_URL = 'https://discord.com/api/users/@me';

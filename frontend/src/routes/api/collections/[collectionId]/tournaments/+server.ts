@@ -153,8 +153,7 @@ const sanitizePayload = (input: unknown): UpsertTournamentPayload | null => {
 							: null;
 					if (!role) continue;
 					const riotId =
-						typeof playerCandidate.riotId === 'string' &&
-						playerCandidate.riotId.trim().length
+						typeof playerCandidate.riotId === 'string' && playerCandidate.riotId.trim().length
 							? playerCandidate.riotId.trim()
 							: null;
 					const twitchUsername =

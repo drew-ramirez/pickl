@@ -102,8 +102,7 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-100">Team Performance Snapshot</h2>
 					<p class="text-sm text-slate-500">
-						Wins, gold, objective pressure, and top contributors aggregated across all
-						matches.
+						Wins, gold, objective pressure, and top contributors aggregated across all matches.
 					</p>
 				</div>
 			</header>
@@ -138,7 +137,9 @@
 							{#if team.topPerformers.length}
 								<ul class="space-y-2 text-sm text-slate-300">
 									{#each team.topPerformers as performer}
-										<li class="flex items-center gap-3 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2">
+										<li
+											class="flex items-center gap-3 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2"
+										>
 											<PlayerAvatar
 												player={performer.name}
 												class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
@@ -226,8 +227,7 @@
 		<header>
 			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
 			<p class="text-sm text-slate-400">
-				Player highlights | KDA, contribution, and vision control | calculated across all
-				games.
+				Player highlights | KDA, contribution, and vision control | calculated across all games.
 			</p>
 		</header>
 
@@ -263,7 +263,7 @@
 											variant="square"
 											framed={false}
 										/>
-										<span class="uppercase tracking-wide text-slate-500">Signature</span>
+										<span class="tracking-wide text-slate-500 uppercase">Signature</span>
 										<span class="text-sm font-medium text-slate-100">{player.signature}</span>
 									</div>
 								</div>

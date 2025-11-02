@@ -77,15 +77,15 @@
 		championHeaders.map((_, i) => (i === 0 ? NAME_COL : FLEX_COL)).join(' ')
 	);
 
-const isRight = (key: ChampionSortKey) =>
-	(championHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
+	const isRight = (key: ChampionSortKey) =>
+		(championHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
 
-// Accessor map must exist before the derived list; otherwise SSR hits a TDZ when it evaluates sort().
-const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => number | string> = {
-	champion: (row) => row.champion.toLowerCase(),
-	picks: (row) => row.picks,
-	bans: (row) => row.bans,
-	presence: (row) => row.presenceValue,
+	// Accessor map must exist before the derived list; otherwise SSR hits a TDZ when it evaluates sort().
+	const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => number | string> = {
+		champion: (row) => row.champion.toLowerCase(),
+		picks: (row) => row.picks,
+		bans: (row) => row.bans,
+		presence: (row) => row.presenceValue,
 		banRate: (row) => percentToNumber(getBanRate(row.champion)),
 		wins: (row) => row.wins,
 		losses: (row) => row.losses,
@@ -93,15 +93,15 @@ const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => nu
 		kda: (row) => parseKdaValue(row.kda),
 		averageGameTime: (row) => durationToSeconds(row.averageGameTime),
 		csPerMin: (row) => parseNumber(row.csPerMin),
-	damagePerMin: (row) => parseNumber(row.damagePerMin),
-	goldPerMin: (row) => parseNumber(row.goldPerMin)
-};
+		damagePerMin: (row) => parseNumber(row.damagePerMin),
+		goldPerMin: (row) => parseNumber(row.goldPerMin)
+	};
 
-const sortedChampions = $derived<ChampionDetail[]>(
-	[...champions].sort((a, b) =>
-		compareChampionRows(a, b, championSort.key, championSort.direction)
-	)
-);
+	const sortedChampions = $derived<ChampionDetail[]>(
+		[...champions].sort((a, b) =>
+			compareChampionRows(a, b, championSort.key, championSort.direction)
+		)
+	);
 
 	function setChampionSort(key: ChampionSortKey) {
 		if (championSort.key === key) {
@@ -166,7 +166,7 @@ const sortedChampions = $derived<ChampionDetail[]>(
 			<div class="scrollbar-theme max-h-[82vh] overflow-auto">
 				<!-- HEADER (solid bg, sticky) -->
 				<div
-					class="sticky top-0 z-20 bg-slate-950 text-xs uppercase tracking-wide text-slate-400"
+					class="sticky top-0 z-20 bg-slate-950 text-xs tracking-wide text-slate-400 uppercase"
 					style={`--cols:${colTemplate}`}
 				>
 					<div class="grid [grid-template-columns:var(--cols)]">
@@ -206,7 +206,7 @@ const sortedChampions = $derived<ChampionDetail[]>(
 				<!-- ROWS -->
 				<div class="divide-y divide-slate-900/60 bg-slate-950/30" style={`--cols:${colTemplate}`}>
 					{#each sortedChampions as c}
-						<div class="grid transition [grid-template-columns:var(--cols)] hover:bg-slate-900/40">
+						<div class="grid [grid-template-columns:var(--cols)] transition hover:bg-slate-900/40">
 							<!-- sticky first column with stronger bg + right border -->
 							<div
 								class="sticky left-0 z-10 border-r border-slate-900/70 bg-slate-950/90 px-3 py-2 text-left text-slate-200"
@@ -222,40 +222,40 @@ const sortedChampions = $derived<ChampionDetail[]>(
 							</div>
 
 							<!-- numeric cells -->
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.picks}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.bans}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.presence}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{getBanRate(c.champion)}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.wins}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.losses}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.winRate}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.kda}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.averageGameTime}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.csPerMin}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.damagePerMin}
 							</div>
-							<div class="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-300">
+							<div class="px-4 py-2 text-right whitespace-nowrap text-slate-300 tabular-nums">
 								{c.goldPerMin}
 							</div>
 						</div>
@@ -267,7 +267,7 @@ const sortedChampions = $derived<ChampionDetail[]>(
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-5 py-6 text-sm text-slate-400"
 		>
-			No champion data yet. 
+			No champion data yet.
 		</div>
 	{/if}
 </section>
