@@ -77,20 +77,15 @@
 		championHeaders.map((_, i) => (i === 0 ? NAME_COL : FLEX_COL)).join(' ')
 	);
 
-	const isRight = (key: ChampionSortKey) =>
-		(championHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
+const isRight = (key: ChampionSortKey) =>
+	(championHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
 
-	const sortedChampions = $derived<ChampionDetail[]>(
-		[...champions].sort((a, b) =>
-			compareChampionRows(a, b, championSort.key, championSort.direction)
-		)
-	);
-
-	const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => number | string> = {
-		champion: (row) => row.champion.toLowerCase(),
-		picks: (row) => row.picks,
-		bans: (row) => row.bans,
-		presence: (row) => row.presenceValue,
+// Accessor map must exist before the derived list; otherwise SSR hits a TDZ when it evaluates sort().
+const championSortAccessors: Record<ChampionSortKey, (row: ChampionDetail) => number | string> = {
+	champion: (row) => row.champion.toLowerCase(),
+	picks: (row) => row.picks,
+	bans: (row) => row.bans,
+	presence: (row) => row.presenceValue,
 		banRate: (row) => percentToNumber(getBanRate(row.champion)),
 		wins: (row) => row.wins,
 		losses: (row) => row.losses,
@@ -98,9 +93,15 @@
 		kda: (row) => parseKdaValue(row.kda),
 		averageGameTime: (row) => durationToSeconds(row.averageGameTime),
 		csPerMin: (row) => parseNumber(row.csPerMin),
-		damagePerMin: (row) => parseNumber(row.damagePerMin),
-		goldPerMin: (row) => parseNumber(row.goldPerMin)
-	};
+	damagePerMin: (row) => parseNumber(row.damagePerMin),
+	goldPerMin: (row) => parseNumber(row.goldPerMin)
+};
+
+const sortedChampions = $derived<ChampionDetail[]>(
+	[...champions].sort((a, b) =>
+		compareChampionRows(a, b, championSort.key, championSort.direction)
+	)
+);
 
 	function setChampionSort(key: ChampionSortKey) {
 		if (championSort.key === key) {

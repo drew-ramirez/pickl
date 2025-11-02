@@ -106,15 +106,12 @@
 	const isRight = (key: PlayerSortKey) =>
 		(playerHeaders.find((h) => h.key === key)?.align ?? 'left') === 'right';
 
-	const sortedPlayers = $derived<PlayerDetail[]>(
-		[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
-	);
-
-	const playerSortAccessors: Record<PlayerSortKey, (row: PlayerDetail) => number | string> = {
-		name: (row) => row.name.toLowerCase(),
-		teams: (row) => row.teams.toLowerCase(),
-		games: (row) => row.games,
-		wins: (row) => row.wins,
+// Accessor map must be defined before the derived list to avoid SSR temporal dead-zone errors.
+const playerSortAccessors: Record<PlayerSortKey, (row: PlayerDetail) => number | string> = {
+	name: (row) => row.name.toLowerCase(),
+	teams: (row) => row.teams.toLowerCase(),
+	games: (row) => row.games,
+	wins: (row) => row.wins,
 		losses: (row) => row.losses,
 		winRate: (row) => percentToNumber(row.winRate),
 		kda: (row) => parseKdaValue(row.kda),
@@ -125,8 +122,12 @@
 		damageShare: (row) => percentToNumber(row.damageShare),
 		visionScorePerGame: (row) => parseNumber(row.visionScorePerGame),
 		wardsPerGame: (row) => parseNumber(row.wardsPerGame),
-		signatureChampion: (row) => row.signatureChampion.toLowerCase()
-	};
+	signatureChampion: (row) => row.signatureChampion.toLowerCase()
+};
+
+const sortedPlayers = $derived<PlayerDetail[]>(
+	[...players].sort((a, b) => comparePlayerRows(a, b, playerSort.key, playerSort.direction))
+);
 
 	function setPlayerSort(key: PlayerSortKey) {
 		if (playerSort.key === key) {

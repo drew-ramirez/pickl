@@ -121,16 +121,14 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
 
-	if (!session) {
-		throw error(401, 'Authentication required.');
-	}
+	if (session) {
+		const hasCollectionAccess =
+			session.collections.includes(collectionId) ||
+			Boolean(getUserCollectionPermission(session, collectionId));
 
-	const hasCollectionAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
-
-	if (!hasCollectionAccess) {
-		throw error(403, 'You do not have access to this collection.');
+		if (!hasCollectionAccess) {
+			throw error(403, 'You do not have access to this collection.');
+		}
 	}
 
 	const doc = await getDraftBoard(collectionId);

@@ -37,16 +37,14 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
 
-	if (!session) {
-		throw error(401, 'Authentication required.');
-	}
+	if (session) {
+		const hasAccess =
+			session.collections.includes(collectionId) ||
+			Boolean(getUserCollectionPermission(session, collectionId));
 
-	const hasAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
-
-	if (!hasAccess) {
-		throw error(403, 'You do not have access to this collection.');
+		if (!hasAccess) {
+			throw error(403, 'You do not have access to this collection.');
+		}
 	}
 
 	const tournaments = await listTournaments(collectionId);
