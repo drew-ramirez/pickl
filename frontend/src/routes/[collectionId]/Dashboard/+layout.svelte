@@ -208,7 +208,7 @@
 
 	<section class="mx-auto w-full max-w-[1400px] space-y-10 px-6 py-10">
 		<header
-			class="relative z-20 overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
+			class="relative z-[60] overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 		>
 			<div class="relative z-10">
 				<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">

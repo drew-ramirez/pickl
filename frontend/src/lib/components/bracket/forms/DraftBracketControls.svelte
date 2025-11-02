@@ -319,10 +319,7 @@
 				{#each Array.from({ length: $maxRounds }) as _, i}
 					{#key i}
 						<!-- round i+1  dropdown -->
-						<div
-							class="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2"
-							data-popover={`round-${i + 1}`}
-						>
+						<div class="flex items-center gap-2" data-popover={`round-${i + 1}`}>
 							<span class="text-xs font-semibold text-slate-200">Round {i + 1}</span>
 
 							<div class="relative">
@@ -431,3 +428,10 @@
 		background: transparent;
 	}
 </style>
+
+
+
+
+
+
+

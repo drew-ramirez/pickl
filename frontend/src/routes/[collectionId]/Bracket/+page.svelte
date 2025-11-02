@@ -4,7 +4,6 @@
 	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
 	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
 	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
-	import LiveBracketPanel from '$lib/components/bracket/live/LiveBracketPanel.svelte';
 	import { setCollectionId, getFirstRoundMatchups, setFirstRoundMatchups } from '$lib/stores/bracket';
 	import {
 		createLiveBracketController,
