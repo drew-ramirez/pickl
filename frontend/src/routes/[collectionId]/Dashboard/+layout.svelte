@@ -99,7 +99,7 @@
 			: [{ stageId: 'main', name: 'Main Stage' }];
 
 		for (const stage of stages) {
-			const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
+					const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
 			tournamentScopes.push({ value, label: `${tournament.name} - ${stage.name}` });
 		}
 	}
@@ -128,41 +128,46 @@
 			class="rounded-2xl border border-slate-900/60 bg-slate-900/40 px-6 py-7 shadow-[0_24px_60px_rgba(15,23,42,0.45)] backdrop-blur"
 		>
 			<div class="space-y-3">
-				<div>
-					<p class="text-xs font-semibold tracking-[0.32em] text-slate-500 uppercase">
-						Collection Analytics
-					</p>
-					<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
-						{collectionName} Dashboard
-					</h1>
+				<!-- Top row: Title (left) + Admin badge (right) -->
+				<div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+					<div>
+						<p class="text-xs font-semibold tracking-[0.32em] text-slate-500 uppercase">
+							Collection Analytics
+						</p>
+						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
+							{collectionName} Dashboard
+						</h1>
+					</div>
+
+					{#if isCollectionAdmin}
+						<span
+							class="inline-flex h-8 items-center rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 text-xs font-semibold uppercase tracking-[0.35em] text-emerald-200"
+						>
+							Admin Mode
+						</span>
+					{/if}
 				</div>
+
 				<p class="max-w-2xl text-sm text-slate-400">
 					Explore aggregated data from Player to Champion-level grid breakdowns.
 				</p>
+
+				<!-- Lower controls row: tabs (left) + scope select (right) -->
 				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-					<div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-						{#if isCollectionAdmin}
-							<span
-								class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 uppercase tracking-[0.35em] text-emerald-200"
+					<nav class="flex flex-wrap gap-2">
+						{#each tabs() as tab}
+							<a
+								href={tab.href}
+								class={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+									isActive(tab.href)
+										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+								}`}
 							>
-								Admin Mode
-							</span>
-						{/if}
-						<nav class="flex flex-wrap gap-2">
-							{#each tabs() as tab}
-								<a
-									href={tab.href}
-									class={`rounded-full border px-4 py-1.5 transition ${
-										isActive(tab.href)
-											? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-											: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-									}`}
-								>
-									{tab.label}
-								</a>
-							{/each}
-						</nav>
-					</div>
+								{tab.label}
+							</a>
+						{/each}
+					</nav>
 
 					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
 						<label
