@@ -311,83 +311,80 @@ const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).valu
 	}
 </script>
 
-<section class="mx-auto max-w-[1480px] space-y-10 px-6 py-12">
+<section class="mx-auto max-w-[1400px] space-y-10 px-6 py-12">
 	<!-- HEADER -->
 	<header
-		class="relative rounded-3xl border border-slate-900/60 bg-slate-900/30
-           px-6 pb-24 pt-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),_0_24px_60px_rgba(15,23,42,0.45)]
-           md:pb-16"
+		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 	>
-		<div class="space-y-3">
-			<p class="text-xs font-semibold uppercase tracking-[0.5em] text-slate-500">
-				Tournament Draft Board
-			</p>
-
-			<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-				<div class="space-y-1.5">
+		<div class="relative z-10 space-y-6">
+			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+				<div class="space-y-2">
+					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+						Tournament Draft Board
+					</p>
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
 						{data.collection.name} Draft Board
 					</h1>
-					<p class="mb-2 text-sm text-slate-400">
+					<p class="max-w-xl text-sm text-slate-300">
 						Drag players into roster slots and refine via filters
 					</p>
 				</div>
 
 				{#if isCollectionAdmin}
-					<div class="flex items-center">
-						<span
-							class={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] ${
-								$mode === 'admin'
-									? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
-									: 'border-slate-700/80 bg-slate-800/60 text-slate-300'
-							}`}
-						>
-							{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
-						</span>
-					</div>
+					<span
+						class={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] ${
+							$mode === 'admin'
+								? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
+								: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
+						}`}
+					>
+						{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
+					</span>
 				{/if}
 			</div>
+
+			{#if isCollectionAdmin}
+				<div class="mt-4 flex flex-wrap items-center gap-2 md:mt-6">
+					<button
+						type="button"
+						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={$mode !== 'admin'}
+						on:click={() => addTeam()}
+					>
+						Add Team
+					</button>
+
+					<button
+						type="button"
+						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={$mode !== 'admin' || $teams.length === 0}
+						on:click={() => removeTeam(Math.max(0, $teams.length - 1))}
+					>
+						Remove Last Team
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-pink-600/70 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={$mode !== 'admin' || !allTeamsFilled}
+						on:click={openSaveDraftModal}
+					>
+						Save Draft
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={$mode !== 'admin'}
+						on:click={resetTeams}
+					>
+						Reset Draft
+					</button>
+				</div>
+			{/if}
 		</div>
 
-		{#if isCollectionAdmin}
-			<div class="absolute bottom-6 left-6 flex flex-wrap items-center gap-2">
-				<button
-					type="button"
-					class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-					disabled={$mode !== 'admin'}
-					on:click={() => addTeam()}
-				>
-					Add Team
-				</button>
-
-				<button
-					type="button"
-					class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-					disabled={$mode !== 'admin' || $teams.length === 0}
-					on:click={() => removeTeam(Math.max(0, $teams.length - 1))}
-				>
-					Remove Last Team
-				</button>
-				<button
-					type="button"
-					class="rounded-md border border-pink-600/70 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
-					disabled={$mode !== 'admin' || !allTeamsFilled}
-					on:click={openSaveDraftModal}
-				>
-					Save Draft
-				</button>
-				<button
-					type="button"
-					class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
-					disabled={$mode !== 'admin'}
-					on:click={resetTeams}
-				>
-					Reset Draft
-				</button>
-
-				
-			</div>
-		{/if}
+		<div
+			class="pointer-events-none absolute inset-x-0 top-0 z-0 h-31 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+		></div>
 	</header>
 
 	<!-- TEAM ROSTERS -->

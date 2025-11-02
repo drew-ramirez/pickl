@@ -123,15 +123,15 @@
 		class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
 	></div>
 
-	<section class="mx-auto w-full max-w-[min(1600px,100vw-4rem)] space-y-10 px-10 py-10">
+	<section class="mx-auto w-full max-w-[1400px] space-y-10 px-6 py-10">
 		<header
-			class="rounded-2xl border border-slate-900/60 bg-slate-900/40 px-6 py-7 shadow-[0_24px_60px_rgba(15,23,42,0.45)] backdrop-blur"
+			class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 		>
-			<div class="space-y-3">
+			<div class="relative z-10">
 				<!-- Top row: Title (left) + Admin badge (right) -->
 				<div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
 					<div>
-						<p class="text-xs font-semibold tracking-[0.32em] text-slate-500 uppercase">
+						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 							Collection Analytics
 						</p>
 						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
@@ -141,26 +141,26 @@
 
 					{#if isCollectionAdmin}
 						<span
-							class="inline-flex h-8 items-center rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 text-xs font-semibold uppercase tracking-[0.35em] text-emerald-200"
+							class="inline-flex h-8 items-center rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 text-xs font-semibold uppercase tracking-[0.35em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 						>
 							Admin Mode
 						</span>
 					{/if}
 				</div>
 
-				<p class="max-w-2xl text-sm text-slate-400">
+				<p class="mt-2 max-w-2xl text-sm text-slate-300">
 					Explore aggregated data from Player to Champion-level grid breakdowns.
 				</p>
 
 				<!-- Lower controls row: tabs (left) + scope select (right) -->
-				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-					<nav class="flex flex-wrap gap-2">
+				<div class="mt-6 flex flex-col gap-4 md:mt-6 md:flex-row md:items-center md:justify-between">
+					<nav class="flex flex-wrap items-center gap-2">
 						{#each tabs() as tab}
 							<a
 								href={tab.href}
 								class={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
 									isActive(tab.href)
-										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_32px_rgba(236,72,153,0.25)]'
 										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
 								}`}
 							>
@@ -171,7 +171,7 @@
 
 					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
 						<label
-							class="font-semibold tracking-[0.3em] text-slate-500 uppercase"
+							class="font-semibold tracking-[0.3em] text-slate-400 uppercase"
 							for="dashboard-scope"
 						>
 							View:
@@ -202,6 +202,9 @@
 					</div>
 				</div>
 			</div>
+			<div
+				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+			></div>
 		</header>
 
 		<section>

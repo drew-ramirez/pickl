@@ -12,11 +12,11 @@
 	$: setCollectionId(data.collection.collectionId);
 	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
 
-	type BracketTab = 'simulator' | 'live';
-	let activeTab: BracketTab = 'simulator';
+	type BracketTab = 'visualizer' | 'live';
+	let activeTab: BracketTab = 'visualizer';
 
 	const tabs: Array<{ id: BracketTab; label: string; badge?: string }> = [
-		{ id: 'simulator', label: 'Simulator', badge: 'Beta' },
+		{ id: 'visualizer', label: 'Visualizer' },
 		{ id: 'live', label: 'Live Brackets' }
 	];
 
@@ -27,7 +27,7 @@
 
 <section class="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 py-10">
 	<div
-		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-10 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
+		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 	>
 		<div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
 			<div class="space-y-3">
@@ -38,8 +38,7 @@
 					{data.collection.name} Bracket Lab
 				</h1>
 				<p class="max-w-2xl text-sm text-slate-300">
-					Run drafts through the simulator, iterate on formats, or publish a live bracket for
-					your community. Switch between views using the tabs below.
+					Simulate brackets or manage live tournament brackets.
 				</p>
 			</div>
 			{#if isCollectionAdmin}
@@ -56,10 +55,10 @@
 			{#each tabs as tab}
 				<button
 					type="button"
-					class={`group inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
+					class={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
 						activeTab === tab.id
-							? 'border-pink-500/70 bg-pink-500/15 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.35)]'
-							: 'border-slate-800/80 bg-slate-900/50 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+							? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+							: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
 					}`}
 					on:click={() => setTab(tab.id)}
 				>
@@ -75,10 +74,10 @@
 			{/each}
 		</div>
 
-		<div class="pointer-events-none absolute inset-x-0 top-0 z-0 h-40 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_65%)]"></div>
+		<div class="pointer-events-none absolute inset-x-0 top-0 z-0 h-34 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"></div>
 	</div>
 
-	{#if activeTab === 'simulator'}
+	{#if activeTab === 'visualizer'}
 		<div class="space-y-6">
 			<DraftBracketControls />
 			<BracketPreview />
