@@ -29,7 +29,7 @@
 	<div
 		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 	>
-		<div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+		<div class="relative z-10 flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
 			<div class="space-y-3">
 				<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 					Tournament Control
@@ -43,9 +43,8 @@
 			</div>
 			{#if isCollectionAdmin}
 				<span
-					class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-4 py-2 text-xs font-semibold tracking-[0.35em] text-emerald-200 uppercase"
+					class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 				>
-					<span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
 					Admin Mode
 				</span>
 			{/if}

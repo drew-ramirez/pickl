@@ -211,7 +211,7 @@
 			class="relative z-20 overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 		>
 			<div class="relative z-10">
-				<div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+				<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
 					<div>
 						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 							Collection Analytics
@@ -223,9 +223,10 @@
 
 					{#if isCollectionAdmin}
 						<span
-							class="inline-flex h-8 items-center rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 text-xs font-semibold tracking-[0.35em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
-							>Admin Mode</span
+							class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 						>
+							Admin Mode
+						</span>
 					{/if}
 				</div>
 
@@ -321,7 +322,7 @@
 			</div>
 
 			<div
-				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-34 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 			></div>
 		</header>
 
