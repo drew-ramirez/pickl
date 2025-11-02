@@ -26,7 +26,7 @@
 
 	const tabs: Array<{ id: BracketTab; label: string; badge?: string }> = [
 		{ id: 'simulator', label: 'Simulator' },
-		{ id: 'live', label: 'Live Brackets', badge: 'Beta' }
+		{ id: 'live', label: 'Live Brackets' }
 	];
 
 	const setTab = (tab: BracketTab) => {
