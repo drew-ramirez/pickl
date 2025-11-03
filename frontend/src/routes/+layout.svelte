@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { page } from '$app/stores';
 	import favicon from '$lib/assets/favicon.svg';
+	import { injectAnalytics } from '@vercel/analytics/sveltekit'
 
 	const { children, data } = $props();
 

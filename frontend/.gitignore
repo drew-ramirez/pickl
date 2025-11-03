@@ -2,10 +2,10 @@
 node_modules/
 
 # build output
+.vercel/
 build/
 .svelte-kit/
-build
-dist
+
 
 # environment files
 .env
@@ -22,5 +22,3 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-
-scripts/
