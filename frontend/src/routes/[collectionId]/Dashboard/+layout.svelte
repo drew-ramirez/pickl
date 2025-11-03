@@ -77,7 +77,7 @@
 	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
 	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
 
-	/* -------- Build grouped scope options -------- */
+	// build scopes
 	const inhouseScopes: ScopeOption[] = [];
 	for (const tournament of tournaments) {
 		for (const stage of tournament.stages ?? []) {
@@ -101,7 +101,6 @@
 		}
 	}
 
-	/* ---------- Custom dropdown state (View scope) ---------- */
 	type Item = { type: 'option'; value: string; label: string } | { type: 'group'; label: string };
 
 	function buildScopeItems(): Item[] {
@@ -111,12 +110,12 @@
 		];
 		if (inhouseScopes.length) {
 			items.push({ type: 'group', label: 'Inhouses' });
-			for (const o of inhouseScopes) items.push({ type: 'option', value: o.value, label: o.label });
+			for (const o of inhouseScopes) items.push({ value: o.value, label: o.label, type: 'option' });
 		}
 		if (tournamentScopes.length) {
 			items.push({ type: 'group', label: 'Tournaments' });
 			for (const o of tournamentScopes)
-				items.push({ type: 'option', value: o.value, label: o.label });
+				items.push({ value: o.value, label: o.label, type: 'option' });
 		}
 		return items;
 	}
@@ -190,7 +189,7 @@
 		closeScope();
 	}
 
-	// click-outside via $effect
+	// click-outside
 	$effect(() => {
 		function onDocPointer(e: PointerEvent) {
 			const t = e.target as HTMLElement;
@@ -201,9 +200,9 @@
 	});
 </script>
 
-<div class="relative bg-slate-950">
+<div class="dashboard-shell relative">
 	<div
-		class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
+		class="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
 	></div>
 
 	<section class="mx-auto w-full max-w-[1400px] space-y-10 px-6 py-10">
@@ -213,7 +212,7 @@
 			<div class="relative z-10">
 				<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
 					<div>
-						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
+						<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
 							Collection Analytics
 						</p>
 						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
@@ -234,7 +233,7 @@
 					Explore aggregated data from Player to Champion-level grid breakdowns.
 				</p>
 
-				<!-- Tabs (left) + View scope (right) -->
+				<!-- tabs + scope -->
 				<div
 					class="mt-6 flex flex-col gap-4 md:mt-6 md:flex-row md:items-center md:justify-between"
 				>
@@ -251,12 +250,11 @@
 						{/each}
 					</nav>
 
-					<!-- VIEW scope (custom dark dropdown with groups) -->
 					<div
 						class="flex flex-wrap items-center gap-2 text-xs text-slate-400"
 						data-popover="scope"
 					>
-						<span id="scope-label" class="font-semibold tracking-[0.3em] text-slate-400 uppercase"
+						<span id="scope-label" class="font-semibold uppercase tracking-[0.3em] text-slate-400"
 							>View:</span
 						>
 
@@ -285,16 +283,16 @@
 									tabindex="0"
 									onkeydown={onScopeListKey}
 									aria-labelledby="scope-label"
-									class="absolute right-0 z-[1300] mt-1 w-80 overflow-hidden rounded-xl
-             border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
-             ring-white/8"
+									class="ring-white/8 absolute right-0 z-[1300] mt-1 w-80 overflow-hidden
+             rounded-xl border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)]
+             ring-1"
 									aria-activedescendant={`scope-opt-${activeIdx}`}
 								>
 									{#each scopeItems as it, i}
 										{#if it.type === 'group'}
 											<div
 												role="presentation"
-												class="px-3 py-1.5 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
+												class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400/85"
 											>
 												{it.label}
 											</div>
@@ -322,7 +320,7 @@
 			</div>
 
 			<div
-				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+				class="h-30 pointer-events-none absolute inset-x-0 top-0 z-0 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 			></div>
 		</header>
 
@@ -331,3 +329,15 @@
 		</section>
 	</section>
 </div>
+
+<style>
+	/* if the root layout has the video ON, keep this transparent so the video shows (like draft/bracket) */
+	:global([data-video-bg='on'] .dashboard-shell) {
+		background-color: transparent;
+	}
+
+	/* if the root layout has the video OFF, restore the old dark background */
+	:global([data-video-bg='off'] .dashboard-shell) {
+		background-color: rgb(2 6 23); /* bg-slate-950 */
+	}
+</style>

@@ -30,3 +30,17 @@
 .scrollbar-theme::-webkit-scrollbar-corner {
   background: rgba(2, 6, 23, 0.8); /* corner square (when both bars show) */
 }
+
+/* translucent surfaces when the global video background is enabled */
+:global([data-video-bg='on'] .bg-slate-900\/40),
+:global([data-video-bg='on'] .bg-slate-900\/30),
+:global([data-video-bg='on'] .bg-slate-950\/50) {
+  background-color: rgba(15, 23, 42well I, 0.35) !important;
+  backdrop-filter: blur(12px);
+}
+
+:global([data-video-bg='on'] .border-slate-900\/70),
+:global([data-video-bg='on'] .border-slate-900\/60),
+:global([data-video-bg='on'] .border-slate-900\/50) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}

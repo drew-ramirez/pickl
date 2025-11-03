@@ -5,6 +5,8 @@
 
 	const { children, data } = $props();
 
+	let showHeroBackground = $state(true);
+
 	const navLinks = () => {
 		const activePath = $page.url.pathname;
 		const collectionId = $page.params.collectionId;
@@ -85,8 +87,23 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="min-h-screen bg-slate-950 text-slate-100">
-	 <header class="sticky top-0 z-[1000] border-b border-slate-900/60 bg-slate-950/85 backdrop-blur">
+<div
+	data-video-bg={showHeroBackground ? 'on' : 'off'}
+	class={`relative min-h-screen text-slate-100 ${showHeroBackground ? '' : 'bg-slate-950'}`}
+>
+	{#if showHeroBackground}
+		<video
+			class="pointer-events-none fixed inset-0 z-[-10] h-full w-full object-cover"
+			src="/media/Amumu.mp4"
+			autoplay
+			muted
+			loop
+			playsinline
+		></video>
+		<div class="pointer-events-none fixed inset-0 z-[-9] bg-slate-950/72 backdrop-blur-sm"></div>
+	{/if}
+
+	<header class="sticky top-0 z-[1000] border-b border-slate-900/60 bg-slate-950/85 backdrop-blur">
 		<div class="mx-auto flex max-w-[1400px] flex-col gap-3 px-6 py-4">
 			<div class="flex items-center justify-between gap-6">
 				<a href={baseHref() || '/'} class="flex items-center gap-3">
@@ -113,6 +130,16 @@
 				</nav>
 
 				<div class="flex items-center gap-3">
+					<button
+						type="button"
+						class="rounded-lg border border-slate-800/70 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
+						onclick={() => {
+							showHeroBackground = !showHeroBackground;
+						}}
+					>
+						Background {showHeroBackground ? 'on' : 'off'}
+					</button>
+
 					{#if currentUser()}
 						<div class="relative">
 							<button
@@ -139,7 +166,8 @@
 							</button>
 
 							{#if showAccountMenu}
-								<div class="absolute right-0 mt-3 w-56 z-[1100] rounded-xl border border-slate-900/70 bg-slate-950/95 p-4 text-left shadow-[0_18px_50px_rgba(15,23,42,0.55)] backdrop-blur"
+								<div
+									class="absolute right-0 z-[1100] mt-3 w-56 rounded-xl border border-slate-900/70 bg-slate-950/95 p-4 text-left shadow-[0_18px_50px_rgba(15,23,42,0.55)] backdrop-blur"
 									role="menu"
 									tabindex="-1"
 									onclick={(event) => event.stopPropagation()}
@@ -160,7 +188,7 @@
 										{/if}
 										<div class="space-y-1">
 											<p
-												class="text-[11px] font-semibold tracking-[0.3em] text-slate-500 uppercase"
+												class="text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500"
 											>
 												Logged in as
 											</p>
