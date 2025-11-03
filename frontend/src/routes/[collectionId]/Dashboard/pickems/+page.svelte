@@ -357,7 +357,7 @@ let teamCatalog = $state<TeamCatalogEntry[]>([]);
 	{:else}
 		{#if !canEdit}
 			<div class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200">
-				sign in with discord to save predictions. i show the template in read-only mode.
+				Sign in to participate in Pick'ems and submit your predictions!
 			</div>
 		{/if}
 

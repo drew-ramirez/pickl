@@ -134,9 +134,9 @@
 							>
 								{props.canEdit
 									? hasPick(question)
-										? 'change pick'
-										: 'make selection'
-									: 'sign in to pick'}
+										? 'Change Pick'
+										: 'Make Selection'
+									: 'Sign In to join Pickems'}
 							</button>
 						</div>
 					</div>
