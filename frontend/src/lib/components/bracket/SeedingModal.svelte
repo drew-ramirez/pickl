@@ -12,7 +12,6 @@
 		tournament: LiveTournamentSummary | null;
 	}>();
 
-    const teams = (tournament?.teams ?? []) as LiveTeam[];
 	type LiveTeam = NonNullable<LiveTournamentSummary['teams']>[number];
 
 	let visible = $state(open);
@@ -61,6 +60,8 @@
 			}));
 			seedingError = null;
 		}
+
+		const teams = (tournament.teams ?? []) as LiveTeam[];
 
 		// teams for the selects
 		seedingTeamOptions = [
