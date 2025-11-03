@@ -122,3 +122,55 @@ export function hasSelections(
     return hasOptions || hasCustom;
   });
 }
+
+type TournamentRosterSource = {
+  teams?: Array<{
+    id?: string | null;
+    players?: Array<{
+      riotId?: string | null;
+      twitchUsername?: string | null;
+    } | null> | null;
+  } | null> | null;
+} | null | undefined;
+
+export function buildPlayerCatalogFromTournament(
+  tournament: TournamentRosterSource
+): Array<[string, { gameName: string; profileIconId: number }]> {
+  const teams = tournament?.teams ?? [];
+  if (!teams.length) return [];
+
+  const DEFAULT_ICON = 52;
+  const entries: Array<[string, { gameName: string; profileIconId: number }]> = [];
+  const seen = new Set<string>();
+
+  teams.forEach((team, teamIndex) => {
+    if (!team) return;
+    const teamId = team.id?.trim() || `team-${teamIndex + 1}`;
+    (team.players ?? []).forEach((player, playerIndex) => {
+      if (!player) return;
+      const rawId =
+        player?.riotId?.trim() ||
+        player?.twitchUsername?.trim() ||
+        `${teamId}-player-${playerIndex + 1}`;
+
+      let uniqueId = rawId;
+      let attempt = 1;
+      while (uniqueId && seen.has(uniqueId)) {
+        attempt += 1;
+        uniqueId = `${rawId}-${attempt}`;
+      }
+
+      const safeId = uniqueId || `${teamId}-player-${playerIndex + 1}`;
+      seen.add(safeId);
+
+      const gameName =
+        player?.riotId?.split('#')[0]?.trim() ||
+        player?.twitchUsername?.trim() ||
+        safeId;
+
+      entries.push([safeId, { gameName, profileIconId: DEFAULT_ICON }]);
+    });
+  });
+
+  return entries;
+}

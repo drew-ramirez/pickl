@@ -17,18 +17,20 @@
 	import StandingsTable from '$lib/components/pickems/StandingsTable.svelte';
 	import QuestionModal from '$lib/components/pickems/QuestionModal.svelte';
 
-	import {
-		buildSignature,
-		buildInitialCrystalAnswers,
-		getQuestionSummary as _getQuestionSummary,
-		readOptions,
-		hasSelections as _hasSelections,
-		getQuestionThumbnail,
-		type CrystalAnswerState
-	} from '$lib/utils/pickems';
+import {
+	buildSignature,
+	buildInitialCrystalAnswers,
+	getQuestionSummary as _getQuestionSummary,
+	readOptions,
+	hasSelections as _hasSelections,
+	getQuestionThumbnail,
+	buildPlayerCatalogFromTournament,
+	type CrystalAnswerState
+} from '$lib/utils/pickems';
 
-	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
-	type Picker = 'champion' | 'player' | 'team' | 'options' | null;
+type TournamentInfo = NonNullable<PageData['tournaments']>[number];
+type Picker = 'champion' | 'player' | 'team' | 'options' | null;
+type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
 
 	// props
 	const props = $props<{ data: PageData }>();
@@ -50,10 +52,11 @@
 	let isSaving = $state(false);
 	let saveError = $state<string | null>(null);
 	let currentSignature = $state('');
-	let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
-	let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
-	let picker = $state<Picker>(null);
-	let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
+let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
+let picker = $state<Picker>(null);
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 
 	// sections and selected tournament
 	const crystalSections = $derived(
@@ -93,6 +96,11 @@
 			currentSignature = signature;
 			initializeState(resolvedPickems);
 		}
+	});
+
+	// keep tournament roster in sync for player pickers
+	$effect(() => {
+		playerCatalog = buildPlayerCatalogFromTournament(selectedTournament);
 	});
 
 	// init from template + saved picks
@@ -359,5 +367,6 @@
 		{closeModal}
 		{picker}
 		championCatalog={champions}
+		playerCatalog={playerCatalog}
 	/>
 {/if}
