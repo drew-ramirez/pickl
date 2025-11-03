@@ -168,13 +168,25 @@ function validateSubmission(
 				const question = questionMap.get(answer.questionId);
 				if (!question) continue;
 
-				if (question.options && question.options.length) {
-					const validOptionIds = new Set(question.options.map((option) => option.optionId));
-					let answerIds = Array.isArray(answer.answerIds)
-						? answer.answerIds.filter(
-								(value): value is string => typeof value === 'string' && validOptionIds.has(value)
+				const pickerType = (question.metadata as { picker?: string } | undefined)?.picker;
+				const allowDynamicSelections =
+					pickerType === 'player' || pickerType === 'team' || pickerType === 'options';
+				const hasStaticOptions = Array.isArray(question.options) && question.options.length > 0;
+
+				const uniqueAnswerIds = Array.isArray(answer.answerIds)
+					? Array.from(
+							new Set(
+								answer.answerIds
+									.filter((value): value is string => typeof value === 'string')
+									.map((value) => value.trim())
+									.filter((value) => value.length > 0)
 							)
-						: [];
+					  )
+					: [];
+
+				if (hasStaticOptions && !allowDynamicSelections) {
+					const validOptionIds = new Set(question.options.map((option) => option.optionId));
+					let answerIds = uniqueAnswerIds.filter((id) => validOptionIds.has(id));
 
 					if (question.answerFormat === 'single-choice') {
 						if (!answerIds.length) continue;
@@ -228,6 +240,60 @@ function validateSubmission(
 						});
 					}
 					continue;
+				}
+
+				let flexibleAnswerIds = uniqueAnswerIds;
+
+				if (question.answerFormat === 'single-choice') {
+					if (!flexibleAnswerIds.length) continue;
+					sanitizedAnswers.push({
+						questionId: question.questionId,
+						answerIds: [flexibleAnswerIds[0]],
+						customAnswer: undefined,
+						imageUrl:
+							typeof answer.imageUrl === 'string' || answer.imageUrl === null
+								? (answer.imageUrl ?? null)
+								: undefined,
+						note: typeof answer.note === 'string' ? answer.note : undefined,
+						metadata:
+							answer.metadata && typeof answer.metadata === 'object'
+								? (answer.metadata as Record<string, unknown>)
+								: undefined,
+						updatedAt: timestamp
+					});
+					continue;
+				}
+
+				if (
+					typeof question.maxSelections === 'number' &&
+					flexibleAnswerIds.length > question.maxSelections
+				) {
+					flexibleAnswerIds = flexibleAnswerIds.slice(0, question.maxSelections);
+				}
+
+				if (
+					typeof question.minSelections === 'number' &&
+					flexibleAnswerIds.length < question.minSelections
+				) {
+					continue;
+				}
+
+				if (flexibleAnswerIds.length) {
+					sanitizedAnswers.push({
+						questionId: question.questionId,
+						answerIds: flexibleAnswerIds,
+						customAnswer: undefined,
+						imageUrl:
+							typeof answer.imageUrl === 'string' || answer.imageUrl === null
+								? (answer.imageUrl ?? null)
+								: undefined,
+						note: typeof answer.note === 'string' ? answer.note : undefined,
+						metadata:
+							answer.metadata && typeof answer.metadata === 'object'
+								? (answer.metadata as Record<string, unknown>)
+								: undefined,
+						updatedAt: timestamp
+					});
 				}
 
 				if (question.allowCustomAnswer) {
