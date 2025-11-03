@@ -16,8 +16,18 @@
 
 <style>
 	:global([data-video-bg='on'] .draft-shell) {
+		background-color: transparent;
+	}
+
+	:global([data-video-bg='on'] .draft-shell)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
 		background-color: rgba(2, 6, 23, 0.28);
 		backdrop-filter: blur(10px);
+		pointer-events: none;
+		z-index: -1;
 	}
 
 	:global([data-video-bg='off'] .draft-shell) {

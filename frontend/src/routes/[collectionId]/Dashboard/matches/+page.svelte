@@ -19,8 +19,7 @@
 	<header>
 		<h1 class="text-2xl font-semibold text-slate-100">Match Timeline</h1>
 		<p class="text-sm text-slate-400">
-			Chronological list of parsed games. These links will eventually deep-link into full game
-			breakdowns.
+			Chronological list of parsed games. Full Match Data Soon.
 		</p>
 	</header>
 

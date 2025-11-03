@@ -333,8 +333,18 @@
 
 <style>
 :global([data-video-bg='on'] .dashboard-shell) {
+  background-color: transparent;
+}
+
+:global([data-video-bg='on'] .dashboard-shell)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background-color: rgba(2, 6, 23, 0.38); /* a bit darker than 0.25 */
   backdrop-filter: blur(10px);
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* tone down the radial layer in the dashboard so it doesn't look brighter than draft/bracket */
