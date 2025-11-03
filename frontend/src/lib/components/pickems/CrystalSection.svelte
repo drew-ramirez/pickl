@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { CrystalBallQuestionTemplate, CrystalBallSectionTemplate } from '$lib/types/pickems';
 
-	const { section, getQuestionSummary, canEdit, getQuestionArtwork, onOpenQuestion } = $props<{
+	const props = $props<{
 		section: CrystalBallSectionTemplate;
 		getQuestionSummary: (q: CrystalBallQuestionTemplate) => string;
 		canEdit: boolean;
@@ -13,12 +13,12 @@
 	let openTipFor = $state<string | null>(null);
 
 	function hasPick(question: CrystalBallQuestionTemplate) {
-		return getQuestionSummary(question) !== 'No prediction yet';
+		return props.getQuestionSummary(question) !== 'No prediction yet';
 	}
 
 	function open(question: CrystalBallQuestionTemplate) {
-		if (!canEdit) return;
-		onOpenQuestion(question);
+		if (!props.canEdit) return;
+		props.onOpenQuestion(question);
 	}
 
 	function togglePointsTip(questionId: string, event: MouseEvent) {
@@ -31,23 +31,23 @@
 
 <section class="space-y-5">
 	<header>
-		<h3 class="text-xl font-semibold text-slate-100">{section.title}</h3>
-		{#if section.description}
-			<p class="text-sm text-slate-400">{section.description}</p>
+		<h3 class="text-xl font-semibold text-slate-100">{props.section.title}</h3>
+		{#if props.section.description}
+			<p class="text-sm text-slate-400">{props.section.description}</p>
 		{/if}
 	</header>
 
 	<div class="grid auto-rows-[378px] gap-6 lg:grid-cols-5">
-		{#each section.questions ?? [] as question}
+		{#each props.section.questions ?? [] as question}
 			<article
 				class="h-[378px] rounded-2xl border border-slate-900/70 bg-slate-900/40 p-4 shadow-[0_12px_35px_rgba(10,12,28,0.45)]"
 			>
 				<div class="grid h-full grid-rows-[144px_1fr_auto_auto] gap-3">
 					<!-- image -->
 					<div class="relative overflow-hidden rounded-xl">
-						{#if getQuestionArtwork(question)}
+						{#if props.getQuestionArtwork(question)}
 							<img
-								src={getQuestionArtwork(question)!}
+								src={props.getQuestionArtwork(question)!}
 								alt=""
 								width="256"
 								height="144"
@@ -63,7 +63,7 @@
 								<div
 									class="pointer-events-none absolute bottom-2 left-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100"
 								>
-									{getQuestionSummary(question)}
+									{props.getQuestionSummary(question)}
 								</div>
 							{/if}
 						{:else}
@@ -130,9 +130,9 @@
 								type="button"
 								class="w-full rounded-md border border-indigo-500/50 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-100 transition hover:border-indigo-400 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900/40 disabled:text-slate-500"
 								onclick={() => open(question)}
-								disabled={!canEdit}
+								disabled={!props.canEdit}
 							>
-								{canEdit
+								{props.canEdit
 									? hasPick(question)
 										? 'change pick'
 										: 'make selection'

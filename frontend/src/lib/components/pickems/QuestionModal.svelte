@@ -3,7 +3,7 @@
   import type { CrystalBallQuestionTemplate } from '$lib/types/pickems';
   import type { CrystalAnswerState, GenericOption } from '$lib/utils/pickems';
 
-  type Props = {
+  const props = $props<{
     activeQuestion: CrystalBallQuestionTemplate;
     modalAnswer: CrystalAnswerState;
     readOptions: (q: CrystalBallQuestionTemplate) => GenericOption[];
@@ -13,29 +13,26 @@
     championCatalog?: { alias: string; displayName: string }[];
     playerCatalog?: Array<[string, { gameName: string; profileIconId: number }]>;
     teamCatalog?: { id: number; name: string; logo: string }[];
-  };
-
-  // keep props as a live object so updates propagate
-  const P = $props() as unknown as Props;
+  }>();
 
   // local ui state
   let search = $state('');
 
   // derived lists
-  const options = $derived(P.readOptions?.(P.activeQuestion) ?? []);
+  const options = $derived(props.readOptions?.(props.activeQuestion) ?? []);
   const filteredChamps = $derived(
-    (P.championCatalog ?? []).filter((c: Champion) =>
+    (props.championCatalog ?? []).filter((c: Champion) =>
       (c.displayName + ' ' + c.alias).toLowerCase().includes(search.toLowerCase())
     )
   );
   const filteredPlayers = $derived(
-    (P.playerCatalog ?? []).filter(
+    (props.playerCatalog ?? []).filter(
       ([, p]: [string, { gameName: string; profileIconId: number }]) =>
         p.gameName.toLowerCase().includes(search.toLowerCase())
     )
   );
   const filteredTeams = $derived(
-    (P.teamCatalog ?? []).filter((t: { id: number; name: string; logo: string }) =>
+    (props.teamCatalog ?? []).filter((t: { id: number; name: string; logo: string }) =>
       t.name.toLowerCase().includes(search.toLowerCase())
     )
   );
@@ -57,7 +54,7 @@
   let lastAnswerKey = '';
 
   $effect(() => {
-    const ids = P.modalAnswer?.answerIds ?? [];
+    const ids = props.modalAnswer?.answerIds ?? [];
     const key = JSON.stringify(ids);
     if (key !== lastAnswerKey) {
       previewIds = [...ids];
@@ -66,27 +63,31 @@
   });
 
   function resolveLabel(id: string): string {
-    if (P.picker === 'champion') {
-      const champ = (P.championCatalog ?? []).find(
+    if (props.picker === 'champion') {
+      const champ = (props.championCatalog ?? []).find(
         (c: Champion) => c.alias === id || c.displayName === id
       );
       return champ?.displayName ?? id;
     }
-    if (P.picker === 'player') {
-      const entry = (P.playerCatalog ?? []).find(([key]) => key === id);
+    if (props.picker === 'player') {
+      const entry = (props.playerCatalog ?? []).find(
+        ([key]: [string, { gameName: string; profileIconId: number }]) => key === id
+      );
       return entry?.[1].gameName ?? id;
     }
-    if (P.picker === 'team') {
-      const team = (P.teamCatalog ?? []).find((t) => String(t.id) === id);
+    if (props.picker === 'team') {
+      const team = (props.teamCatalog ?? []).find(
+        (team: { id: number; name: string; logo: string }) => String(team.id) === id
+      );
       return team?.name ?? id;
     }
-    const opts = P.readOptions?.(P.activeQuestion) ?? [];
+    const opts = props.readOptions?.(props.activeQuestion) ?? [];
     return opts.find((o: GenericOption) => o.id === id)?.label ?? id;
   }
 
   function getCurrentSummary() {
     if (previewIds.length > 0) return previewIds.map(resolveLabel).join(', ');
-    const ma = P.modalAnswer;
+    const ma = props.modalAnswer;
     if (ma?.customAnswer !== null && ma?.customAnswer !== undefined) return String(ma.customAnswer);
     return 'no selection yet';
   }
@@ -94,7 +95,7 @@
   const isSelected = (id: string) => previewIds.includes(id);
 
   function applyPreview(id: string) {
-    if (P.activeQuestion?.answerFormat === 'single-choice') {
+    if (props.activeQuestion?.answerFormat === 'single-choice') {
       previewIds = [id];
       return;
     }
@@ -103,14 +104,14 @@
 
   function pick(id: string) {
     applyPreview(id);
-    P.toggleModalOption(id);
+    props.toggleModalOption(id);
   }
 
   // close helpers
   function handleEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
     event.preventDefault();
-    P.closeModal();
+    props.closeModal();
   }
   function onDialogKeydown(event: KeyboardEvent) {
     handleEscape(event);
@@ -138,11 +139,11 @@
     type="button"
     class="fixed inset-0 bg-slate-950/80 backdrop-blur-[1px]"
     aria-label="close prediction picker"
-    onclick={() => P.closeModal()}
+    onclick={() => props.closeModal()}
     onkeydown={(e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        P.closeModal();
+        props.closeModal();
       }
     }}
   ></button>
@@ -163,10 +164,10 @@
       <header class="space-y-1">
         <p class="text-[10px] tracking-[0.3em] text-slate-500 uppercase">prediction</p>
         <h3 id="pickems-modal-title" class="text-xl font-semibold text-slate-100">
-          {P.activeQuestion.prompt}
+          {props.activeQuestion.prompt}
         </h3>
-        {#if P.activeQuestion.subtitle}
-          <p class="text-xs text-slate-400">{P.activeQuestion.subtitle}</p>
+        {#if props.activeQuestion.subtitle}
+          <p class="text-xs text-slate-400">{props.activeQuestion.subtitle}</p>
         {/if}
       </header>
 
@@ -193,7 +194,7 @@
 
       <!-- scrollable body -->
       <div class="scrollbar-theme max-h-[62vh] overflow-auto">
-        {#if P.picker === 'champion'}
+        {#if props.picker === 'champion'}
           <div class="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-8">
             {#each filteredChamps as c}
               <button
@@ -211,7 +212,7 @@
             {/each}
           </div>
 
-        {:else if P.picker === 'player'}
+        {:else if props.picker === 'player'}
           <div class="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-8">
             {#each filteredPlayers as [key, p]}
               <button
@@ -232,7 +233,7 @@
             {/each}
           </div>
 
-        {:else if P.picker === 'team'}
+        {:else if props.picker === 'team'}
           <div class="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-8">
             {#each filteredTeams as t}
               <button
@@ -286,7 +287,7 @@
         <button
           type="button"
           class="rounded-md border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
-          onclick={() => P.closeModal()}
+          onclick={() => props.closeModal()}
         >
           Exit
         </button>
