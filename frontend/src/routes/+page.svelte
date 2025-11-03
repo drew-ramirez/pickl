@@ -62,23 +62,12 @@
 						Predictions, Insights, Collection Kit <span class="text-pink-300"> for League</span>
 					</h1>
 					<p class="text-sm text-slate-200/80">
-						Curate every stage of your community tournaments with Pick'Ems templates, live dashboards,
+						Foster Inhouses & Community Tournaments with stats, Pick'Em templates, dashboards,
 						brackets simulators, roster generation, all in one control center.
 					</p>
 				</div>
 				<div class="flex flex-wrap items-center gap-4">
-					<a
-						href={heroPrimaryHref}
-						class="inline-flex items-center justify-center rounded-full border border-pink-500/60 bg-pink-500/20 px-6 py-3 text-sm font-semibold text-pink-100 transition hover:border-pink-400 hover:bg-pink-500/30"
-					>
-						{heroPrimaryLabel}
-					</a>
-					<a
-						href={heroSecondaryHref}
-						class="inline-flex items-center justify-center rounded-full border border-slate-800/80 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:border-slate-200/60 hover:text-slate-100"
-					>
-						{heroSecondaryLabel}
-					</a>
+					
 				</div>
 				<div class="grid gap-4 md:grid-cols-3">
 					{#each featureHighlights as feature}
@@ -123,7 +112,7 @@
 						Collections in focus
 					</h2>
 					<p class="text-xs text-slate-300/80">
-						Browse the events powered by PickL. Tap a card to dive into its dashboards.
+						Browse Match Collections powered by PickL. Tap a collection to explore it's dashboards.
 					</p>
 				</div>
 				<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

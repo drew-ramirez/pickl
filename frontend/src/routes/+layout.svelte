@@ -219,5 +219,5 @@
 		</div>
 	</header>
 
-	<main class="pb-20">{@render children?.()}</main>
+	<main class="pb-0">{@render children?.()}</main>
 </div>

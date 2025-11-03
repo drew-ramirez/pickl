@@ -314,7 +314,7 @@
 	}
 </script>
 
-<section class="mx-auto max-w-[1400px] space-y-10 px-6 py-12">
+<section class="mx-auto max-w-[1400px] space-y-10 px-6 pt-4 pb-12">
 	<!-- HEADER -->
 	<header
 		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
@@ -375,19 +375,19 @@
 					</button>
 					<button
 						type="button"
-						class="rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || !allTeamsFilled}
-						on:click={openSaveDraftModal}
-					>
-						Save Draft
-					</button>
-					<button
-						type="button"
 						class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={$mode !== 'admin'}
 						on:click={resetTeams}
 					>
 						Reset Draft
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={$mode !== 'admin' || !allTeamsFilled}
+						on:click={openSaveDraftModal}
+					>
+						Save Draft
 					</button>
 				</div>
 			{/if}

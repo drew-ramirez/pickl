@@ -144,7 +144,7 @@ let featuredTournamentIcon = $state<string | null>(null);
 	}
 </script>
 
-<section class="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 py-10">
+<section class="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 pt-4 pb-10">
 	<LiveBracketHero
 		{tabs}
 		{activeTab}
