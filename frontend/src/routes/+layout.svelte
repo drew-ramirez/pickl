@@ -8,10 +8,11 @@
 	const navLinks = () => {
 		const activePath = $page.url.pathname;
 		const collectionId = $page.params.collectionId;
-		const prefix = collectionId ? `/${collectionId}` : '';
-		const draftHref = collectionId ? `${prefix}/Draft` : '/';
-		const dashboardHref = collectionId ? `${prefix}/Dashboard` : '/Dashboard';
-		const bracketHref = collectionId ? `${prefix}/Bracket` : '/Bracket';
+		if (!collectionId) return [];
+		const prefix = `/${collectionId}`;
+		const draftHref = `${prefix}/Draft`;
+		const dashboardHref = `${prefix}/Dashboard`;
+		const bracketHref = `${prefix}/Bracket`;
 
 		return [
 			{
@@ -32,10 +33,7 @@
 		];
 	};
 
-	const baseHref = () => {
-		const collectionId = $page.params.collectionId;
-		return collectionId ? `/${collectionId}/Draft` : '/';
-	};
+	const baseHref = () => '/';
 
 	const currentUser = () => data.user;
 
@@ -92,7 +90,7 @@
 		<div class="mx-auto flex max-w-[1400px] flex-col gap-3 px-6 py-4">
 			<div class="flex items-center justify-between gap-6">
 				<a href={baseHref() || '/'} class="flex items-center gap-3">
-					<span class="text-base font-semibold tracking-tight text-slate-200">I LOVE CUSTOMS</span>
+					<span class="text-base font-semibold tracking-tight text-slate-200">PickL</span>
 					<span
 						class="rounded-full border border-pink-500/40 bg-pink-500/10 px-2 py-0.5 text-[11px] text-pink-200"
 					>
