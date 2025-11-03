@@ -129,6 +129,9 @@ type TournamentRosterSource = {
     players?: Array<{
       riotId?: string | null;
       twitchUsername?: string | null;
+      summonerName?: string | null;
+      tagLine?: string | null;
+      profileIconId?: number | null;
     } | null> | null;
   } | null> | null;
 } | null | undefined;
@@ -163,12 +166,19 @@ export function buildPlayerCatalogFromTournament(
       const safeId = uniqueId || `${teamId}-player-${playerIndex + 1}`;
       seen.add(safeId);
 
+      const riotGameName = player?.riotId?.split('#')[0]?.trim();
       const gameName =
-        player?.riotId?.split('#')[0]?.trim() ||
+        player?.summonerName?.trim() ||
+        riotGameName ||
         player?.twitchUsername?.trim() ||
         safeId;
 
-      entries.push([safeId, { gameName, profileIconId: DEFAULT_ICON }]);
+      const iconId =
+        typeof player?.profileIconId === 'number' && Number.isFinite(player.profileIconId)
+          ? player.profileIconId
+          : DEFAULT_ICON;
+
+      entries.push([safeId, { gameName, profileIconId: iconId }]);
     });
   });
 

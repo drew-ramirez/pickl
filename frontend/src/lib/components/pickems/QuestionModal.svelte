@@ -226,9 +226,6 @@
               >
                 <img class="h-14 w-14 rounded-full object-cover" src={ddragonProfile(p.profileIconId)} alt={p.gameName} loading="lazy" decoding="async" />
                 <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{p.gameName}</span>
-                {#if isSelected(key)}
-                  <span class="mt-0.5 text-[10px] uppercase tracking-wide text-emerald-300">selected</span>
-                {/if}
               </button>
             {/each}
           </div>
@@ -247,9 +244,6 @@
               >
                 <img class="h-14 w-14 rounded-md object-cover" src={t.logo} alt={t.name} loading="lazy" decoding="async" />
                 <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{t.name}</span>
-                {#if isSelected(String(t.id))}
-                  <span class="mt-0.5 text-[10px] uppercase tracking-wide text-emerald-300">selected</span>
-                {/if}
               </button>
             {/each}
           </div>
@@ -274,9 +268,6 @@
                   </div>
                 {/if}
                 <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{o.label}</span>
-                {#if isSelected(o.id)}
-                  <span class="mt-0.5 text-[10px] uppercase tracking-wide text-emerald-300">selected</span>
-                {/if}
               </button>
             {/each}
           </div>

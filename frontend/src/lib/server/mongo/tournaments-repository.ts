@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import type { Collection, Document, WithId } from 'mongodb';
 import { getDatabase } from './client';
+import { enrichTournamentTeams, maybeRefreshTournamentTeams } from '$lib/server/riot/profile-sync';
 
 export type TournamentStageFormat =
 	| 'swiss'
@@ -43,12 +44,22 @@ export interface TournamentTeamPlayer {
 	role: string;
 	riotId: string | null;
 	twitchUsername: string | null;
+	puuid?: string | null;
+	profileIconId?: number | null;
+	summonerName?: string | null;
+	tagLine?: string | null;
+	lastSyncedAt?: Date | null;
 }
 
 export interface TournamentTeamPlayerInput {
 	role?: string;
 	riotId?: string | null;
 	twitchUsername?: string | null;
+	puuid?: string | null;
+	profileIconId?: number | null;
+	summonerName?: string | null;
+	tagLine?: string | null;
+	lastSyncedAt?: Date | string | null;
 }
 
 export interface TournamentTeamDocument {
@@ -116,7 +127,10 @@ function normalizeStages(stages: TournamentStageInput[] | undefined): Tournament
 	}));
 }
 
-function normalizeTeams(teams: TournamentTeamInput[] | undefined): TournamentTeamDocument[] {
+function normalizeTeams(
+	teams: TournamentTeamInput[] | undefined,
+	previousTeams: TournamentTeamDocument[] | null | undefined
+): TournamentTeamDocument[] {
 	if (!Array.isArray(teams)) return [];
 
 	const normalized: TournamentTeamDocument[] = [];
@@ -129,6 +143,7 @@ function normalizeTeams(teams: TournamentTeamInput[] | undefined): TournamentTea
 			typeof team.name === 'string' && team.name.trim().length ? team.name.trim() : null;
 		if (!id || !name) continue;
 
+		const previousTeam = previousTeams?.find((entry) => entry.id === id);
 		const seenRoles = new Set<string>();
 		const players: TournamentTeamPlayer[] = [];
 
@@ -151,10 +166,45 @@ function normalizeTeams(teams: TournamentTeamInput[] | undefined): TournamentTea
 						? player.twitchUsername.trim()
 						: null;
 
+				const previousPlayer = previousTeam?.players?.find((existing) => existing.role === role);
+				let lastSyncedAt: Date | null = null;
+				if (player.lastSyncedAt instanceof Date) {
+					lastSyncedAt = player.lastSyncedAt;
+				} else if (typeof player.lastSyncedAt === 'string') {
+					const parsed = new Date(player.lastSyncedAt);
+					if (!Number.isNaN(parsed.getTime())) {
+						lastSyncedAt = parsed;
+					}
+				} else if (previousPlayer?.lastSyncedAt instanceof Date) {
+					lastSyncedAt = previousPlayer.lastSyncedAt;
+				} else if (previousPlayer?.lastSyncedAt) {
+					const parsedPrev = new Date(previousPlayer.lastSyncedAt);
+					if (!Number.isNaN(parsedPrev.getTime())) {
+						lastSyncedAt = parsedPrev;
+					}
+				}
+
 				players.push({
 					role,
 					riotId,
-					twitchUsername
+					twitchUsername,
+					puuid:
+						typeof player.puuid === 'string' && player.puuid.trim().length
+							? player.puuid.trim()
+							: previousPlayer?.puuid ?? null,
+					profileIconId:
+						typeof player.profileIconId === 'number' && Number.isFinite(player.profileIconId)
+							? player.profileIconId
+							: previousPlayer?.profileIconId ?? null,
+					summonerName:
+						typeof player.summonerName === 'string' && player.summonerName.trim().length
+							? player.summonerName.trim()
+							: previousPlayer?.summonerName ?? null,
+					tagLine:
+						typeof player.tagLine === 'string' && player.tagLine.trim().length
+							? player.tagLine.trim()
+							: previousPlayer?.tagLine ?? null,
+					lastSyncedAt
 				});
 			}
 		}
@@ -173,6 +223,20 @@ export async function listTournaments(collectionId: string): Promise<TournamentS
 	const collection = await getTournamentsCollection();
 	const cursor = collection.find({ collectionId }).sort({ createdAt: -1, name: 1 });
 	const documents = (await cursor.toArray()) as WithId<TournamentDocument>[];
+
+	for (const document of documents) {
+		if (!document.teams?.length) continue;
+		const { teams, updated } = await maybeRefreshTournamentTeams(document.teams);
+		if (updated) {
+			const now = new Date();
+			await collection.updateOne(
+				{ _id: document._id },
+				{ $set: { teams, updatedAt: now } }
+			);
+			document.teams = teams;
+			document.updatedAt = now;
+		}
+	}
 
 	return documents.map(({ _id, stages, teams, ...rest }) => ({
 		...rest,
@@ -212,9 +276,15 @@ export async function upsertTournament(
 			? normalizeSegment(payload.slug)
 			: normalizeSegment(`${collectionId}-${tournamentId}`);
 
+	const existing = await collection.findOne({
+		collectionId,
+		tournamentId
+	});
+
 	const stages = normalizeStages(payload.stages);
 	const orderedStages = stages.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-	const teams = normalizeTeams(payload.teams);
+	const normalizedTeams = normalizeTeams(payload.teams, existing?.teams);
+	const teams = await enrichTournamentTeams(normalizedTeams);
 
 	await collection.updateOne(
 		{ collectionId, tournamentId },
