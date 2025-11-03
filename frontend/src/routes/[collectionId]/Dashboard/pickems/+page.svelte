@@ -3,7 +3,8 @@
 	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-	import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
+import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
+import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
@@ -169,6 +170,16 @@ let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 			const url = championId ? championSplashCentered(championId) : null;
 			return url ?? base ?? null;
 		}
+
+		if (pickerType === 'player' && state?.answerIds?.length) {
+			const selectedId = state.answerIds[0];
+			const entry = playerCatalog.find(([id]) => id === selectedId);
+			if (entry) {
+				const iconUrl = getProfileIconUrl(entry[1].profileIconId);
+				return iconUrl ?? base ?? null;
+			}
+		}
+
 		return base ?? null;
 	}
 

@@ -110,15 +110,20 @@ let featuredTournamentIcon = $state<string | null>(null);
 
 		if (tournament?.teams?.length) {
 			for (const team of tournament.teams) {
-			if (!team?.players?.length) continue;
-			for (const player of team.players) {
-				const iconId = player?.profileIconId;
-				if (typeof iconId === 'number' && Number.isFinite(iconId)) {
-					iconUrl = getProfileIconUrl(iconId);
-					break;
+				if (!team?.players?.length) continue;
+				for (const player of team.players) {
+					const iconId = player?.profileIconId;
+					if (typeof iconId === 'number' && Number.isFinite(iconId)) {
+						console.info('[bracket] using tournament profile icon', {
+							tournament: tournament.tournamentId,
+							player: player.riotId ?? player.twitchUsername ?? player.role,
+							iconId
+						});
+						iconUrl = getProfileIconUrl(iconId);
+						break;
+					}
 				}
-			}
-			if (iconUrl) break;
+				if (iconUrl) break;
 		}
 	}
 
