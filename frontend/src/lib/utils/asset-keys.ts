@@ -11,7 +11,7 @@ export const toChampionCdnSlug = (value: string | null | undefined): string | nu
 	const normalized = normalizeAssetKey(value);
 	if (!normalized) return null;
 
-	// Handle a few irregular champion slugs that differ from the normalized key.
+	
 	switch (normalized) {
 		case 'nunuwillump':
 			return 'nunu';
@@ -19,7 +19,7 @@ export const toChampionCdnSlug = (value: string | null | undefined): string | nu
 			return 'renata';
 		case 'wukong':
 		case 'monkeyking':
-			return 'monkeyking'; // Community Dragon uses "monkeyking" for Wukong
+			return 'monkeyking'; 
 		case 'kogmaw':
 			return 'kogmaw';
 		case 'leblanc':

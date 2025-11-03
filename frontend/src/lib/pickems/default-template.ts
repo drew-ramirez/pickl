@@ -70,10 +70,11 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 	title: 'Players',
 	description: 'Player-focused predictions for the entire event.',
 	questions: [
+		// original 5
 		{
 			questionId: 'player-highest-kda',
 			category: 'players',
-			prompt: 'Which pro will have the highest KDA?',
+			prompt: 'Which player will have the highest KDA?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -84,7 +85,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-most-different-champions',
 			category: 'players',
-			prompt: 'Which pro will play the most different champions?',
+			prompt: 'Which player will play the most different champions?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -95,7 +96,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-first-pentakill',
 			category: 'players',
-			prompt: 'Which pro will get at least one pentakill?',
+			prompt: 'Which player will get at least one pentakill?',
 			points: 100,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -106,7 +107,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-most-first-bloods',
 			category: 'players',
-			prompt: 'Which pro will get the most First Bloods?',
+			prompt: 'Which player will get the most First Bloods?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -117,13 +118,80 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-most-kills-single-game',
 			category: 'players',
-			prompt: 'Which pro will get the most kills in a single game?',
+			prompt: 'Which player will get the most kills in a single game?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
 			maxSelections: 1,
 			allowCustomAnswer: false,
 			metadata: { picker: 'player' }
+		},
+
+		// extra 5 you asked for
+		{
+			questionId: 'player-most-objective-damage-single-game',
+			category: 'players',
+			prompt: 'Which player will deal the most damage to objectives in a single game?',
+			points: 50,
+			answerFormat: 'single-choice',
+			minSelections: 1,
+			maxSelections: 1,
+			allowCustomAnswer: false,
+			metadata: {
+				picker: 'player'
+			}
+		},
+		{
+			questionId: 'player-most-total-damage-single-game',
+			category: 'players',
+			prompt: 'Which player will deal the most total damage in a single game?',
+			points: 50,
+			answerFormat: 'single-choice',
+			minSelections: 1,
+			maxSelections: 1,
+			allowCustomAnswer: false,
+			metadata: {
+				picker: 'player'
+			}
+		},
+		{
+			questionId: 'player-most-wards-destroyed-single-game',
+			category: 'players',
+			prompt: 'Which player will destroy the most wards in a single game?',
+			points: 50,
+			answerFormat: 'single-choice',
+			minSelections: 1,
+			maxSelections: 1,
+			allowCustomAnswer: false,
+			metadata: {
+				picker: 'player'
+			}
+		},
+		{
+			questionId: 'player-most-assists-single-game',
+			category: 'players',
+			prompt: 'Which player will have the most assists in a single game?',
+			points: 50,
+			answerFormat: 'single-choice',
+			minSelections: 1,
+			maxSelections: 1,
+			allowCustomAnswer: false,
+			metadata: {
+				picker: 'player'
+			}
+		},
+		{
+			questionId: 'player-most-gold-earned-single-game',
+			category: 'players',
+			prompt: 'Which player will earn the most gold in a single game?',
+			points: 50,
+			answerFormat: 'single-choice',
+			minSelections: 1,
+			maxSelections: 1,
+			allowCustomAnswer: false,
+			metadata: {
+				picker: 'player'
+			}
 		}
 	]
 };
@@ -191,29 +259,13 @@ export const TEAMS_SECTION: CrystalBallSectionTemplate = {
 	]
 };
 
+// new event section based on what you said
 export const EVENT_SECTION: CrystalBallSectionTemplate = {
 	sectionId: 'event',
 	title: 'Event',
 	description: 'Macro predictions about the event as a whole.',
 	questions: [
-		// Options (ranges) → generic tiles
-		{
-			questionId: 'event-total-baron-steals',
-			category: 'event',
-			prompt: 'How many Baron steals will there be?',
-			points: 50,
-			answerFormat: 'single-choice',
-			minSelections: 1,
-			maxSelections: 1,
-			options: [
-				{ optionId: '0', label: '0' },
-				{ optionId: '1', label: '1' },
-				{ optionId: '2-3', label: '2–3' },
-				{ optionId: '4-5', label: '4–5' },
-				{ optionId: '6+', label: '6+' }
-			],
-			metadata: { picker: 'options' }
-		},
+		// keep pentakills
 		{
 			questionId: 'event-total-pentakills',
 			category: 'event',
@@ -231,43 +283,82 @@ export const EVENT_SECTION: CrystalBallSectionTemplate = {
 			],
 			metadata: { picker: 'options' }
 		},
-		// Yes/No tile
+
+		// which side will win more games
 		{
-			questionId: 'event-teemo-picked',
+			questionId: 'event-side-more-wins',
 			category: 'event',
-			prompt: 'Will Teemo be picked?',
+			prompt: 'Which side will win more games?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
 			maxSelections: 1,
 			options: [
-				{ optionId: 'yes', label: 'Yes' },
-				{ optionId: 'no', label: 'No' }
+				{ optionId: 'blue', label: 'Blue Side' },
+				{ optionId: 'red', label: 'Red Side' },
+				{ optionId: 'tie', label: 'Tie' }
 			],
 			metadata: { picker: 'options' }
 		},
-		// “Which team …” → team picker
+
+		// which side will secure more dragons
 		{
-			questionId: 'event-first-baron-team',
+			questionId: 'event-side-more-dragons',
 			category: 'event',
-			prompt: 'Which team will take the first Baron of the event?',
+			prompt: 'Which side will secure more dragons?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
 			maxSelections: 1,
-			metadata: { picker: 'team' }
+			options: [
+				{ optionId: 'blue', label: 'Blue Side' },
+				{ optionId: 'red', label: 'Red Side' },
+				{ optionId: 'tie', label: 'Tie' }
+			],
+			metadata: {
+				picker: 'options',
+				objectiveIndex: 1 // adjust to your scoreboard objective slot for dragons
+			}
 		},
-		// “Which player …” → player picker
+
+		// longest game time of the event
 		{
-			questionId: 'event-most-mvp-player',
+			questionId: 'event-longest-game-time',
 			category: 'event',
-			prompt: 'Which player will get the most MVPs?',
+			prompt: 'What will be the longest game time of the event?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
 			maxSelections: 1,
-			metadata: { picker: 'player' }
-		}
+			options: [
+				{ optionId: 'under-30', label: 'Under 30:00' },
+				{ optionId: '30-35', label: '30:00 – 35:00' },
+				{ optionId: '35-40', label: '35:00 – 40:00' },
+				{ optionId: 'over-40', label: 'Over 40:00' }
+			],
+			metadata: { picker: 'options' }
+		},
+
+		// total towers destroyed across the event
+		{
+			questionId: 'event-total-towers',
+			category: 'event',
+			prompt: 'How many total towers will be destroyed across the event?',
+			points: 50,
+			answerFormat: 'single-choice',
+			minSelections: 1,
+			maxSelections: 1,
+			options: [
+				{ optionId: 'low', label: 'Low (tournament has few games)' },
+				{ optionId: 'medium', label: 'Medium' },
+				{ optionId: 'high', label: 'High' }
+			],
+			metadata: {
+				picker: 'options',
+				objectiveIndex: 0 // if 0 in your array is towers
+			}
+		},
+
 	]
 };
 

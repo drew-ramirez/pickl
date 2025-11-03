@@ -6,10 +6,6 @@ import { listCollections } from '$lib/server/mongo/collections-repository';
 export const load: PageServerLoad = async ({ locals }) => {
 	const session = locals.session;
 
-	if (session?.collections?.length) {
-		throw redirect(303, `/${session.collections[0]}/Dashboard`);
-	}
-
 	let collections: Array<{ collectionId: string; name: string }> = [];
 	if (hasMongoConfiguration()) {
 		const listed = await listCollections();
@@ -17,6 +13,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}
 
 	return {
-		collections
+		collections,
+		viewer: session
+			? {
+					id: session.userId,
+					username: session.username,
+					primaryCollection: session.collections?.[0] ?? null
+				}
+			: null
 	};
 };

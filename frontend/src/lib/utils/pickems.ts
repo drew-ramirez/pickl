@@ -4,6 +4,7 @@ import type {
   CrystalBallSectionTemplate
 } from '$lib/types/pickems';
 import type { UserTournamentPickems } from '$lib/types/pickems';
+import { getProfileIconUrl } from '$lib/utils/riot-assets';
 
 export interface CrystalAnswerState {
   answerIds: string[];
@@ -121,4 +122,97 @@ export function hasSelections(
     const hasCustom = state.customAnswer !== null && state.customAnswer !== undefined;
     return hasOptions || hasCustom;
   });
+}
+
+type TournamentRosterSource = {
+  teams?: Array<{
+    id?: string | null;
+    name?: string | null;
+    players?: Array<{
+      riotId?: string | null;
+      twitchUsername?: string | null;
+      summonerName?: string | null;
+      tagLine?: string | null;
+      profileIconId?: number | null;
+    } | null> | null;
+  } | null> | null;
+} | null | undefined;
+
+export function buildPlayerCatalogFromTournament(
+  tournament: TournamentRosterSource
+): Array<[string, { gameName: string; profileIconId: number }]> {
+  const teams = tournament?.teams ?? [];
+  if (!teams.length) return [];
+
+  const DEFAULT_ICON = 52;
+  const entries: Array<[string, { gameName: string; profileIconId: number }]> = [];
+  const seen = new Set<string>();
+
+  teams.forEach((team, teamIndex) => {
+    if (!team) return;
+    const teamId = team.id?.trim() || `team-${teamIndex + 1}`;
+    (team.players ?? []).forEach((player, playerIndex) => {
+      if (!player) return;
+      const rawId =
+        player?.riotId?.trim() ||
+        player?.twitchUsername?.trim() ||
+        `${teamId}-player-${playerIndex + 1}`;
+
+      let uniqueId = rawId;
+      let attempt = 1;
+      while (uniqueId && seen.has(uniqueId)) {
+        attempt += 1;
+        uniqueId = `${rawId}-${attempt}`;
+      }
+
+      const safeId = uniqueId || `${teamId}-player-${playerIndex + 1}`;
+      seen.add(safeId);
+
+      const riotGameName = player?.riotId?.split('#')[0]?.trim();
+      const gameName =
+        player?.summonerName?.trim() ||
+        riotGameName ||
+        player?.twitchUsername?.trim() ||
+        safeId;
+
+      const iconId =
+        typeof player?.profileIconId === 'number' && Number.isFinite(player.profileIconId)
+          ? player.profileIconId
+          : DEFAULT_ICON;
+
+      entries.push([safeId, { gameName, profileIconId: iconId }]);
+    });
+  });
+
+  return entries;
+}
+
+export function buildTeamCatalogFromTournament(
+  tournament: TournamentRosterSource
+): Array<{ id: string; name: string; logo: string }> {
+  const teams = tournament?.teams ?? [];
+  if (!teams.length) return [];
+
+  const entries: Array<{ id: string; name: string; logo: string }> = [];
+
+  teams.forEach((team, index) => {
+    if (!team) return;
+    const id = team.id?.trim() || `team-${index + 1}`;
+    const name = (team as any).name?.trim?.() || `Team ${index + 1}`;
+
+    let iconId: number | null = null;
+    (team.players ?? []).some((player) => {
+      if (!player) return false;
+      if (typeof player.profileIconId === 'number' && Number.isFinite(player.profileIconId)) {
+        iconId = player.profileIconId;
+        return true;
+      }
+      return false;
+    });
+
+    const logo = getProfileIconUrl(iconId ?? Number.NaN);
+    entries.push({ id, name, logo });
+  });
+
+  return entries;
 }

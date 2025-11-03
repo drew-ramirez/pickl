@@ -8,13 +8,14 @@
 	export let onSetTab: (tab: Tab['id']) => void;
 	export let collectionName: string;
 	export let isCollectionAdmin = false;
-	export let showTournamentSelect = false;
-	export let tournaments: Array<{ tournamentId: string; name: string }> = [];
-	export let currentTournamentId: string | null = null;
-	export let onTournamentChange: (event: Event) => void = () => {};
+export let showTournamentSelect = false;
+export let tournaments: Array<{ tournamentId: string; name: string }> = [];
+export let currentTournamentId: string | null = null;
+export let onTournamentChange: (event: Event) => void = () => {};
+export let featuredIconUrl: string | null = null;
 
-	const dispatch = createEventDispatcher<{ configure: void }>();
-	const emitConfigure = () => dispatch('configure');
+const dispatch = createEventDispatcher<{ configure: void }>();
+const emitConfigure = () => dispatch('configure');
 
 	let dropdownOpen = false;
 	const defaultTournamentLabel = 'Tournament';
@@ -63,16 +64,28 @@
 
 	<div class="relative z-10 flex flex-col gap-6">
 		<div class="flex flex-wrap items-start justify-between gap-4">
-			<div class="space-y-3">
-				<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
-					Tournament Control
-				</p>
-				<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
-					{collectionName} Bracket Lab
-				</h1>
-				<p class="max-w-2xl text-sm text-slate-300">
-					Simulate brackets or manage live tournament brackets.
-				</p>
+			<div class="flex items-start gap-4">
+				{#if featuredIconUrl}
+					<img
+						src={featuredIconUrl}
+						alt={`${currentLabel} badge`}
+						class="h-16 w-16 rounded-2xl border border-white/15 bg-slate-900/60 object-cover shadow-[0_12px_30px_rgba(8,15,33,0.45)]"
+						loading="lazy"
+						decoding="async"
+					/>
+				{/if}
+
+				<div class="space-y-3">
+					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+						Tournament Control
+					</p>
+					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
+						{collectionName} Bracket Lab
+					</h1>
+					<p class="max-w-2xl text-sm text-slate-300">
+						Simulate brackets or manage live tournament brackets.
+					</p>
+				</div>
 			</div>
 
 			{#if isCollectionAdmin}

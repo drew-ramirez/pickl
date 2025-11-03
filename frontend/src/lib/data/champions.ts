@@ -1,17 +1,10 @@
-// src/lib/data/champions.ts
-// Champion catalog + helpers for CDragon/DDragon image URLs and alias resolution.
-
 export type Champion = {
-  /** Canonical display name (what you show to users) */
   displayName: string;
-  /** DDragon-style alias key (e.g. "Aatrox", "JarvanIV", "KSante", "MonkeyKing" for Wukong) */
   alias: string;
 };
 
-/** Extra names Riot/old clients used that people still type sometimes. */
 export const LEGACY_ALIASES: Record<string, string> = {
-  // Provided by you
-  monkeyking: "Wukong",      // old key used by DDragon
+  monkeyking: "Wukong",      
   cardmaster: "TwistedFate",
   armordillo: "Rammus",
   steamgolem: "Blitzcrank",
@@ -20,7 +13,6 @@ export const LEGACY_ALIASES: Record<string, string> = {
   oriana: "Orianna",
   xinzhaorework: "XinZhao",
 
-  // Common community inputs (map to current DDragon alias)
   aurelionsol: "AurelionSol",
   belveth: "Belveth",
   chogath: "Chogath",
@@ -39,15 +31,13 @@ export const LEGACY_ALIASES: Record<string, string> = {
   twistedfate: "TwistedFate",
   velkoz: "Velkoz",
   xinzhao: "XinZhao",
-  wukong: "MonkeyKing",  // DDragon alias key
+  wukong: "MonkeyKing",  
 };
 
-/** Normalize free-form strings to a safe lookup key. */
 function norm(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** A few display→alias exceptions where TitleCase isn’t what DDragon uses. */
 const DISPLAY_TO_ALIAS_EXCEPTIONS: Record<string, string> = {
   "Aurelion Sol": "AurelionSol",
   "Bel'Veth": "Belveth",
@@ -71,11 +61,9 @@ const DISPLAY_TO_ALIAS_EXCEPTIONS: Record<string, string> = {
   "Xin Zhao": "XinZhao",
 };
 
-/** Turn a display name into its DDragon alias. */
 function toAlias(displayName: string): string {
   const ex = DISPLAY_TO_ALIAS_EXCEPTIONS[displayName];
   if (ex) return ex;
-  // Generic: strip punctuation, TitleCase words, join.
   return displayName
     .replace(/&/g, " ")
     .replace(/[.'’]/g, "")
@@ -105,17 +93,14 @@ const DISPLAY_NAMES = [
   "Yasuo","Yone","Yorick","Yuumi","Zac","Zed","Zeri","Ziggs","Zilean","Zoe","Zyra"
 ] as const;
 
-/** The catalog you can feed directly to your modal. */
 export const champions: Champion[] = DISPLAY_NAMES.map((n) => ({
   displayName: n,
   alias: toAlias(n),
 }));
 
-/** Reverse index for quick lookups. */
 const byAlias = new Map(champions.map((c) => [norm(c.alias), c]));
 const byDisplay = new Map(champions.map((c) => [norm(c.displayName), c]));
 
-/** Resolve *anything* (alias, display, legacy) to the champion object. */
 export function resolveChampion(input: string): Champion | null {
   const k = norm(input);
   if (byAlias.has(k)) return byAlias.get(k)!;
@@ -125,7 +110,6 @@ export function resolveChampion(input: string): Champion | null {
   return null;
 }
 
-/** Case-insensitive search on displayName and alias. */
 export function searchChampions(q: string): Champion[] {
   const s = norm(q);
   if (!s) return champions;
@@ -134,10 +118,7 @@ export function searchChampions(q: string): Champion[] {
   );
 }
 
-/** CommunityDragon square icon (auto-normalizes to CDragon slug). */
 export function cdragonSquare(input: string): string {
-  // CDragon uses lowercase slugs; most are unhyphenated; a few use hyphens.
-  // We'll special-case the hyphen ones; otherwise just strip punctuation + lowercase.
   const c = resolveChampion(input);
   if (!c) {
     const slug = norm(input);
@@ -145,7 +126,6 @@ export function cdragonSquare(input: string): string {
   }
   const id = norm(c.displayName);
   const hyphenMap: Record<string,string> = {
-    // very small set of true hyphen slugs on CDragon
     "aurelionsol": "aurelion-sol",
     "drmundo": "dr-mundo",
     "jarvaniv": "jarvan-iv",
@@ -156,18 +136,16 @@ export function cdragonSquare(input: string): string {
     "twistedfate": "twisted-fate",
     "xinzhao": "xin-zhao",
   };
-  const slug = hyphenMap[id] ?? id; // most are just the id (e.g. "ahri", "wukong", "belveth")
+  const slug = hyphenMap[id] ?? id; 
   return `https://cdn.communitydragon.org/latest/champion/${slug}/square`;
 }
 
-/** DDragon small square icon (needs a version; alias is DDragon-style). */
 export function ddragonSquare(version: string, input: string): string {
   const c = resolveChampion(input);
   const alias = c ? c.alias : input;
   return `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${alias}.png`;
 }
 
-/** DDragon splash (0.jpg is the base skin). */
 export function ddragonSplash(aliasOrName: string, skinIndex = 0): string {
   const c = resolveChampion(aliasOrName);
   const alias = c ? c.alias : aliasOrName;
@@ -199,11 +177,30 @@ const LOADSCREEN_NEEDS_ZERO = new Set<string>([
   'volibear'
 ]);
 
-export function championLoadscreen(aliasOrName: string): string {
+const CDRAGON = 'https://raw.communitydragon.org/latest';
+
+
+function championSlug(aliasOrName: string): string {
   const champion = resolveChampion(aliasOrName);
   const alias = (champion ? champion.alias : aliasOrName) ?? '';
-  const slug = alias.toLowerCase();
+  return alias.toLowerCase();
+}
+
+
+export function championSplashTile(aliasOrName: string, skinIndex = 0): string {
+  const slug = championSlug(aliasOrName);
+  return `${CDRAGON}/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_splash_tile_${skinIndex}.jpg`;
+}
+
+
+export function championSplashCentered(aliasOrName: string, skinIndex = 0): string {
+  const slug = championSlug(aliasOrName);
+  return `${CDRAGON}/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_splash_centered_${skinIndex}.jpg`;
+}
+
+export function championLoadscreen(aliasOrName: string): string {
+  const slug = championSlug(aliasOrName);
   const needsZero = LOADSCREEN_NEEDS_ZERO.has(slug);
   const filename = `${slug}loadscreen${needsZero ? '_0' : ''}.png`;
-  return `https://raw.communitydragon.org/latest/game/assets/characters/${slug}/skins/base/${filename}`;
+  return `${CDRAGON}/game/assets/characters/${slug}/skins/base/${filename}`;
 }

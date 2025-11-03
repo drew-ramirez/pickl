@@ -1,8 +1,10 @@
 <script lang="ts">
+	// keep imports tidy and explicit
 	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-	import { champions, championLoadscreen, resolveChampion } from '$lib/data/champions';
+import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
+import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
@@ -16,41 +18,51 @@
 	import StandingsTable from '$lib/components/pickems/StandingsTable.svelte';
 	import QuestionModal from '$lib/components/pickems/QuestionModal.svelte';
 
-	import {
-		buildSignature,
-		buildInitialCrystalAnswers,
-		getQuestionSummary as _getQuestionSummary,
-		readOptions,
-		hasSelections as _hasSelections,
-		getQuestionThumbnail,
-		type CrystalAnswerState
-	} from '$lib/utils/pickems';
+import {
+	buildSignature,
+	buildInitialCrystalAnswers,
+	getQuestionSummary as _getQuestionSummary,
+	readOptions,
+	hasSelections as _hasSelections,
+	getQuestionThumbnail,
+	buildPlayerCatalogFromTournament,
+	buildTeamCatalogFromTournament,
+	type CrystalAnswerState
+} from '$lib/utils/pickems';
 
-	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
-	type Picker = 'champion' | 'player' | 'team' | 'options' | null;
+type TournamentInfo = NonNullable<PageData['tournaments']>[number];
+type Picker = 'champion' | 'player' | 'team' | 'options' | null;
+type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
+type TeamCatalogEntry = { id: string; name: string; logo: string };
 
+	// props
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
 
+	// derived top-level values
 	const tournaments = $derived((data?.tournaments ?? []) as TournamentInfo[]);
 	const collectionId = $derived(data.collectionId);
 	const canEdit = $derived(Boolean(data.viewer));
 	const templateState = $derived(data.template);
+	const standings = $derived((data.standings ?? []) as PickemStanding[]);
 
+	// local owned state
 	let resolvedPickems = $state<UserTournamentPickems | null>(null);
 	let resolvedPickemsFingerprint = $state<string | null>(null);
 	let selectedTournamentId = $state<string | null>(null);
-	const standings = $derived((data.standings ?? []) as PickemStanding[]);
 	let crystalAnswers = $state<Record<string, CrystalAnswerState>>({});
 	let crystalVersion = $state(1);
 	let isSaving = $state(false);
 	let saveError = $state<string | null>(null);
 	let currentSignature = $state('');
-	let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
-	let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
-	let picker = $state<Picker>(null);
-	let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
+let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
+let picker = $state<Picker>(null);
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let playerCatalog = $state<PlayerCatalogEntry[]>([]);
+let teamCatalog = $state<TeamCatalogEntry[]>([]);
 
+	// sections and selected tournament
 	const crystalSections = $derived(
 		(templateState?.crystalBall?.sections ?? []) as CrystalBallSectionTemplate[]
 	);
@@ -60,6 +72,7 @@
 			: null
 	);
 
+	// keep incoming data mirrored into local owned state
 	$effect(() => {
 		const base = data.userPickems ?? null;
 		const nextFingerprint = base
@@ -80,6 +93,7 @@
 		if (crystalVersion !== nextVersion) crystalVersion = nextVersion;
 	});
 
+	// rebuild my local state when the signature of inputs changes
 	$effect(() => {
 		const signature = buildSignature(selectedTournamentId, templateState, resolvedPickems);
 		if (signature !== currentSignature) {
@@ -88,6 +102,13 @@
 		}
 	});
 
+	// keep tournament roster in sync for player pickers
+	$effect(() => {
+		playerCatalog = buildPlayerCatalogFromTournament(selectedTournament);
+		teamCatalog = buildTeamCatalogFromTournament(selectedTournament);
+	});
+
+	// init from template + saved picks
 	function initializeState(picks: UserTournamentPickems | null) {
 		activeQuestion = null;
 
@@ -101,61 +122,48 @@
 		saveError = null;
 	}
 
+	// single setter for answers
 	function setCrystalAnswer(
 		questionId: string,
 		updater: (state: CrystalAnswerState) => CrystalAnswerState
 	) {
 		const current = crystalAnswers[questionId] ?? { answerIds: [], customAnswer: null };
 		const updated = updater({ ...current });
-		if (typeof window !== 'undefined') {
-			//console.log('[pickems] setCrystalAnswer', { questionId, current, updated });
-		}
 		crystalAnswers = { ...crystalAnswers, [questionId]: updated };
 		saveError = null;
 	}
 
-	// Adapters to the utils that need current state:
+	// summary string adapter
 	const getQuestionSummary = (q: CrystalBallQuestionTemplate) => {
 		const state = crystalAnswers[q.questionId];
-		if (!state) {
-			return 'No prediction yet';
-		}
+		if (!state) return 'No prediction yet';
 
 		if (pickerForQuestion(q) === 'champion' && state.answerIds?.length) {
 			const championId = state.answerIds[0];
 			const champion = championId ? resolveChampion(championId) : null;
-			const summary = champion?.displayName ?? championId ?? 'No prediction yet';
-			if (typeof window !== 'undefined') {
-				//console.log('[pickems] summary (champion)', q.questionId, {
-				//	championId,
-				//	summary,
-				//	state
-				//});
-			}
-			return summary;
+			return champion?.displayName ?? championId ?? 'No prediction yet';
 		}
 
-		const summary = _getQuestionSummary(crystalAnswers, q);
-		if (typeof window !== 'undefined') {
-			//console.log('[pickems] summary', q.questionId, { summary, state });
-		}
-		return summary;
+		return _getQuestionSummary(crystalAnswers, q);
 	};
 
 	const hasSelections = $derived(_hasSelections(crystalAnswers));
 
+	// picker helpers
 	function defaultPickerForCategory(category?: string): Picker {
-		if (category === 'players') return 'player';
-		if (category === 'teams') return 'team';
-		if (category === 'champions') return 'champion';
+		if (!category) return 'options';
+		const c = category.toLowerCase();
+		if (c === 'players') return 'player';
+		if (c === 'teams') return 'team';
+		if (c === 'champions') return 'champion';
 		return 'options';
 	}
-
 	function pickerForQuestion(question: CrystalBallQuestionTemplate): Picker {
 		const metaPicker = (question.metadata as any)?.picker as Picker | undefined;
 		return metaPicker ?? defaultPickerForCategory(question.category);
 	}
 
+	// compute a single artwork url for a question
 	function getQuestionArtwork(question: CrystalBallQuestionTemplate): string | null {
 		const state = crystalAnswers[question.questionId];
 		const pickerType = pickerForQuestion(question);
@@ -163,30 +171,34 @@
 
 		if (pickerType === 'champion' && state?.answerIds?.length) {
 			const championId = state.answerIds[0];
-			if (championId) {
-				const url = championLoadscreen(championId);
-				/*console.log('[pickems] artwork', {
-					questionId: question.questionId,
-					championId,
-					url
-				});*/
-				return url;
+			const url = championId ? championSplashCentered(championId) : null;
+			return url ?? base ?? null;
+		}
+
+		if (pickerType === 'player' && state?.answerIds?.length) {
+			const selectedId = state.answerIds[0];
+			const entry = playerCatalog.find(([id]) => id === selectedId);
+			if (entry) {
+				const iconUrl = getProfileIconUrl(entry[1].profileIconId);
+				return iconUrl ?? base ?? null;
 			}
 		}
 
-		/*console.log('[pickems] artwork', {
-			questionId: question.questionId,
-			state,
-			url: base ?? null
-		});*/
+		if (pickerType === 'team' && state?.answerIds?.length) {
+			const selectedTeamId = state.answerIds[0];
+			const entry = teamCatalog.find((team) => team.id === selectedTeamId);
+			if (entry?.logo) {
+				return entry.logo;
+			}
+		}
+
 		return base ?? null;
 	}
 
+	// modal open/close
 	function openQuestion(question: CrystalBallQuestionTemplate) {
 		if (!canEdit) return;
-
 		picker = pickerForQuestion(question);
-
 		activeQuestion = question;
 
 		// seed modal state from existing answers
@@ -196,21 +208,14 @@
 			customAnswer: current.customAnswer ?? null
 		};
 	}
-
 	function closeModal() {
 		activeQuestion = null;
 		picker = null;
 		modalAnswer = { answerIds: [], customAnswer: null };
 	}
 
+	// modal persistence
 	function persistModalAnswer(question: CrystalBallQuestionTemplate, value: CrystalAnswerState) {
-		if (typeof window !== 'undefined') {
-			/*console.log('[pickems] persistModalAnswer', {
-				questionId: question.questionId,
-				value
-			});*/
-		}
-
 		setCrystalAnswer(question.questionId, () => ({
 			answerIds: [...(value.answerIds ?? [])],
 			customAnswer:
@@ -219,6 +224,7 @@
 		queueAutoSave();
 	}
 
+	// autosave
 	function queueAutoSave() {
 		if (!canEdit || !templateState || !selectedTournamentId) return;
 		if (saveTimer) clearTimeout(saveTimer);
@@ -227,7 +233,6 @@
 			void runAutoSave();
 		}, 400);
 	}
-
 	async function runAutoSave() {
 		if (!templateState || !selectedTournamentId || !canEdit) return;
 
@@ -259,6 +264,8 @@
 			isSaving = false;
 		}
 	}
+
+	// modal interactions
 	function toggleModalOption(optionId: string) {
 		if (!activeQuestion) return;
 		const current = modalAnswer.answerIds ?? [];
@@ -275,7 +282,6 @@
 		modalAnswer = next;
 		persistModalAnswer(activeQuestion, next);
 	}
-
 	function updateModalCustomAnswer(value: string) {
 		if (!activeQuestion) return;
 		const trimmed = value.trim();
@@ -295,6 +301,7 @@
 		persistModalAnswer(activeQuestion, next);
 	}
 
+	// payload builder
 	function buildPayload(): SaveUserPickemsInput {
 		const answers = Object.entries(crystalAnswers)
 			.map(([questionId, state]) => ({
@@ -336,30 +343,21 @@
 	<PickemsHeader selectedTournamentName={selectedTournament?.name ?? null} {isSaving} {saveError} />
 
 	{#if tournaments.length === 0}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-		>
-			No tournaments are attached to this collection yet. Add a tournament to enable Pick&#39;Ems.
+		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400">
+			no tournaments are attached to this collection yet. add a tournament to enable pick'ems.
 		</div>
 	{:else if !selectedTournamentId}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-		>
-			Choose a tournament from the dropdown above to configure Pick&#39;Ems.
+		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400">
+			choose a tournament from the dropdown above to configure pick'ems.
 		</div>
 	{:else if !templateState}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-		>
-			No Pick;Ems template is available for this tournament yet. Create one to unlock the dashboard.
+		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400">
+			no pick'ems template is available for this tournament yet. create one to unlock the dashboard.
 		</div>
 	{:else}
 		{#if !canEdit}
-			<div
-				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
-			>
-				Sign in with Discord to save your predictions. You can browse the template in read-only
-				mode.
+			<div class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200">
+				Sign in to participate in Pick'ems and submit your predictions!
 			</div>
 		{/if}
 
@@ -376,10 +374,8 @@
 		{#if standings.length}
 			<StandingsTable {standings} />
 		{:else}
-			<div
-				class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400"
-			>
-				No standings have been recorded yet. automatically.
+			<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400">
+				no standings have been recorded yet.
 			</div>
 		{/if}
 	{/if}
@@ -394,5 +390,7 @@
 		{closeModal}
 		{picker}
 		championCatalog={champions}
+		playerCatalog={playerCatalog}
+		teamCatalog={teamCatalog}
 	/>
 {/if}
