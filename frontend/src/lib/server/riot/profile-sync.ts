@@ -4,7 +4,8 @@ import type { TournamentTeamDocument, TournamentTeamPlayer } from '$lib/server/m
 const RIOT_API_KEY = env.RIOT_API_KEY ?? null;
 const RIOT_ACCOUNT_REGION = env.RIOT_ACCOUNT_REGION?.trim() || 'americas';
 const RIOT_SUMMONER_PLATFORM = env.RIOT_SUMMONER_PLATFORM?.trim() || 'na1';
-const PROFILE_TTL_MS = Number(env.RIOT_PROFILE_TTL_MS ?? 1000 * 60); // default 1 min for testing
+const PROFILE_TTL_MS = Number(env.RIOT_PROFILE_TTL_MS ?? 1000 * 60 * 60 * 12); //12 hours
+// remember switch the default back to something like 1000 * 60 * 60 * 12 (12h) or longer to avoid hammering the riot api
 
 type RiotAccountResponse = {
 	puuid: string;

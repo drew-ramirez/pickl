@@ -13,7 +13,7 @@
     picker: 'champion' | 'player' | 'team' | 'options' | null;
     championCatalog?: { alias: string; displayName: string }[];
     playerCatalog?: Array<[string, { gameName: string; profileIconId: number }]>;
-    teamCatalog?: { id: number; name: string; logo: string }[];
+    teamCatalog?: { id: string; name: string; logo: string }[];
   }>();
 
   // local ui state
@@ -33,7 +33,7 @@
     )
   );
   const filteredTeams = $derived(
-    (props.teamCatalog ?? []).filter((t: { id: number; name: string; logo: string }) =>
+    (props.teamCatalog ?? []).filter((t: { id: string; name: string; logo: string }) =>
       t.name.toLowerCase().includes(search.toLowerCase())
     )
   );
@@ -74,9 +74,7 @@
       return entry?.[1].gameName ?? id;
     }
     if (props.picker === 'team') {
-      const team = (props.teamCatalog ?? []).find(
-        (team: { id: number; name: string; logo: string }) => String(team.id) === id
-      );
+      const team = (props.teamCatalog ?? []).find((entry: { id: string; name: string; logo: string }) => entry.id === id);
       return team?.name ?? id;
     }
     const opts = props.readOptions?.(props.activeQuestion) ?? [];
@@ -234,11 +232,11 @@
               <button
                 type="button"
                 class={`flex flex-col items-center rounded-lg border p-2 transition ${
-                  isSelected(String(t.id))
+                  isSelected(t.id)
                     ? 'border-indigo-500/60 bg-indigo-500/20'
                     : 'border-slate-800 bg-slate-950 hover:border-indigo-400 hover:bg-indigo-500/15'
                 }`}
-                onclick={() => pick(String(t.id))}
+                onclick={() => pick(t.id)}
               >
                 <img class="h-14 w-14 rounded-md object-cover" src={t.logo} alt={t.name} loading="lazy" decoding="async" />
                 <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{t.name}</span>

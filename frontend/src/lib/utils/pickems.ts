@@ -4,6 +4,7 @@ import type {
   CrystalBallSectionTemplate
 } from '$lib/types/pickems';
 import type { UserTournamentPickems } from '$lib/types/pickems';
+import { getProfileIconUrl } from '$lib/utils/riot-assets';
 
 export interface CrystalAnswerState {
   answerIds: string[];
@@ -126,6 +127,7 @@ export function hasSelections(
 type TournamentRosterSource = {
   teams?: Array<{
     id?: string | null;
+    name?: string | null;
     players?: Array<{
       riotId?: string | null;
       twitchUsername?: string | null;
@@ -180,6 +182,36 @@ export function buildPlayerCatalogFromTournament(
 
       entries.push([safeId, { gameName, profileIconId: iconId }]);
     });
+  });
+
+  return entries;
+}
+
+export function buildTeamCatalogFromTournament(
+  tournament: TournamentRosterSource
+): Array<{ id: string; name: string; logo: string }> {
+  const teams = tournament?.teams ?? [];
+  if (!teams.length) return [];
+
+  const entries: Array<{ id: string; name: string; logo: string }> = [];
+
+  teams.forEach((team, index) => {
+    if (!team) return;
+    const id = team.id?.trim() || `team-${index + 1}`;
+    const name = (team as any).name?.trim?.() || `Team ${index + 1}`;
+
+    let iconId: number | null = null;
+    (team.players ?? []).some((player) => {
+      if (!player) return false;
+      if (typeof player.profileIconId === 'number' && Number.isFinite(player.profileIconId)) {
+        iconId = player.profileIconId;
+        return true;
+      }
+      return false;
+    });
+
+    const logo = getProfileIconUrl(iconId ?? Number.NaN);
+    entries.push({ id, name, logo });
   });
 
   return entries;

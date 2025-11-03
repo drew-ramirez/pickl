@@ -26,12 +26,14 @@ import {
 	hasSelections as _hasSelections,
 	getQuestionThumbnail,
 	buildPlayerCatalogFromTournament,
+	buildTeamCatalogFromTournament,
 	type CrystalAnswerState
 } from '$lib/utils/pickems';
 
 type TournamentInfo = NonNullable<PageData['tournaments']>[number];
 type Picker = 'champion' | 'player' | 'team' | 'options' | null;
 type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
+type TeamCatalogEntry = { id: string; name: string; logo: string };
 
 	// props
 	const props = $props<{ data: PageData }>();
@@ -58,6 +60,7 @@ let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null
 let picker = $state<Picker>(null);
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let playerCatalog = $state<PlayerCatalogEntry[]>([]);
+let teamCatalog = $state<TeamCatalogEntry[]>([]);
 
 	// sections and selected tournament
 	const crystalSections = $derived(
@@ -102,6 +105,7 @@ let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 	// keep tournament roster in sync for player pickers
 	$effect(() => {
 		playerCatalog = buildPlayerCatalogFromTournament(selectedTournament);
+		teamCatalog = buildTeamCatalogFromTournament(selectedTournament);
 	});
 
 	// init from template + saved picks
@@ -177,6 +181,14 @@ let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 			if (entry) {
 				const iconUrl = getProfileIconUrl(entry[1].profileIconId);
 				return iconUrl ?? base ?? null;
+			}
+		}
+
+		if (pickerType === 'team' && state?.answerIds?.length) {
+			const selectedTeamId = state.answerIds[0];
+			const entry = teamCatalog.find((team) => team.id === selectedTeamId);
+			if (entry?.logo) {
+				return entry.logo;
 			}
 		}
 
@@ -379,5 +391,6 @@ let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 		{picker}
 		championCatalog={champions}
 		playerCatalog={playerCatalog}
+		teamCatalog={teamCatalog}
 	/>
 {/if}
