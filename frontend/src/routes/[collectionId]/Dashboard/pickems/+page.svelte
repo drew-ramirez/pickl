@@ -151,7 +151,7 @@
 	}
 
 	// compute a single artwork url for a question
-	function artworkFor(question: CrystalBallQuestionTemplate): string | null {
+	function getQuestionArtwork(question: CrystalBallQuestionTemplate): string | null {
 		const state = crystalAnswers[question.questionId];
 		const pickerType = pickerForQuestion(question);
 		const base = getQuestionThumbnail(question);
@@ -163,17 +163,6 @@
 		}
 		return base ?? null;
 	}
-
-	// derived: questionId -> artwork url
-	const questionArtwork = $derived(() => {
-		const map = new Map<string, string | null>();
-		for (const section of crystalSections) {
-			for (const q of section.questions ?? []) {
-				map.set(q.questionId, artworkFor(q));
-			}
-		}
-		return map;
-	});
 
 	// modal open/close
 	function openQuestion(question: CrystalBallQuestionTemplate) {
@@ -346,7 +335,7 @@
 				{section}
 				{getQuestionSummary}
 				{canEdit}
-				questionArtwork={questionArtwork()}
+				{getQuestionArtwork}
 				onOpenQuestion={openQuestion}
 			/>
 		{/each}

@@ -73,7 +73,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-highest-kda',
 			category: 'players',
-			prompt: 'Which pro will have the highest KDA?',
+			prompt: 'Which player will have the highest KDA?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -84,7 +84,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-most-different-champions',
 			category: 'players',
-			prompt: 'Which pro will play the most different champions?',
+			prompt: 'Which player will play the most different champions?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -95,7 +95,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-first-pentakill',
 			category: 'players',
-			prompt: 'Which pro will get at least one pentakill?',
+			prompt: 'Which player will get at least one pentakill?',
 			points: 100,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -106,7 +106,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-most-first-bloods',
 			category: 'players',
-			prompt: 'Which pro will get the most First Bloods?',
+			prompt: 'Which player will get the most First Bloods?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
@@ -117,7 +117,7 @@ export const PLAYERS_SECTION: CrystalBallSectionTemplate = {
 		{
 			questionId: 'player-most-kills-single-game',
 			category: 'players',
-			prompt: 'Which pro will get the most kills in a single game?',
+			prompt: 'Which player will get the most kills in a single game?',
 			points: 50,
 			answerFormat: 'single-choice',
 			minSelections: 1,
