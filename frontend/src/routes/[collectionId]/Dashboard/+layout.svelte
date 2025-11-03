@@ -201,12 +201,12 @@
 	});
 </script>
 
-<div class="dashboard-shell relative">
+<div class="dashboard-shell relative flex min-h-screen flex-col">
 	<div
 		class="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
 	></div>
 
-	<section class="mx-auto w-full max-w-[1400px] space-y-10 px-6 py-10">
+	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
 		<header
 			class="relative z-[60] overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 		>

@@ -161,7 +161,7 @@ let lastUpdated = stats.lastUpdated;
 				</div>
 			{:else}
 				<p class="mt-4 text-sm text-slate-400">
-					Add more matches to surface team summaries and top contributors.
+					Add more match to show team summaries and top contributors.
 				</p>
 			{/if}
 		</div>
