@@ -199,11 +199,31 @@ const LOADSCREEN_NEEDS_ZERO = new Set<string>([
   'volibear'
 ]);
 
-export function championLoadscreen(aliasOrName: string): string {
+const CDRAGON = 'https://raw.communitydragon.org/latest';
+
+
+// get the canonical alias slug for a champion
+function championSlug(aliasOrName: string): string {
   const champion = resolveChampion(aliasOrName);
   const alias = (champion ? champion.alias : aliasOrName) ?? '';
-  const slug = alias.toLowerCase();
+  return alias.toLowerCase();
+}
+
+
+export function championSplashTile(aliasOrName: string, skinIndex = 0): string {
+  const slug = championSlug(aliasOrName);
+  return `${CDRAGON}/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_splash_tile_${skinIndex}.jpg`;
+}
+
+
+export function championSplashCentered(aliasOrName: string, skinIndex = 0): string {
+  const slug = championSlug(aliasOrName);
+  return `${CDRAGON}/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_splash_centered_${skinIndex}.jpg`;
+}
+
+export function championLoadscreen(aliasOrName: string): string {
+  const slug = championSlug(aliasOrName);
   const needsZero = LOADSCREEN_NEEDS_ZERO.has(slug);
   const filename = `${slug}loadscreen${needsZero ? '_0' : ''}.png`;
-  return `https://raw.communitydragon.org/latest/game/assets/characters/${slug}/skins/base/${filename}`;
+  return `${CDRAGON}/game/assets/characters/${slug}/skins/base/${filename}`;
 }
