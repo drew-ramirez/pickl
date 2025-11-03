@@ -35,7 +35,7 @@
 :global([data-video-bg='on'] .bg-slate-900\/40),
 :global([data-video-bg='on'] .bg-slate-900\/30),
 :global([data-video-bg='on'] .bg-slate-950\/50) {
-  background-color: rgba(15, 23, 42well I, 0.35) !important;
+  background-color: rgba(15, 23, 42, 0.35) !important;
   backdrop-filter: blur(12px);
 }
 

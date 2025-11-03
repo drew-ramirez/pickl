@@ -110,7 +110,7 @@
 				<div class="mt-auto rounded-2xl bg-pink-500/10 p-4 text-xs text-pink-200 border border-pink-500/30">
 					<span class="font-semibold uppercase tracking-[0.35em] text-pink-300">new</span>
 					<p class="mt-2 font-semibold text-sm text-pink-100">
-						GEN.G Esports LOST TO KT ROLSTER HAHA CHOKEY 6 7 
+						GEN.G Esports LOST TO KT ROLSTER HAHA CHOKEY 6 7
 					</p>
 				</div>
 			</div>

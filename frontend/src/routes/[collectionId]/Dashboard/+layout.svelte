@@ -61,7 +61,8 @@
 		const items = [
 			{ href: toHref(), label: 'Overview' },
 			{ href: toHref('/players'), label: 'Players' },
-			{ href: toHref('/champions'), label: 'Champions' }
+			{ href: toHref('/champions'), label: 'Champions' },
+			{ href: toHref('/matches'), label: 'Matches' }
 		];
 		if (scope.startsWith('tournament:')) {
 			items.push({ href: toHref('/pickems'), label: 'Pick Ems' });
@@ -340,4 +341,23 @@
 	:global([data-video-bg='off'] .dashboard-shell) {
 		background-color: rgb(2 6 23); /* bg-slate-950 */
 	}
+
+	/* your earlier ones – fix the rgba typo and add a couple more shades */
+:global([data-video-bg='on'] .bg-slate-900\/40),
+:global([data-video-bg='on'] .bg-slate-900\/30),
+:global([data-video-bg='on'] .bg-slate-950\/50),
+/* add the ones the dashboard actually uses: */
+:global([data-video-bg='on'] .bg-slate-950\/95),
+:global([data-video-bg='on'] .bg-slate-950\/90),
+:global([data-video-bg='on'] .bg-slate-900\/35) {
+  background-color: rgba(15, 23, 42, 0.35) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* match borders too, same as your draft/bracket */
+:global([data-video-bg='on'] .border-slate-900\/70),
+:global([data-video-bg='on'] .border-slate-900\/60),
+:global([data-video-bg='on'] .border-slate-900\/50) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
 </style>
