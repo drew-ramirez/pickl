@@ -15,6 +15,11 @@ interface TournamentTeamDocument {
 		role?: string | null;
 		riotId?: string | null;
 		twitchUsername?: string | null;
+		puuid?: string | null;
+		profileIconId?: number | null;
+		summonerName?: string | null;
+		tagLine?: string | null;
+		lastSyncedAt?: string | Date | null;
 	}>;
 }
 

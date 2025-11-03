@@ -3,13 +3,14 @@
 	import BracketPreview from '$lib/components/bracket/BracketPreview.svelte';
 	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
 	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
-	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
-	import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
-	import { setCollectionId } from '$lib/stores/bracket';
-	import {
-		createLiveBracketController,
-		type LiveTournamentSummary
-	} from '$lib/controllers/live-bracket-controller';
+import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
+import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
+import { setCollectionId } from '$lib/stores/bracket';
+import {
+	createLiveBracketController,
+	type LiveTournamentSummary
+} from '$lib/controllers/live-bracket-controller';
+import { getProfileIconUrl } from '$lib/utils/riot-assets';
 
 	// runes props
 	const { data } = $props<{
@@ -55,8 +56,9 @@
 	} = live;
 
 	// local mirrors
-	let currentTournamentId = $state<string | null>(null);
-	let activeTournament = $state<LiveTournamentSummary | null>(null);
+let currentTournamentId = $state<string | null>(null);
+let activeTournament = $state<LiveTournamentSummary | null>(null);
+let featuredTournamentIcon = $state<string | null>(null);
 
 	// seeding modal visibility
 	let seedingModalOpen = $state(false);
@@ -103,7 +105,25 @@
 		}
 
 		activeTournament = t;
-	});
+		const tournament = t;
+		let iconUrl: string | null = null;
+
+		if (tournament?.teams?.length) {
+			for (const team of tournament.teams) {
+			if (!team?.players?.length) continue;
+			for (const player of team.players) {
+				const iconId = player?.profileIconId;
+				if (typeof iconId === 'number' && Number.isFinite(iconId)) {
+					iconUrl = getProfileIconUrl(iconId);
+					break;
+				}
+			}
+			if (iconUrl) break;
+		}
+	}
+
+	featuredTournamentIcon = iconUrl;
+});
 
 	function handleTournamentChange(event: Event) {
 		const value = (event.target as HTMLSelectElement).value;
@@ -130,6 +150,7 @@
 		tournaments={$tournaments}
 		onTournamentChange={handleTournamentChange}
 		showTournamentSelect={activeTab === 'live'}
+		featuredIconUrl={featuredTournamentIcon}
 		on:configure={openSeedingModal}
 	/>
 

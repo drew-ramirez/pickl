@@ -2,6 +2,7 @@
   import type { Champion } from '$lib/data/champions';
   import type { CrystalBallQuestionTemplate } from '$lib/types/pickems';
   import type { CrystalAnswerState, GenericOption } from '$lib/utils/pickems';
+  import { getProfileIconUrl } from '$lib/utils/riot-assets';
 
   const props = $props<{
     activeQuestion: CrystalBallQuestionTemplate;
@@ -43,11 +44,8 @@
   );
 
   // assets
-  const ddVersion = '15.1.1';
   const cdragonSquare = (alias: string) =>
     `https://cdn.communitydragon.org/latest/champion/${alias.toLowerCase()}/square`;
-  const ddragonProfile = (id: number) =>
-    `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/profileicon/${id}.png`;
 
   // preview synced to prop
   let previewIds = $state<string[]>([]);
@@ -224,7 +222,7 @@
                 }`}
                 onclick={() => pick(key)}
               >
-                <img class="h-14 w-14 rounded-full object-cover" src={ddragonProfile(p.profileIconId)} alt={p.gameName} loading="lazy" decoding="async" />
+                <img class="h-14 w-14 rounded-full object-cover" src={getProfileIconUrl(p.profileIconId)} alt={p.gameName} loading="lazy" decoding="async" />
                 <span class="mt-1 w-20 truncate text-[11px] text-slate-200 text-center">{p.gameName}</span>
               </button>
             {/each}
