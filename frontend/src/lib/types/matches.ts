@@ -1,0 +1,63 @@
+// note: this is for my computer visioned version of stat parsing
+// may depreciate later
+export type Side = 'Blue Side' | 'Red Side';
+
+export type ObjectiveKind =
+  | 'towers'
+  | 'inhibitors'
+  | 'barons'
+  | 'dragons'
+  | 'heralds'
+  | 'elders_or_grubs';
+
+export interface PlayerLine {
+  team: Side;
+  summoner: string;
+  champion: string;
+  k: number;
+  d: number;
+  a: number;
+  kdaRatio: number;
+  damageToChamps: number;
+  damageShare: number;
+  cs: number;
+  csPerMin: number;
+  gold: number;
+  goldShare: number;
+  visionScore: number;
+  objectiveDamage: number;
+  towersDestroyed: number;
+  inhibitorsDestroyed: number;
+}
+
+export interface TeamSummary {
+  name: Side;
+  kills: number;
+  deaths: number;
+  assists: number;
+  gold: number;
+  objectives: Record<ObjectiveKind, number>;
+  bans: string[];
+  players: PlayerLine[];
+
+  totalDamageToChamps: number;
+  totalObjectiveDamage: number;
+  totalVisionScore: number;
+  totalCs: number;
+}
+
+export interface MatchSummary {
+  matchId: string | null;
+  map: string;
+  queue: string;
+  gameTime: string;
+  gameMinutes: number;
+  dateText: string;
+  winner: Side;
+  blue: TeamSummary;
+  red: TeamSummary;
+
+  mvp?: { team: Side; summoner: string; reason: string };
+  topDamage?: { team: Side; summoner: string; amount: number };
+  topVision?: { team: Side; summoner: string; score: number };
+}

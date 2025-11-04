@@ -1,56 +1,84 @@
 <script lang="ts">
+	import type { MatchSummary } from '$lib/types/matches';
+	import MatchesHeader from '$lib/components/matches/MatchesHeader.svelte';
+	import MatchesListRow from '$lib/components/matches/MatchesListRow.svelte';
+	import { afterNavigate } from '$app/navigation';
+
 	const props = $props<{
 		data: {
-			matchTimeline: Array<{
-				code: string;
-				games: string;
-				keyMoment?: string | null;
-				result: string;
-				date: string;
-				duration: string;
-			}>;
+			matches: MatchSummary[];
+			page: number;
+			limit: number;
+			total: number;
+			fetchedAt: number;
 		};
 	}>();
 
-	const matchTimeline = $derived(props.data?.matchTimeline ?? []);
+	const items = $derived(props.data.matches);
+	const page = $derived(props.data.page);
+	const limit = $derived(props.data.limit);
+	const total = $derived(props.data.total);
+	const totalPages = $derived(Math.max(1, Math.ceil(total / limit)));
+
+	afterNavigate(() => {
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	});
+
+	function hrefFor(p: number): string {
+		return `?page=${p}&limit=${limit}`;
+	}
+
+	const pages = $derived(Array.from({ length: totalPages }, (_, i) => i + 1));
 </script>
 
-<section class="space-y-6">
-	<header>
-		<h1 class="text-2xl font-semibold text-slate-100">Match Timeline</h1>
-		<p class="text-sm text-slate-400">
-			Chronological list of parsed games. Full Match Data Soon.
-		</p>
-	</header>
+<section id="top" class="space-y-6">
+	<MatchesHeader title="MATCHES" lastUpdated={props.data.fetchedAt} {total} />
 
-	{#if matchTimeline.length}
+	{#if items.length}
 		<div class="space-y-4">
-			{#each matchTimeline as match}
-				<div class="rounded-xl border border-slate-900/60 bg-slate-900/30 px-5 py-4">
-					<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-						<div class="space-y-1">
-							<p class="text-xs tracking-wide text-slate-500 uppercase">{match.code}</p>
-							<h3 class="text-lg font-semibold text-slate-100">{match.games}</h3>
-							{#if match.keyMoment}
-								<p class="text-sm text-slate-400">{match.keyMoment}</p>
-							{/if}
-						</div>
-						<div class="flex flex-col items-start gap-1 text-sm text-slate-300 md:items-end">
-							<span
-								class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200"
-							>
-								Winner {match.result}
-							</span>
-							<p>{match.date}</p>
-							<p>Game length {match.duration}</p>
-						</div>
-					</div>
-				</div>
+			{#each items as m}
+				<MatchesListRow match={m} />
 			{/each}
 		</div>
+
+		{#if totalPages > 1}
+			<nav class="flex items-center justify-center gap-1 pt-3">
+				<!-- prev -->
+				<a
+					href={hrefFor(Math.max(1, page - 1))}
+					aria-disabled={page === 1}
+					class="rounded-md border border-slate-800/60 bg-slate-900/50 px-2 py-1 text-xs font-semibold tracking-wide text-slate-200 hover:bg-slate-800/40 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+				>
+					‹
+				</a>
+
+				<!-- numbers -->
+				{#each pages as p}
+					<a
+						href={hrefFor(p)}
+						class={`rounded-md px-2 py-1 text-xs font-semibold tracking-wide ${
+							p === page
+								? 'bg-slate-700 text-slate-100'
+								: 'border border-slate-800/60 bg-slate-900/50 text-slate-200 hover:bg-slate-800/40'
+						}`}
+					>
+						{p}
+					</a>
+				{/each}
+
+				<!-- next -->
+				<a
+					href={hrefFor(Math.min(totalPages, page + 1))}
+					aria-disabled={page >= totalPages}
+					class="rounded-md border border-slate-800/60 bg-slate-900/50 px-2 py-1 text-xs font-semibold tracking-wide text-slate-200 hover:bg-slate-800/40 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+				>
+					›
+				</a>
+			</nav>
+		{/if}
 	{:else}
 		<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-			No matches have been added yet.
+			NO MATCHES HAVE BEEN ADDED YET
 		</p>
 	{/if}
 </section>
