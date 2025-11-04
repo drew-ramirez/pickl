@@ -1,25 +1,17 @@
 <script lang="ts">
 	import type { MatchSummary } from './data-types';
+	import MatchesHeader from '$lib/components/matches/MatchesHeader.svelte';
 
 	const props = $props<{
-		data: {
-			matches: MatchSummary[];
-			fetchedAt: number;
-		};
+		data: { matches: MatchSummary[]; fetchedAt: number };
 	}>();
 
 	const matches = $derived(props.data?.matches ?? []);
-	const lastUpdated = $derived(new Date(props.data?.fetchedAt ?? Date.now()));
+	const fetchedAt = $derived(props.data?.fetchedAt ?? Date.now());
 </script>
 
 <section class="space-y-6">
-	<header class="flex items-center justify-between">
-		<div class="space-y-1">
-			<h1 class="text-2xl font-semibold text-slate-100">matches</h1>
-			<p class="text-sm text-slate-400">last updated: {lastUpdated.toLocaleString()}</p>
-		</div>
-		<div class="text-sm text-slate-400">total: {matches.length}</div>
-	</header>
+	<MatchesHeader lastUpdated={fetchedAt} total={matches.length} />
 
 	{#if matches.length}
 		<div class="space-y-4">
@@ -31,13 +23,15 @@
 								{m.map} • {m.queue}
 							</p>
 							<h3 class="text-lg font-semibold text-slate-100">
-								{m.winner} won • {m.red.kills}-{m.blue.kills} • {m.gameTime}
+								{m.winner} Won • {m.red.kills}-{m.blue.kills} • {m.gameTime}
 							</h3>
-							<p class="text-sm text-slate-400">
-								{m.topDamage
-									? `top damage: ${m.topDamage.summoner} (${Math.round(m.topDamage.amount).toLocaleString()})`
-									: ''}
-							</p>
+							{#if m.topDamage}
+								<p class="text-sm text-slate-400">
+									Top Damage: {m.topDamage.summoner} ({Math.round(
+										m.topDamage.amount
+									).toLocaleString()})
+								</p>
+							{/if}
 						</div>
 						<div class="flex flex-col items-start gap-1 text-sm text-slate-300 md:items-end">
 							<span
@@ -47,9 +41,8 @@
 							</span>
 							<p>{m.dateText}</p>
 							<p>
-								gold {Math.round(m.red.gold).toLocaleString()} / {Math.round(
-									m.blue.gold
-								).toLocaleString()}
+								Gold {Math.round(m.red.gold).toLocaleString()} /
+								{Math.round(m.blue.gold).toLocaleString()}
 							</p>
 						</div>
 					</div>
