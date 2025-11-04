@@ -40,7 +40,7 @@
 
 	const dashboardBase = () => {
 		const base = prefix();
-		return base ? `${base}/Dashboard` : '/Dashboard';
+		return base ? `${base}/dashboard` : '/dashboard';
 	};
 
 	const currentScope = () => $page.url.searchParams.get('scope') ?? 'all';
