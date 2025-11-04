@@ -774,7 +774,7 @@
 							<p>Tournament saved! You can continue drafting or head over to set up the bracket.</p>
 							<a
 								class="inline-flex items-center gap-2 rounded-md border border-emerald-400/60 bg-emerald-500/10 px-3 py-1.5 text-emerald-100 hover:border-emerald-300"
-								href={`/${collectionId}/bracket${createdTournamentId ? `?tournamentId=${createdTournamentId}` : ''}`}
+								href={`/${collectionId}/bracket/live${createdTournamentId ? `?tournamentId=${createdTournamentId}` : ''}`}
 							>
 								Go generate a Bracket
 								<span aria-hidden="true">→</span>

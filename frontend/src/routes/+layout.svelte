@@ -128,15 +128,17 @@
 				</nav>
 
 				<div class="flex items-center gap-3">
-					<button
-						type="button"
-						class="rounded-lg border border-slate-800/70 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
-						onclick={() => {
-							showHeroBackground = !showHeroBackground;
-						}}
-					>
-						Background {showHeroBackground ? 'on' : 'off'}
-					</button>
+					{#if $page.params.collectionId}
+						<button
+							type="button"
+							class="rounded-lg border border-slate-800/70 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
+							onclick={() => {
+								showHeroBackground = !showHeroBackground;
+							}}
+						>
+							Background {showHeroBackground ? 'ON' : 'OFF'}
+						</button>
+					{/if}
 
 					{#if currentUser()}
 						<div class="relative">
