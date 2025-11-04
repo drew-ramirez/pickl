@@ -5,6 +5,7 @@
 		section: CrystalBallSectionTemplate;
 		getQuestionSummary: (q: CrystalBallQuestionTemplate) => string;
 		canEdit: boolean;
+		disabledLabel: string;
 		getQuestionArtwork: (q: CrystalBallQuestionTemplate) => string | null;
 		onOpenQuestion: (q: CrystalBallQuestionTemplate) => void;
 	}>();
@@ -136,7 +137,7 @@
 									? hasPick(question)
 										? 'Change Pick'
 										: 'Make Selection'
-									: 'Sign In to join Pickems'}
+									: props.disabledLabel}
 							</button>
 						</div>
 					</div>

@@ -13,18 +13,7 @@ export const players: Player[] = [
     availableDuringSchedule: true,
     wantsCaptain: false
   },
-  {
-    timestamp: '2025-10-04T01:55:47',
-    twitchUsername: 'MaybeSporks',
-    riotId: 'NotSporks#0131',
-    peakRank: 'Grandmaster',
-    lastRank: 'Grandmaster',
-    primaryRole: 'Middle',
-    secondaryRole: 'Support',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: true
-  },
+
   {
     timestamp: '2025-10-29T22:16:36',
     twitchUsername: 'SimplyAydo',
@@ -33,6 +22,18 @@ export const players: Player[] = [
     lastRank: 'Diamond',
     primaryRole: 'Middle',
     secondaryRole: 'Bot',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
+  {
+    timestamp: '2025-10-04T01:55:47',
+    twitchUsername: 'MaybeSporks',
+    riotId: 'NotSporks#0131',
+    peakRank: 'Grandmaster',
+    lastRank: 'Grandmaster',
+    primaryRole: 'Middle',
+    secondaryRole: 'Support',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
     wantsCaptain: true
@@ -49,18 +50,7 @@ export const players: Player[] = [
     availableDuringSchedule: true,
     wantsCaptain: false
   },
-  {
-    timestamp: '2025-10-07T22:48:23',
-    twitchUsername: 'Kalothkouhai',
-    riotId: 'Kaloth Kouhai#na1',
-    peakRank: 'Master',
-    lastRank: 'Master',
-    primaryRole: 'Top',
-    secondaryRole: 'Jungle',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
+
   {
     timestamp: '2025-10-07T20:41:16',
     twitchUsername: 'v0rt3xs',
@@ -86,12 +76,12 @@ export const players: Player[] = [
     wantsCaptain: true
   },
   {
-    timestamp: '2025-10-03T02:12:03',
-    twitchUsername: 'Sushi_King__',
-    riotId: 'sushi#cher',
+    timestamp: '2025-10-07T22:48:23',
+    twitchUsername: 'Kalothkouhai',
+    riotId: 'Kaloth Kouhai#na1',
     peakRank: 'Master',
-    lastRank: 'Diamond',
-    primaryRole: 'Jungle',
+    lastRank: 'Master',
+    primaryRole: 'Top',
     secondaryRole: 'Jungle',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
@@ -110,17 +100,18 @@ export const players: Player[] = [
     wantsCaptain: false
   },
   {
-    timestamp: '2025-10-05T22:24:18',
-    twitchUsername: 'LunasaMoon',
-    riotId: '凯文 卡斯兰娜#逐火之蛾',
-    peakRank: 'Diamond',
+    timestamp: '2025-10-03T02:12:03',
+    twitchUsername: 'Sushi_King__',
+    riotId: 'sushi#cher',
+    peakRank: 'Master',
     lastRank: 'Diamond',
-    primaryRole: 'Support',
-    secondaryRole: 'Middle',
+    primaryRole: 'Jungle',
+    secondaryRole: 'Jungle',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
     wantsCaptain: false
   },
+
   {
     timestamp: '2025-10-16T23:21:20',
     twitchUsername: 'q_pic',
@@ -139,6 +130,18 @@ export const players: Player[] = [
     riotId: 'push#money',
     peakRank: 'Diamond',
     lastRank: 'Platinum',
+    primaryRole: 'Top',
+    secondaryRole: 'Jungle',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: false
+  },
+  {
+    timestamp: '2025-11-01T00:45:03',
+    twitchUsername: 'heimdangerous',
+    riotId: 'Heimdangerous#na1',
+    peakRank: 'Diamond',
+    lastRank: 'Never Played Rank',
     primaryRole: 'Top',
     secondaryRole: 'Jungle',
     playerType: 'Primary Player',
@@ -182,17 +185,18 @@ export const players: Player[] = [
     wantsCaptain: false
   },
   {
-    timestamp: '2025-10-03T08:54:55',
-    twitchUsername: 'luca__2811',
-    riotId: 'Nerf Pantheon#Alex',
-    peakRank: 'Emerald',
-    lastRank: 'Gold',
-    primaryRole: 'Top',
-    secondaryRole: 'Support',
+    timestamp: '2025-10-05T22:24:18',
+    twitchUsername: 'LunasaMoon',
+    riotId: '凯文 卡斯兰娜#逐火之蛾',
+    peakRank: 'Diamond',
+    lastRank: 'Diamond',
+    primaryRole: 'Support',
+    secondaryRole: 'Middle',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
     wantsCaptain: false
   },
+
   {
     timestamp: '2025-10-03T21:38:27',
     twitchUsername: 'pippylvr',
@@ -218,6 +222,30 @@ export const players: Player[] = [
     wantsCaptain: true
   },
   {
+    timestamp: '2025-11-01T07:05:29',
+    twitchUsername: 'kungfumastah',
+    riotId: 'chopsticcs#AZN',
+    peakRank: 'Emerald',
+    lastRank: 'Platinum',
+    primaryRole: 'Top',
+    secondaryRole: 'Jungle',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: false
+  },
+  {
+    timestamp: '2025-10-03T08:54:55',
+    twitchUsername: 'luca__2811',
+    riotId: 'Nerf Pantheon#Alex',
+    peakRank: 'Emerald',
+    lastRank: 'Gold',
+    primaryRole: 'Top',
+    secondaryRole: 'Support',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: false
+  },
+  {
     timestamp: '2025-10-03T02:55:38',
     twitchUsername: 'DefinitelyNotNoobElite',
     riotId: 'JustYikeThings#NA1',
@@ -225,6 +253,18 @@ export const players: Player[] = [
     lastRank: 'Platinum',
     primaryRole: 'Jungle',
     secondaryRole: 'Top',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: false
+  },
+  {
+    timestamp: '2025-10-08T22:41:16',
+    twitchUsername: 'itzkayp',
+    riotId: 'itzKayP#GOJO',
+    peakRank: 'Emerald',
+    lastRank: 'Emerald',
+    primaryRole: 'Middle',
+    secondaryRole: 'N/A',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
     wantsCaptain: false
@@ -254,18 +294,6 @@ export const players: Player[] = [
     wantsCaptain: false
   },
   {
-    timestamp: '2025-10-08T22:41:16',
-    twitchUsername: 'itzkayp',
-    riotId: 'itzKayP#GOJO',
-    peakRank: 'Emerald',
-    lastRank: 'Emerald',
-    primaryRole: 'Middle',
-    secondaryRole: 'N/A',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
     timestamp: '2025-10-31T21:33:12',
     twitchUsername: 'therailgun',
     riotId: 'TheRailgun #窓付き',
@@ -277,6 +305,7 @@ export const players: Player[] = [
     availableDuringSchedule: true,
     wantsCaptain: false
   },
+
   {
     timestamp: '2025-10-03T02:31:05',
     twitchUsername: 'ChaosScareCrow26',
@@ -297,6 +326,19 @@ export const players: Player[] = [
     lastRank: 'Gold',
     primaryRole: 'Bot',
     secondaryRole: 'Top',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: false
+  },
+
+  {
+    timestamp: '2025-10-03T22:16:14',
+    twitchUsername: 'LemonBoi_TV',
+    riotId: 'Sir LemonBoi#Ayo',
+    peakRank: 'Gold',
+    lastRank: 'Gold',
+    primaryRole: 'Jungle',
+    secondaryRole: 'Bot',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
     wantsCaptain: false
@@ -338,18 +380,6 @@ export const players: Player[] = [
     wantsCaptain: false
   },
   {
-    timestamp: '2025-10-03T22:16:14',
-    twitchUsername: 'LemonBoi_TV',
-    riotId: 'Sir LemonBoi#Ayo',
-    peakRank: 'Gold',
-    lastRank: 'Gold',
-    primaryRole: 'Jungle',
-    secondaryRole: 'Bot',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false,
-  },
-  {
     timestamp: '2025-10-03T22:27:09',
     twitchUsername: 'the1dingr',
     riotId: 'brennan#Xayah',
@@ -361,14 +391,15 @@ export const players: Player[] = [
     availableDuringSchedule: true,
     wantsCaptain: false
   },
+
   {
-    timestamp: '2025-10-07T20:42:36',
-    twitchUsername: 'beastbruh96',
-    riotId: 'BeastBruh96#NA1',
-    peakRank: 'Gold',
-    lastRank: 'Gold',
+    timestamp: '2025-10-04T00:14:54',
+    twitchUsername: 'cherryofberry',
+    riotId: 'CherryBerry#NA1',
+    peakRank: 'Silver',
+    lastRank: 'Never Played Rank',
     primaryRole: 'Support',
-    secondaryRole: 'Top',
+    secondaryRole: 'Bot',
     playerType: 'Primary Player',
     availableDuringSchedule: true,
     wantsCaptain: false
@@ -385,30 +416,7 @@ export const players: Player[] = [
     availableDuringSchedule: true,
     wantsCaptain: false
   },
-  {
-    timestamp: '2025-10-04T00:14:54',
-    twitchUsername: 'cherryofberry',
-    riotId: 'CherryBerry#NA1',
-    peakRank: 'Silver',
-    lastRank: 'Never Played Rank',
-    primaryRole: 'Support',
-    secondaryRole: 'Bot',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
-  {
-    timestamp: '2025-10-05T01:51:51',
-    twitchUsername: 'lord_coffee_table',
-    riotId: 'lord coffeetable#NA1',
-    peakRank: 'Bronze',
-    lastRank: 'Bronze',
-    primaryRole: 'Top',
-    secondaryRole: 'Bot',
-    playerType: 'Primary Player',
-    availableDuringSchedule: true,
-    wantsCaptain: false
-  },
+
   {
     timestamp: '2025-10-15T02:01:23',
     twitchUsername: 'ramen_lll',

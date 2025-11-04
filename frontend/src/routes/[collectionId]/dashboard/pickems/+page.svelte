@@ -1,6 +1,6 @@
 <script lang="ts">
-	// keep imports tidy and explicit
 	import { get } from 'svelte/store';
+	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
 	import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
@@ -8,15 +8,13 @@
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
+		PickEmTemplateDocument,
 		SaveUserPickemsInput,
 		UserTournamentPickems
 	} from '$lib/types/pickems';
 	import type { PickemStanding } from '$lib/server/mongo/users-repository';
 
-	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
-	import CrystalSection from '$lib/components/pickems/CrystalSection.svelte';
-	import StandingsTable from '$lib/components/pickems/StandingsTable.svelte';
-	import QuestionModal from '$lib/components/pickems/QuestionModal.svelte';
+	import { PickemsHeader, CrystalSection, QuestionModal, StandingsTable } from '$lib/components/pickems';
 
 	import {
 		buildSignature,
@@ -42,9 +40,39 @@
 	// derived top-level values
 	const tournaments = $derived((data?.tournaments ?? []) as TournamentInfo[]);
 	const collectionId = $derived(data.collectionId);
-	const canEdit = $derived(Boolean(data.viewer));
-	const templateState = $derived(data.template);
+	const viewerCanSubmit = $derived(Boolean(data.viewer));
+	const templateSignature = (input: PickEmTemplateDocument | null | undefined) =>
+		input
+			? `${input.collectionId}|${input.tournamentId}|${input.revision}|${input.updatedAt ?? ''}|${
+					input.autoCloseAt ?? ''
+				}`
+			: 'none';
+	let templateState = $state<PickEmTemplateDocument | null>(null);
+	let templateSignatureState = $state<string>('');
+
+	// keep in sync with incoming page data
+	$effect(() => {
+		const incoming = (data.template ?? null) as PickEmTemplateDocument | null;
+		templateState = incoming;
+		templateSignatureState = templateSignature(incoming);
+	});
+
+	let now = $state(Date.now());
 	const standings = $derived((data.standings ?? []) as PickemStanding[]);
+
+	const autoCloseAt = $derived(templateState?.autoCloseAt ?? null);
+	const closeTimestamp = $derived(autoCloseAt ? new Date(autoCloseAt).getTime() : null);
+	const lockedAtLabel = $derived(autoCloseAt ? new Date(autoCloseAt).toLocaleString() : null);
+	const isPickemsLocked = $derived(closeTimestamp !== null ? now >= closeTimestamp : false);
+	const canEdit = $derived(viewerCanSubmit && !isPickemsLocked);
+
+	$effect(() => {
+		const nextSignature = templateSignature(data.template ?? null);
+		if (nextSignature !== templateSignatureState) {
+			templateState = data.template ?? null;
+			templateSignatureState = nextSignature;
+		}
+	});
 
 	// local owned state
 	let resolvedPickems = $state<UserTournamentPickems | null>(null);
@@ -61,6 +89,42 @@
 	let saveTimer: ReturnType<typeof setTimeout> | null = null;
 	let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 	let teamCatalog = $state<TeamCatalogEntry[]>([]);
+<<<<<<< HEAD:frontend/src/routes/[collectionId]/Dashboard/pickems/+page.svelte
+=======
+
+	onMount(() => {
+		const tick = setInterval(() => {
+			now = Date.now();
+		}, 1000);
+
+		const onSettingsUpdated = (event: Event) => {
+			const detail = (event as CustomEvent<{ autoCloseAt: string | null }>).detail;
+			if (!detail) return;
+			const nextClose = detail.autoCloseAt ?? null;
+			if (templateState) {
+				templateState = { ...templateState, autoCloseAt: nextClose };
+				templateSignatureState = templateSignature(templateState);
+			}
+		};
+
+		window.addEventListener('pickems:settings-updated', onSettingsUpdated as EventListener);
+
+		return () => {
+			clearInterval(tick);
+			window.removeEventListener('pickems:settings-updated', onSettingsUpdated as EventListener);
+		};
+	});
+
+	$effect(() => {
+		if (isPickemsLocked && saveTimer) {
+			clearTimeout(saveTimer);
+			saveTimer = null;
+		}
+		if (isPickemsLocked && activeQuestion) {
+			closeModal();
+		}
+	});
+>>>>>>> ec2a6b47bad28d808bf0f416708e9aab46e27c6f:frontend/src/routes/[collectionId]/dashboard/pickems/+page.svelte
 
 	// sections and selected tournament
 	const crystalSections = $derived(
@@ -127,6 +191,7 @@
 		questionId: string,
 		updater: (state: CrystalAnswerState) => CrystalAnswerState
 	) {
+		if (!canEdit) return;
 		const current = crystalAnswers[questionId] ?? { answerIds: [], customAnswer: null };
 		const updated = updater({ ...current });
 		crystalAnswers = { ...crystalAnswers, [questionId]: updated };
@@ -340,7 +405,13 @@
 />
 
 <section class="space-y-8">
-	<PickemsHeader selectedTournamentName={selectedTournament?.name ?? null} {isSaving} {saveError} />
+	<PickemsHeader
+		selectedTournamentName={selectedTournament?.name ?? null}
+		{isSaving}
+		{saveError}
+		closeAt={autoCloseAt}
+		locked={isPickemsLocked}
+	/>
 
 	{#if tournaments.length === 0}
 		<div
@@ -361,7 +432,23 @@
 			no pick'ems template is available for this tournament yet. create one to unlock the dashboard.
 		</div>
 	{:else}
+<<<<<<< HEAD:frontend/src/routes/[collectionId]/Dashboard/pickems/+page.svelte
 		{#if !canEdit}
+=======
+		{#if isPickemsLocked}
+			<div
+				class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-6 py-4 text-sm text-rose-200"
+			>
+				Pick'Em submissions are locked
+				{#if lockedAtLabel}
+					<span> as of {lockedAtLabel}</span>
+				{/if}
+				.
+			</div>
+		{/if}
+
+		{#if !viewerCanSubmit}
+>>>>>>> ec2a6b47bad28d808bf0f416708e9aab46e27c6f:frontend/src/routes/[collectionId]/dashboard/pickems/+page.svelte
 			<div
 				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
 			>
@@ -374,6 +461,7 @@
 				{section}
 				{getQuestionSummary}
 				{canEdit}
+				disabledLabel={viewerCanSubmit ? 'Picks locked' : "Sign in to join Pick'ems"}
 				{getQuestionArtwork}
 				onOpenQuestion={openQuestion}
 			/>

@@ -166,7 +166,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 		typeof stateRecord.metadata?.redirectTo === 'string' && stateRecord.metadata.redirectTo.length
 			? stateRecord.metadata.redirectTo
 			: desiredCollection
-				? `/${desiredCollection}/Dashboard`
+				? `/${desiredCollection}/dashboard`
 				: '/';
 
 	throw redirect(303, redirectTo);

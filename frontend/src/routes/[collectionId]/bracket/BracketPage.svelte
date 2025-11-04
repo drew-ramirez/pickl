@@ -1,30 +1,46 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
 	import BracketPreview from '$lib/components/bracket/BracketPreview.svelte';
 	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
 	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
-import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
-import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
-import { setCollectionId } from '$lib/stores/bracket';
-import {
-	createLiveBracketController,
-	type LiveTournamentSummary
-} from '$lib/controllers/live-bracket-controller';
-import { getProfileIconUrl } from '$lib/utils/riot-assets';
+	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
+	import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
+	import { setCollectionId } from '$lib/stores/bracket';
+	import {
+		createLiveBracketController,
+		type LiveTournamentSummary
+	} from '$lib/controllers/live-bracket-controller';
+	import { getProfileIconUrl } from '$lib/utils/riot-assets';
 
-	// runes props
-	const { data } = $props<{
-		data: {
-			collection: { collectionId: string; name: string };
-			tournaments: LiveTournamentSummary[];
-			viewer?: { isCollectionAdmin?: boolean };
-		};
-	}>();
+	type IncomingTournament =
+		| LiveTournamentSummary
+		| (Omit<LiveTournamentSummary, 'updatedAt'> & { updatedAt?: Date | null });
+
+const props = $props<{
+	data: {
+		collection: { collectionId: string; name: string };
+		tournaments?: IncomingTournament[];
+		viewer?: { isCollectionAdmin?: boolean } | null;
+		[key: string]: unknown;
+	};
+}>();
+const { data } = props;
+
+const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).map(
+		(t: IncomingTournament): LiveTournamentSummary => ({
+			...t,
+			updatedAt: t.updatedAt
+				? typeof t.updatedAt === 'string'
+					? t.updatedAt
+					: t.updatedAt.toISOString()
+				: null
+		})
+	);
 
 	const collectionId = data.collection.collectionId;
 	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
 
-	// sync bracket store to collection
 	$effect(() => {
 		setCollectionId(collectionId);
 	});
@@ -32,19 +48,35 @@ import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	type BracketTab = 'simulator' | 'live';
 	let activeTab = $state<BracketTab>('simulator');
 
-	const tabs: Array<{ id: BracketTab; label: string }> = [
-		{ id: 'simulator', label: 'Simulator' },
-		{ id: 'live', label: 'Live Brackets' }
-	];
+	const bracketTabs = (): Array<{ id: BracketTab; label: string; href: string }> => {
+		const baseHref = `/${collectionId}/bracket`;
+		const tournamentParam = $page.url.searchParams.get('tournamentId');
+		const liveHref = tournamentParam
+			? `${baseHref}/live?tournamentId=${tournamentParam}`
+			: `${baseHref}/live`;
+		return [
+			{ id: 'simulator' as BracketTab, label: 'Simulator', href: baseHref },
+			{ id: 'live' as BracketTab, label: 'Live Brackets', href: liveHref }
+		];
+	};
+
+	const computeTab = (): BracketTab =>
+		$page.url.pathname.endsWith('/live') ? 'live' : 'simulator';
+
+	$effect(() => {
+		const next = computeTab();
+		if (activeTab !== next) {
+			activeTab = next;
+		}
+	});
 
 	const setTab = (tab: BracketTab) => {
 		activeTab = tab;
 	};
 
-	// live controller
 	const live = createLiveBracketController({
 		collectionId,
-		initialTournaments: data.tournaments
+		initialTournaments: normalizedTournaments
 	});
 
 	const {
@@ -55,37 +87,50 @@ import { getProfileIconUrl } from '$lib/utils/riot-assets';
 		selectTournament
 	} = live;
 
-	// local mirrors
-let currentTournamentId = $state<string | null>(null);
-let activeTournament = $state<LiveTournamentSummary | null>(null);
-let featuredTournamentIcon = $state<string | null>(null);
+	let currentTournamentId = $state<string | null>(null);
+	let activeTournament = $state<LiveTournamentSummary | null>(null);
+	let featuredTournamentIcon = $state<string | null>(null);
 
-	// seeding modal visibility
 	let seedingModalOpen = $state(false);
 
 	onMount(() => {
 		loadTournaments();
 	});
 
-	// auto-select first tournament once
 	let autoSelected = $state(false);
 	$effect(() => {
-		if (!autoSelected) {
-			const list = $tournaments;
-			if (list.length) {
-				autoSelected = true;
-				const first = list[0];
-				selectTournament(first.tournamentId, first.stages[0]?.stageId);
-			}
-		}
+		if (autoSelected) return;
+		const list = $tournaments;
+		if (!list.length) return;
+
+		const desiredId = $page.url.searchParams.get('tournamentId');
+		const initial =
+			(desiredId ? list.find((tt) => tt.tournamentId === desiredId) : null) ?? list[0];
+		if (!initial) return;
+
+		autoSelected = true;
+		selectTournament(initial.tournamentId, initial.stages[0]?.stageId);
 	});
 
-	// mirror ids
+	$effect(() => {
+		if (activeTab !== 'live') return;
+		const desiredId = $page.url.searchParams.get('tournamentId');
+		if (!desiredId) return;
+
+		const current = $selectedTournamentId;
+		if (current === desiredId) return;
+
+		const list = $tournaments;
+		const match = list.find((tt) => tt.tournamentId === desiredId);
+		if (!match) return;
+
+		selectTournament(match.tournamentId, match.stages[0]?.stageId);
+	});
+
 	$effect(() => {
 		currentTournamentId = $selectedTournamentId;
 	});
 
-	// compute active tournament (and ensure stage)
 	$effect(() => {
 		const list = $tournaments;
 		const selTid = $selectedTournamentId;
@@ -124,11 +169,11 @@ let featuredTournamentIcon = $state<string | null>(null);
 					}
 				}
 				if (iconUrl) break;
+			}
 		}
-	}
 
-	featuredTournamentIcon = iconUrl;
-});
+		featuredTournamentIcon = iconUrl;
+	});
 
 	function handleTournamentChange(event: Event) {
 		const value = (event.target as HTMLSelectElement).value;
@@ -146,7 +191,7 @@ let featuredTournamentIcon = $state<string | null>(null);
 
 <section class="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 pt-4 pb-10">
 	<LiveBracketHero
-		{tabs}
+		tabs={bracketTabs()}
 		{activeTab}
 		onSetTab={setTab}
 		collectionName={data.collection.name}
@@ -176,7 +221,6 @@ let featuredTournamentIcon = $state<string | null>(null);
 	{/if}
 </section>
 
-<!-- pulled-out modal -->
 <SeedingModal
 	open={seedingModalOpen}
 	tournament={activeTournament}
