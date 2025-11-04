@@ -3,8 +3,8 @@
 	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
-import { getProfileIconUrl } from '$lib/utils/riot-assets';
+	import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
+	import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import type {
 		CrystalBallQuestionTemplate,
 		CrystalBallSectionTemplate,
@@ -18,22 +18,22 @@ import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import StandingsTable from '$lib/components/pickems/StandingsTable.svelte';
 	import QuestionModal from '$lib/components/pickems/QuestionModal.svelte';
 
-import {
-	buildSignature,
-	buildInitialCrystalAnswers,
-	getQuestionSummary as _getQuestionSummary,
-	readOptions,
-	hasSelections as _hasSelections,
-	getQuestionThumbnail,
-	buildPlayerCatalogFromTournament,
-	buildTeamCatalogFromTournament,
-	type CrystalAnswerState
-} from '$lib/utils/pickems';
+	import {
+		buildSignature,
+		buildInitialCrystalAnswers,
+		getQuestionSummary as _getQuestionSummary,
+		readOptions,
+		hasSelections as _hasSelections,
+		getQuestionThumbnail,
+		buildPlayerCatalogFromTournament,
+		buildTeamCatalogFromTournament,
+		type CrystalAnswerState
+	} from '$lib/utils/pickems';
 
-type TournamentInfo = NonNullable<PageData['tournaments']>[number];
-type Picker = 'champion' | 'player' | 'team' | 'options' | null;
-type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
-type TeamCatalogEntry = { id: string; name: string; logo: string };
+	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
+	type Picker = 'champion' | 'player' | 'team' | 'options' | null;
+	type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
+	type TeamCatalogEntry = { id: string; name: string; logo: string };
 
 	// props
 	const props = $props<{ data: PageData }>();
@@ -55,12 +55,12 @@ type TeamCatalogEntry = { id: string; name: string; logo: string };
 	let isSaving = $state(false);
 	let saveError = $state<string | null>(null);
 	let currentSignature = $state('');
-let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
-let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
-let picker = $state<Picker>(null);
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let playerCatalog = $state<PlayerCatalogEntry[]>([]);
-let teamCatalog = $state<TeamCatalogEntry[]>([]);
+	let activeQuestion = $state<CrystalBallQuestionTemplate | null>(null);
+	let modalAnswer = $state<CrystalAnswerState>({ answerIds: [], customAnswer: null });
+	let picker = $state<Picker>(null);
+	let saveTimer: ReturnType<typeof setTimeout> | null = null;
+	let playerCatalog = $state<PlayerCatalogEntry[]>([]);
+	let teamCatalog = $state<TeamCatalogEntry[]>([]);
 
 	// sections and selected tournament
 	const crystalSections = $derived(
@@ -343,20 +343,28 @@ let teamCatalog = $state<TeamCatalogEntry[]>([]);
 	<PickemsHeader selectedTournamentName={selectedTournament?.name ?? null} {isSaving} {saveError} />
 
 	{#if tournaments.length === 0}
-		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400">
+		<div
+			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
+		>
 			no tournaments are attached to this collection yet. add a tournament to enable pick'ems.
 		</div>
 	{:else if !selectedTournamentId}
-		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400">
+		<div
+			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
+		>
 			choose a tournament from the dropdown above to configure pick'ems.
 		</div>
 	{:else if !templateState}
-		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400">
+		<div
+			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
+		>
 			no pick'ems template is available for this tournament yet. create one to unlock the dashboard.
 		</div>
 	{:else}
 		{#if !canEdit}
-			<div class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200">
+			<div
+				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
+			>
 				Sign in to participate in Pick'ems and submit your predictions!
 			</div>
 		{/if}
@@ -374,7 +382,9 @@ let teamCatalog = $state<TeamCatalogEntry[]>([]);
 		{#if standings.length}
 			<StandingsTable {standings} />
 		{:else}
-			<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400">
+			<div
+				class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400"
+			>
 				no standings have been recorded yet.
 			</div>
 		{/if}
@@ -390,7 +400,7 @@ let teamCatalog = $state<TeamCatalogEntry[]>([]);
 		{closeModal}
 		{picker}
 		championCatalog={champions}
-		playerCatalog={playerCatalog}
-		teamCatalog={teamCatalog}
+		{playerCatalog}
+		{teamCatalog}
 	/>
 {/if}
