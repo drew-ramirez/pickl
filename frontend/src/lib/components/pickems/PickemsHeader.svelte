@@ -81,7 +81,7 @@
       </span>
     {:else}
       <span class="rounded-full bg-slate-800/70 px-2 py-0.5 text-slate-400">
-        Selections save automatically.
+        No deadline has been set. 
       </span>
     {/if}
   </div>
