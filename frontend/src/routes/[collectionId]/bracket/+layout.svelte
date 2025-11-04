@@ -1,0 +1,39 @@
+<script lang="ts">
+	const { children } = $props();
+</script>
+
+<div class="relative min-h-screen flex flex-col bracket-shell">
+	<div
+		class="radial-bg pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
+	></div>
+
+	<section class="flex-1 mx-auto w-full max-w-[1400px] px-6 py-10">
+		{@render children?.()}
+	</section>
+</div>
+
+<style>
+	:global([data-video-bg='on'] .bracket-shell) {
+		background-color: transparent;
+	}
+
+	:global([data-video-bg='on'] .bracket-shell)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background-color: rgba(2, 6, 23, 0.28);
+		backdrop-filter: blur(10px);
+		pointer-events: none;
+		z-index: -1;
+	}
+
+	:global([data-video-bg='off'] .bracket-shell) {
+		background-color: rgb(2 6 23);
+	}
+
+	:global([data-video-bg='on'] .bracket-shell > .radial-bg) {
+		opacity: 0.55;
+		backdrop-filter: blur(8px);
+	}
+</style>

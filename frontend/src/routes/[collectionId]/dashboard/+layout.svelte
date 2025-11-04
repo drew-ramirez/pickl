@@ -364,7 +364,7 @@
 						{#if pickemsMeta && isCollectionAdmin}
 							<button
 								type="button"
-								class="inline-flex items-center justify-center rounded-full border border-slate-800 bg-slate-900/60 p-2 text-slate-300 transition hover:border-pink-500/50 hover:text-pink-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500/50"
+								class="inline-flex items-center justify-center rounded-full border border-slate-800 bg-slate-900/60 p-2 text-slate-300 transition hover:border-pink-500/50 hover:text-pink-200 focus-visible:outline  focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
 								aria-label="Configure Pick'Ems lock time"
 								onclick={() => {
 									if (pickemsMeta?.tournamentId) {
@@ -403,25 +403,26 @@
 
 {#if pickemsMeta}
 	<PickemsSettingsModal
-		open={showPickemsSettings}
-		collectionId={data.collection.collectionId}
-		tournamentId={pickemsMeta?.tournamentId ?? null}
-		tournamentName={pickemsMeta?.tournamentName ?? null}
-		currentCloseAt={pickemsMeta?.closeAt ?? null}
-		onClose={() => {
-			showPickemsSettings = false;
-		}}
-		onComplete={(next) => {
-			pickemsCloseOverride = next;
-			if (typeof window !== 'undefined') {
-				window.dispatchEvent(
-					new CustomEvent('pickems:settings-updated', {
-						detail: { autoCloseAt: next }
-					})
-				);
-			}
-		}}
-	/>
+  open={showPickemsSettings}
+  collectionId={data.collection.collectionId}
+  tournamentId={pickemsMeta?.tournamentId ?? null}
+  tournamentName={pickemsMeta?.tournamentName ?? null}
+  currentCloseAt={pickemsMeta?.closeAt ?? null}
+  onClose={() => {
+    showPickemsSettings = false;
+  }}
+  onComplete={(next: string | null) => {
+    pickemsCloseOverride = next;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<{ autoCloseAt: string | null }>('pickems:settings-updated', {
+          detail: { autoCloseAt: next }
+        })
+      );
+    }
+  }}
+/>
+
 {/if}
 
 <style>
