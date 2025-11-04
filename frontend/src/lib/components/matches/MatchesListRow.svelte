@@ -2,6 +2,7 @@
 	import type { MatchSummary } from '$lib/types/matches';
 	import ChampionStrip from '$lib/components/matches/ChampionStrip.svelte';
 	import ObjectivesRail from '$lib/components/matches/ObjectivesRail.svelte';
+	import PlayerComparePanel from '$lib/components/matches/PlayerComparePanel.svelte';
 
 	const props = $props<{ match: MatchSummary }>();
 
@@ -89,6 +90,9 @@
 					</ul>
 				</div>
 			</div>
+
+			<!-- compare two players -->
+			<PlayerComparePanel players={[...m.blue.players, ...m.red.players]} />
 		</div>
 	{/if}
 </article>
