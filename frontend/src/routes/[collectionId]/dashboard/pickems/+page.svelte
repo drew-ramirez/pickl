@@ -89,8 +89,6 @@
 	let saveTimer: ReturnType<typeof setTimeout> | null = null;
 	let playerCatalog = $state<PlayerCatalogEntry[]>([]);
 	let teamCatalog = $state<TeamCatalogEntry[]>([]);
-<<<<<<< HEAD:frontend/src/routes/[collectionId]/Dashboard/pickems/+page.svelte
-=======
 
 	onMount(() => {
 		const tick = setInterval(() => {
@@ -124,7 +122,6 @@
 			closeModal();
 		}
 	});
->>>>>>> ec2a6b47bad28d808bf0f416708e9aab46e27c6f:frontend/src/routes/[collectionId]/dashboard/pickems/+page.svelte
 
 	// sections and selected tournament
 	const crystalSections = $derived(
@@ -432,9 +429,6 @@
 			no pick'ems template is available for this tournament yet. create one to unlock the dashboard.
 		</div>
 	{:else}
-<<<<<<< HEAD:frontend/src/routes/[collectionId]/Dashboard/pickems/+page.svelte
-		{#if !canEdit}
-=======
 		{#if isPickemsLocked}
 			<div
 				class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-6 py-4 text-sm text-rose-200"
@@ -448,7 +442,6 @@
 		{/if}
 
 		{#if !viewerCanSubmit}
->>>>>>> ec2a6b47bad28d808bf0f416708e9aab46e27c6f:frontend/src/routes/[collectionId]/dashboard/pickems/+page.svelte
 			<div
 				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
 			>
