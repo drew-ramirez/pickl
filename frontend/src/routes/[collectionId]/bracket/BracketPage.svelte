@@ -159,11 +159,6 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 				for (const player of team.players) {
 					const iconId = player?.profileIconId;
 					if (typeof iconId === 'number' && Number.isFinite(iconId)) {
-						console.info('[bracket] using tournament profile icon', {
-							tournament: tournament.tournamentId,
-							player: player.riotId ?? player.twitchUsername ?? player.role,
-							iconId
-						});
 						iconUrl = getProfileIconUrl(iconId);
 						break;
 					}
@@ -200,7 +195,6 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 		tournaments={$tournaments}
 		onTournamentChange={handleTournamentChange}
 		showTournamentSelect={activeTab === 'live'}
-		featuredIconUrl={featuredTournamentIcon}
 		on:configure={openSeedingModal}
 	/>
 
