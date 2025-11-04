@@ -11,10 +11,9 @@
 		const collectionId = $page.params.collectionId;
 		if (!collectionId) return [];
 		const prefix = `/${collectionId}`;
-		const draftHref = `${prefix}/Draft`;
-		const dashboardHref = `${prefix}/Dashboard`;
-		const bracketHref = `${prefix}/Bracket`;
-
+		const draftHref = `${prefix}/draft`;
+  		const dashboardHref = `${prefix}/dashboard`;
+  		const bracketHref = `${prefix}/bracket`;
 		return [
 			{
 				href: dashboardHref,
