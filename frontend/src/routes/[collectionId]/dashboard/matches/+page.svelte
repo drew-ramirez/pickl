@@ -1,57 +1,59 @@
 <script lang="ts">
-	import type { MatchSummary } from './data-types';
-	import MatchesHeader from '$lib/components/matches/MatchesHeader.svelte';
+  import type { MatchSummary } from '$lib/types/matches';
+  import MatchesHeader from '$lib/components/matches/MatchesHeader.svelte';
+  import ChampionStrip from '$lib/components/matches/ChampionStrip.svelte';
 
-	const props = $props<{
-		data: { matches: MatchSummary[]; fetchedAt: number };
-	}>();
+  const props = $props<{
+    data: {
+      matches: MatchSummary[];
+      fetchedAt: number;
+    };
+  }>();
 
-	const matches = $derived(props.data?.matches ?? []);
-	const fetchedAt = $derived(props.data?.fetchedAt ?? Date.now());
+  const matches = $derived(props.data?.matches ?? []);
+  const fetchedAt = $derived(props.data?.fetchedAt ?? Date.now());
 </script>
 
 <section class="space-y-6">
-	<MatchesHeader lastUpdated={fetchedAt} total={matches.length} />
+  <MatchesHeader lastUpdated={fetchedAt} total={matches.length} />
 
-	{#if matches.length}
-		<div class="space-y-4">
-			{#each matches as m}
-				<div class="rounded-xl border border-slate-900/60 bg-slate-900/30 px-5 py-4">
-					<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-						<div class="space-y-1">
-							<p class="text-xs uppercase tracking-wide text-slate-500">
-								{m.map} • {m.queue}
-							</p>
-							<h3 class="text-lg font-semibold text-slate-100">
-								{m.winner} Won • {m.red.kills}-{m.blue.kills} • {m.gameTime}
-							</h3>
-							{#if m.topDamage}
-								<p class="text-sm text-slate-400">
-									Top Damage: {m.topDamage.summoner} ({Math.round(
-										m.topDamage.amount
-									).toLocaleString()})
-								</p>
-							{/if}
-						</div>
-						<div class="flex flex-col items-start gap-1 text-sm text-slate-300 md:items-end">
-							<span
-								class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200"
-							>
-								{m.winner}
-							</span>
-							<p>{m.dateText}</p>
-							<p>
-								Gold {Math.round(m.red.gold).toLocaleString()} /
-								{Math.round(m.blue.gold).toLocaleString()}
-							</p>
-						</div>
-					</div>
-				</div>
-			{/each}
-		</div>
-	{:else}
-		<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-			no matches have been added yet
-		</p>
-	{/if}
+  {#if matches.length}
+    <div class="space-y-4">
+      {#each matches as m}
+        <div class="rounded-xl border border-slate-900/60 bg-slate-900/30 px-5 py-4">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_1fr] md:items-center">
+            <div class="flex items-center gap-3">
+              <span class="rounded-md bg-slate-800/60 px-2 py-0.5 text-[10px] font-medium tracking-wide text-slate-300">
+                BLUE
+              </span>
+              <ChampionStrip team={m.blue} size={36} />
+            </div>
+
+            <div class="text-center">
+              <div class="text-slate-200 font-semibold">
+                {m.winner} won • {m.red.kills}-{m.blue.kills} • {m.gameTime}
+              </div>
+              <div class="text-xs text-slate-400">{m.map} • {m.queue} • {m.dateText}</div>
+              {#if m.topDamage}
+                <div class="text-xs text-slate-400 mt-0.5">
+                  Top DMG: {m.topDamage.summoner} ({Math.round(m.topDamage.amount).toLocaleString()})
+                </div>
+              {/if}
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+              <ChampionStrip team={m.red} size={36} />
+              <span class="rounded-md bg-slate-800/60 px-2 py-0.5 text-[10px] font-medium tracking-wide text-slate-300">
+                RED
+              </span>
+            </div>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
+      no matches have been added yet
+    </p>
+  {/if}
 </section>
