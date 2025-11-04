@@ -65,6 +65,15 @@ const emitConfigure = () => dispatch('configure');
 	<div class="relative z-10 flex flex-col gap-6">
 		<div class="flex flex-wrap items-start justify-between gap-4">
 			<div class="flex items-start gap-4">
+				{#if featuredIconUrl}
+					<img
+						src={featuredIconUrl}
+						alt={`${collectionName} badge`}
+						class="h-16 w-16 rounded-2xl border border-white/15 bg-slate-900/60 object-cover shadow-[0_12px_30px_rgba(8,15,33,0.45)]"
+						loading="lazy"
+						decoding="async"
+					/>
+				{/if}
 				<div class="space-y-3">
 					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
 						Tournament Control

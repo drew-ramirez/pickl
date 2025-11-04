@@ -379,6 +379,7 @@ export function createDefaultPickemTemplate(
 		collectionId,
 		tournamentId,
 		revision: 1,
+		autoCloseAt: null,
 		crystalBall: JSON.parse(JSON.stringify(BASE_TEMPLATE.crystalBall)),
 		stages: [],
 		createdAt: now,

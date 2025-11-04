@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
 
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
@@ -10,6 +11,11 @@
 	};
 
 	type ScopeOption = { value: string; label: string };
+	type PickemsPageData = {
+		selectedTournamentId?: string | null;
+		selectedTournament?: { name?: string | null };
+		template?: { autoCloseAt?: string | null };
+	};
 
 	const { data, children } = $props<{
 		data: {
@@ -32,6 +38,9 @@
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments = data.tournaments ?? [];
 	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+	let showPickemsSettings = $state(false);
+	let pickemsCloseOverride = $state<string | null | undefined>(undefined);
+	let lastPickemsMetaKey = '';
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -44,6 +53,7 @@
 	};
 
 	const currentScope = () => $page.url.searchParams.get('scope') ?? 'all';
+	const isPickemsRoute = () => $page.url.pathname.endsWith('/pickems');
 
 	const toHref = (suffix = '', scopeOverride?: string) => {
 		const base = dashboardBase();
@@ -74,6 +84,43 @@
 		const targetPath = href.split('?')[0];
 		return $page.url.pathname === targetPath;
 	};
+
+	const pickemsMeta = $derived(
+		isPickemsRoute()
+			? (() => {
+					const pageData = ($page.data ?? {}) as PickemsPageData;
+					const baseCloseAt = pageData.template?.autoCloseAt ?? null;
+					const effectiveCloseAt =
+						pickemsCloseOverride !== undefined ? pickemsCloseOverride : baseCloseAt;
+					return {
+						tournamentId: pageData.selectedTournamentId ?? null,
+						tournamentName: pageData.selectedTournament?.name ?? null,
+						closeAt: effectiveCloseAt,
+						baseCloseAt
+					};
+				})()
+			: null
+	);
+
+	const pickemsMetaKey = $derived(
+		isPickemsRoute()
+			? (() => {
+					const pageData = ($page.data ?? {}) as PickemsPageData;
+					return `${pageData.selectedTournamentId ?? ''}|${pageData.template?.autoCloseAt ?? ''}`;
+				})()
+			: null
+	);
+
+	$effect(() => {
+		const key = pickemsMetaKey ?? '';
+		if (key !== lastPickemsMetaKey) {
+			pickemsCloseOverride = undefined;
+			lastPickemsMetaKey = key;
+		}
+		if (!pickemsMeta) {
+			showPickemsSettings = false;
+		}
+	});
 
 	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
 	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
@@ -251,10 +298,7 @@
 						{/each}
 					</nav>
 
-					<div
-						class="flex flex-wrap items-center gap-2 text-xs text-slate-400"
-						data-popover="scope"
-					>
+					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400" data-popover="scope">
 						<span id="scope-label" class="font-semibold uppercase tracking-[0.3em] text-slate-400"
 							>View:</span
 						>
@@ -316,6 +360,32 @@
 								</div>
 							{/if}
 						</div>
+
+						{#if pickemsMeta && isCollectionAdmin}
+							<button
+								type="button"
+								class="inline-flex items-center justify-center rounded-full border border-slate-800 bg-slate-900/60 p-2 text-slate-300 transition hover:border-pink-500/50 hover:text-pink-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500/50"
+								aria-label="Configure Pick'Ems lock time"
+								onclick={() => {
+									if (pickemsMeta?.tournamentId) {
+										showPickemsSettings = true;
+									}
+								}}
+								disabled={!pickemsMeta?.tournamentId}
+							>
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									viewBox="0 0 100 100"
+									class="h-4 w-4"
+									fill="currentColor"
+									aria-hidden="true"
+								>
+									<path
+										d="M90,55L90,45L79.63,43.139L75.803,33.9L81.82,25.251L74.749,18.18L66.1,24.197L56.861,20.37L55,10L45,10L43.139,20.37L33.9,24.197L25.251,18.18L18.18,25.251L24.197,33.9L20.37,43.139L10,45L10,55L20.37,56.861L24.197,66.1L18.18,74.749L25.251,81.82L33.9,75.803L43.139,79.63L45,90L55,90L56.861,79.63L66.1,75.803L74.749,81.82L81.82,74.749L75.803,66.1L79.63,56.861L90,55ZM50,70C38.954,70,30,61.046,30,50C30,38.954,38.954,30,50,30S70,38.954,70,50C70,61.046,61.046,70,50,70Z"
+									/>
+								</svg>
+							</button>
+						{/if}
 					</div>
 				</div>
 			</div>
@@ -330,6 +400,29 @@
 		</section>
 	</section>
 </div>
+
+{#if pickemsMeta}
+	<PickemsSettingsModal
+		open={showPickemsSettings}
+		collectionId={data.collection.collectionId}
+		tournamentId={pickemsMeta?.tournamentId ?? null}
+		tournamentName={pickemsMeta?.tournamentName ?? null}
+		currentCloseAt={pickemsMeta?.closeAt ?? null}
+		onClose={() => {
+			showPickemsSettings = false;
+		}}
+		onComplete={(next) => {
+			pickemsCloseOverride = next;
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(
+					new CustomEvent('pickems:settings-updated', {
+						detail: { autoCloseAt: next }
+					})
+				);
+			}
+		}}
+	/>
+{/if}
 
 <style>
 :global([data-video-bg='on'] .dashboard-shell) {

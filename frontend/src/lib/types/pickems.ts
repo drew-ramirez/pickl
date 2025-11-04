@@ -65,6 +65,7 @@ export interface PickEmTemplateDocument {
 	collectionId: string;
 	tournamentId: string;
 	revision: number;
+	autoCloseAt?: string | null;
 	crystalBall?: {
 		title?: string;
 		description?: string;

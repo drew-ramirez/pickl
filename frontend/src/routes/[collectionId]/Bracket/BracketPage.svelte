@@ -17,16 +17,17 @@
 		| LiveTournamentSummary
 		| (Omit<LiveTournamentSummary, 'updatedAt'> & { updatedAt?: Date | null });
 
-	const props = $props<{
-		data: {
-			collection: { collectionId: string; name: string };
-			tournaments: IncomingTournament[];
-			viewer?: { isCollectionAdmin?: boolean };
-		};
-	}>();
-	const { data } = props;
+const props = $props<{
+	data: {
+		collection: { collectionId: string; name: string };
+		tournaments?: IncomingTournament[];
+		viewer?: { isCollectionAdmin?: boolean } | null;
+		[key: string]: unknown;
+	};
+}>();
+const { data } = props;
 
-	const normalizedTournaments: LiveTournamentSummary[] = data.tournaments.map(
+const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).map(
 		(t: IncomingTournament): LiveTournamentSummary => ({
 			...t,
 			updatedAt: t.updatedAt

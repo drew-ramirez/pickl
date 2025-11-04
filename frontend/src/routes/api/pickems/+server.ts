@@ -171,7 +171,8 @@ function validateSubmission(
 				const pickerType = (question.metadata as { picker?: string } | undefined)?.picker;
 				const allowDynamicSelections =
 					pickerType === 'player' || pickerType === 'team' || pickerType === 'options';
-				const hasStaticOptions = Array.isArray(question.options) && question.options.length > 0;
+				const options = Array.isArray(question.options) ? question.options : [];
+				const hasStaticOptions = options.length > 0;
 
 				const uniqueAnswerIds = Array.isArray(answer.answerIds)
 					? Array.from(
@@ -185,7 +186,7 @@ function validateSubmission(
 					: [];
 
 				if (hasStaticOptions && !allowDynamicSelections) {
-					const validOptionIds = new Set(question.options.map((option) => option.optionId));
+					const validOptionIds = new Set(options.map((option) => option.optionId));
 					let answerIds = uniqueAnswerIds.filter((id) => validOptionIds.has(id));
 
 					if (question.answerFormat === 'single-choice') {
