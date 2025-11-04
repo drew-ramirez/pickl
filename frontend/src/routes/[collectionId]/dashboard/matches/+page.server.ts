@@ -1,36 +1,26 @@
-// routes/[collectionId]/dashboard/matches/+page.server.ts
 import type { PageServerLoad } from './$types';
-import { hasMongoConfiguration } from '$lib/server/mongo/client';
-import { listMatchesByCollection } from '$lib/server/mongo/matches-repository';
+import { countGames, listGamesOffset } from '$lib/server/mongo/games-repository';
 import { buildMatchSummary } from '$lib/utils/matches';
 
-export const load: PageServerLoad = async ({ parent, params, url }) => {
-  // keep parent data (collection, tournaments, etc.)
-  const parentData = await parent();
+export const load: PageServerLoad = async ({ parent, url }) => {
+	const parentData = await parent();
+	const collectionId = parentData.collection?.collectionId as string | undefined;
 
-  // default to pickups/inhouses
-  const scopeParam = url.searchParams.get('scope');
-  const scope = scopeParam === 'tournament' ? 'tournament' : 'pickup';
+	const page = Math.max(1, Number(url.searchParams.get('page') || '1'));
+	const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit') || '10')));
+	const skip = (page - 1) * limit;
 
-  if (!hasMongoConfiguration()) {
-    return {
-      ...parentData,
-      matches: [],
-      fetchedAt: Date.now()
-    };
-  }
+	const [total, docs] = await Promise.all([
+		countGames(collectionId, { scope: 'pickup' }),
+		listGamesOffset(collectionId, { scope: 'pickup' }, { limit, skip })
+	]);
 
-  const { matches: docs, fetchedAt } = await listMatchesByCollection(params.collectionId, {
-    scope,
-    limit: 100
-  });
-
-  // i normalize docs into summaries for the ui
-  const matches = docs.map((doc) => buildMatchSummary(doc));
-
-  return {
-    ...parentData,
-    matches,
-    fetchedAt
-  };
+	return {
+		collection: parentData.collection,
+		matches: docs.map(buildMatchSummary),
+		page,
+		limit,
+		total,
+		fetchedAt: Date.now()
+	};
 };
