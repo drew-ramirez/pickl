@@ -1,4 +1,3 @@
-// src/lib/utils/pickems.ts
 import type {
   CrystalBallQuestionTemplate,
   CrystalBallSectionTemplate

@@ -10,7 +10,7 @@
 	const viewer = data.viewer;
 	const isAuthenticated = Boolean(viewer);
 	const primaryCollectionId = viewer?.primaryCollection ?? null;
-	const dashboardHref = primaryCollectionId ? `/${primaryCollectionId}/Dashboard` : null;
+	const dashboardHref = primaryCollectionId ? `/${primaryCollectionId}/dashboard` : null;
 
 	function loginHref(collectionId?: string) {
 		const params = new URLSearchParams();
@@ -119,7 +119,7 @@
 					{#each collections as collection}
 						<a
 							class="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-6 text-left shadow-[0_22px_70px_rgba(10,12,28,0.55)] backdrop-blur transition hover:-translate-y-1 hover:border-pink-400/60 hover:shadow-[0_30px_90px_rgba(236,72,153,0.25)]"
-							href={`/${collection.collectionId}/Dashboard`}
+							href={`/${collection.collectionId}/dashboard`}
 						>
 							<div class="absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-transparent opacity-0 transition group-hover:opacity-100"></div>
 							<div class="relative z-10 space-y-3">

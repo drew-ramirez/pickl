@@ -11,10 +11,9 @@
 		const collectionId = $page.params.collectionId;
 		if (!collectionId) return [];
 		const prefix = `/${collectionId}`;
-		const draftHref = `${prefix}/Draft`;
-		const dashboardHref = `${prefix}/Dashboard`;
-		const bracketHref = `${prefix}/Bracket`;
-
+		const draftHref = `${prefix}/draft`;
+  		const dashboardHref = `${prefix}/dashboard`;
+  		const bracketHref = `${prefix}/bracket`;
 		return [
 			{
 				href: dashboardHref,
@@ -129,15 +128,17 @@
 				</nav>
 
 				<div class="flex items-center gap-3">
-					<button
-						type="button"
-						class="rounded-lg border border-slate-800/70 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
-						onclick={() => {
-							showHeroBackground = !showHeroBackground;
-						}}
-					>
-						Background {showHeroBackground ? 'on' : 'off'}
-					</button>
+					{#if $page.params.collectionId}
+						<button
+							type="button"
+							class="rounded-lg border border-slate-800/70 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
+							onclick={() => {
+								showHeroBackground = !showHeroBackground;
+							}}
+						>
+							Background {showHeroBackground ? 'ON' : 'OFF'}
+						</button>
+					{/if}
 
 					{#if currentUser()}
 						<div class="relative">

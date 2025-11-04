@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher, onMount } from 'svelte';
 
-	type Tab = { id: 'simulator' | 'live'; label: string; badge?: string };
+	type Tab = { id: 'simulator' | 'live'; label: string; badge?: string; href: string };
 
 	export let tabs: Tab[];
 	export let activeTab: Tab['id'];
@@ -68,13 +68,12 @@ const emitConfigure = () => dispatch('configure');
 				{#if featuredIconUrl}
 					<img
 						src={featuredIconUrl}
-						alt={`${currentLabel} badge`}
+						alt={`${collectionName} badge`}
 						class="h-16 w-16 rounded-2xl border border-white/15 bg-slate-900/60 object-cover shadow-[0_12px_30px_rgba(8,15,33,0.45)]"
 						loading="lazy"
 						decoding="async"
 					/>
 				{/if}
-
 				<div class="space-y-3">
 					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
 						Tournament Control
@@ -99,26 +98,27 @@ const emitConfigure = () => dispatch('configure');
 
 		<div class="flex flex-wrap items-center justify-between gap-4">
 			<div class="flex items-center gap-2">
-				{#each tabs as tab}
-					<button
-						type="button"
-						class={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-							activeTab === tab.id
-								? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-								: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-						}`}
-						on:click={() => onSetTab(tab.id)}
-					>
-						<span>{tab.label}</span>
-						{#if tab.badge}
-							<span
-								class="rounded-full border border-pink-500/60 bg-pink-500/20 px-2 py-[1px] text-[10px] font-semibold uppercase tracking-[0.25em] text-pink-200"
-							>
-								{tab.badge}
-							</span>
-						{/if}
-					</button>
-				{/each}
+					{#each tabs as tab}
+						<a
+							href={tab.href}
+							class={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+								activeTab === tab.id
+									? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+									: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+							}`}
+							aria-current={activeTab === tab.id ? 'page' : undefined}
+							on:click={() => onSetTab(tab.id)}
+						>
+							<span>{tab.label}</span>
+							{#if tab.badge}
+								<span
+									class="rounded-full border border-pink-500/60 bg-pink-500/20 px-2 py-[1px] text-[10px] font-semibold uppercase tracking-[0.25em] text-pink-200"
+								>
+									{tab.badge}
+								</span>
+							{/if}
+						</a>
+					{/each}
 			</div>
 
 			{#if showTournamentSelect && tournaments.length}

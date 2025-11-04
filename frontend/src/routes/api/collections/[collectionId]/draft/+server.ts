@@ -13,6 +13,8 @@ import {
 	isUserCollectionAdmin
 } from '$lib/server/mongo/users-repository';
 
+import { publishDraft } from '$lib/server/draft-sync';
+
 const ensureMongo = () => {
 	if (!hasMongoConfiguration()) {
 		throw error(503, 'MongoDB is not configured. Set MONGODB_URI to enable this endpoint.');
@@ -149,22 +151,62 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 };
 
 export const PUT: RequestHandler = async (event) => {
-	ensureMongo();
+  ensureMongo();
 
+  const collectionId = event.params.collectionId ?? 'default';
+  const tokenAuthorized = hasAdminApiToken(event);
+
+  if (!tokenAuthorized) {
+    const session = event.locals.session;
+
+    if (!session) {
+      throw error(401, 'Authentication required.');
+    }
+
+    if (!isUserCollectionAdmin(session, collectionId)) {
+      throw error(403, 'Collection admin permissions are required.');
+    }
+  }
+
+  let body: unknown;
+  try {
+    body = await event.request.json();
+  } catch {
+    return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
+  }
+
+  const payload = sanitizePayload(body);
+  if (!payload) {
+    return json(
+      {
+        error:
+          'Invalid draft payload. Expected { teams: Array<{ id, name, slots }>, settings?: { ... } }'
+      },
+      { status: 400 }
+    );
+  }
+
+  const shouldBroadcast =
+    event.request.headers.get('x-draft-broadcast') === '1' ||
+    (typeof body === 'object' && (body as any).broadcast === true);
+
+  await upsertDraftBoard(collectionId, payload);
+
+  if (shouldBroadcast) {
+    publishDraft(collectionId, {
+      type: 'draft-updated',
+      teams: payload.teams,
+      settings: payload.settings ?? null,
+      tournamentId: payload.tournamentId ?? null,
+      tournamentStageId: payload.tournamentStageId ?? null
+    });
+  }
+
+  return json({ ok: true });
+};
+
+export const POST: RequestHandler = async (event) => {
 	const collectionId = event.params.collectionId ?? 'default';
-	const tokenAuthorized = hasAdminApiToken(event);
-
-	if (!tokenAuthorized) {
-		const session = event.locals.session;
-
-		if (!session) {
-			throw error(401, 'Authentication required.');
-		}
-
-		if (!isUserCollectionAdmin(session, collectionId)) {
-			throw error(403, 'Collection admin permissions are required.');
-		}
-	}
 
 	let body: unknown;
 	try {
@@ -173,18 +215,17 @@ export const PUT: RequestHandler = async (event) => {
 		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
 	}
 
-	const payload = sanitizePayload(body);
-	if (!payload) {
-		return json(
-			{
-				error:
-					'Invalid draft payload. Expected { teams: Array<{ id, name, slots }>, settings?: { ... } }'
-			},
-			{ status: 400 }
-		);
+	// client sends { teams: current }
+	const candidate = body as Record<string, unknown>;
+	if (!Array.isArray(candidate.teams)) {
+		return json({ error: 'Invalid payload, expected { teams: [...] }' }, { status: 400 });
 	}
 
-	await upsertDraftBoard(collectionId, payload);
+	// just fan it out
+	publishDraft(collectionId, {
+		type: 'draft-updated',
+		teams: candidate.teams
+	});
 
 	return json({ ok: true });
 };

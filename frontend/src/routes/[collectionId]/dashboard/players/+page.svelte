@@ -36,7 +36,7 @@
 	const showTeamsColumn = $derived(Boolean(props.data?.isTournamentScope));
 
 	let playerSort = $state<{ key: PlayerSortKey; direction: SortDirection }>({
-		key: 'winRate',
+		key: 'games',
 		direction: 'desc'
 	});
 

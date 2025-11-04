@@ -1,7 +1,51 @@
 <script lang="ts">
-  export let selectedTournamentName: string | null | undefined;
-  export let isSaving: boolean;
-  export let saveError: string | null;
+  import { onMount } from 'svelte';
+
+  // destructure from $props(); no generics
+  const {
+    selectedTournamentName,
+    isSaving,
+    saveError,
+    closeAt = null,
+    locked = false
+  } = $props();
+
+  let now = $state(Date.now());
+
+  onMount(() => {
+    const tick = setInterval(() => {
+      now = Date.now();
+    }, 1000);
+    return () => clearInterval(tick);
+  });
+
+  const closeTimestamp = $derived(closeAt ? new Date(closeAt).getTime() : null);
+  const remainingMs = $derived(closeTimestamp !== null ? closeTimestamp - now : null);
+  const isLocked = $derived(Boolean(locked) || (remainingMs !== null && remainingMs <= 0));
+
+  function formatCountdown(ms: number): string {
+    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const parts: string[] = [];
+    if (days) parts.push(`${days}d`);
+    if (days || hours) parts.push(`${hours.toString().padStart(2, '0')}h`);
+    parts.push(`${minutes.toString().padStart(2, '0')}m`);
+    parts.push(`${seconds.toString().padStart(2, '0')}s`);
+    return parts.join(' ');
+  }
+
+  const countdownLabel = $derived(
+    closeTimestamp === null
+      ? null
+      : isLocked
+      ? 'Submissions locked'
+      : remainingMs === null
+      ? null
+      : `Locks in ${formatCountdown(remainingMs)}`
+  );
 </script>
 
 <header
@@ -24,10 +68,20 @@
         Failed to save. Changes will retry automatically.
       </span>
     {:else if isSaving}
-      <span class="rounded-full bg-indigo-500/10 px-2 py-0.5 text-indigo-200">Saving…</span>
+      <span class="rounded-full bg-indigo-500/10 px-2 py-0.5 text-indigo-200">Saving...</span>
+    {:else if countdownLabel}
+      <span
+        class={`rounded-full px-2 py-0.5 ${
+          isLocked
+            ? 'border border-rose-500/40 bg-rose-500/10 text-rose-200'
+            : 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+        }`}
+      >
+        {countdownLabel}
+      </span>
     {:else}
       <span class="rounded-full bg-slate-800/70 px-2 py-0.5 text-slate-400">
-        Selections save automatically.
+        No deadline has been set. 
       </span>
     {/if}
   </div>
