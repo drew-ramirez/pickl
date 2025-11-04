@@ -40,7 +40,7 @@
 	);
 
 	let championSort = $state<{ key: ChampionSortKey; direction: SortDirection }>({
-		key: 'presence',
+		key: 'picks',
 		direction: 'desc'
 	});
 
