@@ -398,7 +398,10 @@
 						type="button"
 						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={$mode !== 'admin'}
-						on:click={() => addTeam()}
+						on:click={() => {
+							addTeam();
+							broadcastTeams();
+						}}
 					>
 						Add Team
 					</button>
@@ -407,7 +410,10 @@
 						type="button"
 						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={$mode !== 'admin' || $teams.length === 0}
-						on:click={() => removeTeam(Math.max(0, $teams.length - 1))}
+						on:click={() => {
+							removeTeam(Math.max(0, $teams.length - 1));
+							broadcastTeams();
+						}}
 					>
 						Remove Last Team
 					</button>
@@ -415,7 +421,10 @@
 						type="button"
 						class="rounded-md border border-sky-500/60 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:border-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={$mode !== 'admin' || $teams.length === 0}
-						on:click={autoBalance}
+						on:click={() => {
+							autoBalance();
+							broadcastTeams();
+						}}
 					>
 						Auto-Balance
 					</button>
@@ -423,10 +432,14 @@
 						type="button"
 						class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={$mode !== 'admin'}
-						on:click={resetTeams}
+						on:click={() => {
+							resetTeams();
+							broadcastTeams();
+						}}
 					>
 						Reset Draft
 					</button>
+
 					<button
 						type="button"
 						class="rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
