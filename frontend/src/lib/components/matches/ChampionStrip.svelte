@@ -10,7 +10,6 @@
 	const size = $derived(props.size ?? 36);
 	const framed = $derived(props.framed ?? true);
 	const players = $derived((props.team?.players ?? []).slice(0, 5));
-
 </script>
 
 <div class="flex items-center gap-1.5">
