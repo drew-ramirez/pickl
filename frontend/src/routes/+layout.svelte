@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { page } from '$app/stores';
 	import favicon from '$lib/assets/favicon.svg';
+	import amumusquare from '$lib/assets/amumusquare.webp';
 	const { children, data } = $props();
 
 	let showHeroBackground = $state(true);
@@ -82,7 +83,7 @@
 <svelte:window onclick={closeAccountMenu} />
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href={amumusquare} />
 </svelte:head>
 
 <div
