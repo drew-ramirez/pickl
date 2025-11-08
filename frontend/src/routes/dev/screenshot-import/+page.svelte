@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
 	import { champions } from '$lib/data/champions';
 
@@ -31,18 +31,18 @@
 	const TEAM_SIZE = 5;
 	const TOTAL_ROWS = TEAM_SIZE * 2;
 	const teamOrder: TeamSide[] = ['blue', 'red'];
-const defaultTeamNames: Record<TeamSide, string> = {
-	blue: 'Blue Side',
-	red: 'Red Side'
-};
+	const defaultTeamNames: Record<TeamSide, string> = {
+		blue: 'Blue Side',
+		red: 'Red Side'
+	};
 
-type BanSide = 'blue' | 'red';
+	type BanSide = 'blue' | 'red';
 
-const createDefaultConfig = () => ({
-	team1_side: 'Blue Side',
-	blue_bans: Array<string>(5).fill(''),
-	red_bans: Array<string>(5).fill('')
-});
+	const createDefaultConfig = () => ({
+		team1_side: 'Blue Side',
+		blue_bans: Array<string>(5).fill(''),
+		red_bans: Array<string>(5).fill('')
+	});
 
 	const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;
 
@@ -87,31 +87,19 @@ const createDefaultConfig = () => ({
 		return Number.isFinite(parsed) ? parsed : fallback ?? null;
 	};
 
-const clonePayload = <T>(input: T): T => {
-	if (typeof structuredClone === 'function') {
-		return structuredClone(input);
-	}
-	return JSON.parse(JSON.stringify(input));
-};
+	const clonePayload = <T>(input: T): T => {
+		if (typeof structuredClone === 'function') {
+			return structuredClone(input);
+		}
+		return JSON.parse(JSON.stringify(input));
+	};
 
-const updateConfigBan = (side: BanSide, index: number, value: string) => {
-	const list = side === 'blue' ? [...config.blue_bans] : [...config.red_bans];
-	list[index] = value;
-	config =
-		side === 'blue'
-			? { ...config, blue_bans: list }
-			: { ...config, red_bans: list };
-};
-
-const setTeam1Side = (side: 'Blue Side' | 'Red Side') => {
-	config = { ...config, team1_side: side };
-};
-
+	// state
 	let dropActive = $state(false);
 	let screenshots = $state<ScreenshotEntry[]>([]);
 	let players = $state<PlayerRow[]>(createEmptyPlayers());
-let teamNames = $state<Record<TeamSide, string>>({ ...defaultTeamNames });
-let config = $state(createDefaultConfig());
+	let teamNames = $state<Record<TeamSide, string>>({ ...defaultTeamNames });
+	let config = $state(createDefaultConfig());
 	let pendingChampionSwap = $state<string | null>(null);
 	let pendingStatsSwap = $state<string | null>(null);
 	let parserRunning = $state(false);
@@ -119,6 +107,21 @@ let config = $state(createDefaultConfig());
 	let parserResult = $state<Record<string, any> | null>(null);
 	let exportPreview = $state('');
 	let copyFeedback = $state('');
+	// for new scoreboard step 2 champion/bans search
+	let activeSearch = $state<string | null>(null);
+
+	const updateConfigBan = (side: BanSide, index: number, value: string) => {
+		const list = side === 'blue' ? [...config.blue_bans] : [...config.red_bans];
+		list[index] = value;
+		config =
+			side === 'blue'
+				? { ...config, blue_bans: list }
+				: { ...config, red_bans: list };
+	};
+
+	const setTeam1Side = (side: 'Blue Side' | 'Red Side') => {
+		config = { ...config, team1_side: side };
+	};
 
 	const handleDragOver = (event: DragEvent) => {
 		event.preventDefault();
@@ -180,6 +183,23 @@ let config = $state(createDefaultConfig());
 
 	onDestroy(() => {
 		screenshots.forEach((shot) => URL.revokeObjectURL(shot.previewUrl));
+		if (typeof window !== 'undefined') {
+			window.removeEventListener('click', handleGlobalClick, true);
+		}
+	});
+
+	// close suggestion panels when clicking outside
+	const handleGlobalClick = (event: MouseEvent) => {
+		const target = event.target as HTMLElement | null;
+		// if it's inside an element marked data-champsearch or data-champoption, don't close
+		if (target?.closest?.('[data-champsearch]')) return;
+		activeSearch = null;
+	};
+
+	onMount(() => {
+		if (typeof window !== 'undefined') {
+			window.addEventListener('click', handleGlobalClick, true);
+		}
 	});
 
 	const buildParserConfig = () => ({
@@ -204,14 +224,14 @@ let config = $state(createDefaultConfig());
 			return;
 		}
 
-		const config = buildParserConfig();
-		if (config.roster.length !== TOTAL_ROWS) {
+		const cfg = buildParserConfig();
+		if (cfg.roster.length !== TOTAL_ROWS) {
 			parserError = 'Fill champion and summoner for all 10 players (including the opposing team) before running the parser.';
 			return;
 		}
 
 		const formData = new FormData();
-		formData.append('config', JSON.stringify(config));
+		formData.append('config', JSON.stringify(cfg));
 		let attachedFiles = 0;
 		screenshots.forEach((shot) => {
 			formData.append('images[]', shot.file, shot.name);
@@ -332,7 +352,8 @@ let config = $state(createDefaultConfig());
 
 	const updatePlayer = (id: string, field: keyof PlayerRow, value: string) => {
 		players = players.map((player) => (player.id === id ? { ...player, [field]: value } : player));
-		regenExportPreview();
+		// only regenerate if parser result exists
+		if (parserResult) regenExportPreview();
 	};
 
 	const toggleSwap = (id: string) => {
@@ -372,7 +393,7 @@ let config = $state(createDefaultConfig());
 		});
 
 		pendingChampionSwap = null;
-		regenExportPreview();
+		if (parserResult) regenExportPreview();
 	};
 
 	const toggleStatsSwap = (id: string) => {
@@ -416,7 +437,7 @@ let config = $state(createDefaultConfig());
 		});
 
 		pendingStatsSwap = null;
-		regenExportPreview();
+		if (parserResult) regenExportPreview();
 	};
 
 	const teamRoster = (team: TeamSide) => players.filter((player) => player.team === team);
@@ -428,6 +449,18 @@ let config = $state(createDefaultConfig());
 		setTimeout(() => {
 			copyFeedback = '';
 		}, 1600);
+	};
+
+	// tiny fuzzy for scoreboard step 2
+	const normalize = (value: string) => (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+	const getChampionSuggestions = (query: string) => {
+		const q = normalize(query);
+		if (!q) return champions.slice(0, 10);
+		const starts = champions.filter((c: any) => normalize(c.displayName).startsWith(q));
+		const includes = champions.filter(
+			(c: any) => !starts.includes(c) && normalize(c.displayName).includes(q)
+		);
+		return [...starts, ...includes].slice(0, 10);
 	};
 </script>
 
@@ -491,162 +524,232 @@ let config = $state(createDefaultConfig());
 		</div>
 	</section>
 
-	<!-- step 2 -->
+	<!-- step 2 (scoreboard-style config) -->
 	<section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
 		<header class="mb-6 space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 2</p>
 			<h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>
 			<p class="text-xs text-slate-400">
-				This mirrors <code>lol-screenshot-parser/screens/Game1/config.json</code>: select which side is Team&nbsp;1, enter bans, and fill each roster slot using the champion search inputs before running the parser.
+				Set Team 1 side, enter bans, and fill each roster slot using champ search — in a layout that mirrors the LoL scoreboard.
 			</p>
 		</header>
 
-		<div class="grid gap-6 lg:grid-cols-[320px,1fr]">
-			<div class="space-y-5 rounded-2xl border border-slate-800/70 bg-slate-950/60 p-4">
-				<div>
-					<p class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-500">Team 1 side</p>
-					<select
-						class="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
-						value={config.team1_side}
-						onchange={(event) => setTeam1Side((event.currentTarget.value as 'Blue Side' | 'Red Side') ?? 'Blue Side')}
-					>
-						<option value="Blue Side">Blue Side</option>
-						<option value="Red Side">Red Side</option>
-					</select>
-				</div>
-				<div>
-					<p class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-500">Blue side bans</p>
-					<div class="mt-2 space-y-2">
-						{#each config.blue_bans as ban, index}
-							<input
-								type="text"
-								value={ban}
-								list="champion-options"
-								placeholder={`Ban ${index + 1}`}
-								class="w-full rounded-lg border border-slate-800/70 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
-								oninput={(event) => updateConfigBan('blue', index, event.currentTarget.value)}
-							/>
-						{/each}
-					</div>
-				</div>
-				<div>
-					<p class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-500">Red side bans</p>
-					<div class="mt-2 space-y-2">
-						{#each config.red_bans as ban, index}
-							<input
-								type="text"
-								value={ban}
-								list="champion-options"
-								placeholder={`Ban ${index + 1}`}
-								class="w-full rounded-lg border border-slate-800/70 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
-								oninput={(event) => updateConfigBan('red', index, event.currentTarget.value)}
-							/>
-						{/each}
-					</div>
-				</div>
+		<!-- top controls -->
+		<div class="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+			<div>
+				<p class="text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500">Team 1 side</p>
+				<select
+					class="mt-2 w-[180px] rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
+					value={config.team1_side}
+					onchange={(event) => setTeam1Side((event.currentTarget.value as 'Blue Side' | 'Red Side') ?? 'Blue Side')}
+				>
+					<option value="Blue Side">Blue Side</option>
+					<option value="Red Side">Red Side</option>
+				</select>
 			</div>
+			<p class="text-[11px] text-slate-500">This must match which team was on the left in the real scoreboard.</p>
+		</div>
 
-			<div class="rounded-2xl border border-slate-800/70 bg-slate-950/60 p-4">
-				<div class="mb-4">
-					<p class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-500">Roster builder</p>
-					<p class="text-xs text-slate-400">
-						Type to search (auto-complete via League champion data) for each slot. This roster becomes the <code>roster</code> array in the config file.
-					</p>
-				</div>
+		<!-- two columns -->
+		<div class="grid gap-6 lg:grid-cols-2">
+			{#each teamOrder as side}
+				<div class="rounded-2xl border border-slate-800/70 bg-slate-950/50 overflow-hidden">
+					<!-- header -->
+					<div
+						class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
+							side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
+						}`}
+					>
+						<span>{teamNames[side]}</span>
+						<span class="text-[10px] uppercase tracking-[0.3em] text-slate-200/80">{teamRoster(side).length} players</span>
+					</div>
+					<!-- bans -->
+					<div class="border-b border-slate-800/50 bg-slate-950/40 px-5 py-4">
+						<p class="mb-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500">Bans</p>
+						<div class="flex flex-wrap gap-2">
+							{#each (side === 'blue' ? config.blue_bans : config.red_bans) as ban, index}
+								<div class="relative" data-champsearch>
+									<input
+										type="text"
+										value={ban}
+										placeholder={`Ban ${index + 1}`}
+										class="w-[118px] rounded-md border border-slate-800/60 bg-slate-950/50 px-2 py-1.5 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+										oninput={(event) => updateConfigBan(side, index, event.currentTarget.value)}
+										onfocus={() => (activeSearch = `${side}-ban-${index}`)}
+									/>
+									{#if activeSearch === `${side}-ban-${index}` && getChampionSuggestions(ban).length}
+										<ul class="absolute z-[2002] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl">
+											{#each getChampionSuggestions(ban) as champ}
+												<li data-champoption>
+													<button
+														type="button"
+														class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
+														onclick={() => {
+															updateConfigBan(side, index, champ.displayName);
+															activeSearch = null;
+														}}
+													>
+														<ChampionIcon
+															champion={champ.displayName}
+															class="h-5 w-5 shrink-0"
+															imageClass="rounded"
+															placeholderClass="text-[9px]"
+														/>
+														<span>{champ.displayName}</span>
+													</button>
+												</li>
+											{/each}
+										</ul>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					</div>
 
-				{#if !parserResult}
-					<div class="flex flex-col gap-8">
-						{#each teamOrder as side}
-							<div class="overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-950/50">
-								<div
-									class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
-										side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
-									}`}
-								>
-									<span>{teamNames[side]}</span>
-									<span class="text-xs uppercase tracking-[0.3em] text-slate-200/80">{teamRoster(side).length} players</span>
+					<!-- players -->
+					<div class="overflow-x-auto">
+						<div
+							class="min-w-[820px] grid gap-3 bg-slate-950/10 px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500"
+							style="grid-template-columns: 34px 1.35fr 1fr;"
+						>
+							<span class="text-center">#</span>
+							<span>Champion / Summoner</span>
+							<span>Stats</span>
+						</div>
+
+						{#each teamRoster(side) as player}
+							<div
+								class="min-w-[820px] grid items-center gap-3 px-5 py-3"
+								style="grid-template-columns: 34px 1.35fr 1fr;"
+							>
+								<div class="text-center text-[11px] font-semibold text-slate-500">
+									{player.slot.toString().padStart(2, '0')}
 								</div>
 
-								<div class="overflow-x-auto">
-									<div
-										class="min-w-[880px] grid gap-3 bg-slate-950/30 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.35em] text-slate-400"
-										style="grid-template-columns: 50px 250px 90px 70px 90px 110px;"
+								<!-- champ + summoner -->
+								<div class="relative flex items-center gap-3" data-champsearch>
+									<button
+										type="button"
+										onclick={() => toggleSwap(player.id)}
+										class={`flex flex-1 items-center gap-3 rounded-md border px-2 py-2 text-left transition ${
+											pendingChampionSwap === player.id
+												? 'border-pink-400/80 bg-pink-500/10'
+												: pendingChampionSwap
+													? 'border-pink-500/10 hover:border-pink-400/40'
+													: 'border-slate-800/20 hover:border-slate-700/60'
+										}`}
 									>
-										<span class="text-center">#</span>
-										<span>Champion / Summoner</span>
-										<span class="text-center">KDA</span>
-										<span class="text-center">CS</span>
-										<span class="text-center">Gold</span>
-										<span class="text-center">Damage</span>
-									</div>
-
-									{#each teamRoster(side) as player}
-										<div class="min-w-[880px] grid items-center gap-3 px-4 py-2" style="grid-template-columns: 50px 250px 90px 70px 90px 110px;">
-											<div class="flex items-center justify-center text-xs font-semibold tracking-[0.4em] text-slate-500">
-												{player.slot.toString().padStart(2, '0')}
-											</div>
-											<div class="flex items-center gap-3 rounded-md border border-transparent px-3 py-2">
-												<ChampionIcon champion={player.champion} class="h-11 w-11 shrink-0" imageClass="rounded-md" placeholderClass="text-[10px]" />
-												<div class="flex flex-col gap-1">
-													<input
-														type="text"
-														value={player.champion}
-														list="champion-options"
-														placeholder="Champion"
-														class="h-7 w-[150px] rounded-md border border-slate-800/40 bg-slate-950/40 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-														oninput={(event) => updatePlayer(player.id, 'champion', event.currentTarget.value)}
-													/>
-													<input
-														type="text"
-														value={player.summoner}
-														placeholder="Summoner"
-														class="h-7 w-[150px] rounded-md border border-slate-800/40 bg-slate-950/40 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-														oninput={(event) => updatePlayer(player.id, 'summoner', event.currentTarget.value)}
-													/>
-												</div>
-											</div>
-											<div class="grid w-full grid-cols-4 gap-3" style="grid-column: 3 / 7;">
-												<input
-													type="text"
-													value={player.kda}
-													placeholder="K / D / A"
-													class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-													oninput={(event) => updatePlayer(player.id, 'kda', event.currentTarget.value)}
-												/>
-												<input
-													type="text"
-													value={player.cs}
-													placeholder="CS"
-													class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-													oninput={(event) => updatePlayer(player.id, 'cs', event.currentTarget.value)}
-												/>
-												<input
-													type="text"
-													value={player.gold}
-													placeholder="Gold"
-													class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-													oninput={(event) => updatePlayer(player.id, 'gold', event.currentTarget.value)}
-												/>
-												<input
-													type="text"
-													value={player.damage}
-													placeholder="Damage"
-													class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-													oninput={(event) => updatePlayer(player.id, 'damage', event.currentTarget.value)}
-												/>
-											</div>
+										<ChampionIcon
+											champion={player.champion}
+											class="h-10 w-10 shrink-0"
+											imageClass="rounded-md"
+											placeholderClass="text-[10px]"
+										/>
+										<div class="flex flex-col gap-1">
+											<input
+												type="text"
+												value={player.champion}
+												placeholder="Champion"
+												class="h-7 w-[200px] rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+												onclick={(event) => {
+													event.stopPropagation();
+													activeSearch = player.id;
+												}}
+												oninput={(event) => {
+													updatePlayer(player.id, 'champion', event.currentTarget.value);
+													activeSearch = player.id;
+												}}
+											/>
+											<input
+												type="text"
+												value={player.summoner}
+												placeholder="Summoner"
+												class="h-7 w-[200px] rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+												onclick={(event) => event.stopPropagation()}
+												oninput={(event) => updatePlayer(player.id, 'summoner', event.currentTarget.value)}
+											/>
 										</div>
-									{/each}
+									</button>
+
+									{#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
+										<ul
+											class="absolute left-14 top-[68px] z-[2002] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl"
+										>
+											{#each getChampionSuggestions(player.champion) as champ}
+												<li data-champoption>
+													<button
+														type="button"
+														class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
+														onclick={() => {
+															updatePlayer(player.id, 'champion', champ.displayName);
+															activeSearch = null;
+														}}
+													>
+														<ChampionIcon
+															champion={champ.displayName}
+															class="h-6 w-6 shrink-0"
+															imageClass="rounded"
+															placeholderClass="text-[9px]"
+														/>
+														<span>{champ.displayName}</span>
+													</button>
+												</li>
+											{/each}
+										</ul>
+									{/if}
 								</div>
+
+								<!-- stats -->
+								<button
+									type="button"
+									onclick={() => toggleStatsSwap(player.id)}
+									class={`flex items-center gap-2 rounded-md border px-2 py-2 transition ${
+										pendingStatsSwap === player.id
+											? 'border-pink-400/80 bg-pink-500/5'
+											: pendingChampionSwap
+												? 'cursor-not-allowed opacity-60 border-transparent'
+												: 'border-slate-800/20 hover:border-slate-700/50'
+									}`}
+									disabled={!!pendingChampionSwap}
+								>
+									<input
+										type="text"
+										value={player.kda}
+										placeholder="K/D/A"
+										class="h-7 w-[70px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
+										onclick={(event) => event.stopPropagation()}
+										oninput={(event) => updatePlayer(player.id, 'kda', event.currentTarget.value)}
+									/>
+									<input
+										type="text"
+										value={player.cs}
+										placeholder="CS"
+										class="h-7 w-[60px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
+										onclick={(event) => event.stopPropagation()}
+										oninput={(event) => updatePlayer(player.id, 'cs', event.currentTarget.value)}
+									/>
+									<input
+										type="text"
+										value={player.gold}
+										placeholder="Gold"
+										class="h-7 w-[70px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
+										onclick={(event) => event.stopPropagation()}
+										oninput={(event) => updatePlayer(player.id, 'gold', event.currentTarget.value)}
+									/>
+									<input
+										type="text"
+										value={player.damage}
+										placeholder="DMG"
+										class="h-7 w-[75px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
+										onclick={(event) => event.stopPropagation()}
+										oninput={(event) => updatePlayer(player.id, 'damage', event.currentTarget.value)}
+									/>
+								</button>
 							</div>
 						{/each}
 					</div>
-				{:else}
-					<p class="text-sm text-slate-500">
-						Parsed data has been loaded into Step 4 below. Adjust the roster there if you need to re-run the parser.
-					</p>
-				{/if}
-			</div>
+				</div>
+			{/each}
 		</div>
 	</section>
 
@@ -715,103 +818,102 @@ let config = $state(createDefaultConfig());
 
 	<!-- step 4 -->
 	{#if parserResult}
-	<section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
-		<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
-			<div>
-				<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 4</p>
-				<h2 class="text-xl font-semibold text-slate-50">Verify parser assignments</h2>
-				<p class="text-xs text-slate-400">
-					Use swaps or inline edits to fix any mismatched champion/summoner pairs or stat columns. When satisfied, rerun Step 3 to bake the adjustments into a new JSON payload.
-				</p>
-			</div>
-			{#if pendingChampionSwap || pendingStatsSwap}
-				<span class="rounded-full border border-amber-500/50 bg-amber-500/5 px-3 py-1 text-xs text-amber-100">
-					{#if pendingChampionSwap}Swap mode active: choose the destination row.{/if}
-					{#if pendingStatsSwap}Stats swap active: choose another stat block.{/if}
-				</span>
-			{/if}
-		</header>
+		<section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
+			<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 4</p>
+					<h2 class="text-xl font-semibold text-slate-50">Verify parser assignments</h2>
+					<p class="text-xs text-slate-400">
+						Use swaps or inline edits to fix any mismatched champion/summoner pairs or stat columns. When satisfied, rerun Step 3 to bake the adjustments into a new JSON payload.
+					</p>
+				</div>
+				{#if pendingChampionSwap || pendingStatsSwap}
+					<span class="rounded-full border border-amber-500/50 bg-amber-500/5 px-3 py-1 text-xs text-amber-100">
+						{#if pendingChampionSwap}Swap mode active: choose the destination row.{/if}
+						{#if pendingStatsSwap}Stats swap active: choose another stat block.{/if}
+					</span>
+				{/if}
+			</header>
 
-		<div class="flex flex-col gap-8">
-			{#each teamOrder as side}
-				<div class="overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-950/60">
-					<div
-						class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
-							side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
-						}`}
-					>
-						<span>{teamNames[side]}</span>
-						<span class="text-xs uppercase tracking-[0.3em] text-slate-200/80">{teamRoster(side).length} players</span>
-					</div>
-
-					<div class="overflow-x-auto">
-						<div class="min-w-[880px] grid gap-3 bg-slate-950/30 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.35em] text-slate-400" style="grid-template-columns: 50px 250px 90px 70px 90px 110px;">
-							<span class="text-center">#</span>
-							<span>Champion / Summoner</span>
-							<span class="text-center">KDA</span>
-							<span class="text-center">CS</span>
-							<span class="text-center">Gold</span>
-							<span class="text-center">Damage</span>
+			<div class="flex flex-col gap-8">
+				{#each teamOrder as side}
+					<div class="overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-950/60">
+						<div
+							class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
+								side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
+							}`}
+						>
+							<span>{teamNames[side]}</span>
+							<span class="text-xs uppercase tracking-[0.3em] text-slate-200/80">{teamRoster(side).length} players</span>
 						</div>
 
-						{#each teamRoster(side) as player}
-							<div
-								class={`min-w-[880px] grid items-center gap-3 px-4 py-2 ${
-									pendingChampionSwap === player.id || pendingStatsSwap === player.id ? 'bg-pink-500/5' : ''
-								}`}
-								style="grid-template-columns: 50px 250px 90px 70px 90px 110px;"
-							>
-								<div class="flex items-center justify-center text-xs font-semibold tracking-[0.4em] text-slate-500">{player.slot.toString().padStart(2, '0')}</div>
-
-								<button
-									type="button"
-									onclick={() => toggleSwap(player.id)}
-									aria-label={`Swap champion and summoner for ${player.summoner || 'this player'}`}
-									class={`flex items-center gap-3 rounded-md border transition px-3 py-2 min-h-[72px] text-left ${
-										pendingChampionSwap === player.id
-											? 'border-pink-400/80 bg-pink-500/10'
-											: pendingChampionSwap
-												? 'border-pink-500/10 hover:border-pink-400/40'
-												: 'border-transparent hover:border-slate-700/80'
-									}`}
-								>
-									<ChampionIcon champion={player.champion} class="h-11 w-11 shrink-0" imageClass="rounded-md" placeholderClass="text-[10px]" />
-									<div class="flex flex-col gap-1">
-										<input type="text" value={player.champion} list="champion-options" placeholder="Champion" class="h-7 w-[150px] rounded-md border border-slate-800/40 bg-slate-950/40 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'champion', event.currentTarget.value)} />
-										<input type="text" value={player.summoner} placeholder="Summoner" class="h-7 w-[150px] rounded-md border border-slate-800/40 bg-slate-950/40 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'summoner', event.currentTarget.value)} />
-									</div>
-								</button>
-
-								<button
-									type="button"
-									onclick={() => toggleStatsSwap(player.id)}
-									aria-label={`Swap stats (KDA, CS, Gold, Damage) for ${player.summoner || 'this player'}`}
-									style="grid-column: 3 / 7;"
-									class={`rounded-md border transition px-3 py-3 min-h-[72px] flex items-center ${
-										pendingChampionSwap
-											? 'cursor-not-allowed opacity-60 border-transparent'
-											: pendingStatsSwap === player.id
-												? 'border-pink-400/80 bg-pink-500/5'
-												: 'border-transparent hover:border-slate-700/70'
-									}`}
-								>
-									<div class="grid w-full grid-cols-4 gap-3">
-										<input type="text" value={player.kda} placeholder="K / D / A" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'kda', event.currentTarget.value)} />
-										<input type="text" value={player.cs} placeholder="CS" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'cs', event.currentTarget.value)} />
-										<input type="text" value={player.gold} placeholder="Gold" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'gold', event.currentTarget.value)} />
-										<input type="text" value={player.damage} placeholder="Damage" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'damage', event.currentTarget.value)} />
-									</div>
-								</button>
+						<div class="overflow-x-auto">
+							<div class="min-w-[880px] grid gap-3 bg-slate-950/30 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.35em] text-slate-400" style="grid-template-columns: 50px 250px 90px 70px 90px 110px;">
+								<span class="text-center">#</span>
+								<span>Champion / Summoner</span>
+								<span class="text-center">KDA</span>
+								<span class="text-center">CS</span>
+								<span class="text-center">Gold</span>
+								<span class="text-center">Damage</span>
 							</div>
-						{/each}
-					</div>
-				</div>
-			{/each}
-		</div>
-	</section>
-{/if}
 
-```
+							{#each teamRoster(side) as player}
+								<div
+									class={`min-w-[880px] grid items-center gap-3 px-4 py-2 ${
+										pendingChampionSwap === player.id || pendingStatsSwap === player.id ? 'bg-pink-500/5' : ''
+									}`}
+
+									style="grid-template-columns: 50px 250px 90px 70px 90px 110px;"
+								>
+									<div class="flex items-center justify-center text-xs font-semibold tracking-[0.4em] text-slate-500">{player.slot.toString().padStart(2, '0')}</div>
+
+									<button
+										type="button"
+										onclick={() => toggleSwap(player.id)}
+										aria-label={`Swap champion and summoner for ${player.summoner || 'this player'}`}
+										class={`flex items-center gap-3 rounded-md border transition px-3 py-2 min-h-[72px] text-left ${
+											pendingChampionSwap === player.id
+												? 'border-pink-400/80 bg-pink-500/10'
+												: pendingChampionSwap
+													? 'border-pink-500/10 hover:border-pink-400/40'
+													: 'border-transparent hover:border-slate-700/80'
+										}`}
+									>
+										<ChampionIcon champion={player.champion} class="h-11 w-11 shrink-0" imageClass="rounded-md" placeholderClass="text-[10px]" />
+										<div class="flex flex-col gap-1">
+											<input type="text" value={player.champion} list="champion-options" placeholder="Champion" class="h-7 w-[150px] rounded-md border border-slate-800/40 bg-slate-950/40 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'champion', event.currentTarget.value)} />
+											<input type="text" value={player.summoner} placeholder="Summoner" class="h-7 w-[150px] rounded-md border border-slate-800/40 bg-slate-950/40 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'summoner', event.currentTarget.value)} />
+										</div>
+									</button>
+
+									<button
+										type="button"
+										onclick={() => toggleStatsSwap(player.id)}
+										aria-label={`Swap stats (KDA, CS, Gold, Damage) for ${player.summoner || 'this player'}`}
+										style="grid-column: 3 / 7;"
+										class={`rounded-md border transition px-3 py-3 min-h-[72px] flex items-center ${
+											pendingChampionSwap
+												? 'cursor-not-allowed opacity-60 border-transparent'
+												: pendingStatsSwap === player.id
+													? 'border-pink-400/80 bg-pink-500/5'
+													: 'border-transparent hover:border-slate-700/70'
+										}`}
+									>
+										<div class="grid w-full grid-cols-4 gap-3">
+											<input type="text" value={player.kda} placeholder="K / D / A" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'kda', event.currentTarget.value)} />
+											<input type="text" value={player.cs} placeholder="CS" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'cs', event.currentTarget.value)} />
+											<input type="text" value={player.gold} placeholder="Gold" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'gold', event.currentTarget.value)} />
+											<input type="text" value={player.damage} placeholder="Damage" class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/40 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500" onclick={(event) => event.stopPropagation()} oninput={(event) => updatePlayer(player.id, 'damage', event.currentTarget.value)} />
+										</div>
+									</button>
+								</div>
+							{/each}
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+	{/if}
 
 	<datalist id="champion-options">
 		{#each champions as champion}
