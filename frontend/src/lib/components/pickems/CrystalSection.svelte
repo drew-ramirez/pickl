@@ -40,15 +40,16 @@
 
 	<div class="grid auto-rows-[378px] gap-6 lg:grid-cols-5">
 		{#each props.section.questions ?? [] as question}
+			{@const artwork = props.getQuestionArtwork(question)}
 			<article
 				class="h-[378px] rounded-2xl border border-slate-900/70 bg-slate-900/40 p-4 shadow-[0_12px_35px_rgba(10,12,28,0.45)]"
 			>
 				<div class="grid h-full grid-rows-[144px_1fr_auto_auto] gap-3">
 					<!-- image -->
 					<div class="relative overflow-hidden rounded-xl">
-						{#if props.getQuestionArtwork(question)}
+						{#if artwork}
 							<img
-								src={props.getQuestionArtwork(question)!}
+								src={artwork}
 								alt=""
 								width="256"
 								height="144"
@@ -60,17 +61,20 @@
 							<div
 								class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/40 to-transparent"
 							></div>
-							{#if hasPick(question)}
-								<div
-									class="pointer-events-none absolute bottom-2 left-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100"
-								>
-									{props.getQuestionSummary(question)}
-								</div>
-							{/if}
 						{:else}
 							<div
 								class="absolute inset-0 rounded-xl bg-gradient-to-br from-slate-800/60 via-slate-900/60 to-slate-950/80"
 							></div>
+						{/if}
+
+						{#if hasPick(question)}
+							<div
+								class={`pointer-events-none absolute ${artwork
+									? 'bottom-2 left-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100'
+									: 'inset-3 flex items-center justify-center rounded-lg bg-slate-950/80 px-3 py-4 text-center text-lg font-semibold text-slate-100'}`}
+							>
+								{props.getQuestionSummary(question)}
+							</div>
 						{/if}
 					</div>
 
@@ -83,7 +87,7 @@
 
 					<!-- points pill, centered -->
 					<div class="relative">
-						<div class="flex justify-center">
+						<div class="mb-3 flex justify-center">
 							<button
 								type="button"
 								class="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-[13px] font-bold text-amber-200 hover:border-amber-300 hover:bg-amber-400/15 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
@@ -112,7 +116,7 @@
 									role="tooltip"
 									aria-hidden={openTipFor !== question.questionId}
 									tabindex="-1"
-									class="absolute left-1/2 top-0 z-[2002] w-64 -translate-x-1/2 -translate-y-[calc(100%+8px)] rounded-xl border border-slate-800/80 bg-slate-950/95 p-3 text-sm text-slate-200 shadow-xl"
+									class="absolute left-1/2 top-0 z-[2002] w-64 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-slate-800 bg-slate-950 p-4 text-sm text-slate-50 shadow-2xl"
 									onpointerdown={(e) => e.stopPropagation()}
 								>
 									<div class="mb-2 text-[13px] font-semibold text-slate-100">potential points</div>
@@ -126,7 +130,7 @@
 						</div>
 
 						<!-- action -->
-						<div class="mt-1">
+						<div>
 							<button
 								type="button"
 								class="w-full rounded-md border border-indigo-500/50 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-100 transition hover:border-indigo-400 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900/40 disabled:text-slate-500"

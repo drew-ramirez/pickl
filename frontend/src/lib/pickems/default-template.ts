@@ -332,9 +332,10 @@ export const EVENT_SECTION: CrystalBallSectionTemplate = {
 			maxSelections: 1,
 			options: [
 				{ optionId: 'under-30', label: 'Under 30:00' },
-				{ optionId: '30-35', label: '30:00 – 35:00' },
-				{ optionId: '35-40', label: '35:00 – 40:00' },
-				{ optionId: 'over-40', label: 'Over 40:00' }
+				{ optionId: '30-34', label: '30:00 – 34:59' },
+				{ optionId: '35-39', label: '35:00 – 39:59' },
+				{ optionId: '40-44', label: '40:00 - 44:59' },
+				{ optionId: 'over-45', label: 'Over 45:00' }
 			],
 			metadata: { picker: 'options' }
 		},
@@ -349,10 +350,17 @@ export const EVENT_SECTION: CrystalBallSectionTemplate = {
 			minSelections: 1,
 			maxSelections: 1,
 			options: [
-				{ optionId: 'low', label: 'Low (tournament has few games)' },
-				{ optionId: 'medium', label: 'Medium' },
-				{ optionId: 'high', label: 'High' }
-			],
+    { optionId: '130-139', label: '130–139' },
+    { optionId: '140-149', label: '140–149' },
+    { optionId: '150-159', label: '150–159' },
+    { optionId: '160-169', label: '160–169' },
+    { optionId: '170-179', label: '170–179' },
+    { optionId: '180-189', label: '180–189' }, // your most realistic
+    { optionId: '190-199', label: '190–199' },
+    { optionId: '200-209', label: '200–209' },
+    { optionId: '210-219', label: '210–219' },
+    { optionId: '220+', label: '220+' }
+  ],
 			metadata: {
 				picker: 'options',
 				objectiveIndex: 0 // if 0 in your array is towers
