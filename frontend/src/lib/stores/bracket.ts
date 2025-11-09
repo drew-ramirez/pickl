@@ -60,6 +60,53 @@ function applyFirstRoundOverrides(matches: Match[]): Match[] {
 	});
 }
 
+type MatchScore = { a: number; b: number };
+const savedResults = new Map<string, MatchScore>();
+const pendingResults = new Map<string, MatchScore>();
+const resultsDirty = writable(false);
+
+function clearResultsState() {
+	savedResults.clear();
+	pendingResults.clear();
+	resultsDirty.set(false);
+}
+
+function setPendingResult(matchId: string, aScore: number, bScore: number) {
+	if (aScore <= 0 && bScore <= 0) {
+		pendingResults.delete(matchId);
+	} else {
+		pendingResults.set(matchId, { a: aScore, b: bScore });
+	}
+}
+
+function cloneScore(src: MatchScore | undefined): MatchScore | undefined {
+	return src ? { a: src.a, b: src.b } : undefined;
+}
+
+function syncResultsDirty() {
+	let dirty = false;
+	if (pendingResults.size !== savedResults.size) {
+		dirty = true;
+	} else {
+		for (const [matchId, pending] of pendingResults) {
+			const saved = savedResults.get(matchId);
+			if (!saved || saved.a !== pending.a || saved.b !== pending.b) {
+				dirty = true;
+				break;
+			}
+		}
+		if (!dirty) {
+			for (const matchId of savedResults.keys()) {
+				if (!pendingResults.has(matchId)) {
+					dirty = true;
+					break;
+				}
+			}
+		}
+	}
+	resultsDirty.set(dirty);
+}
+
 export const collectionId = writable('default');
 
 export function setCollectionId(value: string | null | undefined) {
@@ -72,6 +119,7 @@ export function setCollectionId(value: string | null | undefined) {
 	firstRoundOverridesCache.set(current, cloneOverrides(firstRoundOverrides));
 
 	collectionId.set(normalized);
+	clearResultsState();
 
 	const cachedConfig = configCache.get(normalized);
 	if (cachedConfig) {
@@ -101,6 +149,37 @@ function determineWinner(bo: 1 | 3 | 5, aScore: number, bScore: number): 'a' | '
 	if (aScore >= requiredWins && aScore > bScore) return 'a';
 	if (bScore >= requiredWins && bScore > aScore) return 'b';
 	return null;
+}
+
+function applyResultToBracket(matchId: string, aScore: number, bScore: number): boolean {
+	let applied = false;
+	bracket.update((b) => {
+		const matchIndex = b.matches.findIndex((x) => x.id === matchId);
+		if (matchIndex === -1) return b;
+		applied = true;
+		const target = b.matches[matchIndex];
+		const winner = determineWinner(target.bo, aScore, bScore);
+		const updatedMatch: Match = { ...target, result: { a: aScore, b: bScore, winner } };
+		const matches = b.matches.slice();
+		matches[matchIndex] = updatedMatch;
+
+		let swissState = b.swiss;
+		if (b.format === 'swiss' && b.swiss) {
+			const idx = b.swiss.pairings.findIndex((x) => x.id === matchId);
+			if (idx !== -1) {
+				reportSwiss(b.swiss, updatedMatch);
+				const allDone = b.swiss.pairings.every((x) => x.result);
+				if (allDone && b.swiss.round < b.swiss.maxRounds) {
+					b.swiss.round += 1;
+					const next = pairSwiss(b.swiss, get(config));
+					swissState = next;
+					return { ...b, matches: next.pairings, swiss: next };
+				}
+			}
+		}
+		return { ...b, matches, swiss: swissState };
+	});
+	return applied;
 }
 
 function build(format: FormatId) {
@@ -304,6 +383,7 @@ export function loadBracketPreset(options: {
 		cfg.bestOfByRound = { ...cfg.bestOfByRound, ...options.bestOfByRound };
 	}
 
+	clearResultsState();
 	config.set(cfg);
 	bracket.set({
 		format: options.format,
