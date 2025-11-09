@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import type { Match } from '$lib/types/bracket';
 	import { resolved, updateResult } from '$lib/stores/bracket';
 	import { removeMatchRect, setHoveredMatch, updateMatchRect } from '$lib/stores/connectors';
@@ -37,6 +38,13 @@
 	const nameA = $derived(infoA.name);
 	const nameB = $derived(infoB.name);
 	const matchLabel = $derived(`${nameA} vs ${nameB}`);
+
+	// win logic: “best of N” → first to floor(N/2)+1
+	const winTarget = $derived(Math.floor(match.bo / 2) + 1);
+	const maxScore = $derived(a > b ? a : b);
+	const isSeriesComplete = $derived(maxScore >= winTarget);
+	const teamALoses = $derived(isSeriesComplete && a < b);
+	const teamBLoses = $derived(isSeriesComplete && b < a);
 
 	const teamInitial = (slot: Match['a']) => {
 		const name = $resolved.nameOf(slot);
@@ -104,8 +112,9 @@
 		isSwiss ? 'hidden' : compact ? 'h-1.5 w-1.5 rounded-full' : 'h-2.5 w-2.5 rounded-full'
 	);
 
-	const dotColorClass = (info: { status: string }) => {
+	const dotColorClass = (info: { status: string }, isLoser = false) => {
 		if (isSwiss) return baseDotClass;
+		if (isLoser) return `${baseDotClass} bg-rose-500/85 shadow-[0_0_9px_rgba(244,63,94,0.4)]`;
 		const winnerGlow = `${baseDotClass} bg-emerald-400/85 shadow-[0_0_14px_rgba(16,185,129,0.55)]`;
 		switch (info.status) {
 			case 'tbd':
@@ -132,7 +141,7 @@
 	};
 
 	const scheduleMeasure = () => {
-		if (scheduled) return;
+		if (!browser || scheduled) return;
 		scheduled = requestAnimationFrame(() => {
 			scheduled = 0;
 			measure();
@@ -144,6 +153,7 @@
 	}
 
 	onMount(() => {
+		if (!browser) return;
 		scheduleMeasure();
 		resizeObserver = new ResizeObserver(() => scheduleMeasure());
 		if (cardEl && resizeObserver) resizeObserver.observe(cardEl);
@@ -152,6 +162,10 @@
 	});
 
 	onDestroy(() => {
+		if (!browser) {
+			removeMatchRect(match.id);
+			return;
+		}
 		if (scheduled) {
 			cancelAnimationFrame(scheduled);
 			scheduled = 0;
@@ -275,10 +289,9 @@
 	{:else}
 		<div class="flex items-center justify-between">
 			<div class="flex min-w-0 items-center gap-2">
-				<span class={dotColorClass(infoA)}></span>
-				<span class={nameClass}>{nameA}</span>
+				<span class={dotColorClass(infoA, teamALoses)}></span>
+				<span class={`${nameClass} ${teamALoses ? 'text-rose-400' : ''}`}>{nameA}</span>
 			</div>
-			<!-- wrapper now matches input height because it's inline-flex -->
 			<div class="group relative inline-flex items-stretch">
 				<input
 					type="number"
@@ -328,8 +341,8 @@
 
 		<div class={rowClass}>
 			<div class="flex min-w-0 items-center gap-2">
-				<span class={dotColorClass(infoB)}></span>
-				<span class={nameClass}>{nameB}</span>
+				<span class={dotColorClass(infoB, teamBLoses)}></span>
+				<span class={`${nameClass} ${teamBLoses ? 'text-rose-400' : ''}`}>{nameB}</span>
 			</div>
 			<div class="group relative inline-flex items-stretch">
 				<input
