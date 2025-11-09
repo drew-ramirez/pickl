@@ -1,11 +1,6 @@
 <!-- src/routes/dev/screenshot-import/sections/ConfigScoreboardSection.svelte -->
-<script lang="ts">
-  import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
-  import type {
-    PlayerRow,
-    ScreenshotConfig,
-    TeamSide
-  } from '$lib/esports/screenshot-import/types';
+<script lang="ts">  import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
+  import type { PlayerRow, ScreenshotConfig, TeamSide } from '../types';
   import { createEventDispatcher } from 'svelte';
 
   const p = $props<{
@@ -30,7 +25,25 @@
 
   let activeSearch = $state<string | null>(null);
 
+  const objectiveSlots = [
+    { key: 'towers', label: 'Towers' },
+    { key: 'drakes', label: 'Drakes' },
+    { key: 'barons', label: 'Barons' },
+    { key: 'heralds', label: 'Heralds' },
+    { key: 'inhibitors', label: 'Inhibitors' },
+    { key: 'elders', label: 'Elders' }
+  ] as const;
+
   const teamRoster = (side: TeamSide) => players.filter((row) => row.team === side);
+  const bansFor = (side: TeamSide) => (side === 'blue' ? config.blue_bans : config.red_bans);
+  const MIN_ROWS = 5;
+
+  const rowsFor = (side: TeamSide) => {
+    const roster = teamRoster(side);
+    const bans = bansFor(side);
+    const len = Math.max(roster.length, bans.length, MIN_ROWS);
+    return Array.from({ length: len }, (_, index) => index);
+  };
 
   const normalize = (value: string) => (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -64,6 +77,14 @@
     dispatch('toggleStatsSwap', { id });
   };
 
+  const handleObjectiveInput = (
+    side: TeamSide,
+    key: (typeof objectiveSlots)[number]['key'],
+    value: string
+  ) => {
+    dispatch('updateObjective', { side, key, value });
+  };
+
   if (typeof window !== 'undefined') {
     window.addEventListener(
       'click',
@@ -83,18 +104,23 @@
     <p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 2</p>
     <h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>
     <p class="text-xs text-slate-400">
-      Set Team 1 side, enter bans, and fill each roster slot using champ search — in a layout that mirrors the LoL scoreboard.
+      Set Team 1 side, enter bans, and fill each roster slot using champ search — in a layout that mirrors the LoL
+      scoreboard.
     </p>
   </header>
 
-  <!-- top controls -->
+  <!-- team 1 controls -->
   <div class="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
     <div>
       <p class="text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500">Team 1 side</p>
       <select
         class="mt-2 w-[180px] rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
         value={config.team1_side}
-        onchange={(event) => handleTeam1Side((event.currentTarget.value as 'Blue Side' | 'Red Side') ?? 'Blue Side')}
+        on:change={(event) =>
+          handleTeam1Side(
+            ((event.currentTarget as HTMLSelectElement).value as 'Blue Side' | 'Red Side') ?? 'Blue Side'
+          )
+        }
       >
         <option value="Blue Side">Blue Side</option>
         <option value="Red Side">Red Side</option>
@@ -103,43 +129,198 @@
     <p class="text-[11px] text-slate-500">This must match which team was on the left in the real scoreboard.</p>
   </div>
 
-  <!-- two columns -->
+  <!-- team cards -->
   <div class="grid gap-6 lg:grid-cols-2">
     {#each teamOrder as side}
-      <div class="rounded-2xl border border-slate-800/70 bg-slate-950/50 overflow-hidden">
-        <!-- side header -->
+      {@const roster = teamRoster(side)}
+      {@const bans = bansFor(side)}
+      <div class="overflow-hidden rounded-2xl border border-slate-800/70 bg-slate-950/50">
         <div
           class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
             side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
           }`}
         >
           <span>{teamNames[side]}</span>
-          <span class="text-[10px] uppercase tracking-[0.3em] text-slate-200/80">{teamRoster(side).length} players</span>
+          <span class="text-[10px] uppercase tracking-[0.3em] text-slate-200/80">{roster.length} players</span>
         </div>
 
-        <!-- bans -->
-        <div class="border-b border-slate-800/50 bg-slate-950/40 px-5 py-4">
-          <p class="mb-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500">Bans</p>
-          <div class="flex flex-wrap gap-2">
-            {#each (side === 'blue' ? config.blue_bans : config.red_bans) as ban, index}
-              <div class="relative" data-champsearch>
+        <div class="px-5 pt-5">
+          <p class="mb-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500">
+            Objectives (manual, 2 × 3)
+          </p>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {#each objectiveSlots as obj}
+              <label class="flex flex-col gap-1 text-[10px] text-slate-300">
+                <span>{obj.label}</span>
                 <input
-                  type="text"
-                  value={ban}
-                  placeholder={`Ban ${index + 1}`}
-                  class="w-[118px] rounded-md border border-slate-800/60 bg-slate-950/50 px-2 py-1.5 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                  oninput={(event) => handleBanInput(side, index, event.currentTarget.value)}
-                  onfocus={() => (activeSearch = `${side}-ban-${index}`)}
+                  type="number"
+                  min="0"
+                  class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+                  on:input={(event) =>
+                    handleObjectiveInput(side, obj.key, (event.currentTarget as HTMLInputElement).value)
+                  }
                 />
-                {#if activeSearch === `${side}-ban-${index}` && getChampionSuggestions(ban).length}
-                  <ul class="absolute z-[2002] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl">
+              </label>
+            {/each}
+          </div>
+        </div>
+
+        <div class="px-5 pb-5 pt-6">
+          <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
+            <div
+              class="grid grid-cols-[34px_minmax(0,1fr)] rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500"
+            >
+              <span class="text-center">#</span>
+              <span>Champion / Summoner</span>
+            </div>
+            <div
+              class="rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500"
+            >
+              Bans
+            </div>
+
+            {#each rowsFor(side) as rowIndex}
+              {@const player = roster[rowIndex]}
+              {@const ban = bans[rowIndex] ?? ''}
+              <div
+                class="relative grid gap-3 rounded-md border border-slate-800/30 bg-slate-950/20 px-3 py-2"
+                style="grid-template-columns: 34px minmax(0,1fr);"
+                data-champsearch
+              >
+                {#if player}
+                  <div class="text-center text-[11px] font-semibold text-slate-500">
+                    {player.slot.toString().padStart(2, '0')}
+                  </div>
+
+                  <div
+                    role="button"
+                    tabindex="0"
+                    on:click={() => handleToggleSwap(player.id)}
+                    class={`flex min-w-0 items-center gap-3 rounded-md border px-2 py-2 text-left transition ${
+                      pendingChampionSwap === player.id
+                        ? 'border-pink-400/80 bg-pink-500/10'
+                        : pendingChampionSwap
+                          ? 'border-pink-500/10 hover:border-pink-400/40'
+                          : 'border-slate-800/20 hover-border-slate-700/60'
+                    }`}
+                  >
+                    <ChampionIcon
+                      champion={player.champion}
+                      class="h-10 w-10 shrink-0"
+                      imageClass="rounded-md"
+                      placeholderClass="text-[10px]"
+                    />
+                    <div class="flex w-full flex-col gap-1">
+                      <input
+                        type="text"
+                        value={player.champion}
+                        placeholder="Champion"
+                        class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+                        on:click={(event) => {
+                          event.stopPropagation();
+                          activeSearch = player.id;
+                        }}
+                        on:input={(event) => {
+                          handlePlayerInput(player.id, 'champion', (event.currentTarget as HTMLInputElement).value);
+                          activeSearch = player.id;
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={player.summoner}
+                        placeholder="Summoner"
+                        class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+                        on:click={(event) => event.stopPropagation()}
+                        on:input={(event) =>
+                          handlePlayerInput(player.id, 'summoner', (event.currentTarget as HTMLInputElement).value)
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
+                    <ul
+                      class="absolute left-14 top-[68px] z-[2002] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl"
+                    >
+                      {#each getChampionSuggestions(player.champion) as champ}
+                        <li>
+                          <button
+                            type="button"
+                            class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
+                            on:click={() => {
+                              handlePlayerInput(player.id, 'champion', champ.displayName);
+                              activeSearch = null;
+                            }}
+                          >
+                            <ChampionIcon
+                              champion={champ.displayName}
+                              class="h-6 w-6 shrink-0"
+                              imageClass="rounded"
+                              placeholderClass="text-[9px]"
+                            />
+                            <span>{champ.displayName}</span>
+                          </button>
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
+                {:else}
+                  <div class="text-center text-[11px] font-semibold text-slate-500">
+                    {(rowIndex + 1).toString().padStart(2, '0')}
+                  </div>
+                  <div class="flex items-center justify-center rounded-md border border-dashed border-slate-800/40 text-[11px] text-slate-500">
+                    Empty slot
+                  </div>
+                {/if}
+              </div>
+
+              <div class="relative" data-champsearch>
+                <div class="flex items-center gap-3 rounded-md border border-slate-800/60 bg-slate-950/50 px-3 py-2 pr-9 min-h-[72px]">
+                  <ChampionIcon
+                    champion={ban}
+                    class="h-8 w-8 shrink-0"
+                    imageClass="rounded"
+                    placeholderClass="text-[9px]"
+                  />
+                  <input
+                    type="text"
+                    value={ban}
+                    placeholder={`Ban ${rowIndex + 1}`}
+                    class="h-7 flex-1 bg-transparent pr-4 text-[11px] text-slate-100 placeholder:text-slate-500 outline-none focus:ring-0"
+                    on:input={(event) =>
+                      handleBanInput(side, rowIndex, (event.currentTarget as HTMLInputElement).value)
+                    }
+                    on:focus={() => (activeSearch = `${side}-ban-${rowIndex}`)}
+                  />
+                </div>
+                {#if ban}
+                  <span
+                    role="button"
+                    tabindex="0"
+                    class="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-[12px] text-slate-500 hover:text-pink-400 focus:outline-none focus:ring-1 focus:ring-pink-400"
+                    on:click={() => handleBanInput(side, rowIndex, '')}
+                    on:keydown={(event) => {
+                      if (event.key === 'Enter' || event$key === ' ') {
+                        event.preventDefault();
+                        handleBanInput(side, rowIndex, '');
+                      }
+                    }}
+                  >
+                    ×
+                  </span>
+                {/if}
+
+                {#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
+                  <ul
+                    class="absolute right-0 z-[2002] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl"
+                  >
                     {#each getChampionSuggestions(ban) as champ}
                       <li>
                         <button
                           type="button"
                           class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
-                          onclick={() => {
-                            handleBanInput(side, index, champ.displayName);
+                          on:click={() => {
+                            handleBanInput(side, rowIndex, champ.displayName);
                             activeSearch = null;
                           }}
                         >
@@ -158,149 +339,6 @@
               </div>
             {/each}
           </div>
-        </div>
-
-        <!-- players -->
-        <div class="overflow-x-auto">
-          <div
-            class="min-w-[820px] grid gap-3 bg-slate-950/10 px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500"
-            style="grid-template-columns: 34px 1.35fr 1fr;"
-          >
-            <span class="text-center">#</span>
-            <span>Champion / Summoner</span>
-            <span>Stats</span>
-          </div>
-
-          {#each teamRoster(side) as player}
-            <div
-              class="min-w-[820px] grid items-center gap-3 px-5 py-3"
-              style="grid-template-columns: 34px 1.35fr 1fr;"
-            >
-              <div class="text-center text-[11px] font-semibold text-slate-500">
-                {player.slot.toString().padStart(2, '0')}
-              </div>
-
-              <!-- champ + summoner -->
-              <div class="relative flex items-center gap-3" data-champsearch>
-                <button
-                  type="button"
-                  onclick={() => handleToggleSwap(player.id)}
-                  class={`flex flex-1 items-center gap-3 rounded-md border px-2 py-2 text-left transition ${
-                    pendingChampionSwap === player.id
-                      ? 'border-pink-400/80 bg-pink-500/10'
-                      : pendingChampionSwap
-                        ? 'border-pink-500/10 hover:border-pink-400/40'
-                        : 'border-slate-800/20 hover:border-slate-700/60'
-                  }`}
-                >
-                  <ChampionIcon
-                    champion={player.champion}
-                    class="h-10 w-10 shrink-0"
-                    imageClass="rounded-md"
-                    placeholderClass="text-[10px]"
-                  />
-                  <div class="flex flex-col gap-1">
-                    <input
-                      type="text"
-                      value={player.champion}
-                      placeholder="Champion"
-                      class="h-7 w-[200px] rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                      onclick={(event) => {
-                        event.stopPropagation();
-                        activeSearch = player.id;
-                      }}
-                      oninput={(event) => {
-                        handlePlayerInput(player.id, 'champion', event.currentTarget.value);
-                        activeSearch = player.id;
-                      }}
-                    />
-                    <input
-                      type="text"
-                      value={player.summoner}
-                      placeholder="Summoner"
-                      class="h-7 w-[200px] rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                      onclick={(event) => event.stopPropagation()}
-                      oninput={(event) => handlePlayerInput(player.id, 'summoner', event.currentTarget.value)}
-                    />
-                  </div>
-                </button>
-
-                {#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
-                  <ul
-                    class="absolute left-14 top-[68px] z-[2002] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl"
-                  >
-                    {#each getChampionSuggestions(player.champion) as champ}
-                      <li>
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
-                          onclick={() => {
-                            handlePlayerInput(player.id, 'champion', champ.displayName);
-                            activeSearch = null;
-                          }}
-                        >
-                          <ChampionIcon
-                            champion={champ.displayName}
-                            class="h-6 w-6 shrink-0"
-                            imageClass="rounded"
-                            placeholderClass="text-[9px]"
-                          />
-                          <span>{champ.displayName}</span>
-                        </button>
-                      </li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-
-              <!-- stats -->
-              <button
-                type="button"
-                onclick={() => handleToggleStatsSwap(player.id)}
-                class={`flex items-center gap-2 rounded-md border px-2 py-2 transition ${
-                  pendingStatsSwap === player.id
-                    ? 'border-pink-400/80 bg-pink-500/5'
-                    : pendingChampionSwap
-                      ? 'cursor-not-allowed opacity-60 border-transparent'
-                      : 'border-slate-800/20 hover:border-slate-700/50'
-                }`}
-                disabled={!!pendingChampionSwap}
-              >
-                <input
-                  type="text"
-                  value={player.kda}
-                  placeholder="K/D/A"
-                  class="h-7 w-[70px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                  onclick={(event) => event.stopPropagation()}
-                  oninput={(event) => handlePlayerInput(player.id, 'kda', event.currentTarget.value)}
-                />
-                <input
-                  type="text"
-                  value={player.cs}
-                  placeholder="CS"
-                  class="h-7 w-[60px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                  onclick={(event) => event.stopPropagation()}
-                  oninput={(event) => handlePlayerInput(player.id, 'cs', event.currentTarget.value)}
-                />
-                <input
-                  type="text"
-                  value={player.gold}
-                  placeholder="Gold"
-                  class="h-7 w-[70px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                  onclick={(event) => event.stopPropagation()}
-                  oninput={(event) => handlePlayerInput(player.id, 'gold', event.currentTarget.value)}
-                />
-                <input
-                  type="text"
-                  value={player.damage}
-                  placeholder="DMG"
-                  class="h-7 w-[75px] rounded-md border border-slate-900/50 bg-slate-950/50 px-2 text-center text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                  onclick={(event) => event.stopPropagation()}
-                  oninput={(event) => handlePlayerInput(player.id, 'damage', event.currentTarget.value)}
-                />
-              </button>
-            </div>
-          {/each}
         </div>
       </div>
     {/each}

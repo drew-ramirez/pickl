@@ -1,4 +1,4 @@
-<script lang="ts">
+﻿<script lang="ts">
 	import { get } from 'svelte/store';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
@@ -14,9 +14,9 @@
 	} from '$lib/types/pickems';
 	import type { PickemStanding } from '$lib/server/mongo/users-repository';
 
-	import { PickemsHeader, CrystalSection, QuestionModal, StandingsTable } from '$lib/components/pickems';
+import { PickemsHeader, CrystalSection, QuestionModal, StandingsTable } from '$lib/components/pickems';
 
-	import {
+import {
 		buildSignature,
 		buildInitialCrystalAnswers,
 		getQuestionSummary as _getQuestionSummary,
@@ -32,6 +32,36 @@
 	type Picker = 'champion' | 'player' | 'team' | 'options' | null;
 	type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
 	type TeamCatalogEntry = { id: string; name: string; logo: string };
+
+	type NavLink = { label: string; href: string; active: boolean };
+
+	const navRoutes = [
+		{ label: 'Crystal Ball', segment: 'crystalball' },
+		{ label: 'Knockouts', segment: 'knockouts' },
+		{ label: 'Leaderboard', segment: 'leaderboard' }
+	];
+	const navSegments = navRoutes.map((item) => item.segment);
+	const pathname = $derived($page.url.pathname);
+	const search = $derived($page.url.search ?? '');
+	const buildNavBasePath = (path: string) => {
+		for (const seg of navSegments) {
+			const suffix = `/${seg}`;
+			if (path.endsWith(suffix)) {
+				return path.slice(0, -suffix.length);
+			}
+		}
+		return path.replace(/\/$/, '');
+	};
+	const navBasePath = $derived(buildNavBasePath(pathname));
+	const navLinks = $derived<NavLink[]>(
+		navRoutes.map((route) => ({
+			label: route.label,
+			href: `${navBasePath}/${route.segment}${search}`,
+			active:
+				pathname.endsWith(`/${route.segment}`) ||
+				(!navSegments.some((seg) => pathname.endsWith(`/${seg}`)) && route.segment === 'crystalball')
+		}))
+	);
 
 	// props
 	const props = $props<{ data: PageData }>();
@@ -401,14 +431,16 @@
 	}}
 />
 
+<PickemsHeader
+	selectedTournamentName={selectedTournament?.name ?? null}
+	{isSaving}
+	{saveError}
+	closeAt={autoCloseAt}
+	locked={isPickemsLocked}
+	navLinks={navLinks}
+/>
+
 <section class="space-y-8">
-	<PickemsHeader
-		selectedTournamentName={selectedTournament?.name ?? null}
-		{isSaving}
-		{saveError}
-		closeAt={autoCloseAt}
-		locked={isPickemsLocked}
-	/>
 
 	{#if tournaments.length === 0}
 		<div
@@ -485,3 +517,4 @@
 		{teamCatalog}
 	/>
 {/if}
+

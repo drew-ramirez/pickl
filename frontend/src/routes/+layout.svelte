@@ -1,11 +1,18 @@
 <script lang="ts">
 	import '../app.css';
+	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import favicon from '$lib/assets/favicon.svg';
 	import amumusquare from '$lib/assets/amumusquare.webp';
 	const { children, data } = $props();
 
+	type KoFiOverlay = {
+		draw: (account: string, options: Record<string, unknown>) => void;
+	};
+	type WindowWithKoFi = Window & { kofiWidgetOverlay?: KoFiOverlay };
+
 	let showHeroBackground = $state(true);
+	let koFiScriptLoaded = $state(false);
 
 	const navLinks = () => {
 		const activePath = $page.url.pathname;
@@ -78,6 +85,45 @@
 
 		return `https://cdn.discordapp.com/embed/avatars/${discriminatorFallback}.png`;
 	};
+
+	const getKoFiWindow = () => (typeof window === 'undefined' ? null : (window as WindowWithKoFi));
+
+	const ensureKoFiWidget = () => {
+		const win = getKoFiWindow();
+		if (!win || typeof document === 'undefined') return;
+		const drawWidget = () => {
+			if (win.kofiWidgetOverlay) {
+				win.kofiWidgetOverlay.draw('treeotter', {
+					type: 'floating-chat',
+					'floating-chat.donateButton.text': 'Support',
+					'floating-chat.donateButton.background-color': '#ec4899',
+					'floating-chat.donateButton.text-color': '#fdf2f8',
+					'floating-chat.core.position.bottom-left':
+						'position: fixed; bottom: 46px; left: 14px; width: 140px; height: 58px; transform: scale(0.8); transform-origin: bottom left;'
+				});
+			}
+		};
+
+		if (win.kofiWidgetOverlay) {
+			drawWidget();
+			return;
+		}
+
+		if (koFiScriptLoaded) return;
+
+		const script = document.createElement('script');
+		script.src = 'https://storage.ko-fi.com/cdn/scripts/overlay-widget.js';
+		script.async = true;
+		script.onload = () => {
+			koFiScriptLoaded = true;
+			drawWidget();
+		};
+		document.body.appendChild(script);
+	};
+
+	onMount(() => {
+		ensureKoFiWidget();
+	});
 </script>
 
 <svelte:window onclick={closeAccountMenu} />

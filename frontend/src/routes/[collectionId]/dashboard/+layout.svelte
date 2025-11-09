@@ -53,7 +53,7 @@
 	};
 
 	const currentScope = () => $page.url.searchParams.get('scope') ?? 'all';
-	const isPickemsRoute = () => $page.url.pathname.endsWith('/pickems');
+	const isPickemsRoute = () => /\/pickems(\/|$)/.test($page.url.pathname);
 
 	const toHref = (suffix = '', scopeOverride?: string) => {
 		const base = dashboardBase();
@@ -82,7 +82,12 @@
 
 	const isActive = (href: string) => {
 		const targetPath = href.split('?')[0];
-		return $page.url.pathname === targetPath;
+		const currentPath = $page.url.pathname;
+		if (currentPath === targetPath) return true;
+		if (targetPath.endsWith('/pickems')) {
+			return currentPath === targetPath || currentPath.startsWith(`${targetPath}/`);
+		}
+		return false;
 	};
 
 	const pickemsMeta = $derived(

@@ -1,10 +1,10 @@
-import type { PageServerLoad } from './$types';
+import type { LayoutServerLoad } from './$types';
 import { normalizeUserPickems } from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import type { PickEmTemplateDocument, UserTournamentPickems } from '$lib/types/pickems';
 
-export const load: PageServerLoad = async ({ params, url, parent, locals }) => {
+export const load: LayoutServerLoad = async ({ params, url, parent, locals }) => {
 	const parentData = await parent();
 	const collectionId = params.collectionId ?? 'default';
 	const tournaments = parentData.tournaments ?? [];
