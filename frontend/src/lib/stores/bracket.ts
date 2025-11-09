@@ -5,12 +5,13 @@ import type {
 	FormatId,
 	Match,
 	SeriesId,
-	Team
+	Team,
+	SlotRef
 } from '$lib/types/bracket';
 import { generateSingle } from '$lib/utils/bracket-engine/single';
 import { generateDouble } from '$lib/utils/bracket-engine/double';
 import { initSwiss, pairSwiss, reportSwiss } from '$lib/utils/bracket-engine/swiss';
-import { teamsIndex, resolveSlot, toBo } from '$lib/utils/bracket-engine/utils';
+import { teamsIndex, resolveSlot, toBo, slotOf } from '$lib/utils/bracket-engine/utils';
 import { isFirstRoundMatch } from '$lib/utils/bracket-engine/first-round';
 
 const SAMPLE_TEAMS: Team[] = Array.from({ length: 8 }).map((_, i) => ({
@@ -34,6 +35,31 @@ const createDefaultBracket = (): BracketState => ({
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const configCache = new Map<string, ConfigState>();
 const bracketCache = new Map<string, BracketState>();
+type FirstRoundOverride = { a: string; b: string };
+const firstRoundOverridesCache = new Map<string, Map<string, FirstRoundOverride>>();
+let firstRoundOverrides = new Map<string, FirstRoundOverride>();
+
+function persistOverrides() {
+	firstRoundOverridesCache.set(get(collectionId), cloneOverrides(firstRoundOverrides));
+}
+function cloneOverrides(source: Map<string, FirstRoundOverride>): Map<string, FirstRoundOverride> {
+	return new Map(Array.from(source.entries(), ([matchId, value]) => [matchId, { ...value }]));
+}
+
+function applyFirstRoundOverrides(matches: Match[]): Match[] {
+	if (!firstRoundOverrides.size) return matches;
+	return matches.map((match) => {
+		if (!isFirstRoundMatch(match)) return match;
+		const override = firstRoundOverrides.get(match.id);
+		if (!override) return match;
+		return {
+			...match,
+			a: slotOf(override.a),
+			b: slotOf(override.b)
+		};
+	});
+}
+
 export const collectionId = writable('default');
 
 export function setCollectionId(value: string | null | undefined) {
@@ -43,6 +69,7 @@ export function setCollectionId(value: string | null | undefined) {
 
 	configCache.set(current, clone(get(config)));
 	bracketCache.set(current, clone(get(bracket)));
+	firstRoundOverridesCache.set(current, cloneOverrides(firstRoundOverrides));
 
 	collectionId.set(normalized);
 
@@ -60,27 +87,69 @@ export function setCollectionId(value: string | null | undefined) {
 		bracket.set(createDefaultBracket());
 		build('single');
 	}
+
+	const cachedOverrides = firstRoundOverridesCache.get(normalized);
+	firstRoundOverrides = cachedOverrides ? cloneOverrides(cachedOverrides) : new Map();
 }
 
 export const config = writable<ConfigState>(createDefaultConfig());
 
 export const bracket = writable<BracketState>(createDefaultBracket());
 
+function determineWinner(bo: 1 | 3 | 5, aScore: number, bScore: number): 'a' | 'b' | null {
+	const requiredWins = Math.floor(bo / 2) + 1;
+	if (aScore >= requiredWins && aScore > bScore) return 'a';
+	if (bScore >= requiredWins && bScore > aScore) return 'b';
+	return null;
+}
+
 function build(format: FormatId) {
 	const b = get(bracket);
 	const c = get(config);
 	const teams = b.teams;
+	const previousResults = new Map(b.matches.map((match) => [match.id, match.result]));
+
+	let matches: Match[] = [];
+	let rounds = 0;
+	let swissState: BracketState['swiss'] | undefined;
 
 	if (format === 'single') {
-		const { matches, rounds } = generateSingle(teams, c);
-		bracket.set({ format, teams, matches, rounds });
+		const generated = generateSingle(teams, c);
+		matches = generated.matches;
+		rounds = generated.rounds;
 	} else if (format === 'double') {
-		const { matches, rounds } = generateDouble(teams, c);
-		bracket.set({ format, teams, matches, rounds });
+		const generated = generateDouble(teams, c);
+		matches = generated.matches;
+		rounds = generated.rounds;
 	} else {
 		const swiss = pairSwiss(initSwiss(teams, 5, c), c);
-		bracket.set({ format, teams, matches: swiss.pairings, rounds: 0, swiss });
+		matches = swiss.pairings;
+		rounds = 0;
+		swissState = swiss;
 	}
+
+	matches = applyFirstRoundOverrides(matches).map((match) => {
+		const previous = previousResults.get(match.id);
+		if (!previous) return match;
+		const aScore = typeof previous.a === 'number' ? previous.a : 0;
+		const bScore = typeof previous.b === 'number' ? previous.b : 0;
+		const winner = determineWinner(match.bo, aScore, bScore);
+		return {
+			...match,
+			result:
+				previous.a !== undefined || previous.b !== undefined || previous.winner
+					? { a: aScore, b: bScore, winner }
+					: match.result
+		};
+	});
+
+	bracket.set({
+		format,
+		teams,
+		matches,
+		rounds,
+		swiss: swissState
+	});
 }
 
 build('single');
@@ -132,6 +201,8 @@ export function setTeamCount(n: number) {
 			b.teams[i] ?? { id: `t${i + 1}`, name: `TEAM ${String.fromCharCode(65 + i)}`, seed: i + 1 }
 	);
 	bracket.update((v) => ({ ...v, teams }));
+	firstRoundOverrides = new Map();
+	persistOverrides();
 	build(get(bracket).format);
 }
 
@@ -143,6 +214,8 @@ export function shuffleTeams() {
 		[a[i], a[j]] = [a[j], a[i]];
 	}
 	bracket.set({ ...b, teams: a });
+	firstRoundOverrides = new Map();
+	persistOverrides();
 	build(b.format);
 }
 
@@ -153,45 +226,61 @@ export function setSeriesForRound(round: number, series: SeriesId) {
 
 export function updateResult(matchId: string, aScore: number, bScore: number) {
 	bracket.update((b) => {
-		const m = b.matches.find((x) => x.id === matchId);
-		if (!m) return b;
-		const needed = m.bo; // already numeric
-		const winner =
-			aScore > bScore
-				? 'a'
-				: bScore > aScore
-					? 'b'
-					: aScore === needed
-						? 'a'
-						: bScore === needed
-							? 'b'
-							: 'a';
-		m.result = { a: aScore, b: bScore, winner } as any;
+		const matchIndex = b.matches.findIndex((x) => x.id === matchId);
+		if (matchIndex === -1) return b;
+		const target = b.matches[matchIndex];
+		const winner = determineWinner(target.bo, aScore, bScore);
+		const updatedMatch: Match = { ...target, result: { a: aScore, b: bScore, winner } };
+		const matches = b.matches.slice();
+		matches[matchIndex] = updatedMatch;
 
+		let swissState = b.swiss;
 		if (b.format === 'swiss' && b.swiss) {
 			const idx = b.swiss.pairings.findIndex((x) => x.id === matchId);
 			if (idx !== -1) {
-				reportSwiss(b.swiss, m);
+				reportSwiss(b.swiss, updatedMatch);
 				const allDone = b.swiss.pairings.every((x) => x.result);
 				if (allDone && b.swiss.round < b.swiss.maxRounds) {
 					b.swiss.round += 1;
 					const next = pairSwiss(b.swiss, get(config));
-					b.swiss = next;
-					b.matches = next.pairings;
+					swissState = next;
+					return { ...b, matches: next.pairings, swiss: next };
 				}
 			}
 		}
-		return b;
+		return { ...b, matches, swiss: swissState };
 	});
 }
+
+type SlotStatus = 'seed' | 'winner' | 'loser' | 'tbd' | 'bye';
 
 export const resolved = derived(bracket, ($b) => {
 	const idx = teamsIndex($b.teams);
 	const mi = new Map($b.matches.map((m) => [m.id, m]));
 
-	const nameOf = (slot: any) =>
+	const slotName = (slot: SlotRef): string =>
 		'teamId' in slot ? (idx.get(slot.teamId) ?? slot.teamId) : resolveSlot(slot, mi, idx);
-	return { nameOf };
+
+	const slotStatus = (slot: SlotRef): SlotStatus => {
+		if ('teamId' in slot) {
+			if (slot.teamId === 'BYE') return 'bye';
+			if (slot.teamId === 'TBD') return 'tbd';
+			return 'seed';
+		}
+		const match = mi.get(slot.matchId);
+		if (!match || !match.result || !match.result.winner) return 'tbd';
+		return slot.winner ? 'winner' : 'loser';
+	};
+
+	const slotInfo = (slot: SlotRef) => ({
+		name: slotName(slot),
+		status: slotStatus(slot)
+	});
+
+	return {
+		nameOf: slotName,
+		slotInfo
+	};
 });
 
 function withSeeds(teams: Team[]): Team[] {
@@ -222,6 +311,8 @@ export function loadBracketPreset(options: {
 		matches: [],
 		rounds: 0
 	});
+	firstRoundOverrides = new Map();
+	persistOverrides();
 
 	build(options.format);
 }
@@ -248,6 +339,13 @@ export function setFirstRoundMatchups(
 	matchups: Array<{ matchId: string; a: string; b: string }>
 ) {
 	const lookup = new Map(matchups.map((entry) => [entry.matchId, entry]));
+	firstRoundOverrides = new Map(
+		matchups.map((entry) => [
+			entry.matchId,
+			{ a: entry.a && entry.a.length ? entry.a : 'BYE', b: entry.b && entry.b.length ? entry.b : 'BYE' }
+		])
+	);
+	persistOverrides();
 
 	bracket.update((current) => {
 		if (!lookup.size) return current;
