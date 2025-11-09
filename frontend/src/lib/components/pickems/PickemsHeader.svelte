@@ -2,13 +2,20 @@
   import { onMount } from 'svelte';
 
   // destructure from $props(); no generics
-  const {
-    selectedTournamentName,
-    isSaving,
-    saveError,
-    closeAt = null,
-    locked = false
-  } = $props();
+type NavLink = {
+  label: string;
+  href: string;
+  active?: boolean;
+};
+
+const {
+  selectedTournamentName,
+  isSaving,
+  saveError,
+  closeAt = null,
+  locked = false,
+  navLinks = [] as NavLink[]
+} = $props();
 
   let now = $state(Date.now());
 
@@ -54,12 +61,23 @@
   <div class="space-y-2">
     <h2 class="text-2xl font-semibold text-slate-100">Pick&#39;Ems</h2>
     <p class="text-sm text-slate-400">
-      {#if selectedTournamentName}
-        Submit your predictions for {selectedTournamentName}.
-      {:else}
-        Select a tournament to start submitting your predictions.
-      {/if}
     </p>
+    {#if navLinks?.length}
+      <nav class="flex flex-wrap gap-3 pt-2">
+        {#each navLinks as link}
+          <a
+            href={link.href}
+            class={`rounded-xl border px-5 py-3 text-sm font-semibold transition ${
+              link.active
+                ? 'border-indigo-400/80 bg-indigo-500/20 text-indigo-100 shadow-lg shadow-indigo-900/30'
+                : 'border-slate-800/70 bg-slate-950/30 text-slate-300 hover:border-indigo-500/50 hover:text-slate-100'
+            }`}
+          >
+            {link.label}
+          </a>
+        {/each}
+      </nav>
+    {/if}
   </div>
 
   <div class="text-xs text-slate-500 md:text-right">
