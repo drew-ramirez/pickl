@@ -1,7 +1,17 @@
 import { writable, get } from 'svelte/store';
-import { loadBracketPreset, setFirstRoundMatchups } from '$lib/stores/bracket';
+import {
+	loadBracketPreset,
+	setFirstRoundMatchups,
+	loadSavedResults,
+	getPendingResultsSnapshot,
+	markResultsSaved
+} from '$lib/stores/bracket';
 import type { FormatId, Team } from '$lib/types/bracket';
 import { fetchBracketConfig } from '$lib/utils/bracket-config-api';
+import {
+	fetchBracketResults,
+	saveBracketResults
+} from '$lib/utils/bracket-results-api';
 
 interface TournamentStageSummary {
 	stageId: string;
@@ -66,6 +76,9 @@ export function createLiveBracketController({
 	const selectedTournamentId = writable<string | null>(null);
 	const selectedStageId = writable<string | null>(null);
 	let configHydrationRequest = 0;
+	let resultsHydrationRequest = 0;
+	const savingResults = writable(false);
+	const resultsError = writable<string | null>(null);
 
 	async function loadIntoBracket(tournament: LiveTournamentSummary | undefined, stageId?: string | null) {
 		if (!tournament || !tournament.teams?.length) return;
@@ -99,6 +112,20 @@ export function createLiveBracketController({
 			);
 		} catch (err) {
 			console.error('Failed to load bracket configuration', err);
+		}
+
+		const resultsRequestId = ++resultsHydrationRequest;
+		try {
+			const results = await fetchBracketResults(fetcher, {
+				collectionId,
+				tournamentId: tournament.tournamentId,
+				stageId: derivedStageId
+			});
+			if (resultsRequestId !== resultsHydrationRequest) return;
+			loadSavedResults(results?.matches ?? []);
+		} catch (err) {
+			console.error('Failed to load bracket results', err);
+			loadSavedResults([]);
 		}
 	}
 
@@ -134,6 +161,30 @@ export function createLiveBracketController({
 		void loadIntoBracket(tournament, stageId);
 	}
 
+	async function saveResults() {
+		const tournamentId = get(selectedTournamentId);
+		if (!tournamentId) return false;
+		const stageId = get(selectedStageId);
+		const matches = getPendingResultsSnapshot();
+		savingResults.set(true);
+		resultsError.set(null);
+		try {
+			await saveBracketResults(fetcher, {
+				collectionId,
+				tournamentId,
+				stageId,
+				matches
+			});
+			markResultsSaved();
+			return true;
+		} catch (err) {
+			resultsError.set(err instanceof Error ? err.message : 'Failed to save bracket results.');
+			throw err;
+		} finally {
+			savingResults.set(false);
+		}
+	}
+
 	return {
 		tournaments,
 		loading,
@@ -141,6 +192,9 @@ export function createLiveBracketController({
 		selectedTournamentId,
 		selectedStageId,
 		loadTournaments,
-		selectTournament
+		selectTournament,
+		saveResults,
+		savingResults,
+		resultsError
 	};
 }

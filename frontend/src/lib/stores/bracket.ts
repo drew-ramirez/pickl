@@ -233,6 +233,8 @@ function build(format: FormatId) {
 
 build('single');
 
+export const hasUnsavedResults = derived(resultsDirty, ($dirty) => $dirty);
+
 export const columns = derived(bracket, ($b) => {
 	const map = new Map<string, Match[]>();
 	const key = (lane: string | undefined, round: number) => `${lane ?? 'wb'}:${round}`;
@@ -303,32 +305,17 @@ export function setSeriesForRound(round: number, series: SeriesId) {
 	build(get(bracket).format);
 }
 
-export function updateResult(matchId: string, aScore: number, bScore: number) {
-	bracket.update((b) => {
-		const matchIndex = b.matches.findIndex((x) => x.id === matchId);
-		if (matchIndex === -1) return b;
-		const target = b.matches[matchIndex];
-		const winner = determineWinner(target.bo, aScore, bScore);
-		const updatedMatch: Match = { ...target, result: { a: aScore, b: bScore, winner } };
-		const matches = b.matches.slice();
-		matches[matchIndex] = updatedMatch;
-
-		let swissState = b.swiss;
-		if (b.format === 'swiss' && b.swiss) {
-			const idx = b.swiss.pairings.findIndex((x) => x.id === matchId);
-			if (idx !== -1) {
-				reportSwiss(b.swiss, updatedMatch);
-				const allDone = b.swiss.pairings.every((x) => x.result);
-				if (allDone && b.swiss.round < b.swiss.maxRounds) {
-					b.swiss.round += 1;
-					const next = pairSwiss(b.swiss, get(config));
-					swissState = next;
-					return { ...b, matches: next.pairings, swiss: next };
-				}
-			}
-		}
-		return { ...b, matches, swiss: swissState };
-	});
+export function updateResult(
+	matchId: string,
+	aScore: number,
+	bScore: number,
+	options?: { trackDirty?: boolean }
+) {
+	const applied = applyResultToBracket(matchId, aScore, bScore);
+	if (!applied) return;
+	if (options?.trackDirty === false) return;
+	setPendingResult(matchId, aScore, bScore);
+	syncResultsDirty();
 }
 
 type SlotStatus = 'seed' | 'winner' | 'loser' | 'tbd' | 'bye';
@@ -395,6 +382,45 @@ export function loadBracketPreset(options: {
 	persistOverrides();
 
 	build(options.format);
+}
+
+export function loadSavedResults(matches: Array<{ matchId: string; a: number; b: number }>) {
+	const existing = get(bracket).matches;
+	for (const match of existing) {
+		const currentA = match.result?.a ?? 0;
+		const currentB = match.result?.b ?? 0;
+		if (currentA > 0 || currentB > 0) {
+			applyResultToBracket(match.id, 0, 0);
+		}
+	}
+	clearResultsState();
+	for (const entry of matches ?? []) {
+		if (!entry || typeof entry.matchId !== 'string') continue;
+		const matchId = entry.matchId;
+		const aScore = Math.max(0, Math.floor(entry.a ?? 0));
+		const bScore = Math.max(0, Math.floor(entry.b ?? 0));
+		if (aScore <= 0 && bScore <= 0) continue;
+		savedResults.set(matchId, { a: aScore, b: bScore });
+		pendingResults.set(matchId, { a: aScore, b: bScore });
+		applyResultToBracket(matchId, aScore, bScore);
+	}
+	syncResultsDirty();
+}
+
+export function getPendingResultsSnapshot(): Array<{ matchId: string; a: number; b: number }> {
+	return Array.from(pendingResults.entries()).map(([matchId, score]) => ({
+		matchId,
+		a: score.a,
+		b: score.b
+	}));
+}
+
+export function markResultsSaved() {
+	savedResults.clear();
+	for (const [matchId, score] of pendingResults.entries()) {
+		savedResults.set(matchId, { ...score });
+	}
+	syncResultsDirty();
 }
 
 export function getFirstRoundMatchups(): Array<{

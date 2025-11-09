@@ -6,7 +6,7 @@
 	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
 	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
 	import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
-	import { setCollectionId } from '$lib/stores/bracket';
+	import { setCollectionId, hasUnsavedResults } from '$lib/stores/bracket';
 	import {
 		createLiveBracketController,
 		type LiveTournamentSummary
@@ -84,8 +84,13 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 		selectedTournamentId,
 		selectedStageId,
 		loadTournaments,
-		selectTournament
+		selectTournament,
+		saveResults,
+		savingResults,
+		resultsError
 	} = live;
+
+	let saveStatus = $state<'idle' | 'success' | 'error'>('idle');
 
 let currentTournamentId = $state<string | null>(null);
 let currentStageId = $state<string | null>(null);
@@ -184,6 +189,26 @@ let currentStageId = $state<string | null>(null);
 	function closeSeedingModal() {
 		seedingModalOpen = false;
 	}
+
+	async function handleSaveResults() {
+		if (!activeTournament) return;
+		if ($savingResults) return;
+		saveStatus = 'idle';
+		try {
+			const saved = await saveResults();
+			if (saved) {
+				saveStatus = 'success';
+				setTimeout(() => {
+					if (saveStatus === 'success') {
+						saveStatus = 'idle';
+					}
+				}, 3000);
+			}
+		} catch (err) {
+			console.error(err);
+			saveStatus = 'error';
+		}
+	}
 </script>
 
 <section class="mx-auto flex max-w-[1400px] flex-col gap-6 px-6 pt-4 pb-10">
@@ -216,6 +241,32 @@ let currentStageId = $state<string | null>(null);
 		{/if}
 	{/if}
 </section>
+
+{#if isCollectionAdmin && activeTab === 'live'}
+	<div class="mx-auto flex w-full max-w-[1400px] justify-end px-6 pb-4">
+		<div class="flex items-center gap-3">
+			{#if saveStatus === 'success'}
+				<span class="text-sm text-emerald-300">Live results saved.</span>
+			{:else if saveStatus === 'error'}
+				<span class="text-sm text-rose-300">Failed to save results.</span>
+			{:else if $resultsError}
+				<span class="text-sm text-rose-300">{$resultsError}</span>
+			{/if}
+			<button
+				type="button"
+				class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+				on:click={handleSaveResults}
+				disabled={!$hasUnsavedResults || $savingResults || !activeTournament}
+			>
+				{#if $savingResults}
+					Saving…
+				{:else}
+					Save Live Results
+				{/if}
+			</button>
+		</div>
+	</div>
+{/if}
 
 <SeedingModal
 	open={seedingModalOpen}
