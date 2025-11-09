@@ -63,14 +63,14 @@ const {
     <p class="text-sm text-slate-400">
     </p>
     {#if navLinks?.length}
-      <nav class="flex flex-wrap gap-3 pt-2">
+      <nav class="flex flex-wrap gap-2 pt-2">
         {#each navLinks as link}
           <a
             href={link.href}
-            class={`rounded-xl border px-5 py-3 text-sm font-semibold transition ${
+            class={`rounded-lg border px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] transition ${
               link.active
-                ? 'border-indigo-400/80 bg-indigo-500/20 text-indigo-100 shadow-lg shadow-indigo-900/30'
-                : 'border-slate-800/70 bg-slate-950/30 text-slate-300 hover:border-indigo-500/50 hover:text-slate-100'
+                ? 'border-pink-400/80 bg-pink-500/15 text-pink-100 shadow-[0_10px_25px_rgba(236,72,153,0.25)]'
+                : 'border-slate-800/70 bg-slate-950/30 text-slate-300 hover:border-pink-400/50 hover:text-slate-100'
             }`}
           >
             {link.label}

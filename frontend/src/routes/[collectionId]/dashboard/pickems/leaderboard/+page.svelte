@@ -1,10 +1,12 @@
-﻿<script lang="ts">
-  import { page } from '/stores';
-  import PickemsHeader from '/components/pickems/PickemsHeader.svelte';
-  import type { PageData } from './';
+<script lang="ts">
+  import { page } from '$app/stores';
+  import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
+  import type { PageData } from './$types';
 
-  const props = <{ data: PageData }>();
-  const data = (props.data);
+  type NavLink = { label: string; href: string; active: boolean };
+
+  const props = $props<{ data: PageData }>();
+  const data = $derived(props.data);
 
   const navRoutes = [
     { label: 'Crystal Ball', segment: 'crystalball' },
@@ -12,31 +14,35 @@
     { label: 'Leaderboard', segment: 'leaderboard' }
   ];
   const navSegments = navRoutes.map((route) => route.segment);
-  const pathname = (.url.pathname);
-  const search = (.url.search ?? '');
-  const basePath = (() => {
+  const pathname = $derived($page.url.pathname);
+  const search = $derived($page.url.search ?? '');
+  const buildNavBasePath = (path: string) => {
     for (const seg of navSegments) {
-      const suffix = /;
-      if (pathname.endsWith(suffix)) {
-        return pathname.slice(0, -suffix.length);
+      const suffix = `/${seg}`;
+      if (path.endsWith(suffix)) {
+        return path.slice(0, -suffix.length);
       }
     }
-    return pathname.replace(/\/$/, '');
-  });
-  const navLinks = (() =>
+    return path.replace(/\/$/, '');
+  };
+  const navBasePath = $derived(buildNavBasePath(pathname));
+  const navLinks = $derived<NavLink[]>(
     navRoutes.map((route) => ({
       label: route.label,
-      href: ${basePath}/,
+      href: `${navBasePath}/${route.segment}${search}`,
       active:
-        pathname.endsWith(/) ||
-        (!navSegments.some((seg) => pathname.endsWith(/)) && route.segment === 'crystalball')
+        pathname.endsWith(`/${route.segment}`) ||
+        (!navSegments.some((seg) => pathname.endsWith(`/${seg}`)) && route.segment === 'crystalball')
     }))
   );
+
+  const selectedTournament = $derived(data.selectedTournament ?? null);
+  const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
 </script>
 
 <PickemsHeader
-  selectedTournamentName={data.selectedTournament?.name ?? null}
-  closeAt={data.template?.autoCloseAt ?? null}
+  selectedTournamentName={selectedTournament?.name ?? null}
+  closeAt={autoCloseAt}
   locked={false}
   isSaving={false}
   saveError={null}
@@ -44,8 +50,5 @@
 />
 
 <div class="rounded-3xl border border-slate-900/70 bg-slate-900/30 px-6 py-12 text-center text-slate-300">
-  <p class="text-lg font-semibold text-slate-100">Leaderboard coming soon</p>
-  <p class="mt-2 text-sm text-slate-400">
-    Standings for {data.selectedTournament?.name ?? 'this tournament'} will appear here once scoring begins.
-  </p>
+  <p class="text-xl font-semibold text-slate-100">WIP</p>
 </div>

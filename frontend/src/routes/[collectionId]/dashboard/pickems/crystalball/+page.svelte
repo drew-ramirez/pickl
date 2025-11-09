@@ -43,15 +43,16 @@ import {
 	const navSegments = navRoutes.map((item) => item.segment);
 	const pathname = $derived($page.url.pathname);
 	const search = $derived($page.url.search ?? '');
-	const navBasePath = $derived(() => {
+	const buildNavBasePath = (path: string) => {
 		for (const seg of navSegments) {
 			const suffix = `/${seg}`;
-			if (pathname.endsWith(suffix)) {
-				return pathname.slice(0, -suffix.length);
+			if (path.endsWith(suffix)) {
+				return path.slice(0, -suffix.length);
 			}
 		}
-		return pathname.replace(/\/$/, '');
-	});
+		return path.replace(/\/$/, '');
+	};
+	const navBasePath = $derived(buildNavBasePath(pathname));
 	const navLinks = $derived<NavLink[]>(
 		navRoutes.map((route) => ({
 			label: route.label,
