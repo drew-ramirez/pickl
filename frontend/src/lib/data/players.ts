@@ -197,6 +197,7 @@ export const players: Player[] = [
     wantsCaptain: false
   },
 
+  // Emeralds
   {
     timestamp: '2025-10-03T21:38:27',
     twitchUsername: 'pippylvr',
@@ -305,7 +306,21 @@ export const players: Player[] = [
     availableDuringSchedule: true,
     wantsCaptain: false
   },
+  // NEW EMERALD
+  {
+    timestamp: '2025-11-08T01:11:41',
+    twitchUsername: 'Shadowsneverdie_',
+    riotId: 'Shadowsneverdie #ryze',
+    peakRank: 'Emerald',
+    lastRank: 'Gold',
+    primaryRole: 'Middle',
+    secondaryRole: 'Support',
+    playerType: 'Primary Player',
+    availableDuringSchedule: true,
+    wantsCaptain: true
+  },
 
+  // Platinum and below
   {
     timestamp: '2025-10-03T02:31:05',
     twitchUsername: 'ChaosScareCrow26',
