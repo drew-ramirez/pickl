@@ -87,7 +87,8 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 		selectTournament
 	} = live;
 
-	let currentTournamentId = $state<string | null>(null);
+let currentTournamentId = $state<string | null>(null);
+let currentStageId = $state<string | null>(null);
 	let activeTournament = $state<LiveTournamentSummary | null>(null);
 	let featuredTournamentIcon = $state<string | null>(null);
 
@@ -150,6 +151,7 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 		}
 
 		activeTournament = t;
+		currentStageId = selSid ?? t?.stages?.[0]?.stageId ?? null;
 		const tournament = t;
 		let iconUrl: string | null = null;
 
@@ -218,5 +220,7 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 <SeedingModal
 	open={seedingModalOpen}
 	tournament={activeTournament}
+	collectionId={collectionId}
+	stageId={currentStageId}
 	on:close={closeSeedingModal}
 />

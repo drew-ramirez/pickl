@@ -1,6 +1,7 @@
 import { writable, get } from 'svelte/store';
-import { loadBracketPreset } from '$lib/stores/bracket';
+import { loadBracketPreset, setFirstRoundMatchups } from '$lib/stores/bracket';
 import type { FormatId, Team } from '$lib/types/bracket';
+import { fetchBracketConfig } from '$lib/utils/bracket-config-api';
 
 interface TournamentStageSummary {
 	stageId: string;
@@ -64,18 +65,41 @@ export function createLiveBracketController({
 	const error = writable<string | null>(null);
 	const selectedTournamentId = writable<string | null>(null);
 	const selectedStageId = writable<string | null>(null);
+	let configHydrationRequest = 0;
 
-	function loadIntoBracket(tournament: LiveTournamentSummary | undefined, stageId?: string | null) {
+	async function loadIntoBracket(tournament: LiveTournamentSummary | undefined, stageId?: string | null) {
 		if (!tournament || !tournament.teams?.length) return;
 		const stage = stageId
 			? tournament.stages.find((s) => s.stageId === stageId)
 			: tournament.stages[0];
 		const format = mapStageFormat(stage?.format);
+		const derivedStageId = stage?.stageId ?? stageId ?? null;
 		loadBracketPreset({
 			teams: teamsFromDocument(tournament.teams),
 			format,
 			seriesDefault: 'bo3'
 		});
+
+		if (!tournament.tournamentId) return;
+		const requestId = ++configHydrationRequest;
+		try {
+			const config = await fetchBracketConfig(fetcher, {
+				collectionId,
+				tournamentId: tournament.tournamentId,
+				stageId: derivedStageId
+			});
+			if (requestId !== configHydrationRequest) return;
+			if (!config?.matchups?.length) return;
+			setFirstRoundMatchups(
+				config.matchups.map((matchup) => ({
+					matchId: matchup.matchId,
+					a: matchup.teamAId ?? 'BYE',
+					b: matchup.teamBId ?? 'BYE'
+				}))
+			);
+		} catch (err) {
+			console.error('Failed to load bracket configuration', err);
+		}
 	}
 
 	async function loadTournaments() {
@@ -93,7 +117,7 @@ export function createLiveBracketController({
 			if (currentId) {
 				const stageId = get(selectedStageId);
 				const tournament = list.find((t) => t.tournamentId === currentId);
-				loadIntoBracket(tournament, stageId);
+				void loadIntoBracket(tournament, stageId);
 			}
 		} catch (err) {
 			error.set(err instanceof Error ? err.message : 'Failed to load tournaments.');
@@ -107,7 +131,7 @@ export function createLiveBracketController({
 		selectedStageId.set(stageId ?? null);
 		if (!tournamentId) return;
 		const tournament = get(tournaments).find((t) => t.tournamentId === tournamentId);
-		loadIntoBracket(tournament, stageId);
+		void loadIntoBracket(tournament, stageId);
 	}
 
 	return {

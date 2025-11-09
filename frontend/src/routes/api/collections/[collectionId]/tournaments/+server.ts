@@ -13,21 +13,7 @@ import {
 	getUserCollectionPermission,
 	isUserCollectionAdmin
 } from '$lib/server/mongo/users-repository';
-import { env } from '$env/dynamic/private';
-
-const hasAdminToken = (event: Parameters<RequestHandler>[0]): boolean => {
-	const expected = env.ADMIN_API_TOKEN;
-	if (!expected) return false;
-
-	const headerToken = event.request.headers.get('x-admin-token');
-	if (headerToken && headerToken === expected) return true;
-
-	const authorization = event.request.headers.get('authorization');
-	if (!authorization) return false;
-	const [scheme, value] = authorization.split(/\s+/);
-	if (!scheme || !value) return false;
-	return scheme.toLowerCase() === 'bearer' && value === expected;
-};
+import { hasAdminToken } from '$lib/server/auth/admin-token';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	if (!hasMongoConfiguration()) {

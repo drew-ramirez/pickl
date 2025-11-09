@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
 	import { getFirstRoundMatchups, setFirstRoundMatchups } from '$lib/stores/bracket';
+	import { saveBracketConfig } from '$lib/utils/bracket-config-api';
 	import type { LiveTournamentSummary } from '$lib/controllers/live-bracket-controller';
 
 	
 
 	const dispatch = createEventDispatcher();
 
-	const { open, tournament } = $props<{
+	const { open, tournament, collectionId, stageId } = $props<{
 		open: boolean;
 		tournament: LiveTournamentSummary | null;
+		collectionId: string;
+		stageId: string | null;
 	}>();
 
 	type LiveTeam = NonNullable<LiveTournamentSummary['teams']>[number];
@@ -18,6 +21,7 @@
 	let seedingMatches = $state<Array<{ matchId: string; label: string; a: string; b: string }>>([]);
 	let seedingTeamOptions = $state<Array<{ id: string; name: string }>>([]);
 	let seedingError = $state<string | null>(null);
+	let saving = $state(false);
 
 	// which dropdown is open, and where
 	let openSeedSelect = $state<{
@@ -35,6 +39,7 @@
 			// reset a bit when closed
 			seedingError = null;
 			openSeedSelect = null;
+			saving = false;
 		}
 	});
 
@@ -83,7 +88,7 @@
 		);
 	}
 
-	function saveSeeding() {
+	async function saveSeeding() {
 		const seen = new Set<string>();
 
 		for (const match of seedingMatches) {
@@ -97,16 +102,44 @@
 			}
 		}
 
-		setFirstRoundMatchups(
-			seedingMatches.map((match) => ({
-				matchId: match.matchId,
-				a: match.a && match.a.length ? match.a : 'BYE',
-				b: match.b && match.b.length ? match.b : 'BYE'
-			}))
-		);
+		if (!tournament?.tournamentId) {
+			seedingError = 'Select a tournament before saving.';
+			return;
+		}
 
-		dispatch('close');
-		dispatch('saved');
+		const payload = seedingMatches.map((match) => ({
+			matchId: match.matchId,
+			teamAId: match.a && match.a.length && match.a !== 'BYE' ? match.a : null,
+			teamBId: match.b && match.b.length && match.b !== 'BYE' ? match.b : null
+		}));
+
+		saving = true;
+		seedingError = null;
+
+		try {
+			await saveBracketConfig(fetch, {
+				collectionId,
+				tournamentId: tournament.tournamentId,
+				stageId,
+				matchups: payload
+			});
+
+			setFirstRoundMatchups(
+				payload.map((match) => ({
+					matchId: match.matchId,
+					a: match.teamAId ?? 'BYE',
+					b: match.teamBId ?? 'BYE'
+				}))
+			);
+
+			dispatch('close');
+			dispatch('saved');
+		} catch (err) {
+			seedingError =
+				err instanceof Error ? err.message : 'Failed to save first-round matchups.';
+		} finally {
+			saving = false;
+		}
 	}
 
 	// open the little menu, decide up/down
@@ -323,9 +356,10 @@
 					type="button"
 					class="rounded-lg border border-emerald-500/60 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-200 hover:border-emerald-400 disabled:opacity-40"
 					onclick={saveSeeding}
-					disabled={seedingMatches.length === 0}
+					disabled={seedingMatches.length === 0 || saving}
+					aria-busy={saving}
 				>
-					Save Matchups
+					{saving ? 'Saving...' : 'Save Matchups'}
 				</button>
 			</div>
 		</div>

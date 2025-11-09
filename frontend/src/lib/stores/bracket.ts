@@ -11,6 +11,7 @@ import { generateSingle } from '$lib/utils/bracket-engine/single';
 import { generateDouble } from '$lib/utils/bracket-engine/double';
 import { initSwiss, pairSwiss, reportSwiss } from '$lib/utils/bracket-engine/swiss';
 import { teamsIndex, resolveSlot, toBo } from '$lib/utils/bracket-engine/utils';
+import { isFirstRoundMatch } from '$lib/utils/bracket-engine/first-round';
 
 const SAMPLE_TEAMS: Team[] = Array.from({ length: 8 }).map((_, i) => ({
 	id: `t${i + 1}`,
@@ -33,14 +34,6 @@ const createDefaultBracket = (): BracketState => ({
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const configCache = new Map<string, ConfigState>();
 const bracketCache = new Map<string, BracketState>();
-const FIRST_ROUND_LANES = new Set<Match['lane'] | undefined>([undefined, 'upper', 'swiss']);
-
-function isFirstRoundMatch(match: Match): boolean {
-	if (match.round !== 1) return false;
-	if (match.lane === 'lower') return false;
-	return FIRST_ROUND_LANES.has(match.lane);
-}
-
 export const collectionId = writable('default');
 
 export function setCollectionId(value: string | null | undefined) {
