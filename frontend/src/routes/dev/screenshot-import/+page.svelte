@@ -1,4 +1,7 @@
 <script lang="ts">
+  export const ssr = false;
+  export const csr = true;
+
   import { onMount, onDestroy } from 'svelte';
   import { champions } from '$lib/data/champions';
   import {
@@ -22,7 +25,7 @@
   import ParserRunSection from './sections/ParserRunSection.svelte';
   import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
 
-  const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;
+  const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;	
 
   const TOTAL_ROWS = 10;
 
