@@ -69,9 +69,11 @@
 
 						{#if hasPick(question)}
 							<div
-								class={`pointer-events-none absolute ${artwork
-									? 'bottom-2 left-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100'
-									: 'inset-3 flex items-center justify-center rounded-lg bg-slate-950/80 px-3 py-4 text-center text-lg font-semibold text-slate-100'}`}
+								class={`pointer-events-none absolute ${
+									artwork
+										? 'bottom-2 left-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100'
+										: 'inset-3 flex items-center justify-center rounded-lg bg-slate-950/80 px-3 py-4 text-center text-lg font-semibold text-slate-100'
+								}`}
 							>
 								{props.getQuestionSummary(question)}
 							</div>
@@ -79,15 +81,18 @@
 					</div>
 
 					<!-- prompt -->
-					<div class="space-y-2">
-						<p class="h-[44px] overflow-hidden text-sm font-semibold text-slate-100">
+					<div class="space-y-0.5">
+						<p
+							class="min-h-[32px] overflow-hidden text-sm font-semibold leading-tight text-slate-100"
+						>
 							{question.prompt}
 						</p>
 					</div>
 
-					<!-- points pill, centered -->
+					<!-- points + tooltip + action -->
 					<div class="relative">
-						<div class="mb-3 flex justify-center">
+						<!-- the pill -->
+						<div class="mb-1 flex justify-center">
 							<button
 								type="button"
 								class="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-[13px] font-bold text-amber-200 hover:border-amber-300 hover:bg-amber-400/15 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
@@ -108,26 +113,28 @@
 									/>
 								</svg>
 							</button>
-
-							{#if openTipFor === question.questionId}
-								<!-- tooltip (not dialog); no onclick on a div -->
-								<div
-									id={`points-tip-${question.questionId}`}
-									role="tooltip"
-									aria-hidden={openTipFor !== question.questionId}
-									tabindex="-1"
-									class="absolute left-1/2 top-0 z-[2002] w-64 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-slate-800 bg-slate-950 p-4 text-sm text-slate-50 shadow-2xl"
-									onpointerdown={(e) => e.stopPropagation()}
-								>
-									<div class="mb-2 text-[13px] font-semibold text-slate-100">potential points</div>
-									<ul class="space-y-1 text-[12px] text-slate-300">
-										<li>1st place: {question.points ?? 50} points</li>
-										<li>2nd place: {Math.round((question.points ?? 50) * 0.4)} points</li>
-										<li>3rd place: {Math.round((question.points ?? 50) * 0.2)} points</li>
-									</ul>
-								</div>
-							{/if}
 						</div>
+
+						{#if openTipFor === question.questionId}
+							<!-- tooltip lives here, OUTSIDE the flex -->
+							<div
+								id={`points-tip-${question.questionId}`}
+								role="tooltip"
+								aria-hidden={openTipFor !== question.questionId}
+								tabindex="-1"
+								class="absolute bottom-full left-1/2 z-[2002] mb-3 w-64 -translate-x-1/2 rounded-xl border border-slate-800 bg-slate-950 p-4 text-sm text-slate-50 shadow-2xl"
+								onpointerdown={(e) => e.stopPropagation()}
+							>
+								<div class="mb-2 text-[13px] font-semibold text-slate-100">Potential Points</div>
+								<ul class="space-y-1 text-[12px] text-slate-300">
+									<li>1st place: {question.points ?? 50} points</li>
+									<li>2nd place: {Math.round((question.points ?? 50) * 0.8)} points</li>
+									<li>3rd place: {Math.round((question.points ?? 50) * 0.6)} points</li>
+									<li>4th place: {Math.round((question.points ?? 50) * 0.4)} points</li>
+									<li>5th place: {Math.round((question.points ?? 50) * 0.2)} points</li>
+								</ul>
+							</div>
+						{/if}
 
 						<!-- action -->
 						<div>
