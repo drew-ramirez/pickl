@@ -1,4 +1,4 @@
-<!-- src/routes/dev/screenshot-import/sections/ConfigScoreboardSection.svelte -->
+<!-- src/routes/[collectionId]/upload/screenshot-import/sections/ConfigScoreboardSection.svelte -->
 <script lang="ts">
   import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
   import type {
@@ -10,6 +10,12 @@
   } from '../types';
   import { createEventDispatcher } from 'svelte';
 
+  // collection-level players you plumbed in
+  type CollectionPlayer = {
+    name: string;
+    team?: string;
+  };
+
   const p = $props<{
     players: PlayerRow[];
     config: ScreenshotConfig;
@@ -19,7 +25,7 @@
     pendingChampionSwap: string | null;
     pendingStatsSwap: string | null;
     objectives: Record<TeamSide, TeamObjectives>;
-    collectionPlayers?: Array<{ name: string; teams: string; signatureChampion: string }>;
+    collectionPlayers?: CollectionPlayer[];
   }>();
 
   const players = $derived(p.players);
@@ -34,6 +40,10 @@
 
   const dispatch = createEventDispatcher();
 
+  // values:
+  // - player.id -> champion dropdown
+  // - `${side}-ban-${rowIndex}` -> ban dropdown
+  // - `summoner-${player.id}` -> summoner dropdown
   let activeSearch = $state<string | null>(null);
 
   const objectiveSlots: Array<{ key: ObjectiveKey; label: string }> = [
@@ -60,6 +70,7 @@
 
   const normalize = (value: string) => (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+  // champion suggestions
   const getChampionSuggestions = (query: string) => {
     const q = normalize(query);
     if (!q) return champions.slice(0, 10);
@@ -69,6 +80,19 @@
     const includes = champions.filter(
       (c: { displayName: string }) =>
         !starts.includes(c) && normalize(c.displayName).includes(q)
+    );
+    return [...starts, ...includes].slice(0, 10);
+  };
+
+  // summoner suggestions from collectionPlayers
+  const getSummonerSuggestions = (query: string) => {
+    const q = normalize(query);
+    if (!q) return collectionPlayers.slice(0, 10);
+    const starts = collectionPlayers.filter(
+      (cp: CollectionPlayer) => normalize(cp.name).startsWith(q)
+    );
+    const includes = collectionPlayers.filter(
+      (cp: CollectionPlayer) => !starts.includes(cp) && normalize(cp.name).includes(q)
     );
     return [...starts, ...includes].slice(0, 10);
   };
@@ -97,13 +121,28 @@
     dispatch('updateObjective', { side, key, value });
   };
 
-  // helper: select first suggestion
+  // champion helper: select first suggestion on Enter
   const pickFirstChampion = (playerId: string, current: string) => {
     const list = getChampionSuggestions(current);
     if (!list.length) return false;
     handlePlayerInput(playerId, 'champion', list[0].displayName);
     activeSearch = null;
     return true;
+  };
+
+  // summoner helper: select first suggestion on Enter
+  const pickFirstSummoner = (playerId: string, current: string) => {
+    const list = getSummonerSuggestions(current);
+    if (!list.length) return false;
+    handlePlayerInput(playerId, 'summoner', list[0].name);
+    activeSearch = null;
+    return true;
+  };
+
+  // summoner helper: pick from click
+  const pickSummoner = (playerId: string, suggestion: CollectionPlayer) => {
+    handlePlayerInput(playerId, 'summoner', suggestion.name);
+    activeSearch = null;
   };
 
   if (typeof window !== 'undefined') {
@@ -120,10 +159,7 @@
   }
 </script>
 
-<section
-  class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40"
-  data-player-count={collectionPlayers.length}
->
+<section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
   <header class="mb-6 space-y-2">
     <p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 2</p>
     <h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>
@@ -158,7 +194,10 @@
     {#each teamOrder as side}
       {@const roster = teamRoster(side)}
       {@const bans = bansFor(side)}
-      <div class="overflow-hidden rounded-2xl border border-slate-800/70 bg-slate-950/50">
+      <div
+        class="overflow-hidden rounded-2xl border border-slate-800/70 bg-slate-950/50"
+        data-player-count={collectionPlayers.length}
+      >
         <div
           class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
             side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
@@ -217,7 +256,7 @@
                     {player.slot.toString().padStart(2, '0')}
                   </div>
 
-                  <!-- changed to button for a11y -->
+                  <!-- champ/summoner block -->
                   <button
                     type="button"
                     onclick={() => handleToggleSwap(player.id)}
@@ -236,6 +275,7 @@
                       placeholderClass="text-[10px]"
                     />
                     <div class="flex w-full flex-col gap-1">
+                      <!-- champion input -->
                       <input
                         type="text"
                         value={player.champion}
@@ -267,23 +307,47 @@
                           }
                         }}
                       />
+
+                      <!-- summoner input -->
                       <input
                         type="text"
                         value={player.summoner}
                         placeholder="Summoner"
                         class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                        onclick={(event) => event.stopPropagation()}
-                        oninput={(event) =>
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          activeSearch = `summoner-${player.id}`;
+                        }}
+                        oninput={(event) => {
                           handlePlayerInput(
                             player.id,
                             'summoner',
                             (event.currentTarget as HTMLInputElement).value
-                          )
-                        }
+                          );
+                          activeSearch = `summoner-${player.id}`;
+                        }}
+                        onkeydown={(event) => {
+                          if (activeSearch === `summoner-${player.id}` && event.key === 'Enter') {
+                            const picked = pickFirstSummoner(player.id, player.summoner);
+                            if (picked) {
+                              event.preventDefault();
+                            }
+                          }
+                        }}
+                        onblur={() => {
+                          if (activeSearch === `summoner-${player.id}`) {
+                            setTimeout(() => {
+                              if (activeSearch === `summoner-${player.id}`) {
+                                activeSearch = null;
+                              }
+                            }, 80);
+                          }
+                        }}
                       />
                     </div>
                   </button>
 
+                  <!-- champion dropdown -->
                   {#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
                     <ul
                       class="absolute left-14 top-[46px] z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60 scrollbar-theme isolate"
@@ -305,6 +369,30 @@
                               placeholderClass="text-[9px]"
                             />
                             <span>{champ.displayName}</span>
+                          </button>
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
+
+                  <!-- summoner dropdown -->
+                  {#if activeSearch === `summoner-${player.id}` && getSummonerSuggestions(player.summoner).length}
+                    <ul
+                      class="absolute left-14 top-[74px] z-[3000] max-h-56 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60 scrollbar-theme isolate"
+                    >
+                      {#each getSummonerSuggestions(player.summoner) as sp}
+                        <li>
+                          <button
+                            type="button"
+                            class="flex w-full items-center justify-between gap-2 rounded px-2 py-1 hover:bg-slate-800"
+                            onclick={() => pickSummoner(player.id, sp)}
+                          >
+                            <span class="text-[11px] text-slate-50">{sp.name}</span>
+                            {#if sp.team}
+                              <span class="rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-slate-300">
+                                {sp.team}
+                              </span>
+                            {/if}
                           </button>
                         </li>
                       {/each}
