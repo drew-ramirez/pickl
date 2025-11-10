@@ -1,6 +1,8 @@
 <script lang="ts">
+  import ConnectorOverlay from '$lib/components/bracket/ConnectorOverlay.svelte';
+  import PickemRoundColumn from './PickemRoundColumn.svelte';
   import type { KnockoutMatchSnapshot } from '$lib/types/knockouts';
-  import type { SlotRef } from '$lib/types/bracket';
+  import type { Match, SlotRef } from '$lib/types/bracket';
 
   type Props = {
     matches?: KnockoutMatchSnapshot[];
@@ -10,6 +12,7 @@
     onPick?: (matchId: string, teamId: string | null) => void;
   };
 
+  // no generic here
   const _p = $props();
 
   const matches = $derived((_p.matches ?? []) as KnockoutMatchSnapshot[]);
@@ -22,35 +25,113 @@
     new Map(matches.map<[string, KnockoutMatchSnapshot]>((match) => [match.matchId, match]))
   );
 
-  type RoundGroup = { title: string; round: number; matches: KnockoutMatchSnapshot[] };
-
-  function buildRounds(list: KnockoutMatchSnapshot[]): RoundGroup[] {
-    const grouped = new Map<number, KnockoutMatchSnapshot[]>();
-    for (const match of list) {
-      if (!grouped.has(match.round)) grouped.set(match.round, []);
-      grouped.get(match.round)!.push(match);
-    }
-    return Array.from(grouped.entries())
-      .sort((a, b) => a[0] - b[0])
-      .map(([round, list]) => ({
-        title: roundTitle(round, list),
-        round,
-        matches: list
-      }));
-  }
-
-  const rounds = $derived(buildRounds(matches)) as RoundGroup[];
-
   const roundNames = new Map([
     [1, 'Quarterfinals'],
     [2, 'Semifinals'],
     [3, 'Finals']
   ]);
 
-  function roundTitle(round: number, _list: KnockoutMatchSnapshot[]): string {
+  function roundTitle(round: number): string {
     if (roundNames.has(round)) return roundNames.get(round)!;
     return `Round ${round}`;
   }
+
+  type Lane = 'upper' | 'lower' | 'finals' | undefined;
+
+  type Column = {
+    key: string;
+    title: string;
+    round: number;
+    lane: Lane;
+    alignIndex: number;
+    matches: KnockoutMatchSnapshot[];
+  };
+
+  function normalizeLane(lane: KnockoutMatchSnapshot['lane']): Lane {
+    if (lane === 'upper' || lane === 'lower' || lane === 'finals') return lane;
+    return undefined;
+  }
+
+  function columnTitle(lane: Lane, round: number) {
+    if (!lane) return roundTitle(round);
+    if (lane === 'finals') return round === 1 ? 'Finals' : `Finals • Round ${round}`;
+    const capitalized = lane.charAt(0).toUpperCase() + lane.slice(1);
+    return `${capitalized} • Round ${round}`;
+  }
+
+  function buildColumns(list: KnockoutMatchSnapshot[]): Column[] {
+    const grouped = new Map<string, KnockoutMatchSnapshot[]>();
+    const meta = new Map<string, { lane: Lane; round: number }>();
+    const keyFor = (lane: Lane, round: number) => `${lane ?? 'wb'}:${round}`;
+
+    for (const match of list) {
+      const lane = normalizeLane(match.lane);
+      const key = keyFor(lane, match.round);
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key)!.push(match);
+      meta.set(key, { lane, round: match.round });
+    }
+
+    const laneOrder: Lane[] = ['upper', undefined, 'finals', 'lower'];
+    const laneCounters = new Map<string, number>();
+    const result: Column[] = [];
+
+    for (const lane of laneOrder) {
+      const entries = Array.from(grouped.entries())
+        .filter(([key]) => meta.get(key)?.lane === lane)
+        .sort((a, b) => (meta.get(a[0])?.round ?? 0) - (meta.get(b[0])?.round ?? 0));
+
+      for (const [key, listMatches] of entries) {
+        const info = meta.get(key);
+        if (!info) continue;
+        const laneKey = info.lane ?? 'wb';
+        const alignIndex = laneCounters.get(laneKey) ?? 0;
+        laneCounters.set(laneKey, alignIndex + 1);
+        result.push({
+          key,
+          title: columnTitle(info.lane, info.round),
+          round: info.round,
+          lane: info.lane,
+          alignIndex,
+          matches: [...listMatches].sort((a, b) => a.label.localeCompare(b.label))
+        });
+      }
+    }
+
+    return result;
+  }
+
+  const columns = $derived(buildColumns(matches));
+  const hasLower = $derived(columns.some((col) => col.lane === 'lower'));
+
+  const upperColumns = $derived(
+    hasLower
+      ? columns.filter((col) => col.lane === 'upper')
+      : columns.filter((col) => col.lane !== 'lower')
+  );
+  const finalColumns = $derived(columns.filter((col) => col.lane === 'finals'));
+  const lowerColumns = $derived(columns.filter((col) => col.lane === 'lower'));
+
+  // connectors want the pure Match shape
+  const connectorMatches = $derived(
+    matches.map<Match>((match) => ({
+      id: match.matchId,
+      round: match.round,
+      lane: normalizeLane(match.lane),
+      bo: match.bo,
+      a: match.a,
+      b: match.b,
+      result: match.result
+    }))
+  );
+
+  // pick'em card entry
+  type Participant = { side: 'a' | 'b'; id: string | null; name: string; ready: boolean };
+  type CardEntry = {
+    match: KnockoutMatchSnapshot;
+    participants: Participant[];
+    selectedTeamId: string | null;
+  };
 
   function resolveParticipant(
     match: KnockoutMatchSnapshot,
@@ -81,13 +162,51 @@
     return { id: null, name: placeholder, ready: false };
   }
 
-  function isSelected(matchId: string, teamId: string | null) {
-    return picks[matchId] === teamId;
+  function buildCardEntry(match: KnockoutMatchSnapshot): CardEntry {
+    const selected = picks[match.matchId] ?? null;
+    const participants: Participant[] = (['a', 'b'] as const).map((side) => {
+      const slot = side === 'a' ? match.a : match.b;
+      const resolved = resolveParticipant(match, slot);
+      return { side, ...resolved };
+    });
+    return { match, participants, selectedTeamId: selected };
   }
 
-  function handlePick(matchId: string, participant: { id: string | null; ready: boolean }) {
-    if (locked || !participant.ready) return;
-    _p.onPick?.(matchId, participant.id);
+  // cache
+  const cardEntryMap = $derived(() => {
+    const map = new Map<string, CardEntry>();
+    for (const match of matches) {
+      map.set(match.matchId, buildCardEntry(match));
+    }
+    return map;
+  });
+
+  function getCardEntry(match: KnockoutMatchSnapshot): CardEntry {
+    const cache = cardEntryMap();
+    return cache.get(match.matchId) ?? buildCardEntry(match);
+  }
+
+  // normalize for PickemMatchCard: strip scores + null
+  function toPickemCard(entry: CardEntry) {
+    const m = entry.match;
+    return {
+      match: {
+        matchId: m.matchId,
+        label: m.label,
+        bo: m.bo,
+        result:
+          m.result && (m.result.winner === 'a' || m.result.winner === 'b')
+            ? { winner: m.result.winner }
+            : undefined
+      },
+      participants: entry.participants,
+      selectedTeamId: entry.selectedTeamId
+    };
+  }
+
+  function handlePick(matchId: string, teamId: string | null) {
+    if (locked || teamId === null) return;
+    _p.onPick?.(matchId, teamId);
   }
 </script>
 
@@ -96,61 +215,60 @@
     Knockout bracket is not available yet.
   </p>
 {:else}
-  <div class="grid gap-4 lg:grid-cols-3">
-    {#each rounds as round}
-      <div class="space-y-3 rounded-3xl border border-white/10 bg-slate-900/40 p-4 shadow-xl shadow-black/30">
-        <header class="flex items-center justify-between">
-          <h3 class="text-sm font-semibold uppercase tracking-[0.25em] text-slate-300">
-            {round.title}
-          </h3>
-          <span class="text-[11px] uppercase tracking-[0.2em] text-slate-500">Best-of</span>
-        </header>
+  <div
+    class="overflow-x-auto rounded-3xl border border-white/10 bg-slate-950/40 p-4 shadow-[0_25px_60px_rgba(2,6,23,0.65)]"
+  >
+    <div class="relative min-w-max">
+      {#if connectorMatches.length}
+        <ConnectorOverlay matches={connectorMatches} />
+      {/if}
 
-        <div class="space-y-3">
-          {#each round.matches as match}
-            <div class="rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-left">
-              <div class="flex items-center justify-between text-xs text-slate-400">
-                <span>{match.label}</span>
-                <span>BO{match.bo}</span>
-              </div>
-
-              <div class="mt-3 space-y-2">
-                {#each ['a', 'b'] as side}
-                  {@const slot = side === 'a' ? match.a : match.b}
-                  {@const participant = resolveParticipant(match, slot)}
-                  <button
-                    type="button"
-                    class={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-sm font-semibold transition ${
-                      isSelected(match.matchId, participant.id)
-                        ? 'border-emerald-400/70 bg-emerald-400/15 text-emerald-100'
-                        : participant.ready
-                          ? 'border-white/10 bg-white/5 text-white hover:border-emerald-400/40 hover:bg-emerald-400/10'
-                          : 'cursor-not-allowed border-dashed border-white/10 bg-white/0 text-white/40'
-                    }`}
-                    disabled={locked || !participant.ready}
-                    aria-pressed={isSelected(match.matchId, participant.id)}
-                    onclick={() => handlePick(match.matchId, participant)}
-                  >
-                    <span class="truncate">{participant.name}</span>
-                    {#if match.result?.winner && participant.id && participant.ready}
-                      <span
-                        class={`text-xs ${
-                          (match.result.winner === 'a' && side === 'a') ||
-                          (match.result.winner === 'b' && side === 'b')
-                            ? 'text-emerald-300'
-                            : 'text-rose-300'
-                        }`}
-                      >
-                        {match.result.winner === (side as 'a' | 'b') ? '✓' : '✕'}
-                      </span>
-                    {/if}
-                  </button>
-                {/each}
-              </div>
-            </div>
+      <div class="flex min-w-max flex-col gap-10">
+        <!-- upper/main lane -->
+        <div class="flex items-start gap-6">
+          {#each upperColumns as column}
+            <PickemRoundColumn
+              title={column.title}
+              cards={column.matches.map((match) => toPickemCard(getCardEntry(match)))}
+              alignIndex={column.alignIndex}
+              lane={column.lane}
+              {locked}
+              on:pick={(e) => handlePick(e.detail.matchId, e.detail.teamId)}
+            />
           {/each}
+
+          {#if finalColumns.length}
+            <div class="ml-8 self-center">
+              {#each finalColumns as column}
+                <PickemRoundColumn
+                  title={column.title}
+                  cards={column.matches.map((match) => toPickemCard(getCardEntry(match)))}
+                  alignIndex={column.alignIndex}
+                  lane="finals"
+                  {locked}
+                  on:pick={(e) => handlePick(e.detail.matchId, e.detail.teamId)}
+                />
+              {/each}
+            </div>
+          {/if}
         </div>
+
+        {#if lowerColumns.length}
+          <div class="flex items-start gap-6">
+            {#each lowerColumns as column}
+              <PickemRoundColumn
+                title={column.title}
+                cards={column.matches.map((match) => toPickemCard(getCardEntry(match)))}
+                alignIndex={column.alignIndex}
+                lane="lower"
+                laneTopPad={8}
+                {locked}
+                on:pick={(e) => handlePick(e.detail.matchId, e.detail.teamId)}
+              />
+            {/each}
+          </div>
+        {/if}
       </div>
-    {/each}
+    </div>
   </div>
 {/if}
