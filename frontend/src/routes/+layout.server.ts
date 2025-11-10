@@ -17,8 +17,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			avatar: session.avatar ?? null,
 			email: session.email ?? null,
 			collections: session.collections,
-			discriminator: session.discriminator ?? null,
-			pickems: session.pickems ?? undefined
+			discriminator: session.discriminator ?? null
 		}
 	};
 };

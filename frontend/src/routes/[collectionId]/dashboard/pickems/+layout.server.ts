@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { normalizeUserPickems } from '$lib/server/mongo/users-repository';
+import { getUserById, normalizeUserPickems } from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import type { PickEmTemplateDocument, UserTournamentPickems } from '$lib/types/pickems';
@@ -24,7 +24,8 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 			createDefaultPickemTemplate(collectionId, selectedTournamentId);
 
 		if (locals.session) {
-			const pickems = normalizeUserPickems(locals.session.pickems) ?? [];
+			const user = await getUserById(locals.session.userId);
+			const pickems = normalizeUserPickems(user?.pickems) ?? [];
 			const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
 			userTournamentPickems =
 				collectionEntry?.tournaments.find((entry) => entry.tournamentId === selectedTournamentId) ??

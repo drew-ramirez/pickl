@@ -1,10 +1,4 @@
 import { json, error, type RequestHandler } from '@sveltejs/kit';
-import {
-	createSessionPayload,
-	encodeSession,
-	getSessionCookieName,
-	getSessionCookieOptions
-} from '$lib/server/auth/session';
 import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import {
 	getUserById,
@@ -105,25 +99,6 @@ export const POST: RequestHandler = async (event) => {
 
 	const sanitizedSubmission = validateSubmission(template, payload);
 	const updatedPickems = await saveUserPickems(session.userId, sanitizedSubmission);
-
-	const updatedSession = createSessionPayload({
-		userId: session.userId,
-		username: session.username,
-		discriminator: session.discriminator ?? null,
-		globalName: session.globalName ?? null,
-		avatar: session.avatar ?? null,
-		email: session.email ?? null,
-		collections: Array.from(
-			new Set([...(session.collections ?? []), sanitizedSubmission.collectionId])
-		),
-		collectionPermissions: session.collectionPermissions,
-		pickems: updatedPickems,
-		createdAt: session.createdAt
-	});
-
-	const cookieName = getSessionCookieName();
-	event.cookies.set(cookieName, encodeSession(updatedSession), getSessionCookieOptions());
-	event.locals.session = updatedSession;
 
 	const userTournament = extractUserTournamentPickems(
 		updatedPickems,

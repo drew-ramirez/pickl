@@ -22,7 +22,6 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 				avatar: session.avatar ?? null,
 				collections: session.collections,
 				discriminator: session.discriminator ?? null,
-				pickems: session.pickems ?? undefined,
 				isCollectionAdmin
 			}
 		: null;

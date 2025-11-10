@@ -154,7 +154,6 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 		email: userRecord.email ?? null,
 		collections: userRecord.collections ?? [],
 		collectionPermissions: userRecord.collectionPermissions ?? undefined,
-		pickems: userRecord.pickems ?? undefined,
 		createdAt:
 			existingSession?.createdAt ?? userRecord.createdAt?.toISOString() ?? new Date().toISOString()
 	});
