@@ -72,37 +72,56 @@ export function createLiveBracketController({
 	const fetcher = customFetch ?? fetch;
 	const tournaments = writable<LiveTournamentSummary[]>(initialTournaments ?? []);
 	const loading = writable(false);
+	const hydrating = writable(false);
 	const error = writable<string | null>(null);
 	const selectedTournamentId = writable<string | null>(null);
 	const selectedStageId = writable<string | null>(null);
-	let configHydrationRequest = 0;
-	let resultsHydrationRequest = 0;
+	let hydrationRequest = 0;
 	const savingResults = writable(false);
 	const resultsError = writable<string | null>(null);
 
 	async function loadIntoBracket(tournament: LiveTournamentSummary | undefined, stageId?: string | null) {
 		if (!tournament || !tournament.teams?.length) return;
+		const hydrationId = ++hydrationRequest;
+		hydrating.set(true);
 		const stage = stageId
 			? tournament.stages.find((s) => s.stageId === stageId)
 			: tournament.stages[0];
 		const format = mapStageFormat(stage?.format);
 		const derivedStageId = stage?.stageId ?? stageId ?? null;
+		const teams = teamsFromDocument(tournament.teams);
+
+		if (!tournament.tournamentId) return;
+
+		const configPromise = fetchBracketConfig(fetcher, {
+			collectionId,
+			tournamentId: tournament.tournamentId,
+			stageId: derivedStageId
+		}).catch((err) => {
+			console.error('Failed to load bracket configuration', err);
+			return null;
+		});
+
+		const resultsPromise = fetchBracketResults(fetcher, {
+			collectionId,
+			tournamentId: tournament.tournamentId,
+			stageId: derivedStageId
+		}).catch((err) => {
+			console.error('Failed to load bracket results', err);
+			return { matches: [] };
+		});
+
+		const [config, results] = await Promise.all([configPromise, resultsPromise]);
+
+		if (hydrationId !== hydrationRequest) return;
+
 		loadBracketPreset({
-			teams: teamsFromDocument(tournament.teams),
+			teams,
 			format,
 			seriesDefault: 'bo3'
 		});
 
-		if (!tournament.tournamentId) return;
-		const requestId = ++configHydrationRequest;
-		try {
-			const config = await fetchBracketConfig(fetcher, {
-				collectionId,
-				tournamentId: tournament.tournamentId,
-				stageId: derivedStageId
-			});
-			if (requestId !== configHydrationRequest) return;
-			if (!config?.matchups?.length) return;
+		if (config?.matchups?.length) {
 			setFirstRoundMatchups(
 				config.matchups.map((matchup) => ({
 					matchId: matchup.matchId,
@@ -110,22 +129,12 @@ export function createLiveBracketController({
 					b: matchup.teamBId ?? 'BYE'
 				}))
 			);
-		} catch (err) {
-			console.error('Failed to load bracket configuration', err);
 		}
 
-		const resultsRequestId = ++resultsHydrationRequest;
-		try {
-			const results = await fetchBracketResults(fetcher, {
-				collectionId,
-				tournamentId: tournament.tournamentId,
-				stageId: derivedStageId
-			});
-			if (resultsRequestId !== resultsHydrationRequest) return;
-			loadSavedResults(results?.matches ?? []);
-		} catch (err) {
-			console.error('Failed to load bracket results', err);
-			loadSavedResults([]);
+		loadSavedResults(results?.matches ?? []);
+
+		if (hydrationId === hydrationRequest) {
+			hydrating.set(false);
 		}
 	}
 
@@ -189,6 +198,7 @@ export function createLiveBracketController({
 		tournaments,
 		loading,
 		error,
+		hydrating,
 		selectedTournamentId,
 		selectedStageId,
 		loadTournaments,

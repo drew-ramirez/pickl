@@ -87,7 +87,8 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 		selectTournament,
 		saveResults,
 		savingResults,
-		resultsError
+		resultsError,
+		hydrating
 	} = live;
 
 	let saveStatus = $state<'idle' | 'success' | 'error'>('idle');
@@ -237,7 +238,19 @@ let currentStageId = $state<string | null>(null);
 		{/if}
 
 		{#if activeTournament}
-			<BracketPreview />
+			<div class="relative">
+				<BracketPreview />
+				{#if $hydrating}
+					<div
+						class="absolute inset-0 z-[5] rounded-[32px] border border-white/5 bg-slate-950/50 backdrop-blur-sm"
+					>
+						<div class="flex h-full flex-col items-center justify-center gap-3">
+							<div class="h-10 w-10 animate-spin rounded-full border-2 border-white/40 border-t-transparent"></div>
+							<p class="text-sm font-medium text-white/70">Loading live bracket…</p>
+						</div>
+					</div>
+				{/if}
+			</div>
 		{/if}
 	{/if}
 </section>
