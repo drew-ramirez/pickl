@@ -90,6 +90,7 @@ export function createLiveBracketController({
 	initialTournaments?: LiveTournamentSummary[] | null;
 }) {
 	const fetcher = customFetch ?? fetch;
+	const isBrowser = typeof window !== 'undefined';
 	const tournaments = writable<LiveTournamentSummary[]>(initialTournaments ?? []);
 	const loading = writable(false);
 	const hydrating = writable(false);
@@ -113,23 +114,29 @@ export function createLiveBracketController({
 
 		if (!tournament.tournamentId) return;
 
-		const configPromise = fetchBracketConfig(fetcher, {
-			collectionId,
-			tournamentId: tournament.tournamentId,
-			stageId: derivedStageId
-		}).catch((err) => {
-			console.error('Failed to load bracket configuration', err);
-			return null;
-		});
+		const configPromise = isBrowser
+			? fetchBracketConfig(fetcher, {
+				collectionId,
+				tournamentId: tournament.tournamentId,
+				stageId: derivedStageId
+			  })
+					.catch((err) => {
+						console.error('Failed to load bracket configuration', err);
+						return null;
+					})
+			: Promise.resolve(null);
 
-		const resultsPromise = fetchBracketResults(fetcher, {
-			collectionId,
-			tournamentId: tournament.tournamentId,
-			stageId: derivedStageId
-		}).catch((err) => {
-			console.error('Failed to load bracket results', err);
-			return { matches: [] };
-		});
+		const resultsPromise = isBrowser
+			? fetchBracketResults(fetcher, {
+				collectionId,
+				tournamentId: tournament.tournamentId,
+				stageId: derivedStageId
+			  })
+					.catch((err) => {
+						console.error('Failed to load bracket results', err);
+						return { matches: [] };
+					})
+			: Promise.resolve({ matches: [] });
 
 		const [config, results] = await Promise.all([configPromise, resultsPromise]);
 
