@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { createEventDispatcher, onMount } from 'svelte';
 
-	type Tab = { id: 'simulator' | 'live'; label: string; badge?: string; href: string };
+	type Tab = {
+		id: 'simulator' | 'live';
+		label: string;
+		badge?: string;
+		href: string;
+		disabled?: boolean;
+		tooltip?: string;
+	};
 
 	export let tabs: Tab[];
 	export let activeTab: Tab['id'];
@@ -99,15 +106,19 @@ const emitConfigure = () => dispatch('configure');
 		<div class="flex flex-wrap items-center justify-between gap-4">
 			<div class="flex items-center gap-2">
 					{#each tabs as tab}
-						<a
-							href={tab.href}
+						<button
+							type="button"
 							class={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-								activeTab === tab.id
-									? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-									: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+								tab.disabled
+									? 'cursor-not-allowed border-slate-800 bg-slate-900/30 text-slate-500'
+									: activeTab === tab.id
+										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
 							}`}
 							aria-current={activeTab === tab.id ? 'page' : undefined}
-							on:click={() => onSetTab(tab.id)}
+							on:click={() => !tab.disabled && onSetTab(tab.id)}
+							title={tab.tooltip}
+							aria-disabled={tab.disabled}
 						>
 							<span>{tab.label}</span>
 							{#if tab.badge}
@@ -117,7 +128,7 @@ const emitConfigure = () => dispatch('configure');
 									{tab.badge}
 								</span>
 							{/if}
-						</a>
+						</button>
 					{/each}
 			</div>
 

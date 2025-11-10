@@ -4,13 +4,16 @@ import type {
 	UserCollectionPickems,
 	UserPickems,
 	UserStagePickRecord,
+	UserKnockoutRecord,
 	UserTournamentPickems,
 	UserStageBucketPick,
 	UserCrystalBallAnswer,
 	SaveUserPickemsInput,
 	StagePickInput,
 	StageBucketPickInput,
-	CrystalBallAnswerInput
+	CrystalBallAnswerInput,
+	KnockoutSubmissionInput,
+	KnockoutPickInput
 } from '$lib/types/pickems';
 
 export interface CollectionPermission {
@@ -200,6 +203,42 @@ export function normalizeUserPickems(data?: UserPickems): UserPickems | undefine
 					}
 				}
 
+				let sanitizedKnockouts: UserKnockoutRecord | undefined;
+				const rawKnockouts = (tournament as UserTournamentPickems).knockouts;
+				if (rawKnockouts && typeof rawKnockouts === 'object' && Array.isArray(rawKnockouts.picks)) {
+					const picks = rawKnockouts.picks
+						.filter(
+							(pick) =>
+								pick &&
+								typeof pick === 'object' &&
+								typeof pick.matchId === 'string' &&
+								typeof pick.updatedAt === 'string'
+						)
+						.map((pick) => ({
+							matchId: pick.matchId,
+							teamId:
+								typeof pick.teamId === 'string' && pick.teamId.trim().length
+									? pick.teamId.trim()
+									: null,
+							pointsAwarded:
+								typeof pick.pointsAwarded === 'number' ? pick.pointsAwarded : undefined,
+							metadata:
+								pick.metadata && typeof pick.metadata === 'object'
+									? (pick.metadata as Record<string, unknown>)
+									: undefined,
+							updatedAt: pick.updatedAt
+						}));
+
+					sanitizedKnockouts = {
+						stageId:
+							typeof rawKnockouts.stageId === 'string' && rawKnockouts.stageId.trim().length
+								? rawKnockouts.stageId.trim()
+								: null,
+						picks,
+						lastUpdatedAt: rawKnockouts.lastUpdatedAt ?? new Date().toISOString()
+					};
+				}
+
 				sanitizedTournaments.push({
 					tournamentId,
 					crystalBall: tournament.crystalBall
@@ -246,7 +285,8 @@ export function normalizeUserPickems(data?: UserPickems): UserPickems | undefine
 								lastUpdatedAt: tournament.crystalBall.lastUpdatedAt ?? new Date().toISOString()
 							}
 						: undefined,
-					stages: sanitizedStages.length ? sanitizedStages : undefined
+					stages: sanitizedStages.length ? sanitizedStages : undefined,
+					knockouts: sanitizedKnockouts
 				});
 			}
 		}
@@ -448,6 +488,46 @@ function sanitizeStageBucketPickInput(
 	};
 }
 
+function sanitizeKnockoutPickInput(
+	pick: KnockoutPickInput,
+	timestamp: string
+): { matchId: string; teamId: string | null; updatedAt: string } | null {
+	if (!pick || typeof pick !== 'object' || typeof pick.matchId !== 'string') return null;
+	const matchId = pick.matchId.trim();
+	if (!matchId.length) return null;
+	const teamId =
+		typeof pick.teamId === 'string'
+			? pick.teamId.trim()
+			: typeof pick.teamId === 'number'
+				? String(pick.teamId)
+				: null;
+	return {
+		matchId,
+		teamId: teamId && teamId.length ? teamId : null,
+		updatedAt: timestamp
+	};
+}
+
+function sanitizeKnockoutSubmission(
+	entry: KnockoutSubmissionInput,
+	timestamp: string
+): UserKnockoutRecord | null {
+	if (!entry || typeof entry !== 'object' || !Array.isArray(entry.picks)) return null;
+	const picks = entry.picks
+		.map((pick) => sanitizeKnockoutPickInput(pick, timestamp))
+		.filter((pick): pick is NonNullable<ReturnType<typeof sanitizeKnockoutPickInput>> =>
+			Boolean(pick)
+		);
+	return {
+		stageId:
+			typeof entry.stageId === 'string' && entry.stageId.trim().length
+				? entry.stageId.trim()
+				: null,
+		picks,
+		lastUpdatedAt: timestamp
+	};
+}
+
 function sanitizeCrystalBallAnswerInput(
 	answer: CrystalBallAnswerInput,
 	timestamp: string
@@ -549,6 +629,13 @@ function mergePickems(
 			} else {
 				tournamentEntry.stages.push(stage);
 			}
+		}
+	}
+
+	if (payload.knockouts) {
+		const sanitizedKnockouts = sanitizeKnockoutSubmission(payload.knockouts, timestamp);
+		if (sanitizedKnockouts) {
+			tournamentEntry.knockouts = sanitizedKnockouts;
 		}
 	}
 

@@ -22,7 +22,7 @@ export interface Match {
 	b: SlotRef;
 	// used by Swiss to label/display the by-record bucket
 	bucket?: RecordKey; // e.g., '1-1', '2-0', etc.
-	result?: { a: number; b: number; winner: 'a' | 'b' };
+	result?: { a: number; b: number; winner?: 'a' | 'b' | null };
 }
 
 export interface SwissState {

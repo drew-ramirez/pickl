@@ -103,6 +103,20 @@ export interface UserStagePickRecord {
 	lastUpdatedAt: string;
 }
 
+export interface UserKnockoutPick {
+	matchId: string;
+	teamId: string | null;
+	pointsAwarded?: number;
+	metadata?: Record<string, unknown>;
+	updatedAt: string;
+}
+
+export interface UserKnockoutRecord {
+	stageId?: string | null;
+	picks: UserKnockoutPick[];
+	lastUpdatedAt: string;
+}
+
 export interface UserTournamentPickems {
 	tournamentId: string;
 	crystalBall?: {
@@ -111,6 +125,7 @@ export interface UserTournamentPickems {
 		lastUpdatedAt: string;
 	};
 	stages?: UserStagePickRecord[];
+	knockouts?: UserKnockoutRecord;
 }
 
 export interface UserCollectionPickems {
@@ -142,6 +157,16 @@ export interface StagePickInput {
 	picks: StageBucketPickInput[];
 }
 
+export interface KnockoutPickInput {
+	matchId: string;
+	teamId?: string | null;
+}
+
+export interface KnockoutSubmissionInput {
+	stageId?: string | null;
+	picks: KnockoutPickInput[];
+}
+
 export interface SaveUserPickemsInput {
 	collectionId: string;
 	tournamentId: string;
@@ -150,4 +175,5 @@ export interface SaveUserPickemsInput {
 		answers: CrystalBallAnswerInput[];
 	};
 	stages?: StagePickInput[];
+	knockouts?: KnockoutSubmissionInput;
 }

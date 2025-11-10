@@ -56,7 +56,7 @@ export function resolveSlot(
 ): string {
 	if ('teamId' in slot) return teamIndex.get(slot.teamId) ?? slot.teamId;
 	const m = matchIndex.get(slot.matchId);
-	if (!m || !m.result) return 'TBD';
+	if (!m || !m.result || !m.result.winner) return 'TBD';
 	const winSide = slot.winner ? m.result.winner : m.result.winner === 'a' ? 'b' : 'a';
 	const child = winSide === 'a' ? m.a : m.b;
 	return resolveSlot(child, matchIndex, teamIndex);

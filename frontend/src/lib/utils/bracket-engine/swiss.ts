@@ -129,7 +129,7 @@ export function pairSwiss(state: SwissState, cfg: ConfigState): SwissState {
 }
 
 export function reportSwiss(state: SwissState, match: Match): SwissState {
-	if (!match.result) return state;
+	if (!match.result || !match.result.winner) return state;
 
 	const aId = 'teamId' in match.a ? match.a.teamId : 'TBD';
 	const bId = 'teamId' in match.b ? match.b.teamId : 'TBD';
