@@ -121,6 +121,8 @@ export interface PickemStanding {
 	userId: string;
 	username: string;
 	displayName: string;
+	discriminator?: string | null;
+	avatar?: string | null;
 	totalPoints: number;
 	crystalPoints: number;
 	stagePoints: number;
@@ -658,7 +660,16 @@ export async function listPickemStandings(
 				'pickems.collectionId': normalizedCollection,
 				'pickems.tournaments.tournamentId': normalizedTournament
 			},
-			{ projection: { userId: 1, username: 1, globalName: 1, pickems: 1 } }
+			{
+				projection: {
+					userId: 1,
+					username: 1,
+					globalName: 1,
+					discriminator: 1,
+					avatar: 1,
+					pickems: 1
+				}
+			}
 		)
 		.toArray();
 
@@ -709,6 +720,8 @@ export async function listPickemStandings(
 			userId: document.userId,
 			username: document.username,
 			displayName: document.globalName ?? document.username,
+			discriminator: document.discriminator ?? null,
+			avatar: document.avatar ?? null,
 			totalPoints: crystalPoints + stagePoints,
 			crystalPoints,
 			stagePoints,
