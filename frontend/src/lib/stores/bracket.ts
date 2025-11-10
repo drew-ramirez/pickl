@@ -64,6 +64,7 @@ type MatchScore = { a: number; b: number };
 const savedResults = new Map<string, MatchScore>();
 const pendingResults = new Map<string, MatchScore>();
 const resultsDirty = writable(false);
+const roundRulesDirty = writable(false);
 
 function clearResultsState() {
 	savedResults.clear();
@@ -303,6 +304,7 @@ export function shuffleTeams() {
 export function setSeriesForRound(round: number, series: SeriesId) {
 	config.update((c) => ({ ...c, bestOfByRound: { ...c.bestOfByRound, [round]: series } }));
 	build(get(bracket).format);
+	roundRulesDirty.set(true);
 }
 
 export function updateResult(
@@ -371,6 +373,7 @@ export function loadBracketPreset(options: {
 	}
 
 	clearResultsState();
+	roundRulesDirty.set(false);
 	config.set(cfg);
 	bracket.set({
 		format: options.format,
@@ -422,6 +425,12 @@ export function markResultsSaved() {
 	}
 	syncResultsDirty();
 }
+
+export function markRoundRulesSaved() {
+	roundRulesDirty.set(false);
+}
+
+export const hasUnsavedRoundRules = derived(roundRulesDirty, ($d) => $d);
 
 export function getFirstRoundMatchups(): Array<{
 	matchId: string;

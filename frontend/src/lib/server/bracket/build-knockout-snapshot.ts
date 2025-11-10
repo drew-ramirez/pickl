@@ -22,7 +22,12 @@ export async function buildKnockoutBracketSnapshot(
 	const stage = tournament.stages?.[0];
 	const format = mapStageFormat(stage?.format);
 	const teams = teamsFromDocument(tournament);
-	const config = createDefaultConfig();
+	const firstRound = await getFirstRoundConfig(
+		options.collectionId,
+		options.tournamentId,
+		stage?.stageId
+	);
+	const config = createDefaultConfig(firstRound?.bestOfByRound ?? undefined);
 
 	let matches: Match[] = [];
 	if (format === 'single') {
@@ -35,12 +40,6 @@ export async function buildKnockoutBracketSnapshot(
 		const swiss = pairSwiss(initSwiss(teams, 5, config), config);
 		matches = swiss.pairings;
 	}
-
-	const firstRound = await getFirstRoundConfig(
-		options.collectionId,
-		options.tournamentId,
-		stage?.stageId
-	);
 	if (firstRound?.firstRound?.length) {
 		const overrideMap = new Map(firstRound.firstRound.map((entry) => [entry.matchId, entry]));
 		matches = matches.map((match) => {
@@ -118,10 +117,19 @@ function teamsFromDocument(summary: TournamentSummary): Team[] {
 	}));
 }
 
-function createDefaultConfig(): ConfigState {
-	return {
+function createDefaultConfig(bestOfByRound?: Record<string, string> | undefined): ConfigState {
+	const cfg: ConfigState = {
 		seriesDefault: 'bo3',
 		bestOfByRound: { 1: 'bo3' },
 		thirdPlaceMatch: false
 	};
+	if (bestOfByRound && typeof bestOfByRound === 'object') {
+		for (const [roundKey, series] of Object.entries(bestOfByRound)) {
+			const round = Number(roundKey);
+			if (!Number.isFinite(round) || round <= 0) continue;
+			if (series !== 'bo1' && series !== 'bo3' && series !== 'bo5') continue;
+			cfg.bestOfByRound[round] = series;
+		}
+	}
+	return cfg;
 }

@@ -6,7 +6,7 @@
 	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
 	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
 	import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
-	import { setCollectionId, hasUnsavedResults } from '$lib/stores/bracket';
+import { setCollectionId, hasUnsavedResults, hasUnsavedRoundRules } from '$lib/stores/bracket';
 	import {
 		createLiveBracketController,
 		type LiveTournamentSummary
@@ -269,7 +269,7 @@ let currentStageId = $state<string | null>(null);
 				type="button"
 				class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
 				onclick={handleSaveResults}
-				disabled={!$hasUnsavedResults || $savingResults || !activeTournament}
+				disabled={(!$hasUnsavedResults && !$hasUnsavedRoundRules) || $savingResults || !activeTournament}
 			>
 				{#if $savingResults}
 					Saving…
