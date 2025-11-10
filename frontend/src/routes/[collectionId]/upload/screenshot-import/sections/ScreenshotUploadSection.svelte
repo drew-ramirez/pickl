@@ -96,7 +96,6 @@
 	const handleDropzoneKey = (event: KeyboardEvent) => {
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
-			// could trigger a hidden input click here if you want
 		}
 	};
 
@@ -105,6 +104,11 @@
 			event.preventDefault();
 			closePreview();
 		}
+	};
+
+	// moved button -> need this
+	const clearAll = () => {
+		dispatch('clearAll');
 	};
 </script>
 
@@ -130,18 +134,27 @@
 
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-4">
 		<p class="text-sm text-slate-400">PNG, JPG or WebP — upload each slot individually.</p>
-		<label
-			class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-pink-500/70 bg-pink-500/10 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-400 hover:bg-pink-500/20"
-		>
-			Browse files
-			<input
-				type="file"
-				accept="image/*"
-				multiple
-				class="hidden"
-				onchange={handleGlobalFileInput}
-			/>
-		</label>
+		<div class="flex items-center gap-3">
+			<label
+				class="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-pink-500/70 bg-pink-500/10 px-4 text-sm font-semibold text-pink-100 transition hover:border-pink-400 hover:bg-pink-500/20"
+			>
+				Browse files
+				<input
+					type="file"
+					accept="image/*"
+					multiple
+					class="hidden"
+					onchange={handleGlobalFileInput}
+				/>
+			</label>
+			<button
+				type="button"
+				class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/40 px-4 text-sm font-semibold text-slate-200 transition hover:border-pink-400 hover:text-pink-50"
+				onclick={clearAll}
+			>
+				Clear all 
+			</button>
+		</div>
 	</div>
 
 	<div class="grid gap-5 md:grid-cols-2">

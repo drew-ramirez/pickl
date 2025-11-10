@@ -70,7 +70,7 @@
   let exportPreview = $state('');
   let copyFeedback = $state('');
 
-  // we’ll keep a cached db handle (only in browser)
+  // keep db handle
   let db: IDBDatabase | null = null;
 
   // ---------------------------------------------------------------------------
@@ -103,7 +103,6 @@
     return new Promise<void>((resolve, reject) => {
       const tx = database.transaction(DB_STORE, 'readwrite');
       const store = tx.objectStore(DB_STORE);
-      // store the file blob directly
       const req = store.put(file, slotKey);
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error ?? new Error('idb put failed'));
@@ -116,10 +115,7 @@
       const tx = database.transaction(DB_STORE, 'readonly');
       const store = tx.objectStore(DB_STORE);
       const req = store.get(slotKey);
-      req.onsuccess = () => {
-        const val = req.result;
-        resolve(val ?? null);
-      };
+      req.onsuccess = () => resolve(req.result ?? null);
       req.onerror = () => reject(req.error ?? new Error('idb get failed'));
     });
   };
@@ -138,9 +134,8 @@
   const slotKey = (index: number) => `${storageKey}:slot-${index}`;
 
   // ---------------------------------------------------------------------------
-  // persistence (light vs heavy)
+  // persistence: light (LS) vs heavy (IDB)
   // ---------------------------------------------------------------------------
-  // light payload: things that are small/frequent
   const persistLightState = () => {
     if (typeof localStorage === 'undefined') return;
     try {
@@ -151,7 +146,6 @@
         teamObjectives,
         playerStatAssignments,
         config,
-        // we also store whether slot i is filled, and its name/type
         screenshotsMeta: screenshots.map((shot, index) =>
           shot
             ? {
@@ -164,13 +158,11 @@
       };
       localStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
-      // ignore quota errors
+      // ignore
     }
   };
 
-  // heavy payload: actual screenshot files → IndexedDB
   const persistScreenshotsHeavy = async () => {
-    // only store those that exist
     const existing = screenshots
       .map((shot, index) => ({ shot, index }))
       .filter((x) => x.shot !== null) as Array<{ shot: ScreenshotEntry; index: number }>;
@@ -179,7 +171,7 @@
       try {
         await idbPutScreenshot(slotKey(index), shot.file);
       } catch {
-        // ignore individual slot failures
+        // ignore per-slot
       }
     }
   };
@@ -207,11 +199,9 @@
         playerStatAssignments = cached.playerStatAssignments;
       }
       if (cached.config && typeof cached.config === 'object') {
-        // merge onto default
         config = { ...createDefaultConfig(), ...cached.config };
       }
 
-      // restore screenshot entries from IndexedDB based on meta
       if (Array.isArray(cached.screenshotsMeta)) {
         const restored: Array<ScreenshotEntry | null> = await Promise.all(
           cached.screenshotsMeta.map(async (meta: any, idx: number) => {
@@ -243,7 +233,6 @@
   };
 
   onMount(() => {
-    // fire and forget
     void restorePersistedState();
   });
 
@@ -254,11 +243,10 @@
     } catch {
       // ignore
     }
-    // we do NOT delete from indexedDB here automatically — you can add that if you want
   };
 
   // ---------------------------------------------------------------------------
-  // shared handlers ------------------------------------------------------------
+  // shared handlers
   // ---------------------------------------------------------------------------
   const updateConfigBan = (side: TeamSide, index: number, value: string) => {
     const next = side === 'blue' ? [...config.blue_bans] : [...config.red_bans];
@@ -275,19 +263,12 @@
     persistLightState();
   };
 
-  const updatePlayer = (id: string, field: keyof PlayerRow, value: string) => {
-    players = players.map((p) => (p.id === id ? { ...p, [field]: value } : p));
-    if (parserResult) regenExportPreview();
-    else persistLightState();
-  };
-
   const resetAfterScreenshotChange = () => {
     parserResult = null;
     exportPreview = '';
     parserError = null;
     playerStatAssignments = {};
     teamObjectives = createDefaultObjectives();
-    // but we keep config, players etc. since user might already have typed
     persistLightState();
   };
 
@@ -300,7 +281,7 @@
     screenshots = next;
 
     if (!entry && next.every((shot) => !shot)) {
-      // everything cleared -> reset
+      // fully cleared via individual removes
       players = createEmptyPlayers(uuid);
       teamNames = { ...DEFAULT_TEAM_NAMES };
       teamObjectives = createDefaultObjectives();
@@ -309,26 +290,69 @@
       exportPreview = '';
       parserError = null;
       clearPersistedState();
+      // also clear IDB slots
+      void (async () => {
+        for (let i = 0; i < SLOT_COUNT; i += 1) {
+          try {
+            await idbDeleteScreenshot(slotKey(i));
+          } catch {
+            // ignore
+          }
+        }
+      })();
     } else {
       resetAfterScreenshotChange();
-      // light persist now (marks which slots are filled)
       persistLightState();
 
-      // heavy persist only when we actually have something meaningful:
-      if (next.every((shot) => !!shot)) {
-        void persistScreenshotsHeavy();
-      } else if (entry) {
-        // or we can just persist the single slot to idb
+      if (entry) {
+        // write just this slot
         void idbPutScreenshot(slotKey(index), entry.file);
       } else {
-        // removed -> delete from idb
+        // remove this slot
         void idbDeleteScreenshot(slotKey(index));
+      }
+
+      // if all 4 filled now, persist all heavy
+      if (next.every((shot) => !!shot)) {
+        void persistScreenshotsHeavy();
       }
     }
   };
 
   const removeScreenshot = (index: number) => {
     setScreenshot(index, null);
+  };
+
+  // clear-all handler (called from upload section)
+  const clearAllScreenshots = async () => {
+    // revoke current objectURLs
+    screenshots.forEach((shot) => {
+      if (shot) URL.revokeObjectURL(shot.previewUrl);
+    });
+    screenshots = emptyScreens();
+
+    // reset everything just like when all slots are empty
+    players = createEmptyPlayers(uuid);
+    teamNames = { ...DEFAULT_TEAM_NAMES };
+    teamObjectives = createDefaultObjectives();
+    playerStatAssignments = {};
+    parserResult = null;
+    exportPreview = '';
+    parserError = null;
+
+    clearPersistedState();
+
+    // wipe 4 slots from indexedDB
+    try {
+      for (let i = 0; i < SLOT_COUNT; i += 1) {
+        await idbDeleteScreenshot(slotKey(i));
+      }
+    } catch {
+      // ignore
+    }
+
+    // re-store clean state
+    persistLightState();
   };
 
   const buildParserConfig = () => ({
@@ -372,7 +396,7 @@
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error ?? 'Parser run failed');
       populateFromParser(payload);
-      // on a successful run, persist light + heavy — we know all 4 exist
+      // after success, persist light & heavy
       persistLightState();
       await persistScreenshotsHeavy();
     } catch (err) {
@@ -490,8 +514,13 @@
     }
 
     exportPreview = JSON.stringify(clone, null, 2);
-    // light is enough here
     persistLightState();
+  };
+
+  const updatePlayer = (id: string, field: keyof PlayerRow, value: string) => {
+    players = players.map((p) => (p.id === id ? { ...p, [field]: value } : p));
+    if (parserResult) regenExportPreview();
+    else persistLightState();
   };
 
   const updateObjective = (side: TeamSide, key: ObjectiveKey, value: string) => {
@@ -514,7 +543,6 @@
     setTimeout(() => (copyFeedback = ''), 1600);
   };
 
-  // swaps ---------------------------------------------------------------
   const toggleSwap = (id: string) => {
     if (!pendingChampionSwap) {
       pendingChampionSwap = id;
@@ -579,12 +607,12 @@
   };
 </script>
 
-<!-- nothing changes down here -->
 <div class="mx-auto flex max-w-[1400px] flex-col gap-10 px-6 py-10">
   <ScreenshotUploadSection
     {screenshots}
     on:setScreenshot={({ detail }) => setScreenshot(detail.index, detail.entry)}
     on:remove={({ detail }) => removeScreenshot(detail.index)}
+    on:clearAll={clearAllScreenshots}
   />
 
   <ConfigScoreboardSection
