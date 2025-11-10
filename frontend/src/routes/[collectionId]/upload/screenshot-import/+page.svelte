@@ -17,7 +17,7 @@
     objectivesArrayToRecord,
     sanitizeUserText
   } from './domain';
-  
+
   import type {
     PlayerRow,
     ScreenshotEntry,
@@ -32,10 +32,14 @@
   import ParserRunSection from './sections/ParserRunSection.svelte';
   import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
 
-  const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;	
+  const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;
 
   const TOTAL_ROWS = 10;
+
   const collectionId = $derived($page.params.collectionId ?? '');
+  const storageKey = $derived(
+    collectionId ? `screenshot-import:${collectionId}` : 'screenshot-import:default'
+  );
 
   const SLOT_COUNT = 4;
   const emptyScreens = () => Array.from({ length: SLOT_COUNT }, () => null as ScreenshotEntry | null);
@@ -55,34 +59,75 @@
   let exportPreview = $state('');
   let copyFeedback = $state('');
 
-  const storageKey = collectionId
-    ? `screenshot-import:${collectionId}`
-    : 'screenshot-import:default';
+  // for persisting screenshots as data URLs
+  type PersistedScreenshot = {
+    name: string;
+    type: string;
+    dataUrl: string;
+  };
 
-  const persistState = () => {
-    if (typeof localStorage === 'undefined' || !parserResult) return;
+  const fileToDataUrl = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = (err) => reject(err);
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const dataUrlToScreenshotEntry = async (item: PersistedScreenshot): Promise<ScreenshotEntry> => {
+    const res = await fetch(item.dataUrl);
+    const blob = await res.blob();
+    const file = new File([blob], item.name, { type: item.type });
+    return {
+      id: uuid(),
+      name: file.name,
+      size: file.size,
+      previewUrl: URL.createObjectURL(file),
+      file
+    };
+  };
+
+  const persistState = async () => {
+    if (typeof localStorage === 'undefined') return;
     try {
+      const persistedScreens: Array<PersistedScreenshot | null> = await Promise.all(
+        screenshots.map(async (shot) => {
+          if (!shot) return null;
+          const dataUrl = await fileToDataUrl(shot.file);
+          return {
+            name: shot.name,
+            type: shot.file.type || 'image/png',
+            dataUrl
+          };
+        })
+      );
+
       const payload = {
         parserResult,
         players,
         teamNames,
         teamObjectives,
-        playerStatAssignments
+        playerStatAssignments,
+        screenshots: persistedScreens
       };
+      // storageKey is $derived now, so this always uses current collectionId
       localStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
-      // ignore quota errors
+      // ignore
     }
   };
 
-  const restorePersistedState = () => {
+  const restorePersistedState = async () => {
     if (typeof localStorage === 'undefined') return;
     try {
       const raw = localStorage.getItem(storageKey);
       if (!raw) return;
       const cached = JSON.parse(raw);
-      if (!cached?.parserResult) return;
-      parserResult = cached.parserResult;
+
+      if (cached?.parserResult) {
+        parserResult = cached.parserResult;
+      }
       if (Array.isArray(cached.players) && cached.players.length === TOTAL_ROWS) {
         players = cached.players;
       }
@@ -95,14 +140,31 @@
       if (cached.playerStatAssignments && typeof cached.playerStatAssignments === 'object') {
         playerStatAssignments = cached.playerStatAssignments;
       }
-      regenExportPreview();
+
+      if (Array.isArray(cached.screenshots)) {
+        const restored: Array<ScreenshotEntry | null> = await Promise.all(
+          cached.screenshots.map(async (item: PersistedScreenshot | null) => {
+            if (!item) return null;
+            try {
+              return await dataUrlToScreenshotEntry(item);
+            } catch {
+              return null;
+            }
+          })
+        );
+        screenshots = restored;
+      }
+
+      if (parserResult) {
+        regenExportPreview();
+      }
     } catch {
       clearPersistedState();
     }
   };
 
   onMount(() => {
-    restorePersistedState();
+    void restorePersistedState();
   });
 
   const clearPersistedState = () => {
@@ -114,20 +176,18 @@
     }
   };
 
-  // shared handlers ----------------------------------------------------
   const updateConfigBan = (side: TeamSide, index: number, value: string) => {
     const next = side === 'blue' ? [...config.blue_bans] : [...config.red_bans];
     next[index] = value;
-    config = side === 'blue'
-      ? { ...config, blue_bans: next }
-      : { ...config, red_bans: next };
+    config =
+      side === 'blue'
+        ? { ...config, blue_bans: next }
+        : { ...config, red_bans: next };
   };
 
   const setTeam1Side = (side: 'Blue Side' | 'Red Side') => {
     config = { ...config, team1_side: side };
   };
-
-  const teamRoster = (side: TeamSide) => players.filter((p) => p.team === side);
 
   const updatePlayer = (id: string, field: keyof PlayerRow, value: string) => {
     players = players.map((p) => (p.id === id ? { ...p, [field]: value } : p));
@@ -144,12 +204,12 @@
   };
 
   const setScreenshot = (index: number, entry: ScreenshotEntry | null) => {
-    if (index < 0 || index >= SLOT_COUNT) return;
     const next = [...screenshots];
     const prev = next[index];
     if (prev) URL.revokeObjectURL(prev.previewUrl);
     next[index] = entry;
     screenshots = next;
+
     if (!entry && next.every((shot) => !shot)) {
       players = createEmptyPlayers(uuid);
       teamNames = { ...DEFAULT_TEAM_NAMES };
@@ -161,6 +221,7 @@
       clearPersistedState();
     } else {
       resetAfterScreenshotChange();
+      void persistState();
     }
   };
 
@@ -209,6 +270,7 @@
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error ?? 'Parser run failed');
       populateFromParser(payload);
+      await persistState();
     } catch (err) {
       parserError = err instanceof Error ? err.message : 'Unknown error';
     } finally {
@@ -324,7 +386,7 @@
     }
 
     exportPreview = JSON.stringify(clone, null, 2);
-    persistState();
+    void persistState();
   };
 
   const updateObjective = (side: TeamSide, key: ObjectiveKey, value: string) => {
@@ -346,7 +408,6 @@
     setTimeout(() => (copyFeedback = ''), 1600);
   };
 
-  // swaps passed to config + verify section
   const toggleSwap = (id: string) => {
     if (!pendingChampionSwap) {
       pendingChampionSwap = id;
@@ -394,8 +455,10 @@
       return;
     }
     players = players.map((p) => {
-      if (p.id === first.id) return { ...p, kda: second.kda, cs: second.cs, gold: second.gold, damage: second.damage };
-      if (p.id === second.id) return { ...p, kda: first.kda, cs: first.cs, gold: first.gold, damage: first.damage };
+      if (p.id === first.id)
+        return { ...p, kda: second.kda, cs: second.cs, gold: second.gold, damage: second.damage };
+      if (p.id === second.id)
+        return { ...p, kda: first.kda, cs: first.cs, gold: first.gold, damage: first.damage };
       return p;
     });
     const nextAssignments = { ...playerStatAssignments };
@@ -439,25 +502,25 @@
     on:run={submitToParser}
   />
 
-      {#if parserResult}
-        <VerifyAssignmentsSection
-          {players}
-          {teamNames}
-          teamOrder={TEAM_ORDER}
-          {exportPreview}
-          {copyFeedback}
-          {pendingChampionSwap}
-          {pendingStatsSwap}
-          on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
-          on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
-          on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
-          on:copy={copyExport}
-          on:clear={() => {
-            if (!parserResult) return;
-            const hydrated = hydrateFromParser(parserResult);
-            applyHydratedState(hydrated);
-            regenExportPreview();
-          }}
-        />
-      {/if}
+  {#if parserResult}
+    <VerifyAssignmentsSection
+      {players}
+      {teamNames}
+      teamOrder={TEAM_ORDER}
+      {exportPreview}
+      {copyFeedback}
+      {pendingChampionSwap}
+      {pendingStatsSwap}
+      on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
+      on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
+      on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
+      on:copy={copyExport}
+      on:clear={() => {
+        if (!parserResult) return;
+        const hydrated = hydrateFromParser(parserResult);
+        applyHydratedState(hydrated);
+        regenExportPreview();
+      }}
+    />
+  {/if}
 </div>
