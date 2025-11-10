@@ -1,6 +1,13 @@
 <!-- src/routes/dev/screenshot-import/sections/ConfigScoreboardSection.svelte -->
-<script lang="ts">  import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
-  import type { PlayerRow, ScreenshotConfig, TeamSide, TeamObjectives, ObjectiveKey } from '../types';
+<script lang="ts">
+  import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
+  import type {
+    PlayerRow,
+    ScreenshotConfig,
+    TeamSide,
+    TeamObjectives,
+    ObjectiveKey
+  } from '../types';
   import { createEventDispatcher } from 'svelte';
 
   const p = $props<{
@@ -36,7 +43,9 @@
     { key: 'elders_or_grubs', label: 'Voidgrubs' }
   ];
 
-  const teamRoster = (side: TeamSide) => players.filter((row) => row.team === side);
+  const teamRoster = (side: TeamSide) =>
+    players.filter((row: PlayerRow) => row.team === side);
+
   const bansFor = (side: TeamSide) => (side === 'blue' ? config.blue_bans : config.red_bans);
   const MIN_ROWS = 5;
 
@@ -52,9 +61,12 @@
   const getChampionSuggestions = (query: string) => {
     const q = normalize(query);
     if (!q) return champions.slice(0, 10);
-    const starts = champions.filter((c) => normalize(c.displayName).startsWith(q));
+    const starts = champions.filter(
+      (c: { displayName: string }) => normalize(c.displayName).startsWith(q)
+    );
     const includes = champions.filter(
-      (c) => !starts.includes(c) && normalize(c.displayName).includes(q)
+      (c: { displayName: string }) =>
+        !starts.includes(c) && normalize(c.displayName).includes(q)
     );
     return [...starts, ...includes].slice(0, 10);
   };
@@ -81,6 +93,15 @@
 
   const handleObjectiveInput = (side: TeamSide, key: ObjectiveKey, value: string) => {
     dispatch('updateObjective', { side, key, value });
+  };
+
+  // helper: select first suggestion
+  const pickFirstChampion = (playerId: string, current: string) => {
+    const list = getChampionSuggestions(current);
+    if (!list.length) return false;
+    handlePlayerInput(playerId, 'champion', list[0].displayName);
+    activeSearch = null;
+    return true;
   };
 
   if (typeof window !== 'undefined') {
@@ -114,7 +135,7 @@
       <select
         class="mt-2 w-[180px] rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
         value={config.team1_side}
-        on:change={(event) =>
+        onchange={(event) =>
           handleTeam1Side(
             ((event.currentTarget as HTMLSelectElement).value as 'Blue Side' | 'Red Side') ?? 'Blue Side'
           )
@@ -155,7 +176,7 @@
                   min="0"
                   class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
                   value={objectives[side]?.[obj.key] ?? ''}
-                  on:input={(event) =>
+                  oninput={(event) =>
                     handleObjectiveInput(side, obj.key, (event.currentTarget as HTMLInputElement).value)
                   }
                 />
@@ -191,16 +212,16 @@
                     {player.slot.toString().padStart(2, '0')}
                   </div>
 
-                  <div
-                    role="button"
-                    tabindex="0"
-                    on:click={() => handleToggleSwap(player.id)}
+                  <!-- changed to button for a11y -->
+                  <button
+                    type="button"
+                    onclick={() => handleToggleSwap(player.id)}
                     class={`flex min-w-0 items-center gap-3 rounded-md border px-2 py-2 text-left transition ${
                       pendingChampionSwap === player.id
                         ? 'border-pink-400/80 bg-pink-500/10'
                         : pendingChampionSwap
                           ? 'border-pink-500/10 hover:border-pink-400/40'
-                          : 'border-slate-800/20 hover-border-slate-700/60'
+                          : 'border-slate-800/20 hover:border-slate-700/60'
                     }`}
                   >
                     <ChampionIcon
@@ -215,13 +236,30 @@
                         value={player.champion}
                         placeholder="Champion"
                         class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                        on:click={(event) => {
+                        onclick={(event) => {
                           event.stopPropagation();
                           activeSearch = player.id;
                         }}
-                        on:input={(event) => {
-                          handlePlayerInput(player.id, 'champion', (event.currentTarget as HTMLInputElement).value);
+                        oninput={(event) => {
+                          handlePlayerInput(
+                            player.id,
+                            'champion',
+                            (event.currentTarget as HTMLInputElement).value
+                          );
                           activeSearch = player.id;
+                        }}
+                        onkeydown={(event) => {
+                          if (activeSearch === player.id && event.key === 'Enter') {
+                            const picked = pickFirstChampion(player.id, player.champion);
+                            if (picked) {
+                              event.preventDefault();
+                            }
+                          }
+                        }}
+                        onblur={() => {
+                          if (activeSearch === player.id) {
+                            activeSearch = null;
+                          }
                         }}
                       />
                       <input
@@ -229,24 +267,28 @@
                         value={player.summoner}
                         placeholder="Summoner"
                         class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
-                        on:click={(event) => event.stopPropagation()}
-                        on:input={(event) =>
-                          handlePlayerInput(player.id, 'summoner', (event.currentTarget as HTMLInputElement).value)
+                        onclick={(event) => event.stopPropagation()}
+                        oninput={(event) =>
+                          handlePlayerInput(
+                            player.id,
+                            'summoner',
+                            (event.currentTarget as HTMLInputElement).value
+                          )
                         }
                       />
                     </div>
-                  </div>
+                  </button>
 
                   {#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
                     <ul
-                      class="absolute left-14 top-[68px] z-[2002] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl"
+                      class="absolute left-14 top-[46px] z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60 scrollbar-theme isolate"
                     >
                       {#each getChampionSuggestions(player.champion) as champ}
                         <li>
                           <button
                             type="button"
-                            class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
-                            on:click={() => {
+                            class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800"
+                            onclick={() => {
                               handlePlayerInput(player.id, 'champion', champ.displayName);
                               activeSearch = null;
                             }}
@@ -267,14 +309,19 @@
                   <div class="text-center text-[11px] font-semibold text-slate-500">
                     {(rowIndex + 1).toString().padStart(2, '0')}
                   </div>
-                  <div class="flex items-center justify-center rounded-md border border-dashed border-slate-800/40 text-[11px] text-slate-500">
+                  <div
+                    class="flex items-center justify-center rounded-md border border-dashed border-slate-800/40 text-[11px] text-slate-500"
+                  >
                     Empty slot
                   </div>
                 {/if}
               </div>
 
+              <!-- bans -->
               <div class="relative" data-champsearch>
-                <div class="flex items-center gap-3 rounded-md border border-slate-800/60 bg-slate-950/50 px-3 py-2 pr-9 min-h-[72px]">
+                <div
+                  class="flex items-center gap-3 rounded-md border border-slate-800/60 bg-slate-950/50 px-3 py-2 pr-9 min-h-[72px]"
+                >
                   <ChampionIcon
                     champion={ban}
                     class="h-8 w-8 shrink-0"
@@ -286,39 +333,32 @@
                     value={ban}
                     placeholder={`Ban ${rowIndex + 1}`}
                     class="h-7 flex-1 bg-transparent pr-4 text-[11px] text-slate-100 placeholder:text-slate-500 outline-none focus:ring-0"
-                    on:input={(event) =>
+                    oninput={(event) =>
                       handleBanInput(side, rowIndex, (event.currentTarget as HTMLInputElement).value)
                     }
-                    on:focus={() => (activeSearch = `${side}-ban-${rowIndex}`)}
+                    onfocus={() => (activeSearch = `${side}-ban-${rowIndex}`)}
                   />
                 </div>
                 {#if ban}
-                  <span
-                    role="button"
-                    tabindex="0"
+                  <button
+                    type="button"
                     class="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-[12px] text-slate-500 hover:text-pink-400 focus:outline-none focus:ring-1 focus:ring-pink-400"
-                    on:click={() => handleBanInput(side, rowIndex, '')}
-                    on:keydown={(event) => {
-                      if (event.key === 'Enter' || event$key === ' ') {
-                        event.preventDefault();
-                        handleBanInput(side, rowIndex, '');
-                      }
-                    }}
+                    onclick={() => handleBanInput(side, rowIndex, '')}
                   >
                     ×
-                  </span>
+                  </button>
                 {/if}
 
                 {#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
                   <ul
-                    class="absolute right-0 z-[2002] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-800 bg-slate-950/95 p-1 text-[11px] shadow-xl"
+                    class="absolute right-0 z-[3000] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60 p-1 text-[11px] scrollbar-theme isolate"
                   >
                     {#each getChampionSuggestions(ban) as champ}
                       <li>
                         <button
                           type="button"
-                          class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800/80"
-                          on:click={() => {
+                          class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800"
+                          onclick={() => {
                             handleBanInput(side, rowIndex, champ.displayName);
                             activeSearch = null;
                           }}
