@@ -1,12 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
-	createSessionPayload,
-	encodeSession,
-	getSessionCookieName,
-	getSessionCookieOptions
-} from '$lib/server/auth/session';
-import {
+	getUserById,
 	getUserCollectionPermission,
 	normalizeUserPickems,
 	saveUserPickems
@@ -34,7 +29,8 @@ export const GET: RequestHandler = async (event) => {
 		throw error(403, 'You do not have access to this collection.');
 	}
 
-	const pickems = normalizeUserPickems(session.pickems) ?? [];
+	const user = await getUserById(session.userId);
+	const pickems = normalizeUserPickems(user?.pickems) ?? [];
 	const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
 	const tournamentEntry =
 		collectionEntry?.tournaments.find((entry) => entry.tournamentId === tournamentId) ?? null;
@@ -100,23 +96,6 @@ export const POST: RequestHandler = async (event) => {
 	};
 
 	const updatedPickems = await saveUserPickems(session.userId, payload);
-
-	const updatedSession = createSessionPayload({
-		userId: session.userId,
-		username: session.username,
-		discriminator: session.discriminator ?? null,
-		globalName: session.globalName ?? null,
-		avatar: session.avatar ?? null,
-		email: session.email ?? null,
-		collections: session.collections,
-		collectionPermissions: session.collectionPermissions,
-		pickems: updatedPickems,
-		createdAt: session.createdAt
-	});
-
-	const cookieName = getSessionCookieName();
-	event.cookies.set(cookieName, encodeSession(updatedSession), getSessionCookieOptions());
-	event.locals.session = updatedSession;
 
 	const userPickems = normalizeUserPickems(updatedPickems) ?? [];
 	const collectionEntry = userPickems.find((entry) => entry.collectionId === collectionId);
