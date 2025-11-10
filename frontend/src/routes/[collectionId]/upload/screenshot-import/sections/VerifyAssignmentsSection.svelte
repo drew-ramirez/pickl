@@ -9,6 +9,8 @@
   export let teamOrder: TeamSide[] = ['blue', 'red'];
   export let pendingChampionSwap: string | null = null;
   export let pendingStatsSwap: string | null = null;
+  export let exportPreview = '';
+  export let copyFeedback = '';
 
   const dispatch = createEventDispatcher();
 
@@ -25,6 +27,9 @@
   const toggleStatsSwap = (id: string) => {
     dispatch('toggleStatsSwap', { id });
   };
+
+  const copyPayload = () => dispatch('copy');
+  const clearOverrides = () => dispatch('clear');
 </script>
 
 <section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
@@ -36,12 +41,22 @@
         Use swaps or inline edits to fix any mismatched champion/summoner pairs or stat columns.
       </p>
     </div>
-    {#if pendingChampionSwap || pendingStatsSwap}
-      <span class="rounded-full border border-amber-500/50 bg-amber-500/5 px-3 py-1 text-xs text-amber-100">
-        {#if pendingChampionSwap}Swap mode active: choose the destination row.{/if}
-        {#if pendingStatsSwap}Stats swap active: choose another stat block.{/if}
-      </span>
-    {/if}
+    <div class="flex flex-col items-end gap-2">
+      {#if pendingChampionSwap || pendingStatsSwap}
+        <span class="rounded-full border border-amber-500/50 bg-amber-500/5 px-3 py-1 text-xs text-amber-100">
+          {#if pendingChampionSwap}Swap mode active: choose the destination row.{/if}
+          {#if pendingStatsSwap}Stats swap active: choose another stat block.{/if}
+        </span>
+      {/if}
+      <button
+        type="button"
+        class="rounded-md border border-slate-700/70 bg-slate-900/70 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-pink-400 hover:text-pink-100 disabled:cursor-not-allowed disabled:opacity-50"
+        onclick={clearOverrides}
+        disabled={!exportPreview}
+      >
+        Clear all edits
+      </button>
+    </div>
   </header>
 
   <div class="flex flex-col gap-8">
@@ -172,4 +187,36 @@
       </div>
     {/each}
   </div>
+</section>
+
+<section class="mt-6 rounded-3xl border border-slate-800/70 bg-slate-950/70 p-6">
+  <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Live payload</p>
+      <h3 class="text-lg font-semibold text-slate-50">Export preview (auto-updates)</h3>
+    </div>
+    <div class="flex items-center gap-3">
+      <button
+        type="button"
+        class="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-pink-400 hover:text-pink-100 disabled:cursor-not-allowed disabled:opacity-50"
+        onclick={copyPayload}
+        disabled={!exportPreview}
+      >
+        Copy payload
+      </button>
+      {#if copyFeedback}
+        <span class="text-xs font-semibold text-emerald-300">{copyFeedback}</span>
+      {/if}
+    </div>
+  </header>
+
+  {#if exportPreview}
+    <textarea
+      class="h-72 w-full rounded-2xl border border-slate-800 bg-slate-950/80 p-4 text-xs font-mono text-pink-100"
+      readonly
+      value={exportPreview}
+    ></textarea>
+  {:else}
+    <p class="text-sm text-slate-500">Run the parser to populate the live payload viewer.</p>
+  {/if}
 </section>

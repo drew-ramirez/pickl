@@ -20,9 +20,11 @@
 		if (!collectionId) return [];
 		const prefix = `/${collectionId}`;
 		const draftHref = `${prefix}/draft`;
-  		const dashboardHref = `${prefix}/dashboard`;
-  		const bracketHref = `${prefix}/bracket`;
-		return [
+		const dashboardHref = `${prefix}/dashboard`;
+		const bracketHref = `${prefix}/bracket`;
+		const user = data.user;
+		const permissions = user?.collectionPermissions ?? null;
+		const nav = [
 			{
 				href: dashboardHref,
 				label: 'Dashboard',
@@ -39,6 +41,17 @@
 				active: activePath.startsWith(bracketHref)
 			}
 		];
+		const screenshotHref = `${prefix}/upload/screenshot-import`;
+		const canViewImporter =
+			!!collectionId && !!permissions && Boolean(permissions[collectionId]?.isAdmin);
+		if (canViewImporter) {
+			nav.push({
+				href: screenshotHref,
+				label: 'Upload',
+				active: activePath.startsWith(screenshotHref)
+			});
+		}
+		return nav;
 	};
 
 	const baseHref = () => '/';

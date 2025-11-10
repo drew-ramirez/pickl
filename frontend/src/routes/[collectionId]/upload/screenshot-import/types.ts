@@ -1,5 +1,15 @@
 export type TeamSide = 'blue' | 'red';
 
+export type ObjectiveKey =
+  | 'towers'
+  | 'inhibitors'
+  | 'barons'
+  | 'dragons'
+  | 'heralds'
+  | 'elders_or_grubs';
+
+export type TeamObjectives = Record<ObjectiveKey, string>;
+
 export interface PlayerRow {
   id: string;
   team: TeamSide;

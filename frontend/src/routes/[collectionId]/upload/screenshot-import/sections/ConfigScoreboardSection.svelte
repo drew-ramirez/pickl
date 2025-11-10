@@ -1,6 +1,6 @@
 <!-- src/routes/dev/screenshot-import/sections/ConfigScoreboardSection.svelte -->
 <script lang="ts">  import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
-  import type { PlayerRow, ScreenshotConfig, TeamSide } from '../types';
+  import type { PlayerRow, ScreenshotConfig, TeamSide, TeamObjectives, ObjectiveKey } from '../types';
   import { createEventDispatcher } from 'svelte';
 
   const p = $props<{
@@ -11,6 +11,7 @@
     champions: Array<{ displayName: string }>;
     pendingChampionSwap: string | null;
     pendingStatsSwap: string | null;
+    objectives: Record<TeamSide, TeamObjectives>;
   }>();
 
   const players = $derived(p.players);
@@ -20,19 +21,20 @@
   const champions = $derived(p.champions);
   const pendingChampionSwap = $derived(p.pendingChampionSwap);
   const pendingStatsSwap = $derived(p.pendingStatsSwap);
+  const objectives = $derived(p.objectives);
 
   const dispatch = createEventDispatcher();
 
   let activeSearch = $state<string | null>(null);
 
-  const objectiveSlots = [
+  const objectiveSlots: Array<{ key: ObjectiveKey; label: string }> = [
     { key: 'towers', label: 'Towers' },
-    { key: 'drakes', label: 'Drakes' },
-    { key: 'barons', label: 'Barons' },
-    { key: 'heralds', label: 'Heralds' },
     { key: 'inhibitors', label: 'Inhibitors' },
-    { key: 'elders', label: 'Elders' }
-  ] as const;
+    { key: 'barons', label: 'Barons' },
+    { key: 'dragons', label: 'Dragons' },
+    { key: 'heralds', label: 'Heralds' },
+    { key: 'elders_or_grubs', label: 'Voidgrubs' }
+  ];
 
   const teamRoster = (side: TeamSide) => players.filter((row) => row.team === side);
   const bansFor = (side: TeamSide) => (side === 'blue' ? config.blue_bans : config.red_bans);
@@ -77,11 +79,7 @@
     dispatch('toggleStatsSwap', { id });
   };
 
-  const handleObjectiveInput = (
-    side: TeamSide,
-    key: (typeof objectiveSlots)[number]['key'],
-    value: string
-  ) => {
+  const handleObjectiveInput = (side: TeamSide, key: ObjectiveKey, value: string) => {
     dispatch('updateObjective', { side, key, value });
   };
 
@@ -156,6 +154,7 @@
                   type="number"
                   min="0"
                   class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+                  value={objectives[side]?.[obj.key] ?? ''}
                   on:input={(event) =>
                     handleObjectiveInput(side, obj.key, (event.currentTarget as HTMLInputElement).value)
                   }

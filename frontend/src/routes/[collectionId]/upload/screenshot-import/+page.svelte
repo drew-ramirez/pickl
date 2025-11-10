@@ -2,8 +2,8 @@
   export const ssr = false;
   export const csr = true;
 
-  import { onMount, onDestroy } from 'svelte';
   import { champions } from '$lib/data/champions';
+  import { page } from '$app/stores';
   import {
     createDefaultConfig,
     createEmptyPlayers,
@@ -11,14 +11,20 @@
     DEFAULT_TEAM_NAMES,
     clonePayload,
     numericFromString,
-  } from '../screenshot-import/domain';
+    createDefaultObjectives,
+    buildObjectiveArray,
+    objectivesArrayToRecord,
+    sanitizeUserText
+  } from './domain';
   
   import type {
     PlayerRow,
     ScreenshotEntry,
     ScreenshotConfig,
-    TeamSide
-  } from '../screenshot-import/types';
+    TeamSide,
+    ObjectiveKey,
+    TeamObjectives
+  } from './types';
 
   import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
   import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
@@ -28,14 +34,17 @@
   const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;	
 
   const TOTAL_ROWS = 10;
+  const collectionId = $derived($page.params.collectionId ?? '');
 
   let screenshots = $state<ScreenshotEntry[]>([]);
   let players = $state<PlayerRow[]>(createEmptyPlayers(uuid));
   let teamNames = $state<Record<TeamSide, string>>({ ...DEFAULT_TEAM_NAMES });
+  let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjectives());
   let config = $state<ScreenshotConfig>(createDefaultConfig());
 
   let pendingChampionSwap = $state<string | null>(null);
   let pendingStatsSwap = $state<string | null>(null);
+  let playerStatAssignments = $state<Record<string, any>>({});
 
   let parserRunning = $state(false);
   let parserError = $state<string | null>(null);
@@ -72,6 +81,8 @@
       exportPreview = '';
       players = createEmptyPlayers(uuid);
       teamNames = { ...DEFAULT_TEAM_NAMES };
+      teamObjectives = createDefaultObjectives();
+      playerStatAssignments = {};
     }
   };
 
@@ -82,6 +93,8 @@
     parserResult = null;
     exportPreview = '';
     parserError = null;
+    playerStatAssignments = {};
+    teamObjectives = createDefaultObjectives();
   };
 
   const buildParserConfig = () => ({
@@ -119,7 +132,8 @@
     exportPreview = '';
 
     try {
-      const res = await fetch('/dev/screenshot-import/run', { method: 'POST', body: formData });
+      const runPath = collectionId ? `/${collectionId}/upload/screenshot-import/run` : '/upload/screenshot-import/run';
+      const res = await fetch(runPath, { method: 'POST', body: formData });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error ?? 'Parser run failed');
       populateFromParser(payload);
@@ -130,20 +144,21 @@
     }
   };
 
-  const populateFromParser = (payload: Record<string, any>) => {
-    parserResult = payload;
-    // rehydrate players from payload (same as before)
+  const hydrateFromParser = (payload: Record<string, any>) => {
     const template = createEmptyPlayers(uuid);
     const names = { ...DEFAULT_TEAM_NAMES };
     const teams = Array.isArray(payload?.teams) ? payload.teams : [];
+    const statAssignments: Record<string, any> = {};
+    const objectivesDraft = createDefaultObjectives();
 
     teams.slice(0, TEAM_ORDER.length).forEach((team, index) => {
       const side = TEAM_ORDER[index];
       if (team?.name) names[side] = team.name;
+      objectivesDraft[side] = objectivesArrayToRecord(team?.objectives_from_scoreboard_order);
       const roster = Array.isArray(team?.players) ? team.players.slice(0, 5) : [];
       roster.forEach((entry: any, slotIndex: number) => {
         const abs = side === 'blue' ? slotIndex : 5 + slotIndex;
-        template[abs] = {
+        const row = {
           id: uuid(),
           team: side,
           slot: slotIndex + 1,
@@ -154,13 +169,31 @@
           gold: entry?.income_and_minions?.gold_earned?.toString?.() ?? '',
           damage: entry?.damage_dealt?.total_to_champions?.toString?.() ?? ''
         };
+        template[abs] = row;
+        statAssignments[row.id] = clonePayload(entry ?? {});
       });
     });
+    return { players: template, teamNames: names, assignments: statAssignments, objectives: objectivesDraft };
+  };
 
-    players = template;
-    teamNames = names;
+  const applyHydratedState = (hydrated: {
+    players: PlayerRow[];
+    teamNames: Record<TeamSide, string>;
+    assignments: Record<string, any>;
+    objectives: Record<TeamSide, TeamObjectives>;
+  }) => {
+    players = hydrated.players;
+    teamNames = hydrated.teamNames;
     pendingChampionSwap = null;
     pendingStatsSwap = null;
+    playerStatAssignments = hydrated.assignments;
+    teamObjectives = hydrated.objectives;
+  };
+
+  const populateFromParser = (payload: Record<string, any>) => {
+    parserResult = payload;
+    const hydrated = hydrateFromParser(payload);
+    applyHydratedState(hydrated);
     regenExportPreview();
   };
 
@@ -179,34 +212,57 @@
     });
 
     if (Array.isArray(clone.teams)) {
-      clone.teams = clone.teams.map((team: any) => {
+      clone.teams = clone.teams.map((team: any, idx: number) => {
         const overrides = playersByTeam.get(team?.name ?? '');
         if (!overrides) return team;
         const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
         const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
           const override = sorted[i];
           if (!override) return entry;
+          const assigned = playerStatAssignments[override.id] ?? entry;
+          const base = clonePayload(assigned ?? {});
           return {
-            ...entry,
+            ...base,
+            team: team?.name ?? base.team,
             summoner: override.summoner,
             champion: override.champion,
-            combat: { ...entry.combat, kda: override.kda || entry.combat?.kda },
+            combat: {
+              ...(base.combat ?? {}),
+              kda: override.kda || base.combat?.kda
+            },
             income_and_minions: {
-              ...entry.income_and_minions,
-              gold_earned: numericFromString(override.gold, entry.income_and_minions?.gold_earned),
-              minions_killed: numericFromString(override.cs, entry.income_and_minions?.minions_killed)
+              ...(base.income_and_minions ?? {}),
+              gold_earned: numericFromString(override.gold, base.income_and_minions?.gold_earned),
+              minions_killed: numericFromString(override.cs, base.income_and_minions?.minions_killed)
             },
             damage_dealt: {
-              ...entry.damage_dealt,
-              total_to_champions: numericFromString(override.damage, entry.damage_dealt?.total_to_champions)
+              ...(base.damage_dealt ?? {}),
+              total_to_champions: numericFromString(override.damage, base.damage_dealt?.total_to_champions)
             }
           };
         });
-        return { ...team, players: updatedPlayers };
+        const sideKey = TEAM_ORDER[idx];
+        const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
+        const objectivesArray = objectiveInput
+          ? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
+          : team.objectives_from_scoreboard_order;
+        return { ...team, players: updatedPlayers, objectives_from_scoreboard_order: objectivesArray };
       });
     }
 
     exportPreview = JSON.stringify(clone, null, 2);
+  };
+
+  const updateObjective = (side: TeamSide, key: ObjectiveKey, value: string) => {
+    const sanitized = sanitizeUserText(value);
+    teamObjectives = {
+      ...teamObjectives,
+      [side]: {
+        ...teamObjectives[side],
+        [key]: sanitized
+      }
+    };
+    if (parserResult) regenExportPreview();
   };
 
   const copyExport = async () => {
@@ -261,6 +317,12 @@
       if (p.id === second.id) return { ...p, kda: first.kda, cs: first.cs, gold: first.gold, damage: first.damage };
       return p;
     });
+    const nextAssignments = { ...playerStatAssignments };
+    const firstBlock = nextAssignments[first.id];
+    const secondBlock = nextAssignments[second.id];
+    nextAssignments[first.id] = secondBlock;
+    nextAssignments[second.id] = firstBlock;
+    playerStatAssignments = nextAssignments;
     pendingStatsSwap = null;
     if (parserResult) regenExportPreview();
   };
@@ -279,6 +341,7 @@
     {teamNames}
     teamOrder={TEAM_ORDER}
     {champions}
+    objectives={teamObjectives}
     on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
     on:updateBan={({ detail }) => updateConfigBan(detail.side, detail.index, detail.value)}
     on:setTeam1Side={({ detail }) => setTeam1Side(detail.side)}
@@ -286,6 +349,7 @@
     {pendingStatsSwap}
     on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
     on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
+    on:updateObjective={({ detail }) => updateObjective(detail.side, detail.key, detail.value)}
   />
 
   <ParserRunSection
@@ -297,16 +361,25 @@
     on:copy={copyExport}
   />
 
-  {#if parserResult}
-    <VerifyAssignmentsSection
-      {players}
-      {teamNames}
-      teamOrder={TEAM_ORDER}
-      {pendingChampionSwap}
-      {pendingStatsSwap}
-      on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
-      on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
-      on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
-    />
-  {/if}
+      {#if parserResult}
+        <VerifyAssignmentsSection
+          {players}
+          {teamNames}
+          teamOrder={TEAM_ORDER}
+          {exportPreview}
+          {copyFeedback}
+          {pendingChampionSwap}
+          {pendingStatsSwap}
+          on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
+          on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
+          on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
+          on:copy={copyExport}
+          on:clear={() => {
+            if (!parserResult) return;
+            const hydrated = hydrateFromParser(parserResult);
+            applyHydratedState(hydrated);
+            regenExportPreview();
+          }}
+        />
+      {/if}
 </div>
