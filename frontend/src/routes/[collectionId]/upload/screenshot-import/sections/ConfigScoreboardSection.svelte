@@ -19,6 +19,7 @@
     pendingChampionSwap: string | null;
     pendingStatsSwap: string | null;
     objectives: Record<TeamSide, TeamObjectives>;
+    collectionPlayers?: Array<{ name: string; teams: string; signatureChampion: string }>;
   }>();
 
   const players = $derived(p.players);
@@ -29,6 +30,7 @@
   const pendingChampionSwap = $derived(p.pendingChampionSwap);
   const pendingStatsSwap = $derived(p.pendingStatsSwap);
   const objectives = $derived(p.objectives);
+  const collectionPlayers = $derived(p.collectionPlayers ?? []);
 
   const dispatch = createEventDispatcher();
 
@@ -118,7 +120,10 @@
   }
 </script>
 
-<section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
+<section
+  class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40"
+  data-player-count={collectionPlayers.length}
+>
   <header class="mb-6 space-y-2">
     <p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 2</p>
     <h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>

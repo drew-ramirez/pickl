@@ -38,6 +38,12 @@
   const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;
   const TOTAL_ROWS = 10;
 
+  import type { PageData } from './$types';
+
+  const props = $props<{ data: PageData }>();
+  const data = $derived(props.data);
+  const collectionPlayers = $derived(data?.rosterPlayers ?? []);
+
   const collectionId = $derived($page.params.collectionId ?? '');
   const storageKey = $derived(
     collectionId ? `screenshot-import:${collectionId}` : 'screenshot-import:default'
@@ -621,6 +627,7 @@
     {teamNames}
     teamOrder={TEAM_ORDER}
     {champions}
+    collectionPlayers={collectionPlayers}
     objectives={teamObjectives}
     on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
     on:updateBan={({ detail }) => updateConfigBan(detail.side, detail.index, detail.value)}
