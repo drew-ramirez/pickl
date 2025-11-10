@@ -32,8 +32,10 @@
   import ParserRunSection from './sections/ParserRunSection.svelte';
   import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
 
+  // ---------------------------------------------------------------------------
+  // constants / ids
+  // ---------------------------------------------------------------------------
   const uuid = () => crypto?.randomUUID?.() ?? `id-${Math.random().toString(36).slice(2)}`;
-
   const TOTAL_ROWS = 10;
 
   const collectionId = $derived($page.params.collectionId ?? '');
@@ -43,6 +45,15 @@
 
   const SLOT_COUNT = 4;
   const emptyScreens = () => Array.from({ length: SLOT_COUNT }, () => null as ScreenshotEntry | null);
+
+  // indexedDB constants
+  const DB_NAME = 'tiewhy-screenshot-import';
+  const DB_VERSION = 1;
+  const DB_STORE = 'screenshots';
+
+  // ---------------------------------------------------------------------------
+  // state
+  // ---------------------------------------------------------------------------
   let screenshots = $state<Array<ScreenshotEntry | null>>(emptyScreens());
   let players = $state<PlayerRow[]>(createEmptyPlayers(uuid));
   let teamNames = $state<Record<TeamSide, string>>({ ...DEFAULT_TEAM_NAMES });
@@ -59,62 +70,117 @@
   let exportPreview = $state('');
   let copyFeedback = $state('');
 
-  // for persisting screenshots as data URLs
-  type PersistedScreenshot = {
-    name: string;
-    type: string;
-    dataUrl: string;
-  };
+  // we’ll keep a cached db handle (only in browser)
+  let db: IDBDatabase | null = null;
 
-  const fileToDataUrl = (file: File): Promise<string> => {
+  // ---------------------------------------------------------------------------
+  // indexedDB helpers
+  // ---------------------------------------------------------------------------
+  const openDB = (): Promise<IDBDatabase> => {
+    if (db) return Promise.resolve(db);
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = (err) => reject(err);
-      reader.readAsDataURL(file);
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB not available'));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const database = req.result;
+        if (!database.objectStoreNames.contains(DB_STORE)) {
+          database.createObjectStore(DB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        db = req.result;
+        resolve(req.result);
+      };
+      req.onerror = () => reject(req.error ?? new Error('indexedDB open error'));
     });
   };
 
-  const dataUrlToScreenshotEntry = async (item: PersistedScreenshot): Promise<ScreenshotEntry> => {
-    const res = await fetch(item.dataUrl);
-    const blob = await res.blob();
-    const file = new File([blob], item.name, { type: item.type });
-    return {
-      id: uuid(),
-      name: file.name,
-      size: file.size,
-      previewUrl: URL.createObjectURL(file),
-      file
-    };
+  const idbPutScreenshot = async (slotKey: string, file: File) => {
+    const database = await openDB();
+    return new Promise<void>((resolve, reject) => {
+      const tx = database.transaction(DB_STORE, 'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      // store the file blob directly
+      const req = store.put(file, slotKey);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error ?? new Error('idb put failed'));
+    });
   };
 
-  const persistState = async () => {
+  const idbGetScreenshot = async (slotKey: string): Promise<File | null> => {
+    const database = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = database.transaction(DB_STORE, 'readonly');
+      const store = tx.objectStore(DB_STORE);
+      const req = store.get(slotKey);
+      req.onsuccess = () => {
+        const val = req.result;
+        resolve(val ?? null);
+      };
+      req.onerror = () => reject(req.error ?? new Error('idb get failed'));
+    });
+  };
+
+  const idbDeleteScreenshot = async (slotKey: string) => {
+    const database = await openDB();
+    return new Promise<void>((resolve, reject) => {
+      const tx = database.transaction(DB_STORE, 'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      const req = store.delete(slotKey);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error ?? new Error('idb delete failed'));
+    });
+  };
+
+  const slotKey = (index: number) => `${storageKey}:slot-${index}`;
+
+  // ---------------------------------------------------------------------------
+  // persistence (light vs heavy)
+  // ---------------------------------------------------------------------------
+  // light payload: things that are small/frequent
+  const persistLightState = () => {
     if (typeof localStorage === 'undefined') return;
     try {
-      const persistedScreens: Array<PersistedScreenshot | null> = await Promise.all(
-        screenshots.map(async (shot) => {
-          if (!shot) return null;
-          const dataUrl = await fileToDataUrl(shot.file);
-          return {
-            name: shot.name,
-            type: shot.file.type || 'image/png',
-            dataUrl
-          };
-        })
-      );
-
       const payload = {
         parserResult,
         players,
         teamNames,
         teamObjectives,
         playerStatAssignments,
-        screenshots: persistedScreens
+        config,
+        // we also store whether slot i is filled, and its name/type
+        screenshotsMeta: screenshots.map((shot, index) =>
+          shot
+            ? {
+                index,
+                name: shot.name,
+                type: shot.file.type || 'image/png'
+              }
+            : null
+        )
       };
-      // storageKey is $derived now, so this always uses current collectionId
       localStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
-      // ignore
+      // ignore quota errors
+    }
+  };
+
+  // heavy payload: actual screenshot files → IndexedDB
+  const persistScreenshotsHeavy = async () => {
+    // only store those that exist
+    const existing = screenshots
+      .map((shot, index) => ({ shot, index }))
+      .filter((x) => x.shot !== null) as Array<{ shot: ScreenshotEntry; index: number }>;
+    if (!existing.length) return;
+    for (const { shot, index } of existing) {
+      try {
+        await idbPutScreenshot(slotKey(index), shot.file);
+      } catch {
+        // ignore individual slot failures
+      }
     }
   };
 
@@ -140,13 +206,26 @@
       if (cached.playerStatAssignments && typeof cached.playerStatAssignments === 'object') {
         playerStatAssignments = cached.playerStatAssignments;
       }
+      if (cached.config && typeof cached.config === 'object') {
+        // merge onto default
+        config = { ...createDefaultConfig(), ...cached.config };
+      }
 
-      if (Array.isArray(cached.screenshots)) {
+      // restore screenshot entries from IndexedDB based on meta
+      if (Array.isArray(cached.screenshotsMeta)) {
         const restored: Array<ScreenshotEntry | null> = await Promise.all(
-          cached.screenshots.map(async (item: PersistedScreenshot | null) => {
-            if (!item) return null;
+          cached.screenshotsMeta.map(async (meta: any, idx: number) => {
+            if (!meta) return null;
             try {
-              return await dataUrlToScreenshotEntry(item);
+              const file = await idbGetScreenshot(slotKey(idx));
+              if (!file) return null;
+              return {
+                id: uuid(),
+                name: file.name,
+                size: file.size,
+                previewUrl: URL.createObjectURL(file),
+                file
+              };
             } catch {
               return null;
             }
@@ -164,6 +243,7 @@
   };
 
   onMount(() => {
+    // fire and forget
     void restorePersistedState();
   });
 
@@ -174,8 +254,12 @@
     } catch {
       // ignore
     }
+    // we do NOT delete from indexedDB here automatically — you can add that if you want
   };
 
+  // ---------------------------------------------------------------------------
+  // shared handlers ------------------------------------------------------------
+  // ---------------------------------------------------------------------------
   const updateConfigBan = (side: TeamSide, index: number, value: string) => {
     const next = side === 'blue' ? [...config.blue_bans] : [...config.red_bans];
     next[index] = value;
@@ -183,15 +267,18 @@
       side === 'blue'
         ? { ...config, blue_bans: next }
         : { ...config, red_bans: next };
+    persistLightState();
   };
 
   const setTeam1Side = (side: 'Blue Side' | 'Red Side') => {
     config = { ...config, team1_side: side };
+    persistLightState();
   };
 
   const updatePlayer = (id: string, field: keyof PlayerRow, value: string) => {
     players = players.map((p) => (p.id === id ? { ...p, [field]: value } : p));
     if (parserResult) regenExportPreview();
+    else persistLightState();
   };
 
   const resetAfterScreenshotChange = () => {
@@ -200,10 +287,12 @@
     parserError = null;
     playerStatAssignments = {};
     teamObjectives = createDefaultObjectives();
-    clearPersistedState();
+    // but we keep config, players etc. since user might already have typed
+    persistLightState();
   };
 
   const setScreenshot = (index: number, entry: ScreenshotEntry | null) => {
+    if (index < 0 || index >= SLOT_COUNT) return;
     const next = [...screenshots];
     const prev = next[index];
     if (prev) URL.revokeObjectURL(prev.previewUrl);
@@ -211,6 +300,7 @@
     screenshots = next;
 
     if (!entry && next.every((shot) => !shot)) {
+      // everything cleared -> reset
       players = createEmptyPlayers(uuid);
       teamNames = { ...DEFAULT_TEAM_NAMES };
       teamObjectives = createDefaultObjectives();
@@ -221,7 +311,19 @@
       clearPersistedState();
     } else {
       resetAfterScreenshotChange();
-      void persistState();
+      // light persist now (marks which slots are filled)
+      persistLightState();
+
+      // heavy persist only when we actually have something meaningful:
+      if (next.every((shot) => !!shot)) {
+        void persistScreenshotsHeavy();
+      } else if (entry) {
+        // or we can just persist the single slot to idb
+        void idbPutScreenshot(slotKey(index), entry.file);
+      } else {
+        // removed -> delete from idb
+        void idbDeleteScreenshot(slotKey(index));
+      }
     }
   };
 
@@ -270,7 +372,9 @@
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error ?? 'Parser run failed');
       populateFromParser(payload);
-      await persistState();
+      // on a successful run, persist light + heavy — we know all 4 exist
+      persistLightState();
+      await persistScreenshotsHeavy();
     } catch (err) {
       parserError = err instanceof Error ? err.message : 'Unknown error';
     } finally {
@@ -386,7 +490,8 @@
     }
 
     exportPreview = JSON.stringify(clone, null, 2);
-    void persistState();
+    // light is enough here
+    persistLightState();
   };
 
   const updateObjective = (side: TeamSide, key: ObjectiveKey, value: string) => {
@@ -399,6 +504,7 @@
       }
     };
     if (parserResult) regenExportPreview();
+    else persistLightState();
   };
 
   const copyExport = async () => {
@@ -408,6 +514,7 @@
     setTimeout(() => (copyFeedback = ''), 1600);
   };
 
+  // swaps ---------------------------------------------------------------
   const toggleSwap = (id: string) => {
     if (!pendingChampionSwap) {
       pendingChampionSwap = id;
@@ -434,9 +541,9 @@
     const secondBlock = nextAssignments[second.id];
     nextAssignments[first.id] = secondBlock;
     nextAssignments[second.id] = firstBlock;
-    playerStatAssignments = nextAssignments;
     pendingChampionSwap = null;
     if (parserResult) regenExportPreview();
+    else persistLightState();
   };
 
   const toggleStatsSwap = (id: string) => {
@@ -466,12 +573,13 @@
     const secondBlock = nextAssignments[second.id];
     nextAssignments[first.id] = secondBlock;
     nextAssignments[second.id] = firstBlock;
-    playerStatAssignments = nextAssignments;
     pendingStatsSwap = null;
     if (parserResult) regenExportPreview();
+    else persistLightState();
   };
 </script>
 
+<!-- nothing changes down here -->
 <div class="mx-auto flex max-w-[1400px] flex-col gap-10 px-6 py-10">
   <ScreenshotUploadSection
     {screenshots}
