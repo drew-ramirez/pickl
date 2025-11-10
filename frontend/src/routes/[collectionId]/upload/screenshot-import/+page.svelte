@@ -4,6 +4,7 @@
 
   import { champions } from '$lib/data/champions';
   import { page } from '$app/stores';
+  import { onMount } from 'svelte';
   import {
     createDefaultConfig,
     createEmptyPlayers,
@@ -36,7 +37,9 @@
   const TOTAL_ROWS = 10;
   const collectionId = $derived($page.params.collectionId ?? '');
 
-  let screenshots = $state<ScreenshotEntry[]>([]);
+  const SLOT_COUNT = 4;
+  const emptyScreens = () => Array.from({ length: SLOT_COUNT }, () => null as ScreenshotEntry | null);
+  let screenshots = $state<Array<ScreenshotEntry | null>>(emptyScreens());
   let players = $state<PlayerRow[]>(createEmptyPlayers(uuid));
   let teamNames = $state<Record<TeamSide, string>>({ ...DEFAULT_TEAM_NAMES });
   let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjectives());
@@ -51,6 +54,65 @@
   let parserResult = $state<Record<string, any> | null>(null);
   let exportPreview = $state('');
   let copyFeedback = $state('');
+
+  const storageKey = collectionId
+    ? `screenshot-import:${collectionId}`
+    : 'screenshot-import:default';
+
+  const persistState = () => {
+    if (typeof localStorage === 'undefined' || !parserResult) return;
+    try {
+      const payload = {
+        parserResult,
+        players,
+        teamNames,
+        teamObjectives,
+        playerStatAssignments
+      };
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+    } catch {
+      // ignore quota errors
+    }
+  };
+
+  const restorePersistedState = () => {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return;
+      const cached = JSON.parse(raw);
+      if (!cached?.parserResult) return;
+      parserResult = cached.parserResult;
+      if (Array.isArray(cached.players) && cached.players.length === TOTAL_ROWS) {
+        players = cached.players;
+      }
+      if (cached.teamNames && typeof cached.teamNames === 'object') {
+        teamNames = { ...DEFAULT_TEAM_NAMES, ...cached.teamNames };
+      }
+      if (cached.teamObjectives && typeof cached.teamObjectives === 'object') {
+        teamObjectives = { ...teamObjectives, ...cached.teamObjectives };
+      }
+      if (cached.playerStatAssignments && typeof cached.playerStatAssignments === 'object') {
+        playerStatAssignments = cached.playerStatAssignments;
+      }
+      regenExportPreview();
+    } catch {
+      clearPersistedState();
+    }
+  };
+
+  onMount(() => {
+    restorePersistedState();
+  });
+
+  const clearPersistedState = () => {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  };
 
   // shared handlers ----------------------------------------------------
   const updateConfigBan = (side: TeamSide, index: number, value: string) => {
@@ -72,29 +134,38 @@
     if (parserResult) regenExportPreview();
   };
 
-  const removeScreenshot = (index: number) => {
-    const shot = screenshots[index];
-    if (shot) URL.revokeObjectURL(shot.previewUrl);
-    screenshots = screenshots.filter((_, i) => i !== index);
-    if (!screenshots.length) {
-      parserResult = null;
-      exportPreview = '';
-      players = createEmptyPlayers(uuid);
-      teamNames = { ...DEFAULT_TEAM_NAMES };
-      teamObjectives = createDefaultObjectives();
-      playerStatAssignments = {};
-    }
-  };
-
-  const ingestScreens = (entries: ScreenshotEntry[]) => {
-    // cleanup old
-    screenshots.forEach((shot) => URL.revokeObjectURL(shot.previewUrl));
-    screenshots = entries;
+  const resetAfterScreenshotChange = () => {
     parserResult = null;
     exportPreview = '';
     parserError = null;
     playerStatAssignments = {};
     teamObjectives = createDefaultObjectives();
+    clearPersistedState();
+  };
+
+  const setScreenshot = (index: number, entry: ScreenshotEntry | null) => {
+    if (index < 0 || index >= SLOT_COUNT) return;
+    const next = [...screenshots];
+    const prev = next[index];
+    if (prev) URL.revokeObjectURL(prev.previewUrl);
+    next[index] = entry;
+    screenshots = next;
+    if (!entry && next.every((shot) => !shot)) {
+      players = createEmptyPlayers(uuid);
+      teamNames = { ...DEFAULT_TEAM_NAMES };
+      teamObjectives = createDefaultObjectives();
+      playerStatAssignments = {};
+      parserResult = null;
+      exportPreview = '';
+      parserError = null;
+      clearPersistedState();
+    } else {
+      resetAfterScreenshotChange();
+    }
+  };
+
+  const removeScreenshot = (index: number) => {
+    setScreenshot(index, null);
   };
 
   const buildParserConfig = () => ({
@@ -112,8 +183,9 @@
     parserError = null;
     copyFeedback = '';
 
-    if (!screenshots.length) {
-      parserError = 'Upload the four screenshots before running the parser.';
+    const filledShots = screenshots.filter((shot): shot is ScreenshotEntry => Boolean(shot));
+    if (filledShots.length !== SLOT_COUNT) {
+      parserError = 'Upload all four screenshots before running the parser.';
       return;
     }
 
@@ -125,7 +197,7 @@
 
     const formData = new FormData();
     formData.append('config', JSON.stringify(cfg));
-    screenshots.forEach((shot) => formData.append('images[]', shot.file, shot.name));
+    filledShots.forEach((shot) => formData.append('images[]', shot.file, shot.name));
 
     parserRunning = true;
     parserResult = null;
@@ -200,7 +272,8 @@
   const regenExportPreview = () => {
     if (!parserResult) {
       exportPreview = '';
-    return;
+      clearPersistedState();
+      return;
     }
 
     const clone = clonePayload(parserResult);
@@ -251,6 +324,7 @@
     }
 
     exportPreview = JSON.stringify(clone, null, 2);
+    persistState();
   };
 
   const updateObjective = (side: TeamSide, key: ObjectiveKey, value: string) => {
@@ -282,17 +356,24 @@
       pendingChampionSwap = null;
       return;
     }
-    const first = players.find((p) => p.id === pendingChampionSwap);
-    const second = players.find((p) => p.id === id);
-    if (!first || !second) {
+    const firstIndex = players.findIndex((p) => p.id === pendingChampionSwap);
+    const secondIndex = players.findIndex((p) => p.id === id);
+    if (firstIndex === -1 || secondIndex === -1) {
       pendingChampionSwap = null;
       return;
     }
-    players = players.map((p) => {
-      if (p.id === first.id) return { ...p, champion: second.champion, summoner: second.summoner };
-      if (p.id === second.id) return { ...p, champion: first.champion, summoner: first.summoner };
-      return p;
-    });
+    const nextPlayers = [...players];
+    const first = nextPlayers[firstIndex];
+    const second = nextPlayers[secondIndex];
+    nextPlayers[firstIndex] = { ...first, champion: second.champion, summoner: second.summoner };
+    nextPlayers[secondIndex] = { ...second, champion: first.champion, summoner: first.summoner };
+    players = nextPlayers;
+    const nextAssignments = { ...playerStatAssignments };
+    const firstBlock = nextAssignments[first.id];
+    const secondBlock = nextAssignments[second.id];
+    nextAssignments[first.id] = secondBlock;
+    nextAssignments[second.id] = firstBlock;
+    playerStatAssignments = nextAssignments;
     pendingChampionSwap = null;
     if (parserResult) regenExportPreview();
   };
@@ -331,7 +412,7 @@
 <div class="mx-auto flex max-w-[1400px] flex-col gap-10 px-6 py-10">
   <ScreenshotUploadSection
     {screenshots}
-    on:ingest={({ detail }) => ingestScreens(detail)}
+    on:setScreenshot={({ detail }) => setScreenshot(detail.index, detail.entry)}
     on:remove={({ detail }) => removeScreenshot(detail.index)}
   />
 
@@ -355,10 +436,7 @@
   <ParserRunSection
     {parserRunning}
     {parserError}
-    {exportPreview}
-    {copyFeedback}
     on:run={submitToParser}
-    on:copy={copyExport}
   />
 
       {#if parserResult}

@@ -5,19 +5,14 @@
   const p = $props<{
     parserRunning: boolean;
     parserError: string | null;
-    exportPreview: string;
-    copyFeedback: string;
   }>();
 
   const parserRunning = $derived(p.parserRunning);
   const parserError = $derived(p.parserError);
-  const exportPreview = $derived(p.exportPreview);
-  const copyFeedback = $derived(p.copyFeedback);
 
   const dispatch = createEventDispatcher();
 
   const runParser = () => dispatch('run');
-  const copyPayload = () => dispatch('copy');
 </script>
 
 <section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
@@ -26,7 +21,7 @@
       <p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 3</p>
       <h2 class="text-xl font-semibold text-slate-50">Run screenshot parser</h2>
       <p class="text-xs text-slate-400">
-        This uploads the four screenshots and the config you authored above. When it finishes, copy the JSON payload.
+        This uploads the four screenshots and the config you authored above. Review and export the payload in Step 4.
       </p>
     </div>
     <button
@@ -55,27 +50,6 @@
   {#if parserError}
     <p class="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">{parserError}</p>
   {/if}
-
-  <div class="mt-6 space-y-3">
-    <div class="flex items-center gap-3">
-      <button
-        type="button"
-        class="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-pink-400 hover:text-pink-100 disabled:cursor-not-allowed disabled:opacity-50"
-        onclick={copyPayload}
-        disabled={!exportPreview}
-      >
-        Copy payload
-      </button>
-      {#if copyFeedback}
-        <span class="text-xs font-semibold text-emerald-300">{copyFeedback}</span>
-      {/if}
-    </div>
-    {#if exportPreview}
-      <textarea class="h-64 w-full rounded-2xl border border-slate-800 bg-slate-950/80 p-4 text-xs font-mono text-pink-100" readonly value={exportPreview}></textarea>
-    {:else}
-      <p class="text-sm text-slate-500">Run the parser to populate the JSON preview.</p>
-    {/if}
-  </div>
 </section>
 
 <style>
