@@ -1,5 +1,8 @@
 import { env } from '$env/dynamic/private';
-import type { TournamentTeamDocument, TournamentTeamPlayer } from '$lib/server/mongo/tournaments-repository';
+import type {
+	TournamentTeamDocument,
+	TournamentTeamPlayer
+} from '$lib/server/mongo/tournaments-repository';
 
 const RIOT_API_KEY = env.RIOT_API_KEY ?? null;
 const RIOT_ACCOUNT_REGION = env.RIOT_ACCOUNT_REGION?.trim() || 'americas';
@@ -31,7 +34,10 @@ function splitRiotId(riotId: string | null): { gameName: string; tagLine: string
 	return { gameName, tagLine };
 }
 
-async function fetchAccount(gameName: string, tagLine: string): Promise<RiotAccountResponse | null> {
+async function fetchAccount(
+	gameName: string,
+	tagLine: string
+): Promise<RiotAccountResponse | null> {
 	if (!RIOT_API_KEY) return null;
 	const url = `https://${RIOT_ACCOUNT_REGION}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(
 		gameName

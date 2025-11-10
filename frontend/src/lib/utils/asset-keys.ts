@@ -11,7 +11,6 @@ export const toChampionCdnSlug = (value: string | null | undefined): string | nu
 	const normalized = normalizeAssetKey(value);
 	if (!normalized) return null;
 
-	
 	switch (normalized) {
 		case 'nunuwillump':
 			return 'nunu';
@@ -19,7 +18,7 @@ export const toChampionCdnSlug = (value: string | null | undefined): string | nu
 			return 'renata';
 		case 'wukong':
 		case 'monkeyking':
-			return 'monkeyking'; 
+			return 'monkeyking';
 		case 'kogmaw':
 			return 'kogmaw';
 		case 'leblanc':
@@ -28,4 +27,3 @@ export const toChampionCdnSlug = (value: string | null | undefined): string | nu
 			return normalized;
 	}
 };
-

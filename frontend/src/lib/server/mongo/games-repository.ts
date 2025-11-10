@@ -251,55 +251,69 @@ export async function addCollectionToGame(
 // pagination helpers and paged list
 
 export async function countGames(
-  collectionId?: string,
-  scopeFilter?: GameScopeFilter
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter
 ): Promise<number> {
-  const collection = await getGamesCollection();
-  const conditions: Filter<GameDocument>[] = [];
+	const collection = await getGamesCollection();
+	const conditions: Filter<GameDocument>[] = [];
 
-  if (collectionId) {
-    conditions.push({ $or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }] });
-  }
+	if (collectionId) {
+		conditions.push({
+			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
+		});
+	}
 
-  if (scopeFilter?.scope === 'pickup') {
-    conditions.push({ $or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }] });
-    conditions.push({ $or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }] });
-  } else if (scopeFilter?.scope === 'tournament') {
-    conditions.push({ $or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }] });
-  }
+	if (scopeFilter?.scope === 'pickup') {
+		conditions.push({ $or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }] });
+		conditions.push({
+			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
+		});
+	} else if (scopeFilter?.scope === 'tournament') {
+		conditions.push({
+			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
+		});
+	}
 
-  if (scopeFilter?.tournamentId) conditions.push({ tournamentId: scopeFilter.tournamentId });
-  if (scopeFilter?.tournamentStageId) conditions.push({ tournamentStageId: scopeFilter.tournamentStageId });
+	if (scopeFilter?.tournamentId) conditions.push({ tournamentId: scopeFilter.tournamentId });
+	if (scopeFilter?.tournamentStageId)
+		conditions.push({ tournamentStageId: scopeFilter.tournamentStageId });
 
-  const filter = conditions.length ? { $and: conditions } : {};
-  return collection.countDocuments(filter);
+	const filter = conditions.length ? { $and: conditions } : {};
+	return collection.countDocuments(filter);
 }
 
 export async function listGamesOffset(
-  collectionId?: string,
-  scopeFilter?: GameScopeFilter,
-  opts?: { limit?: number; skip?: number }
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter,
+	opts?: { limit?: number; skip?: number }
 ): Promise<WithId<GameDocument>[]> {
-  const collection = await getGamesCollection();
-  const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
-  const skip = Math.max(0, opts?.skip ?? 0);
+	const collection = await getGamesCollection();
+	const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
+	const skip = Math.max(0, opts?.skip ?? 0);
 
-  const conditions: Filter<GameDocument>[] = [];
+	const conditions: Filter<GameDocument>[] = [];
 
-  if (collectionId) {
-    conditions.push({ $or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }] });
-  }
+	if (collectionId) {
+		conditions.push({
+			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
+		});
+	}
 
-  if (scopeFilter?.scope === 'pickup') {
-    conditions.push({ $or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }] });
-    conditions.push({ $or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }] });
-  } else if (scopeFilter?.scope === 'tournament') {
-    conditions.push({ $or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }] });
-  }
+	if (scopeFilter?.scope === 'pickup') {
+		conditions.push({ $or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }] });
+		conditions.push({
+			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
+		});
+	} else if (scopeFilter?.scope === 'tournament') {
+		conditions.push({
+			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
+		});
+	}
 
-  if (scopeFilter?.tournamentId) conditions.push({ tournamentId: scopeFilter.tournamentId });
-  if (scopeFilter?.tournamentStageId) conditions.push({ tournamentStageId: scopeFilter.tournamentStageId });
+	if (scopeFilter?.tournamentId) conditions.push({ tournamentId: scopeFilter.tournamentId });
+	if (scopeFilter?.tournamentStageId)
+		conditions.push({ tournamentStageId: scopeFilter.tournamentStageId });
 
-  const filter = conditions.length ? { $and: conditions } : {};
-  return collection.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+	const filter = conditions.length ? { $and: conditions } : {};
+	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
 }

@@ -265,7 +265,7 @@
 			<div class="relative z-10">
 				<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
 					<div>
-						<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 							Collection Analytics
 						</p>
 						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
@@ -275,7 +275,7 @@
 
 					{#if isCollectionAdmin}
 						<span
-							class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
+							class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 						>
 							Admin Mode
 						</span>
@@ -303,8 +303,11 @@
 						{/each}
 					</nav>
 
-					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400" data-popover="scope">
-						<span id="scope-label" class="font-semibold uppercase tracking-[0.3em] text-slate-400"
+					<div
+						class="flex flex-wrap items-center gap-2 text-xs text-slate-400"
+						data-popover="scope"
+					>
+						<span id="scope-label" class="font-semibold tracking-[0.3em] text-slate-400 uppercase"
 							>View:</span
 						>
 
@@ -333,16 +336,16 @@
 									tabindex="0"
 									onkeydown={onScopeListKey}
 									aria-labelledby="scope-label"
-									class="ring-white/8 absolute right-0 z-[1300] mt-1 w-80 overflow-hidden
-             rounded-xl border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)]
-             ring-1"
+									class="absolute right-0 z-[1300] mt-1 w-80 overflow-hidden rounded-xl
+             border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
+             ring-white/8"
 									aria-activedescendant={`scope-opt-${activeIdx}`}
 								>
 									{#each scopeItems as it, i}
 										{#if it.type === 'group'}
 											<div
 												role="presentation"
-												class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400/85"
+												class="px-3 py-1.5 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
 											>
 												{it.label}
 											</div>
@@ -369,7 +372,7 @@
 						{#if pickemsMeta && isCollectionAdmin}
 							<button
 								type="button"
-								class="inline-flex items-center justify-center rounded-full border border-slate-800 bg-slate-900/60 p-2 text-slate-300 transition hover:border-pink-500/50 hover:text-pink-200 focus-visible:outline  focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+								class="inline-flex items-center justify-center rounded-full border border-slate-800 bg-slate-900/60 p-2 text-slate-300 transition hover:border-pink-500/50 hover:text-pink-200 focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 focus-visible:outline"
 								aria-label="Configure Pick'Ems lock time"
 								onclick={() => {
 									if (pickemsMeta?.tournamentId) {
@@ -396,7 +399,7 @@
 			</div>
 
 			<div
-				class="h-30 pointer-events-none absolute inset-x-0 top-0 z-0 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 			></div>
 		</header>
 
@@ -408,65 +411,64 @@
 
 {#if pickemsMeta}
 	<PickemsSettingsModal
-  open={showPickemsSettings}
-  collectionId={data.collection.collectionId}
-  tournamentId={pickemsMeta?.tournamentId ?? null}
-  tournamentName={pickemsMeta?.tournamentName ?? null}
-  currentCloseAt={pickemsMeta?.closeAt ?? null}
-  onClose={() => {
-    showPickemsSettings = false;
-  }}
-  onComplete={(next: string | null) => {
-    pickemsCloseOverride = next;
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent<{ autoCloseAt: string | null }>('pickems:settings-updated', {
-          detail: { autoCloseAt: next }
-        })
-      );
-    }
-  }}
-/>
-
+		open={showPickemsSettings}
+		collectionId={data.collection.collectionId}
+		tournamentId={pickemsMeta?.tournamentId ?? null}
+		tournamentName={pickemsMeta?.tournamentName ?? null}
+		currentCloseAt={pickemsMeta?.closeAt ?? null}
+		onClose={() => {
+			showPickemsSettings = false;
+		}}
+		onComplete={(next: string | null) => {
+			pickemsCloseOverride = next;
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(
+					new CustomEvent<{ autoCloseAt: string | null }>('pickems:settings-updated', {
+						detail: { autoCloseAt: next }
+					})
+				);
+			}
+		}}
+	/>
 {/if}
 
 <style>
-:global([data-video-bg='on'] .dashboard-shell) {
-  background-color: transparent;
-}
+	:global([data-video-bg='on'] .dashboard-shell) {
+		background-color: transparent;
+	}
 
-:global([data-video-bg='on'] .dashboard-shell)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-color: rgba(2, 6, 23, 0.38); /* a bit darker than 0.25 */
-  backdrop-filter: blur(10px);
-  pointer-events: none;
-  z-index: -1;
-}
+	:global([data-video-bg='on'] .dashboard-shell)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background-color: rgba(2, 6, 23, 0.38); /* a bit darker than 0.25 */
+		backdrop-filter: blur(10px);
+		pointer-events: none;
+		z-index: -1;
+	}
 
-/* tone down the radial layer in the dashboard so it doesn't look brighter than draft/bracket */
-:global([data-video-bg='on'] .dashboard-shell > .radial-bg) {
-  opacity: 0.55;
-  backdrop-filter: blur(px);
-}
+	/* tone down the radial layer in the dashboard so it doesn't look brighter than draft/bracket */
+	:global([data-video-bg='on'] .dashboard-shell > .radial-bg) {
+		opacity: 0.55;
+		backdrop-filter: blur(px);
+	}
 
-/* translucent surfaces when the global video background is enabled */
-:global([data-video-bg='on'] .bg-slate-900\/40),
-:global([data-video-bg='on'] .bg-slate-900\/35),
-:global([data-video-bg='on'] .bg-slate-900\/30),
-:global([data-video-bg='on'] .bg-slate-950\/50),
-:global([data-video-bg='on'] .bg-slate-950\/95),
-:global([data-video-bg='on'] .bg-slate-950\/90) {
-  background-color: rgba(15, 23, 42, 0.42) !important; /* slightly darker glass */
-  backdrop-filter: blur(px);
-}
+	/* translucent surfaces when the global video background is enabled */
+	:global([data-video-bg='on'] .bg-slate-900\/40),
+	:global([data-video-bg='on'] .bg-slate-900\/35),
+	:global([data-video-bg='on'] .bg-slate-900\/30),
+	:global([data-video-bg='on'] .bg-slate-950\/50),
+	:global([data-video-bg='on'] .bg-slate-950\/95),
+	:global([data-video-bg='on'] .bg-slate-950\/90) {
+		background-color: rgba(15, 23, 42, 0.42) !important; /* slightly darker glass */
+		backdrop-filter: blur(px);
+	}
 
-/* make borders match the glass look */
-:global([data-video-bg='on'] .border-slate-900\/70),
-:global([data-video-bg='on'] .border-slate-900\/60),
-:global([data-video-bg='on'] .border-slate-900\/50) {
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
+	/* make borders match the glass look */
+	:global([data-video-bg='on'] .border-slate-900\/70),
+	:global([data-video-bg='on'] .border-slate-900\/60),
+	:global([data-video-bg='on'] .border-slate-900\/50) {
+		border-color: rgba(255, 255, 255, 0.08) !important;
+	}
 </style>

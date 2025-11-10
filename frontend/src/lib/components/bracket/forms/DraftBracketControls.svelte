@@ -127,11 +127,11 @@
 	function onDocPointer(e: PointerEvent) {
 		const t = e.target as HTMLElement;
 		// if the click isn't inside any element marked data-popover, close all
-	if (!t.closest('[data-popover]')) {
-		// close every round popover
-		for (const k in rrOpen) rrOpen[k as unknown as number] = false;
+		if (!t.closest('[data-popover]')) {
+			// close every round popover
+			for (const k in rrOpen) rrOpen[k as unknown as number] = false;
+		}
 	}
-}
 	onMount(() => {
 		document.addEventListener('pointerdown', onDocPointer);
 		return () => document.removeEventListener('pointerdown', onDocPointer);
@@ -139,7 +139,7 @@
 </script>
 
 <div
-	class="border-white/8 space-y-4 rounded-3xl border bg-white/[0.03] p-6 shadow-[0_24px_80px_rgba(5,12,28,0.45)]"
+	class="space-y-4 rounded-3xl border border-white/8 bg-white/[0.03] p-6 shadow-[0_24px_80px_rgba(5,12,28,0.45)]"
 >
 	{#if showAdvanced}
 		<div class="flex flex-wrap items-center gap-3">
@@ -163,7 +163,7 @@
 
 			<div class="flex items-center gap-3">
 				<label
-					class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400"
+					class="flex items-center gap-2 text-xs font-semibold tracking-[0.3em] text-slate-400 uppercase"
 				>
 					<span>Teams</span>
 					<input
@@ -179,7 +179,7 @@
 					/>
 				</label>
 				<span
-					class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-xs tabular-nums text-slate-200"
+					class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-slate-200 tabular-nums"
 				>
 					{teams}
 				</span>
@@ -197,7 +197,7 @@
 	<div class="pt-3">
 		{#if $maxRounds > 0}
 			<div class="flex flex-wrap items-center gap-3">
-				<span class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-400">
+				<span class="text-xs font-semibold tracking-[0.35em] text-slate-400 uppercase">
 					Round Rules
 				</span>
 
@@ -302,10 +302,3 @@
 		background: transparent;
 	}
 </style>
-
-
-
-
-
-
-

@@ -124,7 +124,7 @@
 	class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40"
 >
 	<header class="mb-6 space-y-2">
-		<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 1</p>
+		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 1</p>
 		<h1 class="text-2xl font-semibold text-slate-50">Upload scoreboard + stat screenshots</h1>
 		<p class="text-sm text-slate-400">
 			Drop or browse the four images (scoreboard and stats tabs). These stay on-device until you run
@@ -152,7 +152,7 @@
 				class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-700/60 bg-slate-900/40 px-4 text-sm font-semibold text-slate-200 transition hover:border-pink-400 hover:text-pink-50"
 				onclick={clearAll}
 			>
-				Clear all 
+				Clear all
 			</button>
 		</div>
 	</div>
@@ -160,7 +160,7 @@
 	<div class="grid gap-5 md:grid-cols-2">
 		{#each slotLabels as label, index}
 			<div class="overflow-hidden rounded-2xl bg-slate-900/40">
-				<div class="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
+				<div class="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
 					<div>
 						<p class="text-sm font-semibold text-slate-100">{label}</p>
 						<p class="text-[11px] text-slate-500">Drop or browse a single image</p>
@@ -263,7 +263,7 @@
 			>
 				<button
 					type="button"
-					class="absolute right-4 top-4 rounded-full border border-slate-700/70 px-3 py-1 text-xs text-slate-300 transition hover:border-pink-400 hover:text-pink-100"
+					class="absolute top-4 right-4 rounded-full border border-slate-700/70 px-3 py-1 text-xs text-slate-300 transition hover:border-pink-400 hover:text-pink-100"
 					onclick={closePreview}
 				>
 					Close

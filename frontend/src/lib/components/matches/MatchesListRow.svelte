@@ -94,7 +94,7 @@
 	</div>
 
 	{#if open}
-		<div class="space-y-4 px-5 pb-5 pt-3">
+		<div class="space-y-4 px-5 pt-3 pb-5">
 			<ObjectivesRail blue={m.blue} red={m.red} />
 			<TeamTotalsCombined blue={m.blue} red={m.red} />
 			<PlayerComparePanel players={[...m.blue.players, ...m.red.players]} />

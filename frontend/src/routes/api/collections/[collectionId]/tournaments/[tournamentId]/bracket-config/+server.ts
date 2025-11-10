@@ -105,10 +105,7 @@ const ensureCollectionAccess = (event: Parameters<RequestHandler>[0], collection
 	}
 };
 
-const resolveStageForFallback = (
-	tournament: TournamentSummary | null,
-	stageId: string | null
-) => {
+const resolveStageForFallback = (tournament: TournamentSummary | null, stageId: string | null) => {
 	if (!tournament) return null;
 	if (stageId) {
 		const match = tournament.stages?.find((stage) => stage.stageId === stageId);

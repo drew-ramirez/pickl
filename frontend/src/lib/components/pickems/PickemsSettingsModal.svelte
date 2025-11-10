@@ -208,7 +208,7 @@
 				<div class="space-y-2">
 					<label
 						for="pickems-close-at"
-						class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500"
+						class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase"
 					>
 						Lock submissions at
 					</label>
@@ -218,7 +218,7 @@
 							id="pickems-close-at"
 							type="datetime-local"
 							bind:this={pickerEl}
-							class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 pr-10 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0 disabled:opacity-60"
+							class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 pr-10 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none disabled:opacity-60"
 							bind:value={localCloseAt}
 							oninput={handleInputChange}
 							disabled={!hasTournament || saving}
@@ -227,7 +227,7 @@
 
 						<button
 							type="button"
-							class="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500/50"
+							class="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-slate-200 hover:text-white focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:outline-none"
 							aria-label="open date picker"
 							onclick={openPicker}
 						>

@@ -39,7 +39,7 @@
 </script>
 
 <div class="space-y-3">
-	<p class="text-xs font-semibold uppercase tracking-wide text-slate-400">
+	<p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">
 		objectives & team totals
 	</p>
 
@@ -47,7 +47,7 @@
 		{#each items as it}
 			<div class="rounded-md border border-slate-800/60 bg-slate-900/40 p-3">
 				<div
-					class="mb-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+					class="mb-2 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 				>
 					{it.label}
 				</div>

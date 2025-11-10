@@ -148,7 +148,7 @@
 	class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40"
 >
 	<header class="mb-6 space-y-2">
-		<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Step 2</p>
+		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 2</p>
 		<h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>
 		<p class="text-xs text-slate-400">
 			Set Team 1 side, enter bans, and fill each roster slot using champ search — in a layout that
@@ -158,7 +158,7 @@
 
 	<div class="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 		<div>
-			<p class="text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500">
+			<p class="text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase">
 				Team 1 side
 			</p>
 			<select
@@ -226,13 +226,13 @@
 					</div>
 				</div>
 
-				<div class="px-5 pb-5 pt-6">
+				<div class="px-5 pt-6 pb-5">
 					<!-- equal columns -->
 					<div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
 						<!-- LEFT: champ/summoner -->
 						<div class="space-y-4">
 							<div
-								class="grid grid-cols-[34px_minmax(0,1fr)] rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500"
+								class="grid grid-cols-[34px_minmax(0,1fr)] rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase"
 							>
 								<span class="text-center">#</span>
 								<span>Champion / Summoner</span>
@@ -330,7 +330,7 @@
 
 										{#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
 											<ul
-												class="scrollbar-theme absolute left-14 top-[46px] isolate z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
+												class="scrollbar-theme absolute top-[46px] left-14 isolate z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
 											>
 												{#each getChampionSuggestions(player.champion) as champ}
 													<li>
@@ -357,7 +357,7 @@
 
 										{#if activeSearch === `summoner-${player.id}` && getSummonerSuggestions(player.summoner).length}
 											<ul
-												class="scrollbar-theme absolute left-14 top-[74px] isolate z-[3000] max-h-56 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
+												class="scrollbar-theme absolute top-[74px] left-14 isolate z-[3000] max-h-56 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
 											>
 												{#each getSummonerSuggestions(player.summoner) as sp}
 													<li>
@@ -396,7 +396,7 @@
 						<!-- RIGHT: bans -->
 						<div class="space-y-4">
 							<div
-								class="rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-500"
+								class="rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase"
 							>
 								Bans
 							</div>

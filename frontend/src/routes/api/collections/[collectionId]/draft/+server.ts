@@ -151,58 +151,58 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 };
 
 export const PUT: RequestHandler = async (event) => {
-  ensureMongo();
+	ensureMongo();
 
-  const collectionId = event.params.collectionId ?? 'default';
-  const tokenAuthorized = hasAdminApiToken(event);
+	const collectionId = event.params.collectionId ?? 'default';
+	const tokenAuthorized = hasAdminApiToken(event);
 
-  if (!tokenAuthorized) {
-    const session = event.locals.session;
+	if (!tokenAuthorized) {
+		const session = event.locals.session;
 
-    if (!session) {
-      throw error(401, 'Authentication required.');
-    }
+		if (!session) {
+			throw error(401, 'Authentication required.');
+		}
 
-    if (!isUserCollectionAdmin(session, collectionId)) {
-      throw error(403, 'Collection admin permissions are required.');
-    }
-  }
+		if (!isUserCollectionAdmin(session, collectionId)) {
+			throw error(403, 'Collection admin permissions are required.');
+		}
+	}
 
-  let body: unknown;
-  try {
-    body = await event.request.json();
-  } catch {
-    return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
-  }
+	let body: unknown;
+	try {
+		body = await event.request.json();
+	} catch {
+		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
+	}
 
-  const payload = sanitizePayload(body);
-  if (!payload) {
-    return json(
-      {
-        error:
-          'Invalid draft payload. Expected { teams: Array<{ id, name, slots }>, settings?: { ... } }'
-      },
-      { status: 400 }
-    );
-  }
+	const payload = sanitizePayload(body);
+	if (!payload) {
+		return json(
+			{
+				error:
+					'Invalid draft payload. Expected { teams: Array<{ id, name, slots }>, settings?: { ... } }'
+			},
+			{ status: 400 }
+		);
+	}
 
-  const shouldBroadcast =
-    event.request.headers.get('x-draft-broadcast') === '1' ||
-    (typeof body === 'object' && (body as any).broadcast === true);
+	const shouldBroadcast =
+		event.request.headers.get('x-draft-broadcast') === '1' ||
+		(typeof body === 'object' && (body as any).broadcast === true);
 
-  await upsertDraftBoard(collectionId, payload);
+	await upsertDraftBoard(collectionId, payload);
 
-  if (shouldBroadcast) {
-    publishDraft(collectionId, {
-      type: 'draft-updated',
-      teams: payload.teams,
-      settings: payload.settings ?? null,
-      tournamentId: payload.tournamentId ?? null,
-      tournamentStageId: payload.tournamentStageId ?? null
-    });
-  }
+	if (shouldBroadcast) {
+		publishDraft(collectionId, {
+			type: 'draft-updated',
+			teams: payload.teams,
+			settings: payload.settings ?? null,
+			tournamentId: payload.tournamentId ?? null,
+			tournamentStageId: payload.tournamentStageId ?? null
+		});
+	}
 
-  return json({ ok: true });
+	return json({ ok: true });
 };
 
 export const POST: RequestHandler = async (event) => {

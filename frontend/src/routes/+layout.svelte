@@ -99,40 +99,40 @@
 		return `https://cdn.discordapp.com/embed/avatars/${discriminatorFallback}.png`;
 	};
 
-  const getKoFiWindow = () => (typeof window === 'undefined' ? null : (window as WindowWithKoFi));
+	const getKoFiWindow = () => (typeof window === 'undefined' ? null : (window as WindowWithKoFi));
 
-  const ensureKoFiWidget = () => {
-    const win = getKoFiWindow();
-    if (!win || typeof document === 'undefined') return;
-    const drawWidget = () => {
-      if (win.kofiWidgetOverlay) {
-        win.kofiWidgetOverlay.draw('treeotter', {
-          type: 'floating-chat',
-          'floating-chat.donateButton.text': 'Support me'
-        });
-      }
-    };
+	const ensureKoFiWidget = () => {
+		const win = getKoFiWindow();
+		if (!win || typeof document === 'undefined') return;
+		const drawWidget = () => {
+			if (win.kofiWidgetOverlay) {
+				win.kofiWidgetOverlay.draw('treeotter', {
+					type: 'floating-chat',
+					'floating-chat.donateButton.text': 'Support me'
+				});
+			}
+		};
 
-    if (win.kofiWidgetOverlay) {
-      drawWidget();
-      return;
-    }
+		if (win.kofiWidgetOverlay) {
+			drawWidget();
+			return;
+		}
 
-    if (koFiScriptLoaded) return;
+		if (koFiScriptLoaded) return;
 
-    const script = document.createElement('script');
-    script.src = 'https://storage.ko-fi.com/cdn/scripts/overlay-widget.js';
-    script.async = true;
-    script.onload = () => {
-      koFiScriptLoaded = true;
-      drawWidget();
-    };
-    document.body.appendChild(script);
-  };
+		const script = document.createElement('script');
+		script.src = 'https://storage.ko-fi.com/cdn/scripts/overlay-widget.js';
+		script.async = true;
+		script.onload = () => {
+			koFiScriptLoaded = true;
+			drawWidget();
+		};
+		document.body.appendChild(script);
+	};
 
-  onMount(() => {
-    ensureKoFiWidget();
-  });
+	onMount(() => {
+		ensureKoFiWidget();
+	});
 </script>
 
 <svelte:window onclick={closeAccountMenu} />
@@ -244,7 +244,7 @@
 										{/if}
 										<div class="space-y-1">
 											<p
-												class="text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500"
+												class="text-[11px] font-semibold tracking-[0.3em] text-slate-500 uppercase"
 											>
 												Logged in as
 											</p>

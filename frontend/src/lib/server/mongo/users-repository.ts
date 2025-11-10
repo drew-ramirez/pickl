@@ -89,9 +89,7 @@ export function normalizeCollectionPermissions(
 		};
 
 		const isAdmin =
-			typeof permission.isAdmin === 'boolean'
-				? permission.isAdmin
-				: Boolean(fallback.isAdmin);
+			typeof permission.isAdmin === 'boolean' ? permission.isAdmin : Boolean(fallback.isAdmin);
 
 		const canEditPickems =
 			typeof permission.canEditPickems === 'boolean'
@@ -354,8 +352,7 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		avatar: payload.avatar ?? null,
 		email: payload.email ?? null,
 		collections,
-		collectionPermissions:
-			collectionPermissions === undefined ? undefined : collectionPermissions,
+		collectionPermissions: collectionPermissions === undefined ? undefined : collectionPermissions,
 		pickems: pickems ?? [],
 		createdAt: now,
 		updatedAt: now,
@@ -415,9 +412,7 @@ export function getUserCollectionPermission(
 	const trimmedId = collectionId.trim();
 	if (!trimmedId.length) return null;
 	const raw = user.collectionPermissions[trimmedId];
-	return raw
-		? normalizeCollectionPermissions({ [trimmedId]: raw })[trimmedId] ?? null
-		: null;
+	return raw ? (normalizeCollectionPermissions({ [trimmedId]: raw })[trimmedId] ?? null) : null;
 }
 
 export function isUserCollectionAdmin(
@@ -694,10 +689,7 @@ export async function listPickemStandings(
 		const stagePoints = stageRecords.reduce(
 			(stageSum, stage) =>
 				stageSum +
-				(stage.picks ?? []).reduce(
-					(pickSum, pick) => pickSum + (pick.pointsAwarded ?? 0),
-					0
-				),
+				(stage.picks ?? []).reduce((pickSum, pick) => pickSum + (pick.pointsAwarded ?? 0), 0),
 			0
 		);
 

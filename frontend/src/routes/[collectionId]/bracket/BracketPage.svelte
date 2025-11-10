@@ -6,7 +6,7 @@
 	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
 	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
 	import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
-import { setCollectionId, hasUnsavedResults, hasUnsavedRoundRules } from '$lib/stores/bracket';
+	import { setCollectionId, hasUnsavedResults, hasUnsavedRoundRules } from '$lib/stores/bracket';
 	import {
 		createLiveBracketController,
 		type LiveTournamentSummary
@@ -17,17 +17,17 @@ import { setCollectionId, hasUnsavedResults, hasUnsavedRoundRules } from '$lib/s
 		| LiveTournamentSummary
 		| (Omit<LiveTournamentSummary, 'updatedAt'> & { updatedAt?: Date | null });
 
-const props = $props<{
-	data: {
-		collection: { collectionId: string; name: string };
-		tournaments?: IncomingTournament[];
-		viewer?: { isCollectionAdmin?: boolean } | null;
-		[key: string]: unknown;
-	};
-}>();
-const { data } = props;
+	const props = $props<{
+		data: {
+			collection: { collectionId: string; name: string };
+			tournaments?: IncomingTournament[];
+			viewer?: { isCollectionAdmin?: boolean } | null;
+			[key: string]: unknown;
+		};
+	}>();
+	const { data } = props;
 
-const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).map(
+	const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).map(
 		(t: IncomingTournament): LiveTournamentSummary => ({
 			...t,
 			updatedAt: t.updatedAt
@@ -105,8 +105,8 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 
 	let saveStatus = $state<'idle' | 'success' | 'error'>('idle');
 
-let currentTournamentId = $state<string | null>(null);
-let currentStageId = $state<string | null>(null);
+	let currentTournamentId = $state<string | null>(null);
+	let currentStageId = $state<string | null>(null);
 	let activeTournament = $state<LiveTournamentSummary | null>(null);
 	let featuredTournamentIcon = $state<string | null>(null);
 
@@ -230,8 +230,8 @@ let currentStageId = $state<string | null>(null);
 		{activeTab}
 		onSetTab={setTab}
 		collectionName={data.collection.name}
-		isCollectionAdmin={isCollectionAdmin}
-		currentTournamentId={currentTournamentId}
+		{isCollectionAdmin}
+		{currentTournamentId}
 		tournaments={$tournaments}
 		onTournamentChange={handleTournamentChange}
 		showTournamentSelect={activeTab === 'live'}
@@ -269,7 +269,9 @@ let currentStageId = $state<string | null>(null);
 				type="button"
 				class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
 				onclick={handleSaveResults}
-				disabled={(!$hasUnsavedResults && !$hasUnsavedRoundRules) || $savingResults || !activeTournament}
+				disabled={(!$hasUnsavedResults && !$hasUnsavedRoundRules) ||
+					$savingResults ||
+					!activeTournament}
 			>
 				{#if $savingResults}
 					Saving…
@@ -284,7 +286,7 @@ let currentStageId = $state<string | null>(null);
 <SeedingModal
 	open={seedingModalOpen}
 	tournament={activeTournament}
-	collectionId={collectionId}
+	{collectionId}
 	stageId={currentStageId}
 	on:close={closeSeedingModal}
 />

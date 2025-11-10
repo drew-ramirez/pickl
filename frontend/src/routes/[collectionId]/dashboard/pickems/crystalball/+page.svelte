@@ -14,9 +14,14 @@
 	} from '$lib/types/pickems';
 	import type { PickemStanding } from '$lib/server/mongo/users-repository';
 
-import { PickemsHeader, CrystalSection, QuestionModal, StandingsTable } from '$lib/components/pickems';
+	import {
+		PickemsHeader,
+		CrystalSection,
+		QuestionModal,
+		StandingsTable
+	} from '$lib/components/pickems';
 
-import {
+	import {
 		buildSignature,
 		buildInitialCrystalAnswers,
 		getQuestionSummary as _getQuestionSummary,
@@ -59,7 +64,8 @@ import {
 			href: `${navBasePath}/${route.segment}${search}`,
 			active:
 				pathname.endsWith(`/${route.segment}`) ||
-				(!navSegments.some((seg) => pathname.endsWith(`/${seg}`)) && route.segment === 'crystalball')
+				(!navSegments.some((seg) => pathname.endsWith(`/${seg}`)) &&
+					route.segment === 'crystalball')
 		}))
 	);
 
@@ -437,11 +443,10 @@ import {
 	{saveError}
 	closeAt={autoCloseAt}
 	locked={isPickemsLocked}
-	navLinks={navLinks}
+	{navLinks}
 />
 
 <section class="space-y-8">
-
 	{#if tournaments.length === 0}
 		<div
 			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
@@ -517,4 +522,3 @@ import {
 		{teamCatalog}
 	/>
 {/if}
-

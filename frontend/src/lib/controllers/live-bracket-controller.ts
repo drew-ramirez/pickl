@@ -12,10 +12,7 @@ import {
 } from '$lib/stores/bracket';
 import type { FormatId, Team, SeriesId } from '$lib/types/bracket';
 import { fetchBracketConfig, saveBracketConfig } from '$lib/utils/bracket-config-api';
-import {
-	fetchBracketResults,
-	saveBracketResults
-} from '$lib/utils/bracket-results-api';
+import { fetchBracketResults, saveBracketResults } from '$lib/utils/bracket-results-api';
 
 interface TournamentStageSummary {
 	stageId: string;
@@ -101,7 +98,10 @@ export function createLiveBracketController({
 	const savingResults = writable(false);
 	const resultsError = writable<string | null>(null);
 
-	async function loadIntoBracket(tournament: LiveTournamentSummary | undefined, stageId?: string | null) {
+	async function loadIntoBracket(
+		tournament: LiveTournamentSummary | undefined,
+		stageId?: string | null
+	) {
 		if (!tournament || !tournament.teams?.length) return;
 		const hydrationId = ++hydrationRequest;
 		hydrating.set(true);
@@ -116,33 +116,33 @@ export function createLiveBracketController({
 
 		const configPromise = isBrowser
 			? fetchBracketConfig(fetcher, {
-				collectionId,
-				tournamentId: tournament.tournamentId,
-				stageId: derivedStageId
-			  })
-					.catch((err) => {
-						console.error('Failed to load bracket configuration', err);
-						return null;
-					})
+					collectionId,
+					tournamentId: tournament.tournamentId,
+					stageId: derivedStageId
+				}).catch((err) => {
+					console.error('Failed to load bracket configuration', err);
+					return null;
+				})
 			: Promise.resolve(null);
 
 		const resultsPromise = isBrowser
 			? fetchBracketResults(fetcher, {
-				collectionId,
-				tournamentId: tournament.tournamentId,
-				stageId: derivedStageId
-			  })
-					.catch((err) => {
-						console.error('Failed to load bracket results', err);
-						return { matches: [] };
-					})
+					collectionId,
+					tournamentId: tournament.tournamentId,
+					stageId: derivedStageId
+				}).catch((err) => {
+					console.error('Failed to load bracket results', err);
+					return { matches: [] };
+				})
 			: Promise.resolve({ matches: [] });
 
 		const [config, results] = await Promise.all([configPromise, resultsPromise]);
 
 		if (hydrationId !== hydrationRequest) return;
 
-		const bestOfByRound = normalizeBestOfMap(config?.bestOfByRound as Record<string, string> | undefined);
+		const bestOfByRound = normalizeBestOfMap(
+			config?.bestOfByRound as Record<string, string> | undefined
+		);
 
 		loadBracketPreset({
 			teams,

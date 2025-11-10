@@ -137,10 +137,8 @@ function normalizeTeams(
 
 	for (const team of teams) {
 		if (!team || typeof team !== 'object') continue;
-		const id =
-			typeof team.id === 'string' && team.id.trim().length ? team.id.trim() : null;
-		const name =
-			typeof team.name === 'string' && team.name.trim().length ? team.name.trim() : null;
+		const id = typeof team.id === 'string' && team.id.trim().length ? team.id.trim() : null;
+		const name = typeof team.name === 'string' && team.name.trim().length ? team.name.trim() : null;
 		if (!id || !name) continue;
 
 		const previousTeam = previousTeams?.find((entry) => entry.id === id);
@@ -151,9 +149,7 @@ function normalizeTeams(
 			for (const player of team.players) {
 				if (!player || typeof player !== 'object') continue;
 				const role =
-					typeof player.role === 'string' && player.role.trim().length
-						? player.role.trim()
-						: null;
+					typeof player.role === 'string' && player.role.trim().length ? player.role.trim() : null;
 				if (!role || seenRoles.has(role)) continue;
 				seenRoles.add(role);
 
@@ -191,19 +187,19 @@ function normalizeTeams(
 					puuid:
 						typeof player.puuid === 'string' && player.puuid.trim().length
 							? player.puuid.trim()
-							: previousPlayer?.puuid ?? null,
+							: (previousPlayer?.puuid ?? null),
 					profileIconId:
 						typeof player.profileIconId === 'number' && Number.isFinite(player.profileIconId)
 							? player.profileIconId
-							: previousPlayer?.profileIconId ?? null,
+							: (previousPlayer?.profileIconId ?? null),
 					summonerName:
 						typeof player.summonerName === 'string' && player.summonerName.trim().length
 							? player.summonerName.trim()
-							: previousPlayer?.summonerName ?? null,
+							: (previousPlayer?.summonerName ?? null),
 					tagLine:
 						typeof player.tagLine === 'string' && player.tagLine.trim().length
 							? player.tagLine.trim()
-							: previousPlayer?.tagLine ?? null,
+							: (previousPlayer?.tagLine ?? null),
 					lastSyncedAt
 				});
 			}
@@ -229,10 +225,7 @@ export async function listTournaments(collectionId: string): Promise<TournamentS
 		const { teams, updated } = await maybeRefreshTournamentTeams(document.teams);
 		if (updated) {
 			const now = new Date();
-			await collection.updateOne(
-				{ _id: document._id },
-				{ $set: { teams, updatedAt: now } }
-			);
+			await collection.updateOne({ _id: document._id }, { $set: { teams, updatedAt: now } });
 			document.teams = teams;
 			document.updatedAt = now;
 		}

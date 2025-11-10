@@ -170,20 +170,20 @@
 
 				{#if lowers.length}
 					<div class="flex items-start gap-6">
-					{#each lowers as col}
-						<RoundColumn
-							title={col.title}
-							matches={col.matches}
-							roundIndex={col.alignIndex}
-							alignIndex={col.alignIndex}
-							lane="lower"
-							laneTopPad={8}
-							compact={compactSD}
-							on:collapse={() => setColumnCollapsed(col.key, true)}
-							{editable}
-						/>
-					{/each}
-				</div>
+						{#each lowers as col}
+							<RoundColumn
+								title={col.title}
+								matches={col.matches}
+								roundIndex={col.alignIndex}
+								alignIndex={col.alignIndex}
+								lane="lower"
+								laneTopPad={8}
+								compact={compactSD}
+								on:collapse={() => setColumnCollapsed(col.key, true)}
+								{editable}
+							/>
+						{/each}
+					</div>
 				{/if}
 			</div>
 		{/if}

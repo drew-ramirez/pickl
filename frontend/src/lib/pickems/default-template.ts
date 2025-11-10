@@ -350,23 +350,22 @@ export const EVENT_SECTION: CrystalBallSectionTemplate = {
 			minSelections: 1,
 			maxSelections: 1,
 			options: [
-    { optionId: '130-139', label: '130–139' },
-    { optionId: '140-149', label: '140–149' },
-    { optionId: '150-159', label: '150–159' },
-    { optionId: '160-169', label: '160–169' },
-    { optionId: '170-179', label: '170–179' },
-    { optionId: '180-189', label: '180–189' }, // your most realistic
-    { optionId: '190-199', label: '190–199' },
-    { optionId: '200-209', label: '200–209' },
-    { optionId: '210-219', label: '210–219' },
-    { optionId: '220+', label: '220+' }
-  ],
+				{ optionId: '130-139', label: '130–139' },
+				{ optionId: '140-149', label: '140–149' },
+				{ optionId: '150-159', label: '150–159' },
+				{ optionId: '160-169', label: '160–169' },
+				{ optionId: '170-179', label: '170–179' },
+				{ optionId: '180-189', label: '180–189' }, // your most realistic
+				{ optionId: '190-199', label: '190–199' },
+				{ optionId: '200-209', label: '200–209' },
+				{ optionId: '210-219', label: '210–219' },
+				{ optionId: '220+', label: '220+' }
+			],
 			metadata: {
 				picker: 'options',
 				objectiveIndex: 0 // if 0 in your array is towers
 			}
-		},
-
+		}
 	]
 };
 

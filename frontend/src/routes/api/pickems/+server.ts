@@ -157,7 +157,7 @@ function validateSubmission(
 									.map((value) => value.trim())
 									.filter((value) => value.length > 0)
 							)
-					  )
+						)
 					: [];
 
 				if (hasStaticOptions && !allowDynamicSelections) {

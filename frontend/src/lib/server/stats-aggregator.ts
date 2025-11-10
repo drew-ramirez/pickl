@@ -248,7 +248,9 @@ function prunePendingPromises(predicate: (key: CacheKey) => boolean): void {
 	}
 }
 
-export function invalidateStatsCache(options: { collectionId?: string; scope?: StatsScopeFilter } = {}): void {
+export function invalidateStatsCache(
+	options: { collectionId?: string; scope?: StatsScopeFilter } = {}
+): void {
 	if (!statsCache.size && !statsCachePromises.size) return;
 
 	const normalizedCollection = options.collectionId
@@ -263,7 +265,9 @@ export function invalidateStatsCache(options: { collectionId?: string; scope?: S
 	}
 
 	for (const [key, entry] of statsCache.entries()) {
-		const matchesCollection = normalizedCollection ? entry.collectionId === normalizedCollection : true;
+		const matchesCollection = normalizedCollection
+			? entry.collectionId === normalizedCollection
+			: true;
 		const matchesScope = scopeKey ? entry.scopeKey === scopeKey : true;
 		if (matchesCollection && matchesScope) {
 			statsCache.delete(key);
@@ -741,10 +745,7 @@ export async function loadStats(
 	}
 }
 
-async function buildStats(
-	collectionId?: string,
-	scope?: StatsScopeFilter
-): Promise<StatsPageData> {
+async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Promise<StatsPageData> {
 	const games = await loadGames(collectionId, scope);
 	const fallbackCollectionId = collectionId ?? 'default';
 

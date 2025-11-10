@@ -450,14 +450,15 @@ export function getFirstRoundMatchups(): Array<{
 		});
 }
 
-export function setFirstRoundMatchups(
-	matchups: Array<{ matchId: string; a: string; b: string }>
-) {
+export function setFirstRoundMatchups(matchups: Array<{ matchId: string; a: string; b: string }>) {
 	const lookup = new Map(matchups.map((entry) => [entry.matchId, entry]));
 	firstRoundOverrides = new Map(
 		matchups.map((entry) => [
 			entry.matchId,
-			{ a: entry.a && entry.a.length ? entry.a : 'BYE', b: entry.b && entry.b.length ? entry.b : 'BYE' }
+			{
+				a: entry.a && entry.a.length ? entry.a : 'BYE',
+				b: entry.b && entry.b.length ? entry.b : 'BYE'
+			}
 		])
 	);
 	persistOverrides();

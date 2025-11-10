@@ -119,12 +119,11 @@ const buildInitialTeams = (options?: ShareControllerOptions): Team[] => {
 // ---- rank helpers -----------------------------------------------------------
 const normalizeRank = (p: Player): RankFilter => {
 	// Try common fields you might have on Player
-	const raw =
-		((p as any).rank ??
-			(p as any).tier ??
-			(p as any).elo ??
-			(p as any).highestRank ??
-			'') as string;
+	const raw = ((p as any).rank ??
+		(p as any).tier ??
+		(p as any).elo ??
+		(p as any).highestRank ??
+		'') as string;
 	const s = String(raw).trim().toLowerCase();
 	if (!s) return 'All';
 

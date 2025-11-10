@@ -23,7 +23,7 @@
 
 <div class="rounded-md border border-slate-800/60 bg-slate-900/40 p-3">
 	<div
-		class="mb-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-400"
+		class="mb-3 flex items-center justify-between text-xs font-semibold tracking-wide text-slate-400 uppercase"
 	>
 		<span>blue totals</span>
 		<span>red totals</span>
@@ -33,7 +33,7 @@
 		{#each rows as r}
 			<div>
 				<div
-					class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+					class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 				>
 					{r.key}
 				</div>

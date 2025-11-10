@@ -4,8 +4,6 @@
 	import { saveBracketConfig } from '$lib/utils/bracket-config-api';
 	import type { LiveTournamentSummary } from '$lib/controllers/live-bracket-controller';
 
-	
-
 	const dispatch = createEventDispatcher();
 
 	const { open, tournament, collectionId, stageId } = $props<{
@@ -135,8 +133,7 @@
 			dispatch('close');
 			dispatch('saved');
 		} catch (err) {
-			seedingError =
-				err instanceof Error ? err.message : 'Failed to save first-round matchups.';
+			seedingError = err instanceof Error ? err.message : 'Failed to save first-round matchups.';
 		} finally {
 			saving = false;
 		}
@@ -231,7 +228,7 @@
 							<div class="mt-3 grid gap-3 sm:grid-cols-2">
 								<!-- Team A -->
 								<label
-									class="flex flex-col gap-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400"
+									class="flex flex-col gap-2 text-xs font-semibold tracking-[0.3em] text-slate-400 uppercase"
 								>
 									<span>Team A</span>
 									<div class="relative">
@@ -284,7 +281,7 @@
 
 								<!-- Team B -->
 								<label
-									class="flex flex-col gap-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400"
+									class="flex flex-col gap-2 text-xs font-semibold tracking-[0.3em] text-slate-400 uppercase"
 								>
 									<span>Team B</span>
 									<div class="relative">
