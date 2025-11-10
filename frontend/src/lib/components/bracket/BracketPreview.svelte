@@ -13,6 +13,8 @@
 	import ConnectorOverlay from './ConnectorOverlay.svelte';
 	import { buildSwissColumns, type SwissColumn } from '$lib/utils/swissLayout';
 
+	export let editable = true;
+
 	// format flags
 	$: isSingle = $bracket.format === 'single';
 	$: isDouble = $bracket.format === 'double';
@@ -80,6 +82,7 @@
 										status={grp.status}
 										matches={grp.matches}
 										ariaLabel={`Round ${col.round}, record ${grp.record}`}
+										{editable}
 									/>
 								{/each}
 							</div>
@@ -143,6 +146,7 @@
 							lane={isDouble ? 'upper' : undefined}
 							compact={compactSD}
 							on:collapse={() => setColumnCollapsed(col.key, true)}
+							{editable}
 						/>
 					{/each}
 
@@ -157,6 +161,7 @@
 									lane="finals"
 									compact={compactSD}
 									on:collapse={() => setColumnCollapsed(col.key, true)}
+									{editable}
 								/>
 							{/each}
 						</div>
@@ -165,19 +170,20 @@
 
 				{#if lowers.length}
 					<div class="flex items-start gap-6">
-						{#each lowers as col}
-							<RoundColumn
-								title={col.title}
-								matches={col.matches}
-								roundIndex={col.alignIndex}
-								alignIndex={col.alignIndex}
-								lane="lower"
-								laneTopPad={8}
-								compact={compactSD}
-								on:collapse={() => setColumnCollapsed(col.key, true)}
-							/>
-						{/each}
-					</div>
+					{#each lowers as col}
+						<RoundColumn
+							title={col.title}
+							matches={col.matches}
+							roundIndex={col.alignIndex}
+							alignIndex={col.alignIndex}
+							lane="lower"
+							laneTopPad={8}
+							compact={compactSD}
+							on:collapse={() => setColumnCollapsed(col.key, true)}
+							{editable}
+						/>
+					{/each}
+				</div>
 				{/if}
 			</div>
 		{/if}

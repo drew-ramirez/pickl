@@ -7,6 +7,7 @@
 	export let matches: Match[] = [];
 	export let status: SwissBucketStatus = 'neutral';
 	export let ariaLabel: string | undefined = undefined;
+	export let editable = true;
 
 	const statusTones: Record<SwissBucketStatus, { container: string; chip: string; label: string }> =
 		{
@@ -63,7 +64,7 @@
 
 	<div class="flex flex-col gap-1.5" role="list">
 		{#each matches as match (match.id)}
-			<MatchCard {match} variant="swiss" showFooter={false} />
+			<MatchCard {match} variant="swiss" showFooter={false} {editable} />
 		{/each}
 	</div>
 </section>

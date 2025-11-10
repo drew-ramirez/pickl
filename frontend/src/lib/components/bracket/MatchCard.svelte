@@ -11,12 +11,14 @@
 		compact?: boolean;
 		variant?: 'default' | 'swiss';
 		showFooter?: boolean;
+		editable?: boolean;
 	}>();
 
 	const match = $derived(p.match);
 	const compact = $derived(p.compact ?? false);
 	const variant = $derived(p.variant ?? 'default');
 	const showFooter = $derived(p.showFooter);
+	const editable = $derived(p.editable ?? true);
 
 	const isSwiss = $derived(variant === 'swiss');
 	const footerVisible = $derived(showFooter ?? variant !== 'swiss');
@@ -132,6 +134,7 @@
 	};
 
 	function commit() {
+		if (!editable) return;
 		updateResult(match.id, a, b);
 	}
 
@@ -191,6 +194,7 @@
 	}
 
 	function setScore(side: 'a' | 'b', rawValue: number, shouldCommit = false) {
+		if (!editable) return;
 		const otherScore = side === 'a' ? b : a;
 		const normalizedOther = normalizeScore(otherScore);
 		const maxTotal = match.bo;
@@ -207,11 +211,13 @@
 	}
 
 	function adjustScore(side: 'a' | 'b', delta: number) {
+		if (!editable) return;
 		const current = side === 'a' ? a : b;
 		setScore(side, current + delta, true);
 	}
 
 	function handleInput(side: 'a' | 'b', event: Event) {
+		if (!editable) return;
 		const target = event.target as HTMLInputElement;
 		const next = Number(target.value);
 		setScore(side, Number.isNaN(next) ? 0 : next, false);
@@ -260,7 +266,15 @@
 					</span>
 					<span class={nameClass}>{$resolved.nameOf(match.a)}</span>
 				</div>
-				<input type="number" min="0" class={inputClass} bind:value={a} onchange={commit} />
+				<input
+					type="number"
+					min="0"
+					class={inputClass}
+					bind:value={a}
+					onchange={commit}
+					disabled={!editable}
+					readonly={!editable}
+				/>
 			</div>
 
 			<div class="bg-white/12 h-px w-full"></div>
@@ -274,7 +288,15 @@
 					</span>
 					<span class={nameClass}>{$resolved.nameOf(match.b)}</span>
 				</div>
-				<input type="number" min="0" class={inputClass} bind:value={b} onchange={commit} />
+				<input
+					type="number"
+					min="0"
+					class={inputClass}
+					bind:value={b}
+					onchange={commit}
+					disabled={!editable}
+					readonly={!editable}
+				/>
 			</div>
 		</div>
 
@@ -287,7 +309,7 @@
 			></span>
 		</div>
 	{:else}
-		<div class="flex items-center justify-between">
+		<div class={`flex items-center justify-between ${editable ? '' : 'opacity-90'}`}>
 			<div class="flex min-w-0 items-center gap-2">
 				<span class={dotColorClass(infoA, teamALoses)}></span>
 				<span class={`${nameClass} ${teamALoses ? 'text-rose-400' : ''}`}>{nameA}</span>
@@ -301,41 +323,45 @@
 					oninput={(e) => handleInput('a', e)}
 					onchange={commit}
 					inputmode="numeric"
+					disabled={!editable}
+					readonly={!editable}
 				/>
-				<div class={controlsClass} aria-hidden="false" role="group">
-					<button
-						type="button"
-						class={controlButtonUpperClass}
-						onclick={() => adjustScore('a', 1)}
-						aria-label="Increase score"
-					>
-						<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-							<path
-								d="M1 5L5 1L9 5"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
-					</button>
-					<button
-						type="button"
-						class={controlButtonLowerClass}
-						onclick={() => adjustScore('a', -1)}
-						aria-label="Decrease score"
-					>
-						<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-							<path
-								d="M1 1L5 5L9 1"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
-					</button>
-				</div>
+				{#if editable}
+					<div class={controlsClass} aria-hidden="false" role="group">
+						<button
+							type="button"
+							class={controlButtonUpperClass}
+							onclick={() => adjustScore('a', 1)}
+							aria-label="Increase score"
+						>
+							<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+								<path
+									d="M1 5L5 1L9 5"
+									stroke="currentColor"
+									stroke-width="1.5"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</svg>
+						</button>
+						<button
+							type="button"
+							class={controlButtonLowerClass}
+							onclick={() => adjustScore('a', -1)}
+							aria-label="Decrease score"
+						>
+							<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+								<path
+									d="M1 1L5 5L9 1"
+									stroke="currentColor"
+									stroke-width="1.5"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</svg>
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 
@@ -353,41 +379,45 @@
 					oninput={(e) => handleInput('b', e)}
 					onchange={commit}
 					inputmode="numeric"
+					disabled={!editable}
+					readonly={!editable}
 				/>
-				<div class={controlsClass} aria-hidden="false" role="group">
-					<button
-						type="button"
-						class={controlButtonUpperClass}
-						onclick={() => adjustScore('b', 1)}
-						aria-label="Increase score"
-					>
-						<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-							<path
-								d="M1 5L5 1L9 5"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
-					</button>
-					<button
-						type="button"
-						class={controlButtonLowerClass}
-						onclick={() => adjustScore('b', -1)}
-						aria-label="Decrease score"
-					>
-						<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-							<path
-								d="M1 1L5 5L9 1"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
-					</button>
-				</div>
+				{#if editable}
+					<div class={controlsClass} aria-hidden="false" role="group">
+						<button
+							type="button"
+							class={controlButtonUpperClass}
+							onclick={() => adjustScore('b', 1)}
+							aria-label="Increase score"
+						>
+							<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+								<path
+									d="M1 5L5 1L9 5"
+									stroke="currentColor"
+									stroke-width="1.5"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</svg>
+						</button>
+						<button
+							type="button"
+							class={controlButtonLowerClass}
+							onclick={() => adjustScore('b', -1)}
+							aria-label="Decrease score"
+						>
+							<svg width="8" height="4" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+								<path
+									d="M1 1L5 5L9 1"
+									stroke="currentColor"
+									stroke-width="1.5"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</svg>
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 

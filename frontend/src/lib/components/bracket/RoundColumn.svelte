@@ -8,6 +8,7 @@
 	export let roundIndex = 0;
 	export let alignIndex: number | null = null;
 	export let lane: 'upper' | 'lower' | 'finals' | 'swiss' | undefined = undefined;
+	export let editable = true;
 
 	// compact mode (Swiss uses this)
 	export let compact = false;
@@ -93,7 +94,7 @@
 		{#each matches as m, i}
 			<div style="margin-top: {topMarginForIndex(i)}px;">
 				<div class="js-card">
-					<MatchCard match={m} {compact} />
+					<MatchCard match={m} {compact} {editable} />
 				</div>
 			</div>
 		{/each}

@@ -36,6 +36,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 		bracket,
 		knockoutPicks: parentData.userPickems?.knockouts ?? null,
 		template: parentData.template ?? null,
-		locked
+		locked,
+		viewer: parentData.viewer ?? null
 	};
 };

@@ -241,7 +241,7 @@ let currentStageId = $state<string | null>(null);
 	{#if activeTab === 'simulator'}
 		<div class="space-y-6">
 			<DraftBracketControls />
-			<BracketPreview />
+			<BracketPreview editable={isCollectionAdmin} />
 			<BracketGuideCard />
 		</div>
 	{:else}
@@ -250,7 +250,7 @@ let currentStageId = $state<string | null>(null);
 		{/if}
 
 		{#if activeTournament}
-			<BracketPreview />
+			<BracketPreview editable={isCollectionAdmin} />
 		{/if}
 	{/if}
 </section>
