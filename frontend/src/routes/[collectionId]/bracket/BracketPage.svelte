@@ -46,17 +46,29 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 	});
 
 	type BracketTab = 'simulator' | 'live';
-	let activeTab = $state<BracketTab>('simulator');
+	let activeTab = $state<BracketTab>('live');
 
-	const bracketTabs = (): Array<{ id: BracketTab; label: string; href: string }> => {
+	const bracketTabs = (): Array<{
+		id: BracketTab;
+		label: string;
+		href: string;
+		disabled?: boolean;
+		tooltip?: string;
+	}> => {
 		const baseHref = `/${collectionId}/bracket`;
 		const tournamentParam = $page.url.searchParams.get('tournamentId');
 		const liveHref = tournamentParam
 			? `${baseHref}/live?tournamentId=${tournamentParam}`
 			: `${baseHref}/live`;
 		return [
-			{ id: 'simulator' as BracketTab, label: 'Simulator', href: baseHref },
-			{ id: 'live' as BracketTab, label: 'Live Brackets', href: liveHref }
+			{ id: 'live' as BracketTab, label: 'Live Brackets', href: liveHref },
+			{
+				id: 'simulator' as BracketTab,
+				label: 'Simulator',
+				href: baseHref,
+				disabled: true,
+				tooltip: 'Refining simulator WIP'
+			}
 		];
 	};
 
@@ -71,6 +83,7 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 	});
 
 	const setTab = (tab: BracketTab) => {
+		if (tab === 'simulator') return;
 		activeTab = tab;
 	};
 
@@ -87,8 +100,7 @@ const normalizedTournaments: LiveTournamentSummary[] = (data.tournaments ?? []).
 		selectTournament,
 		saveResults,
 		savingResults,
-		resultsError,
-		hydrating
+		resultsError
 	} = live;
 
 	let saveStatus = $state<'idle' | 'success' | 'error'>('idle');
@@ -238,19 +250,7 @@ let currentStageId = $state<string | null>(null);
 		{/if}
 
 		{#if activeTournament}
-			<div class="relative">
-				<BracketPreview />
-				{#if $hydrating}
-					<div
-						class="absolute inset-0 z-[5] rounded-[32px] border border-white/5 bg-slate-950/50 backdrop-blur-sm"
-					>
-						<div class="flex h-full flex-col items-center justify-center gap-3">
-							<div class="h-10 w-10 animate-spin rounded-full border-2 border-white/40 border-t-transparent"></div>
-							<p class="text-sm font-medium text-white/70">Loading live bracket…</p>
-						</div>
-					</div>
-				{/if}
-			</div>
+			<BracketPreview />
 		{/if}
 	{/if}
 </section>
@@ -268,7 +268,7 @@ let currentStageId = $state<string | null>(null);
 			<button
 				type="button"
 				class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
-				on:click={handleSaveResults}
+				onclick={handleSaveResults}
 				disabled={!$hasUnsavedResults || $savingResults || !activeTournament}
 			>
 				{#if $savingResults}

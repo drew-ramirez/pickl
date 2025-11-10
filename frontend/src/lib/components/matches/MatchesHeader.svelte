@@ -23,20 +23,4 @@
     <p class="text-sm text-slate-400">{subtitle}</p>
   </div>
 
-  <div class="flex items-center gap-2">
-    <span
-      class="rounded-full border border-slate-700/60 bg-slate-900/60 px-3 py-1 text-xs text-slate-300"
-      aria-label="last updated"
-      title="last updated"
-    >
-    Last Updated: {fmt(last)}
-    </span>
-    <span
-      class="rounded-full border border-slate-700/60 bg-slate-900/60 px-3 py-1 text-xs text-slate-300"
-      aria-label="total matches"
-      title="total matches"
-    >
-      Total: {props.total}
-    </span>
-  </div>
 </header>
