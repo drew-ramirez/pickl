@@ -17,7 +17,7 @@
 		<ChampionIcon
 			champion={p.champion}
 			variant="square"
-			alt={`${p.champion} — ${p.summoner}`}
+			alt={`${p.champion} - ${p.summoner}`}
 			lazy={true}
 			{framed}
 			class="h-9 w-9 shrink-0 overflow-hidden rounded-md"

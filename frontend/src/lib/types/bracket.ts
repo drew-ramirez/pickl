@@ -31,7 +31,7 @@ export interface SwissState {
 	pairings: Match[];
 	standings: Array<{ teamId: string; wins: number; losses: number; omw: number }>;
 	history: Record<string, Set<string>>; // team, opponents already faced
-	// optional helpers for UI ribbons — safe to ignore if unused
+	// optional helpers for UI ribbons - safe to ignore if unused
 	advanced?: string[];
 	eliminated?: string[];
 }

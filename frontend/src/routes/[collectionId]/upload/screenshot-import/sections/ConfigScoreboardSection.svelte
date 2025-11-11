@@ -151,7 +151,7 @@
 		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 2</p>
 		<h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>
 		<p class="text-xs text-slate-400">
-			Set Team 1 side, enter bans, and fill each roster slot using champ search — in a layout that
+			Set Team 1 side, enter bans, and fill each roster slot using champ search - in a layout that
 			mirrors the LoL scoreboard.
 		</p>
 	</header>

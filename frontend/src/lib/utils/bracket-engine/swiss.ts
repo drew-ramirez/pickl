@@ -152,7 +152,7 @@ export function reportSwiss(state: SwissState, match: Match): SwissState {
 		inc(bId, { w: 1 });
 	}
 
-	// recompute simple OMW (win%) — replace with true OMW if desired
+	// recompute simple OMW (win%) - replace with true OMW if desired
 	for (const row of state.standings) {
 		row.omw = row.wins / Math.max(1, row.wins + row.losses);
 	}
