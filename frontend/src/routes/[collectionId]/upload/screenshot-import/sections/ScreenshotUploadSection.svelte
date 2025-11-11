@@ -133,7 +133,7 @@
 	</header>
 
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-		<p class="text-sm text-slate-400">PNG, JPG or WebP — upload each slot individually.</p>
+		<p class="text-sm text-slate-400">PNG, JPG or WebP - upload each slot individually.</p>
 		<div class="flex items-center gap-3">
 			<label
 				class="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-pink-500/70 bg-pink-500/10 px-4 text-sm font-semibold text-pink-100 transition hover:border-pink-400 hover:bg-pink-500/20"
