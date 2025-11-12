@@ -13,7 +13,7 @@ const DISCORD_AUTHORIZE_URL = 'https://discord.com/oauth2/authorize';
 export const GET: RequestHandler = async ({ url, cookies }) => {
 	const clientId = env.DISCORD_CLIENT_ID;
 	const redirectUri = env.DISCORD_REDIRECT_URI;
-	const scopes = env.DISCORD_SCOPES || 'identify email';
+	const scopes = env.DISCORD_SCOPES || 'identify';
 
 	if (!clientId || !redirectUri) {
 		throw error(
