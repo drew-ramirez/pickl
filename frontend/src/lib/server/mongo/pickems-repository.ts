@@ -11,7 +11,6 @@ function getCollectionName(): string {
 	return env.MONGODB_PICKEMS_COLLECTION || 'pickem_templates';
 }
 
-
 async function getPickemTemplatesCollection(): Promise<Collection<PickEmTemplateMongoDocument>> {
 	const db = await getDatabase();
 	return db.collection<PickEmTemplateMongoDocument>(getCollectionName());

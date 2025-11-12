@@ -22,8 +22,7 @@ export const initialTeams = (): Team[] => [
 	createEmptyTeam('Team 4', 'team-4'),
 	createEmptyTeam('Team 5', 'team-5'),
 	createEmptyTeam('Team 6', 'team-6'),
-	createEmptyTeam('Team 7', 'team-7'),
-	
+	createEmptyTeam('Team 7', 'team-7')
 ];
 
 export const rosterExport = (teams: Team[]) =>

@@ -98,7 +98,7 @@
 						on:keydown={(e) => onRowKeydown(role, e)}
 					>
 						<!-- name  -->
-						<div class="min-w-0 flex-1 truncate {nameText} pl-2 pr-8 text-slate-100">
+						<div class="min-w-0 flex-1 truncate {nameText} pr-8 pl-2 text-slate-100">
 							{team.slots[role]?.twitchUsername || team.slots[role]?.riotId}
 							{#if rankOf(team.slots[role])}
 								<span class="ml-2 text-[11px] text-slate-300"></span>
@@ -108,7 +108,7 @@
 						<!-- clear button vertically centered -->
 						<button
 							type="button"
-							class="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded border border-slate-700/70 text-[11px] leading-none text-slate-200 hover:border-rose-500/70 hover:text-rose-200 disabled:opacity-50"
+							class="absolute top-1/2 right-1.5 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded border border-slate-700/70 text-[11px] leading-none text-slate-200 hover:border-rose-500/70 hover:text-rose-200 disabled:opacity-50"
 							on:click={() => assign(role, null)}
 							disabled={readOnly}
 							aria-label="Clear {role} slot"

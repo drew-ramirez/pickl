@@ -22,7 +22,8 @@ const EMPTY_ASSETS: CollectionAssets = {
 	source: undefined
 };
 
-const isExternalUrl = (value: string) => /^(https?:)?\/\//i.test(value) || value.startsWith('data:');
+const isExternalUrl = (value: string) =>
+	/^(https?:)?\/\//i.test(value) || value.startsWith('data:');
 
 const joinUrl = (baseUrl: string, relative: string) => {
 	const normalizedBase = baseUrl.replace(/\/+$/, '');
@@ -59,7 +60,10 @@ const normalizeRawEntry = (
 
 	if (typeof entry !== 'object') return undefined;
 
-	const entryBaseUrl = resolveUrl(baseUrl, typeof entry.baseUrl === 'string' ? entry.baseUrl : undefined);
+	const entryBaseUrl = resolveUrl(
+		baseUrl,
+		typeof entry.baseUrl === 'string' ? entry.baseUrl : undefined
+	);
 
 	if (typeof entry.default === 'string') {
 		const resolved = resolveUrl(entryBaseUrl ?? baseUrl, entry.default);
@@ -240,4 +244,3 @@ export const clearCollectionAssetCache = (collectionId?: string) => {
 	const cacheKey = collectionId.trim().toLowerCase();
 	ASSET_CACHE.delete(cacheKey);
 };
-

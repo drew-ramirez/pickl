@@ -1,15 +1,15 @@
 <script lang="ts">
-import type { Match } from '$lib/types/bracket';
-import { computeEdges, hoveredMatchId, matchRects } from '$lib/stores/connectors';
-import { onDestroy, onMount } from 'svelte';
+	import type { Match } from '$lib/types/bracket';
+	import { computeEdges, hoveredMatchId, matchRects } from '$lib/stores/connectors';
+	import { onDestroy, onMount } from 'svelte';
 
 	export let matches: Match[] = [];
 
 	let rootEl: HTMLDivElement | null = null;
 	let resizeObserver: ResizeObserver | null = null;
-let frame = 0;
-// SSR guard: Svelte runs this component during server rendering, but window isn't available there.
-const isBrowser = typeof window !== 'undefined';
+	let frame = 0;
+	// SSR guard: Svelte runs this component during server rendering, but window isn't available there.
+	const isBrowser = typeof window !== 'undefined';
 
 	interface PathRender {
 		key: string;

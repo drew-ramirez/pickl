@@ -64,6 +64,7 @@ type MatchScore = { a: number; b: number };
 const savedResults = new Map<string, MatchScore>();
 const pendingResults = new Map<string, MatchScore>();
 const resultsDirty = writable(false);
+const roundRulesDirty = writable(false);
 
 function clearResultsState() {
 	savedResults.clear();
@@ -303,6 +304,7 @@ export function shuffleTeams() {
 export function setSeriesForRound(round: number, series: SeriesId) {
 	config.update((c) => ({ ...c, bestOfByRound: { ...c.bestOfByRound, [round]: series } }));
 	build(get(bracket).format);
+	roundRulesDirty.set(true);
 }
 
 export function updateResult(
@@ -371,6 +373,7 @@ export function loadBracketPreset(options: {
 	}
 
 	clearResultsState();
+	roundRulesDirty.set(false);
 	config.set(cfg);
 	bracket.set({
 		format: options.format,
@@ -423,6 +426,12 @@ export function markResultsSaved() {
 	syncResultsDirty();
 }
 
+export function markRoundRulesSaved() {
+	roundRulesDirty.set(false);
+}
+
+export const hasUnsavedRoundRules = derived(roundRulesDirty, ($d) => $d);
+
 export function getFirstRoundMatchups(): Array<{
 	matchId: string;
 	label: string;
@@ -441,14 +450,15 @@ export function getFirstRoundMatchups(): Array<{
 		});
 }
 
-export function setFirstRoundMatchups(
-	matchups: Array<{ matchId: string; a: string; b: string }>
-) {
+export function setFirstRoundMatchups(matchups: Array<{ matchId: string; a: string; b: string }>) {
 	const lookup = new Map(matchups.map((entry) => [entry.matchId, entry]));
 	firstRoundOverrides = new Map(
 		matchups.map((entry) => [
 			entry.matchId,
-			{ a: entry.a && entry.a.length ? entry.a : 'BYE', b: entry.b && entry.b.length ? entry.b : 'BYE' }
+			{
+				a: entry.a && entry.a.length ? entry.a : 'BYE',
+				b: entry.b && entry.b.length ? entry.b : 'BYE'
+			}
 		])
 	);
 	persistOverrides();

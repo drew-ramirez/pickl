@@ -277,7 +277,7 @@
 				/>
 			</div>
 
-			<div class="bg-white/12 h-px w-full"></div>
+			<div class="h-px w-full bg-white/12"></div>
 
 			<div class={rowClass}>
 				<div class="flex min-w-0 items-center gap-2 overflow-hidden">
@@ -305,7 +305,7 @@
 			aria-hidden="true"
 		>
 			<span
-				class="to-white/12 absolute inset-y-0 right-0 w-[6px] translate-x-[3px] bg-gradient-to-r from-transparent"
+				class="absolute inset-y-0 right-0 w-[6px] translate-x-[3px] bg-gradient-to-r from-transparent to-white/12"
 			></span>
 		</div>
 	{:else}
@@ -424,8 +424,8 @@
 		{#if footerVisible}
 			<div
 				class={compact
-					? 'mt-1 text-[10px] uppercase tracking-wide text-white/40'
-					: 'mt-2 text-[11px] uppercase tracking-wide text-white/40'}
+					? 'mt-1 text-[10px] tracking-wide text-white/40 uppercase'
+					: 'mt-2 text-[11px] tracking-wide text-white/40 uppercase'}
 			>
 				Best of {match.bo}
 			</div>

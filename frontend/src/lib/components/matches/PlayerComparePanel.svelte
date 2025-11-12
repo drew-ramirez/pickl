@@ -38,7 +38,7 @@
 </script>
 
 <div class="rounded-md border border-slate-800/60 bg-slate-900/40 p-3">
-	<h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">compare players</h3>
+	<h3 class="mb-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">compare players</h3>
 
 	<div class="mb-3 grid grid-cols-2 items-center gap-3">
 		<div class="flex items-center gap-2">
@@ -97,7 +97,7 @@
 		<!-- damage -->
 		<div>
 			<div
-				class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+				class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 			>
 				damage to champs
 			</div>
@@ -117,7 +117,7 @@
 		<!-- gold -->
 		<div>
 			<div
-				class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+				class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 			>
 				gold
 			</div>
@@ -133,7 +133,7 @@
 		<!-- cs -->
 		<div>
 			<div
-				class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+				class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 			>
 				cs
 			</div>
@@ -150,7 +150,7 @@
 		<!-- kda -->
 		<div>
 			<div
-				class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+				class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 			>
 				kda
 			</div>
@@ -166,7 +166,7 @@
 		<!-- objective dmg -->
 		<div>
 			<div
-				class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+				class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 			>
 				objective dmg
 			</div>
@@ -186,7 +186,7 @@
 		<!-- vision -->
 		<div>
 			<div
-				class="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+				class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
 			>
 				vision score
 			</div>

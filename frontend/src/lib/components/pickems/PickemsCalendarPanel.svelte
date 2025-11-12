@@ -158,7 +158,7 @@
 </script>
 
 <div
-	class="absolute left-0 top-[calc(100%+0.6rem)] z-[2100] flex rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-100 shadow-xl"
+	class="absolute top-[calc(100%+0.6rem)] left-0 z-[2100] flex rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-100 shadow-xl"
 >
 	<!-- calendar side -->
 	<div class="w-72 p-4">
@@ -201,7 +201,7 @@
 			</div>
 		</div>
 
-		<div class="grid grid-cols-7 gap-1 text-center text-[0.6rem] uppercase text-slate-400">
+		<div class="grid grid-cols-7 gap-1 text-center text-[0.6rem] text-slate-400 uppercase">
 			<span>su</span>
 			<span>mo</span>
 			<span>tu</span>

@@ -20,9 +20,11 @@
 		if (!collectionId) return [];
 		const prefix = `/${collectionId}`;
 		const draftHref = `${prefix}/draft`;
-  		const dashboardHref = `${prefix}/dashboard`;
-  		const bracketHref = `${prefix}/bracket`;
-		return [
+		const dashboardHref = `${prefix}/dashboard`;
+		const bracketHref = `${prefix}/bracket`;
+		const user = data.user;
+		const permissions = user?.collectionPermissions ?? null;
+		const nav = [
 			{
 				href: dashboardHref,
 				label: 'Dashboard',
@@ -39,6 +41,17 @@
 				active: activePath.startsWith(bracketHref)
 			}
 		];
+		const screenshotHref = `${prefix}/upload/screenshot-import`;
+		const canViewImporter =
+			!!collectionId && !!permissions && Boolean(permissions[collectionId]?.isAdmin);
+		if (canViewImporter) {
+			nav.push({
+				href: screenshotHref,
+				label: 'Upload',
+				active: activePath.startsWith(screenshotHref)
+			});
+		}
+		return nav;
 	};
 
 	const baseHref = () => '/';
@@ -95,11 +108,7 @@
 			if (win.kofiWidgetOverlay) {
 				win.kofiWidgetOverlay.draw('treeotter', {
 					type: 'floating-chat',
-					'floating-chat.donateButton.text': 'Support',
-					'floating-chat.donateButton.background-color': '#ec4899',
-					'floating-chat.donateButton.text-color': '#fdf2f8',
-					'floating-chat.core.position.bottom-left':
-						'position: fixed; bottom: 46px; left: 14px; width: 140px; height: 58px; transform: scale(0.8); transform-origin: bottom left;'
+					'floating-chat.donateButton.text': 'Support me'
 				});
 			}
 		};
@@ -235,7 +244,7 @@
 										{/if}
 										<div class="space-y-1">
 											<p
-												class="text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500"
+												class="text-[11px] font-semibold tracking-[0.3em] text-slate-500 uppercase"
 											>
 												Logged in as
 											</p>

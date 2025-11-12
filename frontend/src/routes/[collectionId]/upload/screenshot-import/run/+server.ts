@@ -138,7 +138,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		return json(JSON.parse(output));
 	} catch (error) {
 		console.error('[parser] run failed', error);
-		return json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
+		return json(
+			{ error: error instanceof Error ? error.message : 'Unknown error' },
+			{ status: 500 }
+		);
 	} finally {
 		await rm(tmpRoot, { recursive: true, force: true }).catch(() => {
 			// ignore cleanup errors

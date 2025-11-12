@@ -1,10 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
-import {
-	getPickEmTemplate,
-	upsertPickEmTemplate
-} from '$lib/server/mongo/pickems-repository';
+import { getPickEmTemplate, upsertPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 import type { PickEmTemplateDocument } from '$lib/types/pickems';
@@ -37,7 +34,11 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	let autoCloseAt: string | null = null;
-	if (payload.autoCloseAt !== undefined && payload.autoCloseAt !== null && payload.autoCloseAt !== '') {
+	if (
+		payload.autoCloseAt !== undefined &&
+		payload.autoCloseAt !== null &&
+		payload.autoCloseAt !== ''
+	) {
 		if (typeof payload.autoCloseAt !== 'string') {
 			return json({ error: 'autoCloseAt must be a string timestamp.' }, { status: 400 });
 		}

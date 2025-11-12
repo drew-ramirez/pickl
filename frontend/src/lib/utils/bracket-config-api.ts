@@ -1,3 +1,5 @@
+import type { SeriesId } from '$lib/types/bracket';
+
 type Fetcher = typeof fetch;
 
 export interface BracketConfigMatchupDTO {
@@ -14,6 +16,7 @@ export interface BracketConfigDTO {
 	createdAt: string | null;
 	updatedAt: string | null;
 	matchups: BracketConfigMatchupDTO[];
+	bestOfByRound?: Record<string, SeriesId>;
 }
 
 export interface BracketConfigParams {
@@ -24,6 +27,7 @@ export interface BracketConfigParams {
 
 export interface SaveBracketConfigParams extends BracketConfigParams {
 	matchups: BracketConfigMatchupDTO[];
+	bestOfByRound?: Record<number, SeriesId>;
 }
 
 const toQuery = (stageId?: string | null): string => {
@@ -59,7 +63,8 @@ export async function saveBracketConfig(
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({
 			stageId: params.stageId,
-			matchups: params.matchups
+			matchups: params.matchups,
+			bestOfByRound: params.bestOfByRound
 		})
 	});
 	if (!response.ok) {

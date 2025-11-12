@@ -79,8 +79,6 @@
 				Secondary / {player.secondaryRole}
 			</span>
 		{/if}
-
-		
 	</div>
 
 	{#if player.notes}

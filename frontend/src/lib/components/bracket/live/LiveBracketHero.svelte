@@ -15,14 +15,14 @@
 	export let onSetTab: (tab: Tab['id']) => void;
 	export let collectionName: string;
 	export let isCollectionAdmin = false;
-export let showTournamentSelect = false;
-export let tournaments: Array<{ tournamentId: string; name: string }> = [];
-export let currentTournamentId: string | null = null;
-export let onTournamentChange: (event: Event) => void = () => {};
-export let featuredIconUrl: string | null = null;
+	export let showTournamentSelect = false;
+	export let tournaments: Array<{ tournamentId: string; name: string }> = [];
+	export let currentTournamentId: string | null = null;
+	export let onTournamentChange: (event: Event) => void = () => {};
+	export let featuredIconUrl: string | null = null;
 
-const dispatch = createEventDispatcher<{ configure: void }>();
-const emitConfigure = () => dispatch('configure');
+	const dispatch = createEventDispatcher<{ configure: void }>();
+	const emitConfigure = () => dispatch('configure');
 
 	let dropdownOpen = false;
 	const defaultTournamentLabel = 'Tournament';
@@ -66,7 +66,7 @@ const emitConfigure = () => dispatch('configure');
 	class="relative z-[60] overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-6 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 >
 	<div
-		class="h-34 absolute inset-x-0 top-0 -z-10 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+		class="absolute inset-x-0 top-0 -z-10 h-34 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 	></div>
 
 	<div class="relative z-10 flex flex-col gap-6">
@@ -82,7 +82,7 @@ const emitConfigure = () => dispatch('configure');
 					/>
 				{/if}
 				<div class="space-y-3">
-					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 						Tournament Control
 					</p>
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
@@ -96,7 +96,7 @@ const emitConfigure = () => dispatch('configure');
 
 			{#if isCollectionAdmin}
 				<span
-					class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]"
+					class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 				>
 					Admin Mode
 				</span>
@@ -105,38 +105,38 @@ const emitConfigure = () => dispatch('configure');
 
 		<div class="flex flex-wrap items-center justify-between gap-4">
 			<div class="flex items-center gap-2">
-					{#each tabs as tab}
-						<button
-							type="button"
-							class={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-								tab.disabled
-									? 'cursor-not-allowed border-slate-800 bg-slate-900/30 text-slate-500'
-									: activeTab === tab.id
-										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-							}`}
-							aria-current={activeTab === tab.id ? 'page' : undefined}
-							on:click={() => !tab.disabled && onSetTab(tab.id)}
-							title={tab.tooltip}
-							aria-disabled={tab.disabled}
-						>
-							<span>{tab.label}</span>
-							{#if tab.badge}
-								<span
-									class="rounded-full border border-pink-500/60 bg-pink-500/20 px-2 py-[1px] text-[10px] font-semibold uppercase tracking-[0.25em] text-pink-200"
-								>
-									{tab.badge}
-								</span>
-							{/if}
-						</button>
-					{/each}
+				{#each tabs as tab}
+					<button
+						type="button"
+						class={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+							tab.disabled
+								? 'cursor-not-allowed border-slate-800 bg-slate-900/30 text-slate-500'
+								: activeTab === tab.id
+									? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
+									: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
+						}`}
+						aria-current={activeTab === tab.id ? 'page' : undefined}
+						on:click={() => !tab.disabled && onSetTab(tab.id)}
+						title={tab.tooltip}
+						aria-disabled={tab.disabled}
+					>
+						<span>{tab.label}</span>
+						{#if tab.badge}
+							<span
+								class="rounded-full border border-pink-500/60 bg-pink-500/20 px-2 py-[1px] text-[10px] font-semibold tracking-[0.25em] text-pink-200 uppercase"
+							>
+								{tab.badge}
+							</span>
+						{/if}
+					</button>
+				{/each}
 			</div>
 
 			{#if showTournamentSelect && tournaments.length}
 				<div class="flex items-center gap-2">
 					<div class="flex items-center gap-2" data-popover="live-tournament">
 						<!-- scope the uppercase + tracking to the label only -->
-						<span class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-400">
+						<span class="text-xs font-semibold tracking-[0.35em] text-slate-400 uppercase">
 							Select
 						</span>
 
@@ -144,7 +144,7 @@ const emitConfigure = () => dispatch('configure');
 							<button
 								type="button"
 								class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.08]
-                 px-3 py-1.5 text-sm font-semibold normal-case tracking-normal text-slate-100
+                 px-3 py-1.5 text-sm font-semibold tracking-normal text-slate-100 normal-case
                  backdrop-blur hover:border-white/20 focus:border-pink-400/60 focus:outline-none
                  supports-[backdrop-filter]:bg-white/[0.12]"
 								on:click={toggleDropdown}
@@ -155,13 +155,13 @@ const emitConfigure = () => dispatch('configure');
 
 							{#if dropdownOpen}
 								<div
-									class="ring-white/8 absolute right-0 z-[2000] mt-1 w-60 overflow-hidden rounded-xl border
-                   border-white/10 bg-slate-950/95 text-sm normal-case leading-5
-                   tracking-normal
-                   shadow-[0_24px_96px_rgba(0,0,0,0.6)] ring-1 backdrop-blur supports-[backdrop-filter]:bg-slate-950/75"
+									class="absolute right-0 z-[2000] mt-1 w-60 overflow-hidden rounded-xl border border-white/10
+                   bg-slate-950/95 text-sm leading-5 tracking-normal normal-case
+                   shadow-[0_24px_96px_rgba(0,0,0,0.6)]
+                   ring-1 ring-white/8 backdrop-blur supports-[backdrop-filter]:bg-slate-950/75"
 								>
 									<div
-										class="px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400/85"
+										class="px-3 py-2 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
 									>
 										Tournament
 									</div>

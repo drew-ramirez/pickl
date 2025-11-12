@@ -10,12 +10,15 @@ export interface FirstRoundMatchupDocument {
 	teamBId: string | null;
 }
 
+type SeriesId = 'bo1' | 'bo3' | 'bo5';
+
 export interface BracketConfigDocument extends Document {
 	collectionId: string;
 	tournamentId: string;
 	stageId: string | null;
 	source: BracketConfigSource;
 	firstRound: FirstRoundMatchupDocument[];
+	bestOfByRound?: Record<string, SeriesId>;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -26,6 +29,7 @@ export interface BracketConfigSummary {
 	stageId: string | null;
 	source: BracketConfigSource;
 	firstRound: FirstRoundMatchupDocument[];
+	bestOfByRound?: Record<string, SeriesId>;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -80,6 +84,26 @@ function normalizeMatchups(matchups: FirstRoundMatchupInput): FirstRoundMatchupD
 	return normalized;
 }
 
+const allowedSeries: SeriesId[] = ['bo1', 'bo3', 'bo5'];
+
+function normalizeBestOfByRound(
+	input?: Record<string | number, unknown> | null
+): Record<string, SeriesId> | undefined {
+	if (!input || typeof input !== 'object') return undefined;
+	const entries = Object.entries(input);
+	if (!entries.length) return undefined;
+	const normalized: Record<string, SeriesId> = {};
+	for (const [roundKey, value] of entries) {
+		const round = Number(roundKey);
+		if (!Number.isFinite(round) || round <= 0) continue;
+		if (typeof value !== 'string') continue;
+		const lower = value.toLowerCase();
+		if (!allowedSeries.includes(lower as SeriesId)) continue;
+		normalized[String(round)] = lower as SeriesId;
+	}
+	return Object.keys(normalized).length ? normalized : undefined;
+}
+
 function withoutMongoId(document: WithId<BracketConfigDocument>): BracketConfigSummary {
 	const { _id, ...rest } = document;
 	return rest;
@@ -104,10 +128,15 @@ export async function saveFirstRoundConfig(
 	tournamentId: string,
 	stageId: string | null | undefined,
 	matchups: FirstRoundMatchupInput,
-	options?: { source?: BracketConfigSource; allowOverwrite?: boolean }
+	options?: {
+		source?: BracketConfigSource;
+		allowOverwrite?: boolean;
+		bestOfByRound?: Record<string | number, unknown> | null;
+	}
 ): Promise<BracketConfigSummary | null> {
 	const normalized = normalizeMatchups(matchups);
 	if (!normalized.length) return null;
+	const normalizedBestOf = normalizeBestOfByRound(options?.bestOfByRound);
 
 	const collection = await getBracketConfigsCollection();
 	const normalizedStage = normalizeStageId(stageId);
@@ -121,17 +150,22 @@ export async function saveFirstRoundConfig(
 	const now = new Date();
 	const source: BracketConfigSource = options?.source ?? 'manual';
 
+	const setPayload: Record<string, unknown> = {
+		collectionId,
+		tournamentId,
+		stageId: normalizedStage,
+		source,
+		firstRound: normalized,
+		updatedAt: now
+	};
+	if (normalizedBestOf) {
+		setPayload.bestOfByRound = normalizedBestOf;
+	}
+
 	await collection.updateOne(
 		filter,
 		{
-			$set: {
-				collectionId,
-				tournamentId,
-				stageId: normalizedStage,
-				source,
-				firstRound: normalized,
-				updatedAt: now
-			},
+			$set: setPayload,
 			$setOnInsert: {
 				createdAt: now
 			}

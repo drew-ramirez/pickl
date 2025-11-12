@@ -21,8 +21,8 @@
 	let teamSummaries = stats.teamSummaries;
 	let playerHighlights = stats.playerHighlights;
 	let championAnalytics = stats.championAnalytics;
-let totalGames = stats.totalGames;
-let lastUpdated = stats.lastUpdated;
+	let totalGames = stats.totalGames;
+	let lastUpdated = stats.lastUpdated;
 	let sourceSummary = stats.sourceSummary;
 
 	$: collectionName = data.collection.name ?? data.collection.collectionId;
@@ -252,15 +252,17 @@ let lastUpdated = stats.lastUpdated;
 										</p>
 									</div>
 									<div class="flex flex-col items-end gap-2 text-xs text-slate-400">
-										<div class="flex items-center gap-1.5 rounded-full border border-slate-700/60 bg-slate-900/50 px-2.5 py-1 text-[11px] uppercase tracking-[0.25em] text-slate-400">
+										<div
+											class="flex items-center gap-1.5 rounded-full border border-slate-700/60 bg-slate-900/50 px-2.5 py-1 text-[11px] tracking-[0.25em] text-slate-400 uppercase"
+										>
 											<ChampionIcon
-											champion={player.signature}
-											class="h-7 w-7 shrink-0 overflow-hidden rounded-full border-slate-800/60 bg-slate-900/70"
-											imageClass="object-cover"
-											variant="square"
-											framed={false}
-										/>
-											<span class="text-slate-200 tracking-normal">{player.signature}</span>
+												champion={player.signature}
+												class="h-7 w-7 shrink-0 overflow-hidden rounded-full border-slate-800/60 bg-slate-900/70"
+												imageClass="object-cover"
+												variant="square"
+												framed={false}
+											/>
+											<span class="tracking-normal text-slate-200">{player.signature}</span>
 										</div>
 									</div>
 								</div>
@@ -297,5 +299,4 @@ let lastUpdated = stats.lastUpdated;
 			</p>
 		{/if}
 	</section>
-
 </div>

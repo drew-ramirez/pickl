@@ -9,9 +9,7 @@
 			...t,
 			updatedAt: t.updatedAt ? t.updatedAt.toISOString() : null
 		})),
-		viewer: data.viewer
-			? { isCollectionAdmin: data.viewer.isCollectionAdmin ?? false }
-			: undefined
+		viewer: data.viewer ? { isCollectionAdmin: data.viewer.isCollectionAdmin ?? false } : undefined
 	};
 </script>
 

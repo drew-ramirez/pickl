@@ -360,7 +360,7 @@
 	}
 </script>
 
-<section class="mx-auto max-w-[1400px] space-y-10 px-6 pb-12 pt-4">
+<section class="mx-auto max-w-[1400px] space-y-10 px-6 pt-4 pb-12">
 	<!-- HEADER -->
 	<header
 		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
@@ -368,7 +368,7 @@
 		<div class="relative z-10 space-y-6">
 			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
 				<div class="space-y-2">
-					<p class="text-xs font-semibold uppercase tracking-[0.45em] text-pink-300/70">
+					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
 						Tournament Draft Board
 					</p>
 					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
@@ -381,7 +381,7 @@
 
 				{#if isCollectionAdmin}
 					<span
-						class={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.3em] ${
+						class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
 							$mode === 'admin'
 								? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
 								: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
@@ -453,7 +453,7 @@
 		</div>
 
 		<div
-			class="h-31 pointer-events-none absolute inset-x-0 top-0 z-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
+			class="pointer-events-none absolute inset-x-0 top-0 z-0 h-31 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 		></div>
 	</header>
 
@@ -543,11 +543,11 @@
 		class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-900/60 bg-slate-950/35 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
 	>
 		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500"
+			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
 		>
 			Search
 			<input
-				class="mt-1 w-56 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+				class="mt-1 w-56 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 				type="search"
 				placeholder="Twitch or Riot ID"
 				value={$settings.searchTerm}
@@ -556,11 +556,11 @@
 		</label>
 
 		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500"
+			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
 		>
 			Primary Role
 			<select
-				class="mt-1 w-44 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+				class="mt-1 w-44 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 				value={$settings.roleFilter}
 				on:change={onRole}
 			>
@@ -574,11 +574,11 @@
 		</label>
 
 		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-500"
+			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
 		>
 			Rank
 			<select
-				class="mt-1 w-48 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+				class="mt-1 w-48 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 				bind:value={rankSelected}
 			>
 				<option value="All">All Ranks</option>
@@ -610,7 +610,7 @@
 
 	<!-- DRAFT POOL -->
 	<section class="rounded-3xl border border-slate-900/50 bg-slate-900/25 p-6">
-		<h3 class="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">Draft Pool</h3>
+		<h3 class="mb-4 text-sm font-semibold tracking-[0.3em] text-slate-500 uppercase">Draft Pool</h3>
 
 		{#if displayPlayers.length === 0}
 			<p
@@ -635,7 +635,7 @@
 						>
 							{#if p.peakRank}
 								<span
-									class="absolute right-2 top-2 rounded-sm border px-1.5 py-[1px] text-[10px] {rankBadgeClasses(
+									class="absolute top-2 right-2 rounded-sm border px-1.5 py-[1px] text-[10px] {rankBadgeClasses(
 										p.peakRank
 									)}"
 								>
@@ -658,7 +658,7 @@
 
 							{#if toOpggUrl(p.riotId)}
 								<a
-									class="absolute bottom-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
+									class="absolute right-1.5 bottom-1.5 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
 									href={toOpggUrl(p.riotId)}
 									target="_blank"
 									rel="noopener noreferrer"
@@ -721,10 +721,10 @@
 				</header>
 
 				<form class="mt-5 space-y-4" on:submit|preventDefault={saveDraftAsTournament}>
-					<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+					<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
 						Tournament Name
 						<input
-							class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+							class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 							type="text"
 							placeholder="e.g. Tiewhy TCS Winter 2025"
 							bind:value={tournamentName}
@@ -734,10 +734,10 @@
 					</label>
 
 					<div class="grid gap-4 md:grid-cols-2">
-						<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+						<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
 							Stage Name
 							<input
-								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 								type="text"
 								placeholder="Main Stage"
 								bind:value={stageName}
@@ -746,10 +746,10 @@
 							/>
 						</label>
 
-						<label class="block text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+						<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
 							Bracket Format
 							<select
-								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
 								bind:value={stageFormat}
 							>
 								{#each stageFormatOptions as option}

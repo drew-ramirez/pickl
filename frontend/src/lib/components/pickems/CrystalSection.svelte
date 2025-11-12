@@ -71,7 +71,7 @@
 							<div
 								class={`pointer-events-none absolute ${
 									artwork
-										? 'bottom-2 left-2 right-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100'
+										? 'right-2 bottom-2 left-2 rounded-md bg-slate-950/70 px-2 py-1 text-center text-[11px] font-extrabold tracking-wider text-slate-100'
 										: 'inset-3 flex items-center justify-center rounded-lg bg-slate-950/80 px-3 py-4 text-center text-lg font-semibold text-slate-100'
 								}`}
 							>
@@ -83,7 +83,7 @@
 					<!-- prompt -->
 					<div class="space-y-0.5">
 						<p
-							class="min-h-[32px] overflow-hidden text-sm font-semibold leading-tight text-slate-100"
+							class="min-h-[32px] overflow-hidden text-sm leading-tight font-semibold text-slate-100"
 						>
 							{question.prompt}
 						</p>
@@ -95,7 +95,7 @@
 						<div class="mb-1 flex justify-center">
 							<button
 								type="button"
-								class="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-[13px] font-bold text-amber-200 hover:border-amber-300 hover:bg-amber-400/15 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+								class="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-[13px] font-bold text-amber-200 hover:border-amber-300 hover:bg-amber-400/15 focus:ring-2 focus:ring-amber-400/40 focus:outline-none"
 								aria-haspopup="dialog"
 								aria-expanded={openTipFor === question.questionId}
 								aria-controls={`points-tip-${question.questionId}`}

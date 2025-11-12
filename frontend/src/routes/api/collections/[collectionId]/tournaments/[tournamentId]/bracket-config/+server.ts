@@ -87,7 +87,8 @@ const serializeResponse = (summary: BracketConfigSummary | null) =>
 				source: summary.source,
 				createdAt: summary.createdAt?.toISOString?.() ?? null,
 				updatedAt: summary.updatedAt?.toISOString?.() ?? null,
-				matchups: summary.firstRound ?? []
+				matchups: summary.firstRound ?? [],
+				bestOfByRound: summary.bestOfByRound ?? undefined
 			}
 		: null;
 
@@ -104,10 +105,7 @@ const ensureCollectionAccess = (event: Parameters<RequestHandler>[0], collection
 	}
 };
 
-const resolveStageForFallback = (
-	tournament: TournamentSummary | null,
-	stageId: string | null
-) => {
+const resolveStageForFallback = (tournament: TournamentSummary | null, stageId: string | null) => {
 	if (!tournament) return null;
 	if (stageId) {
 		const match = tournament.stages?.find((stage) => stage.stageId === stageId);
@@ -191,6 +189,25 @@ const parseMatchups = (input: unknown): FirstRoundMatchupInput | null => {
 	return normalized;
 };
 
+type SeriesId = 'bo1' | 'bo3' | 'bo5';
+const allowedSeries: SeriesId[] = ['bo1', 'bo3', 'bo5'];
+
+const parseBestOfByRound = (input: unknown): Record<number, SeriesId> | null => {
+	if (!input || typeof input !== 'object') return null;
+	const normalized: Record<number, SeriesId> = {};
+	let hasAny = false;
+	for (const [key, raw] of Object.entries(input as Record<string, unknown>)) {
+		const round = Number(key);
+		if (!Number.isFinite(round) || round <= 0) continue;
+		if (typeof raw !== 'string') continue;
+		const lower = raw.toLowerCase();
+		if (!allowedSeries.includes(lower as SeriesId)) continue;
+		normalized[round] = lower as SeriesId;
+		hasAny = true;
+	}
+	return hasAny ? normalized : null;
+};
+
 export const POST: RequestHandler = async (event) => {
 	ensureMongo();
 
@@ -229,10 +246,12 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	const stageId = extractStageId(event.request, normalizeStageId(payload.stageId as string | null));
+	const bestOfByRound = parseBestOfByRound(payload.bestOfByRound);
 
 	const result = await saveFirstRoundConfig(collectionId, tournamentId, stageId, matchups, {
 		source: 'manual',
-		allowOverwrite: true
+		allowOverwrite: true,
+		bestOfByRound
 	});
 
 	return json({ data: serializeResponse(result) });
