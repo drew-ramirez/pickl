@@ -52,11 +52,13 @@ def run_parser(images: List[UploadFile], config_payload: str) -> dict:
 		config_path = tmp_root / "config.json"
 		out_path = tmp_root / "out.json"
 
-		# write images to disk
+		# write images to disk with helpful names to guide parsing
+		expected = ["scoreboard", "stats1", "stats2", "stats3"]
 		for idx, upload in enumerate(images):
 			name = upload.filename or f"{idx}.png"
 			ext = Path(name).suffix or ".png"
-			filename = f"{idx:02d}{ext}"
+			label = expected[idx] if idx < len(expected) else f"{idx:02d}"
+			filename = f"{label}{ext}"
 			dest = images_dir / filename
 			content = upload.file.read()
 			dest.write_bytes(content)
@@ -94,8 +96,8 @@ def run_parser(images: List[UploadFile], config_payload: str) -> dict:
 @app.post("/run")
 async def run_endpoint(
 	config: str = Form(None),
-	images: List[UploadFile] | UploadFile | None = File(None),
-	images_alt: List[UploadFile] | UploadFile | None = File(None, alias="images[]"),
+	images: UploadFile | List[UploadFile] | None = File(None),
+	images_alt: UploadFile | List[UploadFile] | None = File(None, alias="images[]"),
 ):
 	"""
 	Accepts multipart/form-data with:
@@ -105,14 +107,12 @@ async def run_endpoint(
 	if not config:
 		raise HTTPException(status_code=422, detail="Missing config field")
 
-	chosen_images: List[UploadFile] = []
-	for candidate in (images, images_alt):
-		if not candidate:
-			continue
-		if isinstance(candidate, list):
-			chosen_images.extend(candidate)
-		else:
-			chosen_images.append(candidate)
+	def to_list(value: UploadFile | List[UploadFile] | None) -> List[UploadFile]:
+		if not value:
+			return []
+		return value if isinstance(value, list) else [value]
+
+	chosen_images: List[UploadFile] = to_list(images) + to_list(images_alt)
 	if not chosen_images:
 		raise HTTPException(status_code=422, detail="Missing images field")
 
