@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import List
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -94,29 +94,26 @@ def run_parser(images: List[UploadFile], config_payload: str) -> dict:
 
 
 @app.post("/run")
-async def run_endpoint(
-	config: str = Form(None),
-	images: UploadFile | List[UploadFile] | None = File(None),
-	images_alt: UploadFile | List[UploadFile] | None = File(None, alias="images[]"),
-):
+async def run_endpoint(request: Request):
 	"""
 	Accepts multipart/form-data with:
 	- config: JSON string matching the existing parser config schema
-	- images[]: 4 scoreboard/stat screenshots
+	- images / images[]: 4 scoreboard/stat screenshots
 	"""
+	form = await request.form()
+	config = form.get("config")
 	if not config:
 		raise HTTPException(status_code=422, detail="Missing config field")
 
-	def to_list(value: UploadFile | List[UploadFile] | None) -> List[UploadFile]:
-		if not value:
-			return []
-		return value if isinstance(value, list) else [value]
+	images: List[UploadFile] = []
+	for key, value in form.multi_items():
+		if key in ("images", "images[]") and isinstance(value, UploadFile):
+			images.append(value)
 
-	chosen_images: List[UploadFile] = to_list(images) + to_list(images_alt)
-	if not chosen_images:
+	if not images:
 		raise HTTPException(status_code=422, detail="Missing images field")
 
-	result = run_parser(chosen_images, config)
+	result = run_parser(images, config)
 	return JSONResponse(content=result)
 
 
