@@ -1,7 +1,4 @@
 <script lang="ts">
-	export const ssr = false;
-	export const csr = true;
-
 	import { champions } from '$lib/data/champions';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';

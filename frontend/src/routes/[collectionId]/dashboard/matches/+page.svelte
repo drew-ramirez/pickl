@@ -11,6 +11,7 @@
 			limit: number;
 			total: number;
 			fetchedAt: number;
+			scopeParam?: string;
 		};
 	}>();
 
@@ -19,13 +20,18 @@
 	const limit = $derived(props.data.limit);
 	const total = $derived(props.data.total);
 	const totalPages = $derived(Math.max(1, Math.ceil(total / limit)));
+	const scopeParam = $derived(props.data.scopeParam ?? 'all');
 
 	afterNavigate(() => {
 		window.scrollTo({ top: 0, behavior: 'smooth' });
 	});
 
 	function hrefFor(p: number): string {
-		return `?page=${p}&limit=${limit}`;
+		const search = new URLSearchParams();
+		search.set('page', String(p));
+		search.set('limit', String(limit));
+		if (scopeParam && scopeParam !== 'all') search.set('scope', scopeParam);
+		return `?${search.toString()}`;
 	}
 
 	const pages = $derived(Array.from({ length: totalPages }, (_, i) => i + 1));

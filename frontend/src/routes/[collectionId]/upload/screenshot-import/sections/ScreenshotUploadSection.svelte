@@ -127,8 +127,7 @@
 		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 1</p>
 		<h1 class="text-2xl font-semibold text-slate-50">Upload scoreboard + stat screenshots</h1>
 		<p class="text-sm text-slate-400">
-			Drop or browse the four images (scoreboard and stats tabs). These stay on-device until you run
-			the parser.
+			Drop or browse the four images (scoreboard and stats tabs).
 		</p>
 	</header>
 
