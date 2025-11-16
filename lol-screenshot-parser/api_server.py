@@ -111,7 +111,8 @@ async def run_endpoint(request: Request):
 			images.append(val)
 
 	if not images:
-		raise HTTPException(status_code=422, detail="Missing images field")
+		seen = [f"{k} -> {type(v).__name__}" for k, v in form.multi_items()]
+		raise HTTPException(status_code=422, detail={"msg": "Missing images field", "seen": seen})
 
 	result = run_parser(images, config)
 	return JSONResponse(content=result)
