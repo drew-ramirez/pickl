@@ -105,13 +105,11 @@ async def run_endpoint(request: Request):
 	if not config:
 		raise HTTPException(status_code=422, detail="Missing config field")
 
-	images: List[UploadFile] = []
-	for _key, val in form.multi_items():
-		if isinstance(val, UploadFile):
-			images.append(val)
+	items = list(form.multi_items())
+	images: List[UploadFile] = [val for _key, val in items if isinstance(val, UploadFile)]
 
 	if not images:
-		seen = [f"{k} -> {type(v).__name__}" for k, v in form.multi_items()]
+		seen = [f"{k} -> {type(v).__name__}" for k, v in items]
 		raise HTTPException(status_code=422, detail={"msg": "Missing images field", "seen": seen})
 
 	result = run_parser(images, config)
