@@ -14,6 +14,7 @@
 		objectivesArrayToRecord,
 		sanitizeUserText
 	} from './domain';
+	import { PUBLIC_PARSER_API_URL } from '$env/static/public';
 
 import type {
 	PlayerRow,
@@ -416,9 +417,12 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		firstBloodId = null;
 
 		try {
-			const runPath = collectionId
-				? `/${collectionId}/upload/screenshot-import/run`
-				: '/upload/screenshot-import/run';
+			const parserBase = PUBLIC_PARSER_API_URL?.trim?.();
+			const runPath = parserBase
+				? `${parserBase.replace(/\/$/, '')}/run`
+				: collectionId
+					? `/${collectionId}/upload/screenshot-import/run`
+					: '/upload/screenshot-import/run';
 			const res = await fetch(runPath, { method: 'POST', body: formData });
 			const payload = await res.json();
 			if (!res.ok) throw new Error(payload?.error ?? 'Parser run failed');
