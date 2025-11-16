@@ -1,6 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
 """
 LoL Screenshot → JSON (CLI)
 Implements:
@@ -988,9 +985,9 @@ def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tupl
         span = max(int(0.10 * w), int(1.00 * label_w))
         base_left = max(0, right - span)
         base_right = min(w, right + pad + int(0.12 * w))
-        
+
         #LIFE SAVER LITTLE BUMP
-        nudge = int(0.14 * w)  
+        nudge = int(0.14 * w)
         base_left = min(w - 12, base_left + nudge)
         base_right = min(w,      base_right + nudge)
 
@@ -998,9 +995,9 @@ def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tupl
         digits_y2 = max(digits_y1 + 12, digits_y2 - y_trim)
 
         x_ranges = [
-            (base_left, base_right),  
+            (base_left, base_right),
             (max(0, base_left - int(0.02 * w)), min(w, base_right + int(0.02 * w))),
-            (int(w * 0.85), min(w, int(0.99 * w))),  
+            (int(w * 0.85), min(w, int(0.99 * w))),
         ]
         for attempt, (x_start, x_end) in enumerate(x_ranges):
             if x_end - x_start < 12:
@@ -1831,7 +1828,7 @@ def main():
         action="store_true",
         help="Prefer screenshot role inference from file names (scoreboard/stats tabs).",
     )
-    
+
     args = ap.parse_args()
 
     cfg = load_config(args.config, args)
