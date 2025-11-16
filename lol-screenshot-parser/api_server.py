@@ -8,11 +8,26 @@ from typing import List
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 
 ROOT = Path(__file__).parent.resolve()
 APP_PATH = ROOT / "app.py"
 
 app = FastAPI(title="LoL Screenshot Parser API", version="1.0.0")
+
+# CORS: allow origins from env (comma-separated) or default to pickl domains
+allow_origins_env = os.environ.get("CORS_ALLOW_ORIGINS", "")
+allow_origins = (
+	[x.strip() for x in allow_origins_env.split(",") if x.strip()]
+	if allow_origins_env
+		else ["https://pickl.lol", "https://www.pickl.lol"]
+)
+app.add_middleware(
+	CORSMiddleware,
+	allow_origins=allow_origins,
+	allow_methods=["*"],
+	allow_headers=["*"],
+)
 
 
 def run_parser(images: List[UploadFile], config_payload: str) -> dict:
