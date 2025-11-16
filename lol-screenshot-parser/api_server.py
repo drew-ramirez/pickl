@@ -106,9 +106,10 @@ async def run_endpoint(request: Request):
 		raise HTTPException(status_code=422, detail="Missing config field")
 
 	images: List[UploadFile] = []
-	for key, value in form.multi_items():
-		if key in ("images", "images[]") and isinstance(value, UploadFile):
-			images.append(value)
+	for key in ("images", "images[]"):
+		for val in form.getlist(key):
+			if isinstance(val, UploadFile):
+				images.append(val)
 
 	if not images:
 		raise HTTPException(status_code=422, detail="Missing images field")
