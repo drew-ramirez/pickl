@@ -98,7 +98,7 @@ async def run_endpoint(request: Request):
 	"""
 	Accepts multipart/form-data with:
 	- config: JSON string matching the existing parser config schema
-	- images / images[]: 4 scoreboard/stat screenshots
+	- images / images[] (or any file fields): 4 scoreboard/stat screenshots
 	"""
 	form = await request.form()
 	config = form.get("config")
@@ -106,10 +106,9 @@ async def run_endpoint(request: Request):
 		raise HTTPException(status_code=422, detail="Missing config field")
 
 	images: List[UploadFile] = []
-	for key in ("images", "images[]"):
-		for val in form.getlist(key):
-			if isinstance(val, UploadFile):
-				images.append(val)
+	for _key, val in form.multi_items():
+		if isinstance(val, UploadFile):
+			images.append(val)
 
 	if not images:
 		raise HTTPException(status_code=422, detail="Missing images field")
