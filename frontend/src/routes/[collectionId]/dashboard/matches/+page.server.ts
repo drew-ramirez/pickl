@@ -5,14 +5,16 @@ import { buildMatchSummary } from '$lib/utils/matches';
 export const load: PageServerLoad = async ({ parent, url }) => {
 	const parentData = await parent();
 	const collectionId = parentData.collection?.collectionId as string | undefined;
+	const scopeFilter = parentData.scope;
+	const scopeParam = url.searchParams.get('scope') ?? 'all';
 
 	const page = Math.max(1, Number(url.searchParams.get('page') || '1'));
 	const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit') || '10')));
 	const skip = (page - 1) * limit;
 
 	const [total, docs] = await Promise.all([
-		countGames(collectionId, { scope: 'pickup' }),
-		listGamesOffset(collectionId, { scope: 'pickup' }, { limit, skip })
+		countGames(collectionId, scopeFilter),
+		listGamesOffset(collectionId, scopeFilter, { limit, skip })
 	]);
 
 	return {
@@ -21,6 +23,7 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		page,
 		limit,
 		total,
-		fetchedAt: Date.now()
+		fetchedAt: Date.now(),
+		scopeParam
 	};
 };

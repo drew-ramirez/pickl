@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listGames, upsertGame, type UpsertGamePayload } from '$lib/server/mongo/games-repository';
 import { requireAdmin } from '$lib/server/api/admin-auth';
+import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 
 function ensureMongo(): void {
 	if (!hasMongoConfiguration()) {
@@ -51,7 +52,6 @@ export const GET: RequestHandler = async (event) => {
 
 export const POST: RequestHandler = async (event) => {
 	ensureMongo();
-	requireAdmin(event);
 
 	let body: unknown;
 
@@ -72,6 +72,35 @@ export const POST: RequestHandler = async (event) => {
 			{ status: 400 }
 		);
 	}
+
+	const session = event.locals.session;
+	if (!session) {
+		return json({ error: 'Unauthorized' }, { status: 401 });
+	}
+
+	const targetCollections = new Set<string>();
+	if (Array.isArray(payload.collectionIds)) {
+		for (const id of payload.collectionIds) {
+			if (typeof id === 'string' && id.trim().length) targetCollections.add(id.trim());
+		}
+	}
+	if (typeof payload.leagueId === 'string' && payload.leagueId.trim().length) {
+		targetCollections.add(payload.leagueId.trim());
+	}
+
+	if (!targetCollections.size) {
+		return json({ error: 'collectionIds required to save a game' }, { status: 400 });
+	}
+
+	const unauthorized = Array.from(targetCollections).filter(
+		(id) => !isUserCollectionAdmin(session, id)
+	);
+
+	if (unauthorized.length) {
+		return json({ error: 'Forbidden' }, { status: 403 });
+	}
+
+	payload.collectionIds = Array.from(targetCollections);
 
 	const result = await upsertGame(payload);
 

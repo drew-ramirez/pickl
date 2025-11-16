@@ -1,7 +1,4 @@
 <script lang="ts">
-	export const ssr = false;
-	export const csr = true;
-
 	import { champions } from '$lib/data/champions';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
@@ -18,14 +15,15 @@
 		sanitizeUserText
 	} from './domain';
 
-	import type {
-		PlayerRow,
-		ScreenshotEntry,
-		ScreenshotConfig,
-		TeamSide,
-		ObjectiveKey,
-		TeamObjectives
-	} from './types';
+import type {
+	PlayerRow,
+	ScreenshotEntry,
+	ScreenshotConfig,
+	TeamSide,
+	ObjectiveKey,
+	TeamObjectives
+} from './types';
+import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mongo/tournaments-repository';
 
 	import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
 	import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
@@ -70,12 +68,29 @@
 	let pendingChampionSwap = $state<string | null>(null);
 	let pendingStatsSwap = $state<string | null>(null);
 	let playerStatAssignments = $state<Record<string, any>>({});
+	let firstBloodId = $state<string | null>(null);
 
 	let parserRunning = $state(false);
 	let parserError = $state<string | null>(null);
 	let parserResult = $state<Record<string, any> | null>(null);
 	let exportPreview = $state('');
 	let copyFeedback = $state('');
+	let saveScope = $state<'pickup' | 'tournament'>('pickup');
+	let saveTournamentId = $state('');
+	let saveTournamentStage = $state('');
+	let saveSlug = $state('');
+	let saveError = $state<string | null>(null);
+	let saveSuccess = $state<string | null>(null);
+	let saveRunning = $state(false);
+	const tournaments = $derived((props.data?.tournaments ?? []) as TournamentSummary[]);
+	const selectedTournament = $derived<TournamentSummary | null>(
+		tournaments.find((t: TournamentSummary) => t.tournamentId === saveTournamentId) ?? null
+	);
+	const selectedStage = $derived<TournamentStageDocument | null>(
+		selectedTournament?.stages?.find(
+			(s: TournamentStageDocument) => s.stageId === saveTournamentStage
+		) ?? null
+	);
 
 	// keep db handle
 	let db: IDBDatabase | null = null;
@@ -152,6 +167,7 @@
 				teamNames,
 				teamObjectives,
 				playerStatAssignments,
+				firstBloodId,
 				config,
 				screenshotsMeta: screenshots.map((shot, index) =>
 					shot
@@ -204,6 +220,9 @@
 			}
 			if (cached.playerStatAssignments && typeof cached.playerStatAssignments === 'object') {
 				playerStatAssignments = cached.playerStatAssignments;
+			}
+			if (typeof cached.firstBloodId === 'string') {
+				firstBloodId = cached.firstBloodId;
 			}
 			if (cached.config && typeof cached.config === 'object') {
 				config = { ...createDefaultConfig(), ...cached.config };
@@ -340,6 +359,7 @@
 		teamNames = { ...DEFAULT_TEAM_NAMES };
 		teamObjectives = createDefaultObjectives();
 		playerStatAssignments = {};
+		firstBloodId = null;
 		parserResult = null;
 		exportPreview = '';
 		parserError = null;
@@ -393,6 +413,7 @@
 		parserRunning = true;
 		parserResult = null;
 		exportPreview = '';
+		firstBloodId = null;
 
 		try {
 			const runPath = collectionId
@@ -461,6 +482,7 @@
 		pendingStatsSwap = null;
 		playerStatAssignments = hydrated.assignments;
 		teamObjectives = hydrated.objectives;
+		firstBloodId = null;
 	};
 
 	const populateFromParser = (payload: Record<string, any>) => {
@@ -490,37 +512,42 @@
 				const overrides = playersByTeam.get(team?.name ?? '');
 				if (!overrides) return team;
 				const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-				const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
-					const override = sorted[i];
-					if (!override) return entry;
-					const assigned = playerStatAssignments[override.id] ?? entry;
-					const base = clonePayload(assigned ?? {});
-					return {
-						...base,
-						team: team?.name ?? base.team,
-						summoner: override.summoner,
-						champion: override.champion,
-						combat: {
-							...(base.combat ?? {}),
-							kda: override.kda || base.combat?.kda
-						},
-						income_and_minions: {
-							...(base.income_and_minions ?? {}),
-							gold_earned: numericFromString(override.gold, base.income_and_minions?.gold_earned),
-							minions_killed: numericFromString(
-								override.cs,
-								base.income_and_minions?.minions_killed
-							)
-						},
-						damage_dealt: {
-							...(base.damage_dealt ?? {}),
-							total_to_champions: numericFromString(
-								override.damage,
-								base.damage_dealt?.total_to_champions
-							)
-						}
-					};
-				});
+					const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
+						const override = sorted[i];
+						if (!override) return entry;
+						const assigned = playerStatAssignments[override.id] ?? entry;
+						const base = clonePayload(assigned ?? {});
+						const isFirstBlood = firstBloodId === override.id;
+						return {
+							...base,
+							team: team?.name ?? base.team,
+							summoner: override.summoner,
+							champion: override.champion,
+							combat: {
+								...(base.combat ?? {}),
+								kda: override.kda || base.combat?.kda
+							},
+							income_and_minions: {
+								...(base.income_and_minions ?? {}),
+								gold_earned: numericFromString(override.gold, base.income_and_minions?.gold_earned),
+								minions_killed: numericFromString(
+									override.cs,
+									base.income_and_minions?.minions_killed
+								)
+							},
+							damage_dealt: {
+								...(base.damage_dealt ?? {}),
+								total_to_champions: numericFromString(
+									override.damage,
+									base.damage_dealt?.total_to_champions
+								)
+							},
+							misc: {
+								...(base.misc ?? {}),
+								firstblood: isFirstBlood
+							}
+						};
+					});
 				const sideKey = TEAM_ORDER[idx];
 				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
 				const objectivesArray = objectiveInput
@@ -564,6 +591,95 @@
 		setTimeout(() => (copyFeedback = ''), 1600);
 	};
 
+	const setFirstBlood = (id: string | null) => {
+		firstBloodId = id;
+		if (parserResult) regenExportPreview();
+		else persistLightState();
+	};
+
+	const applyScope = (scope: 'pickup' | 'tournament') => {
+		saveScope = scope;
+		if (scope !== 'tournament') {
+			saveTournamentId = '';
+			saveTournamentStage = '';
+			return;
+		}
+		// default to first tournament when entering tournament mode
+		if (!saveTournamentId && tournaments.length) {
+			saveTournamentId = tournaments[0].tournamentId;
+			saveTournamentStage = tournaments[0].stages?.[0]?.stageId ?? '';
+		}
+	};
+
+	const applyTournament = (id: string) => {
+		saveTournamentId = id;
+		const match = tournaments.find((t) => t.tournamentId === id);
+		if (match) {
+			// keep stage if still valid, otherwise default to first stage
+			const stillValid = match.stages?.some((s) => s.stageId === saveTournamentStage);
+			saveTournamentStage = stillValid ? saveTournamentStage : match.stages?.[0]?.stageId ?? '';
+		} else {
+			saveTournamentStage = '';
+		}
+	};
+
+	const applyStage = (stageId: string) => {
+		saveTournamentStage = stageId;
+	};
+
+	const buildGamePayload = () => {
+		if (!parserResult) return null;
+		const payload = clonePayload(parserResult);
+		if (collectionId) {
+			payload.collectionIds = Array.from(new Set([...(payload.collectionIds ?? []), collectionId]));
+		}
+		payload.scope = saveScope;
+		payload.tournamentId =
+			saveScope === 'tournament' && selectedTournament ? selectedTournament.tournamentId : null;
+		payload.tournamentName =
+			saveScope === 'tournament' && selectedTournament ? selectedTournament.name : null;
+		payload.tournamentStageId =
+			saveScope === 'tournament' && selectedStage ? selectedStage.stageId : null;
+		if (saveSlug.trim().length) payload.slug = saveSlug.trim();
+		payload.sources = Array.isArray(payload.sources) ? payload.sources : [];
+		payload.sources.push({ type: 'upload', reference: 'screenshot-import' });
+		return payload;
+	};
+
+	const saveGame = async () => {
+		saveError = null;
+		saveSuccess = null;
+
+		if (!parserResult) {
+			saveError = 'Run the parser and verify assignments before saving.';
+			return;
+		}
+
+		const payload = buildGamePayload();
+		if (!payload) {
+			saveError = 'No payload to save.';
+			return;
+		}
+
+		saveRunning = true;
+		try {
+			const res = await fetch('/api/games', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			});
+			const body = await res.json();
+			if (!res.ok) {
+				throw new Error(body?.error ?? 'Failed to save game');
+			}
+			saveSuccess = body?.slug ? `Saved as ${body.slug}` : 'Saved';
+		} catch (err) {
+			saveError = err instanceof Error ? err.message : 'Failed to save game';
+		} finally {
+			saveRunning = false;
+		}
+	};
+
 	const toggleSwap = (id: string) => {
 		if (!pendingChampionSwap) {
 			pendingChampionSwap = id;
@@ -590,6 +706,7 @@
 		const secondBlock = nextAssignments[second.id];
 		nextAssignments[first.id] = secondBlock;
 		nextAssignments[second.id] = firstBlock;
+		playerStatAssignments = nextAssignments;
 		pendingChampionSwap = null;
 		if (parserResult) regenExportPreview();
 		else persistLightState();
@@ -622,6 +739,7 @@
 		const secondBlock = nextAssignments[second.id];
 		nextAssignments[first.id] = secondBlock;
 		nextAssignments[second.id] = firstBlock;
+		playerStatAssignments = nextAssignments;
 		pendingStatsSwap = null;
 		if (parserResult) regenExportPreview();
 		else persistLightState();
@@ -657,21 +775,36 @@
 	<ParserRunSection {parserRunning} {parserError} on:run={submitToParser} />
 
 	{#if parserResult}
-		<VerifyAssignmentsSection
-			{players}
-			{teamNames}
-			teamOrder={TEAM_ORDER}
-			{exportPreview}
-			{copyFeedback}
-			{pendingChampionSwap}
-			{pendingStatsSwap}
-			on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
-			on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
-			on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
-			on:copy={copyExport}
-			on:clear={() => {
-				if (!parserResult) return;
-				const hydrated = hydrateFromParser(parserResult);
+			<VerifyAssignmentsSection
+				{players}
+				{teamNames}
+				teamOrder={TEAM_ORDER}
+				{exportPreview}
+				{copyFeedback}
+				{pendingChampionSwap}
+				{pendingStatsSwap}
+				{firstBloodId}
+				{tournaments}
+				{saveScope}
+				{saveTournamentId}
+				{saveTournamentStage}
+				{saveSlug}
+				{saveRunning}
+				{saveError}
+				{saveSuccess}
+				on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
+				on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
+				on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
+				on:copy={copyExport}
+				on:setFirstBlood={({ detail }) => setFirstBlood(detail.id)}
+				on:setScope={({ detail }) => applyScope(detail.scope)}
+				on:setTournamentId={({ detail }) => applyTournament(detail.value)}
+				on:setTournamentStage={({ detail }) => applyStage(detail.value)}
+				on:setSlug={({ detail }) => (saveSlug = detail.value)}
+				on:save={saveGame}
+				on:clear={() => {
+					if (!parserResult) return;
+					const hydrated = hydrateFromParser(parserResult);
 				applyHydratedState(hydrated);
 				regenExportPreview();
 			}}

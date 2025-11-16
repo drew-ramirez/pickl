@@ -23,7 +23,7 @@
 			<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 3</p>
 			<h2 class="text-xl font-semibold text-slate-50">Run screenshot parser</h2>
 			<p class="text-xs text-slate-400">
-				This uploads the four screenshots and the config you authored above. Review and export the
+				This uploads the four screenshots and the config set above. Review and export the
 				payload in Step 4.
 			</p>
 		</div>
