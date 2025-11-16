@@ -14,7 +14,7 @@
 		objectivesArrayToRecord,
 		sanitizeUserText
 	} from './domain';
-	import { PUBLIC_PARSER_API_URL } from '$env/static/public';
+	import { env as publicEnv } from '$env/dynamic/public';
 
 import type {
 	PlayerRow,
@@ -417,7 +417,7 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		firstBloodId = null;
 
 		try {
-			const parserBase = PUBLIC_PARSER_API_URL?.trim?.();
+			const parserBase = publicEnv.PUBLIC_PARSER_API_URL?.trim?.();
 			const runPath = parserBase
 				? `${parserBase.replace(/\/$/, '')}/run`
 				: collectionId
