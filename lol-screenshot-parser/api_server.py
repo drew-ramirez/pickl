@@ -93,15 +93,23 @@ def run_parser(images: List[UploadFile], config_payload: str) -> dict:
 
 @app.post("/run")
 async def run_endpoint(
-	config: str = Form(...),
-	images: List[UploadFile] = File(...),
+	config: str = Form(None),
+	images: List[UploadFile] = File(None),
+	images_alt: List[UploadFile] = File(None, alias="images[]"),
 ):
 	"""
 	Accepts multipart/form-data with:
 	- config: JSON string matching the existing parser config schema
 	- images[]: 4 scoreboard/stat screenshots
 	"""
-	result = run_parser(images, config)
+	if not config:
+		raise HTTPException(status_code=422, detail="Missing config field")
+
+	chosen_images: List[UploadFile] = images or images_alt or []
+	if not chosen_images:
+		raise HTTPException(status_code=422, detail="Missing images field")
+
+	result = run_parser(chosen_images, config)
 	return JSONResponse(content=result)
 
 
