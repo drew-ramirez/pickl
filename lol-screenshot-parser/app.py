@@ -26,8 +26,9 @@ import cv2
 from pathlib import Path
 import pytesseract
 
-# If you need to point to tesseract.exe on Windows, set this:
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+# Configure tesseract binary path via env (defaults to Linux path; override for Windows if needed)
+_tess_cmd = os.environ.get("TESSERACT_CMD") or "/usr/bin/tesseract"
+pytesseract.pytesseract.tesseract_cmd = _tess_cmd
 
 # ----------------------------- Data models -----------------------------
 
