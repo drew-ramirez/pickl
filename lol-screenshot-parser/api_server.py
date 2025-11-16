@@ -94,8 +94,8 @@ def run_parser(images: List[UploadFile], config_payload: str) -> dict:
 @app.post("/run")
 async def run_endpoint(
 	config: str = Form(None),
-	images: List[UploadFile] = File(None),
-	images_alt: List[UploadFile] = File(None, alias="images[]"),
+	images: List[UploadFile] | UploadFile | None = File(None),
+	images_alt: List[UploadFile] | UploadFile | None = File(None, alias="images[]"),
 ):
 	"""
 	Accepts multipart/form-data with:
@@ -105,7 +105,14 @@ async def run_endpoint(
 	if not config:
 		raise HTTPException(status_code=422, detail="Missing config field")
 
-	chosen_images: List[UploadFile] = images or images_alt or []
+	chosen_images: List[UploadFile] = []
+	for candidate in (images, images_alt):
+		if not candidate:
+			continue
+		if isinstance(candidate, list):
+			chosen_images.extend(candidate)
+		else:
+			chosen_images.append(candidate)
 	if not chosen_images:
 		raise HTTPException(status_code=422, detail="Missing images field")
 
