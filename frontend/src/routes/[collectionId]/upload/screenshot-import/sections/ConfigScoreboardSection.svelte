@@ -83,14 +83,14 @@
 
 	const getSummonerSuggestions = (query: string) => {
 		const q = normalize(query);
-		if (!q) return collectionPlayers.slice(0, 10);
+		if (!q) return collectionPlayers;
 		const starts = collectionPlayers.filter((cp: CollectionPlayer) =>
 			normalize(cp.name).startsWith(q)
 		);
 		const includes = collectionPlayers.filter(
 			(cp: CollectionPlayer) => !starts.includes(cp) && normalize(cp.name).includes(q)
 		);
-		return [...starts, ...includes].slice(0, 10);
+		return [...starts, ...includes];
 	};
 
 	const handleTeam1Side = (value: 'Blue Side' | 'Red Side') => {
@@ -149,7 +149,7 @@
 >
 	<header class="mb-6 space-y-2">
 		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 2</p>
-		<h2 class="text-xl font-semibold text-slate-50">Author the config.json</h2>
+		<h2 class="text-xl font-semibold text-slate-50">Assign Champions to Players</h2>
 		<p class="text-xs text-slate-400">
 			Set Team 1 side, enter bans, and fill each roster slot using champ search - in a layout that
 			mirrors the LoL scoreboard.
@@ -188,7 +188,7 @@
 				(config.team1_side === 'Blue Side' && side === 'blue') ||
 				(config.team1_side === 'Red Side' && side === 'red')}
 			<div
-				class="overflow-hidden rounded-2xl border border-slate-800/70 bg-slate-950/50"
+				class="overflow-visible rounded-2xl border border-slate-800/70 bg-slate-950/50"
 				data-player-count={collectionPlayers.length}
 			>
 				<div
@@ -241,7 +241,7 @@
 							{#each rows as rowIndex}
 								{@const player = roster[rowIndex]}
 								<div
-									class="relative grid gap-3 rounded-md border border-slate-800/30 bg-slate-950/20 px-3 py-2"
+									class="relative grid gap-3 overflow-visible rounded-md border border-slate-800/30 bg-slate-950/20 px-3 py-2"
 									style="grid-template-columns: 34px minmax(0,1fr);"
 									data-champsearch
 								>
@@ -357,7 +357,7 @@
 
 										{#if activeSearch === `summoner-${player.id}` && getSummonerSuggestions(player.summoner).length}
 											<ul
-												class="scrollbar-theme absolute top-[74px] left-14 isolate z-[3000] max-h-56 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
+												class="scrollbar-theme absolute top-[74px] left-14 isolate z-[3000] max-h-96 w-[280px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
 											>
 												{#each getSummonerSuggestions(player.summoner) as sp}
 													<li>
@@ -404,11 +404,11 @@
 							{#each rows as rowIndex}
 								{@const ban = bans[rowIndex] ?? ''}
 								<div class="relative" data-champsearch>
-									<div
-										class="flex min-h-[72px] items-center gap-3 rounded-md border border-slate-800/60 bg-slate-950/50 px-3 py-2"
-									>
-										<ChampionIcon
-											champion={ban}
+					<div
+						class="flex min-h-[72px] items-center gap-3 rounded-md border border-slate-800/60 bg-slate-950/50 px-3 py-2"
+					>
+						<ChampionIcon
+							champion={ban}
 											class="h-8 w-8 shrink-0"
 											imageClass="rounded"
 											placeholderClass="text-[9px]"
@@ -425,10 +425,20 @@
 													(event.currentTarget as HTMLInputElement).value
 												)}
 											onfocus={() => (activeSearch = `${side}-ban-${rowIndex}`)}
+											onkeydown={(event) => {
+												if (event.key === 'Enter') {
+													const list = getChampionSuggestions(ban);
+													if (list.length) {
+														handleBanInput(side, rowIndex, list[0].displayName);
+														activeSearch = null;
+														event.preventDefault();
+													}
+												}
+											}}
 										/>
 									</div>
 
-									{#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
+					{#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
 										<ul
 											class="scrollbar-theme absolute right-0 isolate z-[3000] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 p-1 text-[11px] shadow-2xl shadow-slate-950/60"
 										>
