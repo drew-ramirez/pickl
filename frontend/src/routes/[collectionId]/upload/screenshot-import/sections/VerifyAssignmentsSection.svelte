@@ -258,7 +258,7 @@
 
 	{#if exportPreview}
 		<textarea
-			class="h-72 w-full rounded-2xl border border-slate-800 bg-slate-950/80 p-4 font-mono text-xs text-pink-100"
+			class="min-h-[32rem] w-full rounded-2xl border border-slate-800 bg-slate-950/80 p-4 font-mono text-xs text-pink-100"
 			readonly
 			value={exportPreview}
 		></textarea>
