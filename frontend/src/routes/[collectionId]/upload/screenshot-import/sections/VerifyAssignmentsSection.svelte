@@ -14,7 +14,11 @@
 
 	const dispatch = createEventDispatcher();
 
-	const teamRoster = (side: TeamSide) => players.filter((p) => p.team === side);
+	let playersBySide: Record<TeamSide, PlayerRow[]> = { blue: [], red: [] };
+	$: playersBySide = {
+		blue: players.filter((p) => p.team === 'blue'),
+		red: players.filter((p) => p.team === 'red')
+	};
 
 	const updatePlayer = (id: string, field: keyof PlayerRow, value: string) => {
 		dispatch('updatePlayer', { id, field, value });
@@ -73,7 +77,7 @@
 				>
 					<span>{teamNames[side]}</span>
 					<span class="text-xs tracking-[0.3em] text-slate-200/80 uppercase"
-						>{teamRoster(side).length} players</span
+						>{playersBySide[side].length} players</span
 					>
 				</div>
 
@@ -90,7 +94,7 @@
 						<span class="text-center">Damage</span>
 					</div>
 
-					{#each teamRoster(side) as player}
+					{#each playersBySide[side] as player (player.id)}
 						<div
 							class={`grid min-w-[880px] items-center gap-3 px-4 py-2 ${
 								pendingChampionSwap === player.id || pendingStatsSwap === player.id
@@ -117,12 +121,14 @@
 											: 'border-transparent hover:border-slate-700/80'
 								}`}
 							>
-								<ChampionIcon
-									champion={player.champion}
-									class="h-11 w-11 shrink-0"
-									imageClass="rounded-md"
-									placeholderClass="text-[10px]"
-								/>
+								{#key `${player.id}-${player.champion}`}
+									<ChampionIcon
+										champion={player.champion}
+										class="h-11 w-11 shrink-0"
+										imageClass="rounded-md"
+										placeholderClass="text-[10px]"
+									/>
+								{/key}
 								<div class="flex flex-col gap-1">
 									<input
 										type="text"

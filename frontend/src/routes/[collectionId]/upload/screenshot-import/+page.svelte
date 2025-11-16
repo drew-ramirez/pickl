@@ -590,6 +590,7 @@
 		const secondBlock = nextAssignments[second.id];
 		nextAssignments[first.id] = secondBlock;
 		nextAssignments[second.id] = firstBlock;
+		playerStatAssignments = nextAssignments;
 		pendingChampionSwap = null;
 		if (parserResult) regenExportPreview();
 		else persistLightState();
@@ -622,6 +623,7 @@
 		const secondBlock = nextAssignments[second.id];
 		nextAssignments[first.id] = secondBlock;
 		nextAssignments[second.id] = firstBlock;
+		playerStatAssignments = nextAssignments;
 		pendingStatsSwap = null;
 		if (parserResult) regenExportPreview();
 		else persistLightState();
