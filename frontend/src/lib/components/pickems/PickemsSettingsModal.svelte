@@ -3,8 +3,16 @@
 	import PickemsCalendarPanel from './PickemsCalendarPanel.svelte';
 
 	// destructure from $props
-	const { open, collectionId, tournamentId, tournamentName, currentCloseAt, onClose, onComplete } =
-		$props();
+	const {
+		open,
+		collectionId,
+		tournamentId,
+		tournamentName,
+		currentCloseAt,
+		onClose,
+		onComplete,
+		onCompute
+	} = $props();
 
 	// native input ref
 	let pickerEl = $state.raw<HTMLInputElement | null>(null);
@@ -17,14 +25,30 @@
 
 	// local state
 	let localCloseAt = $state('');
+	type SettingsMode = 'schedule' | 'compute';
+	let mode = $state<SettingsMode>('schedule');
 	let saving = $state(false);
 	let errorMessage = $state<string | null>(null);
 
 	// derived
 	const hasTournament = $derived(Boolean(tournamentId));
 	const modalTitle = $derived(
-		tournamentName ? `Schedule Pick'Em lock for ${tournamentName}` : "Schedule Pick'Em lock"
+		mode === 'schedule'
+			? tournamentName
+				? `Schedule Pick'Em lock for ${tournamentName}`
+				: "Schedule Pick'Em lock"
+			: tournamentName
+				? `Compute Pick'Em results for ${tournamentName}`
+				: "Compute Pick'Em results"
 	);
+	const computeDisabledReason = $derived(
+		(() => {
+			if (!collectionId) return 'Collection context is unavailable.';
+			if (!tournamentId) return "Select a tournament to enable Pick'Em computation.";
+			return null;
+		})()
+	);
+	const computeDisabled = $derived(Boolean(computeDisabledReason));
 
 	function toLocalInput(value: string): string {
 		const date = new Date(value);
@@ -55,6 +79,7 @@
 		errorMessage = null;
 		saving = false;
 		minValue = toLocalInput(new Date().toISOString());
+		mode = 'schedule';
 
 		if (currentCloseAt) {
 			localCloseAt = toLocalInput(currentCloseAt);
@@ -69,6 +94,7 @@
 	$effect(() => {
 		// when modal opens, lock scroll
 		if (open) {
+			resetState();
 			previousBodyOverflow = document.body.style.overflow;
 			document.body.style.overflow = 'hidden';
 		} else {
@@ -83,6 +109,18 @@
 			document.body.style.overflow = previousBodyOverflow;
 		};
 	});
+
+	$effect(() => {
+		if (mode === 'compute') {
+			showCalendar = false;
+		}
+	});
+
+	type ComputePayload = {
+		collectionId: string;
+		tournamentId: string;
+		tournamentName: string | null;
+	};
 
 	function closeModal() {
 		onClose?.();
@@ -167,6 +205,23 @@
 		localCloseAt = '';
 		await submit(null);
 	}
+
+	function triggerComputation() {
+		if (computeDisabledReason || !tournamentId) return;
+		const payload: ComputePayload = {
+			collectionId,
+			tournamentId,
+			tournamentName: tournamentName ?? null
+		};
+		if (typeof onCompute === 'function') {
+			onCompute(payload);
+		} else if (typeof window !== 'undefined') {
+			window.dispatchEvent(
+				new CustomEvent<ComputePayload>('pickems:compute-requested', { detail: payload })
+			);
+		}
+		closeModal();
+	}
 </script>
 
 <svelte:window onkeydown={handleWindowKey} />
@@ -204,93 +259,151 @@
 				</button>
 			</header>
 
-			<form class="mt-5 space-y-5" onsubmit={handleSubmit}>
-				<div class="space-y-2">
-					<label
-						for="pickems-close-at"
-						class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase"
-					>
-						Lock submissions at
-					</label>
+			<div class="mt-5 space-y-2">
+				<label class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500" for="pickems-mode">
+					Action
+				</label>
+				<select
+					id="pickems-mode"
+					class="w-full rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:outline-none focus:ring-0"
+					bind:value={mode}
+				>
+					<option value="schedule">Schedule lock</option>
+					<option value="compute">Close & compute results</option>
+				</select>
+			</div>
 
-					<div class="relative">
-						<input
-							id="pickems-close-at"
-							type="datetime-local"
-							bind:this={pickerEl}
-							class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 pr-10 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none disabled:opacity-60"
-							bind:value={localCloseAt}
-							oninput={handleInputChange}
-							disabled={!hasTournament || saving}
-							min={minValue}
-						/>
+			{#if mode === 'schedule'}
+				<form class="mt-5 space-y-5" onsubmit={handleSubmit}>
+					<div class="space-y-2">
+						<label
+							for="pickems-close-at"
+							class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase"
+						>
+							Lock submissions at
+						</label>
 
+						<div class="relative">
+							<input
+								id="pickems-close-at"
+								type="datetime-local"
+								bind:this={pickerEl}
+								class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 pr-10 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none disabled:opacity-60"
+								bind:value={localCloseAt}
+								oninput={handleInputChange}
+								disabled={!hasTournament || saving}
+								min={minValue}
+							/>
+
+							<button
+								type="button"
+								class="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-slate-200 hover:text-white focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:outline-none"
+								aria-label="open date picker"
+								onclick={openPicker}
+							>
+								<svg viewBox="0 0 20 20" class="h-4 w-4 fill-current" aria-hidden="true">
+									<path
+										d="M6 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 1 1 2 0v1Zm11 6H3v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8ZM4 7h12V6a1 1 0 0 0-1-1h-1v1a1 1 0 1 1-2 0V5H7v1a1 1 0 1 1-2 0V5H4a1 1 0 0 0-1 1v1Z"
+									/>
+								</svg>
+							</button>
+
+							{#if showCalendar}
+								<PickemsCalendarPanel
+									value={localCloseAt}
+									min={minValue}
+									onChange={(next) => (localCloseAt = next)}
+									onClose={() => (showCalendar = false)}
+								/>
+							{/if}
+						</div>
+
+						<p class="text-xs text-slate-500">
+							Time is saved in the local timezone. Pick'Em will lock automatically at this moment.
+						</p>
+					</div>
+
+					{#if errorMessage}
+						<div
+							class="rounded-lg border border-rose-600/60 bg-rose-600/10 px-3 py-2 text-sm text-rose-200"
+						>
+							{errorMessage}
+						</div>
+					{/if}
+
+					<div class="flex flex-wrap justify-end gap-2 pt-2">
 						<button
 							type="button"
-							class="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-slate-200 hover:text-white focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:outline-none"
-							aria-label="open date picker"
-							onclick={openPicker}
+							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-50"
+							onclick={closeModal}
+							disabled={saving}
 						>
-							<svg viewBox="0 0 20 20" class="h-4 w-4 fill-current" aria-hidden="true">
-								<path
-									d="M6 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 1 1 2 0v1Zm11 6H3v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8ZM4 7h12V6a1 1 0 0 0-1-1h-1v1a1 1 0 1 1-2 0V5H7v1a1 1 0 1 1-2 0V5H4a1 1 0 0 0-1 1v1Z"
-								/>
-							</svg>
+							Cancel
 						</button>
-
-						{#if showCalendar}
-							<PickemsCalendarPanel
-								value={localCloseAt}
-								min={minValue}
-								onChange={(next) => (localCloseAt = next)}
-								onClose={() => (showCalendar = false)}
-							/>
-						{/if}
+						<button
+							type="button"
+							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-40"
+							onclick={clearSchedule}
+							disabled={!hasTournament || saving || !currentCloseAt}
+						>
+							Clear schedule
+						</button>
+						<button
+							type="submit"
+							class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+							disabled={!hasTournament || saving}
+						>
+							{#if saving}
+								Saving...
+							{:else}
+								Save schedule
+							{/if}
+						</button>
 					</div>
-
-					<p class="text-xs text-slate-500">
-						Time is saved in the local timezone. Pick'Em will lock automatically at this moment.
-					</p>
-				</div>
-
-				{#if errorMessage}
-					<div
-						class="rounded-lg border border-rose-600/60 bg-rose-600/10 px-3 py-2 text-sm text-rose-200"
-					>
-						{errorMessage}
+				</form>
+			{:else}
+				<div class="mt-5 space-y-5">
+					<div class="rounded-xl border border-slate-800/70 bg-slate-900/40 p-4 text-sm text-slate-300">
+						<p>
+							Run the Pick'Em computation to finalize submissions for the selected tournament. This
+							will signal that all matches have concluded and begin scoring entries.
+						</p>
 					</div>
-				{/if}
-
-				<div class="flex flex-wrap justify-end gap-2 pt-2">
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-50"
-						onclick={closeModal}
-						disabled={saving}
-					>
-						Cancel
-					</button>
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-40"
-						onclick={clearSchedule}
-						disabled={!hasTournament || saving || !currentCloseAt}
-					>
-						Clear schedule
-					</button>
-					<button
-						type="submit"
-						class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={!hasTournament || saving}
-					>
-						{#if saving}
-							Saving...
-						{:else}
-							Save schedule
-						{/if}
-					</button>
+					<div class="space-y-1 text-xs text-slate-400">
+						<div>
+							Collection:{' '}
+							<span class="font-mono text-slate-200">{collectionId ?? '—'}</span>
+						</div>
+						<div>
+							Tournament:{' '}
+							<span class="font-mono text-slate-200">{tournamentId ?? '—'}</span>
+						</div>
+					</div>
+					{#if computeDisabledReason}
+						<p class="text-xs text-amber-300">{computeDisabledReason}</p>
+					{/if}
+					<div class="flex justify-end gap-2 pt-2">
+						<button
+							type="button"
+							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500"
+							onclick={closeModal}
+						>
+							Cancel
+						</button>
+						<button
+							type="button"
+							class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+							disabled={computeDisabled}
+							onclick={triggerComputation}
+							data-action="close-pickems"
+							data-collection-id={collectionId}
+							data-tournament-id={tournamentId ?? undefined}
+						>
+							Run Pick'Em computation
+						</button>
+					</div>
 				</div>
-			</form>
+			{/if}
 		</div>
 	</div>
 {/if}

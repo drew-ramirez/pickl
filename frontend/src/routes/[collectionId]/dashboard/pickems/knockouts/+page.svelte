@@ -46,6 +46,7 @@
 	const locked = Boolean(data.locked);
 	const bracket = data.bracket ?? null;
 	const viewer = data.viewer ?? null;
+	const viewerIsAdmin = $derived(Boolean(viewer?.isCollectionAdmin));
 	const viewerCanSubmit = $derived(Boolean(viewer));
 	const loginHref = $derived(() => {
 		const params = new URLSearchParams();
