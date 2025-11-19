@@ -1,8 +1,16 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { hasMongoConfiguration } from '$lib/server/mongo/client';
+import { getPickEmTemplate, upsertPickEmTemplate } from '$lib/server/mongo/pickems-repository';
+import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
+import { enqueuePickemComputation } from '$lib/server/pickems/computation-queue';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 
 export const POST: RequestHandler = async (event) => {
+	if (!hasMongoConfiguration()) {
+		return json({ error: 'PickEms storage is not configured.' }, { status: 503 });
+	}
+
 	const collectionId = event.params.collectionId ?? 'default';
 	const session = event.locals.session;
 	if (!session || !isUserCollectionAdmin(session, collectionId)) {
@@ -17,23 +25,45 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	const body = (payload ?? {}) as Record<string, unknown>;
-	const tournamentId =
-		typeof body.tournamentId === 'string' ? body.tournamentId.trim() : '';
+	const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId.trim() : '';
 	if (!tournamentId) {
 		return json({ error: 'tournamentId is required.' }, { status: 400 });
 	}
 
-	// TODO: enqueue/trigger the actual Pick'Em computation pipeline once available.
-	console.info(
-		`[pickems] admin ${session.userId} requested computation for ${collectionId}/${tournamentId}`
-	);
+	const template =
+		(await getPickEmTemplate(collectionId, tournamentId)) ??
+		createDefaultPickemTemplate(collectionId, tournamentId);
+	const status = template.computationStatus ?? 'idle';
+
+	if (status === 'processing') {
+		return json({ error: 'PickEms computation is already in progress.' }, { status: 409 });
+	}
+	if (status === 'completed') {
+		return json({ error: 'PickEms have already been computed for this tournament.' }, { status: 409 });
+	}
+
+	const now = new Date().toISOString();
+	await upsertPickEmTemplate({
+		...template,
+		computationStatus: 'processing',
+		computationRequestedAt: now,
+		updatedAt: new Date()
+	});
+
+	await enqueuePickemComputation({
+		collectionId,
+		tournamentId,
+		requestedBy: session.userId,
+		requestedAt: now
+	});
 
 	return json(
 		{
 			data: {
 				collectionId,
 				tournamentId,
-				accepted: true
+				status: 'processing',
+				requestedAt: now
 			}
 		},
 		{ status: 202 }

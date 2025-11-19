@@ -66,6 +66,9 @@ export interface PickEmTemplateDocument {
 	tournamentId: string;
 	revision: number;
 	autoCloseAt?: string | null;
+	computationStatus?: 'idle' | 'processing' | 'completed';
+	computationRequestedAt?: string | null;
+	computationCompletedAt?: string | null;
 	crystalBall?: {
 		title?: string;
 		description?: string;
