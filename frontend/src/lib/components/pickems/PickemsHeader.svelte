@@ -14,7 +14,9 @@
 		saveError,
 		closeAt = null,
 		locked = false,
-		navLinks = [] as NavLink[]
+		navLinks = [] as NavLink[],
+		computationStatus = null,
+		computationCompletedAt = null
 	} = $props();
 
 	let now = $state(Date.now());
@@ -53,6 +55,30 @@
 					? null
 					: `Locks in ${formatCountdown(remainingMs)}`
 	);
+
+	const computationBadge = $derived(() => {
+		if (computationStatus === 'processing') {
+			return {
+				label: 'Results processing…',
+				class:
+					'rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-amber-100'
+			};
+		}
+		if (computationStatus === 'processed') {
+			const formatted = computationCompletedAt
+				? (() => {
+						const date = new Date(computationCompletedAt);
+						return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+					})()
+				: null;
+			return {
+				label: formatted ? `Results processed ${formatted}` : 'Results processed',
+				class:
+					'rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-emerald-100'
+			};
+		}
+		return null;
+	});
 </script>
 
 <header
@@ -79,7 +105,10 @@
 		{/if}
 	</div>
 
-	<div class="text-xs text-slate-500 md:text-right">
+	<div class="flex flex-col items-start gap-1 text-xs text-slate-500 md:items-end md:text-right">
+		{#if computationBadge}
+			<span class={computationBadge.class}>{computationBadge.label}</span>
+		{/if}
 		{#if saveError}
 			<span class="rounded-full bg-red-500/10 px-2 py-0.5 text-red-300">
 				Failed to save. Changes will retry automatically.

@@ -85,12 +85,20 @@
 			: 'none';
 	let templateState = $state<PickEmTemplateDocument | null>(null);
 	let templateSignatureState = $state<string>('');
+	const normalizeStatus = (status?: string | null) =>
+		status === 'processing' ? 'processing' : status === 'processed' || status === 'completed' ? 'processed' : 'open';
+	let computationStatus = $state<'open' | 'processing' | 'processed'>(
+		normalizeStatus(data.template?.computationStatus)
+	);
+	let computationCompletedAt = $state<string | null>(data.template?.computationCompletedAt ?? null);
 
 	// keep in sync with incoming page data
 	$effect(() => {
 		const incoming = (data.template ?? null) as PickEmTemplateDocument | null;
 		templateState = incoming;
 		templateSignatureState = templateSignature(incoming);
+		computationStatus = normalizeStatus(incoming?.computationStatus);
+		computationCompletedAt = incoming?.computationCompletedAt ?? null;
 	});
 
 	let now = $state(Date.now());
@@ -107,6 +115,8 @@
 		if (nextSignature !== templateSignatureState) {
 			templateState = data.template ?? null;
 			templateSignatureState = nextSignature;
+			computationStatus = normalizeStatus((data.template ?? null)?.computationStatus);
+			computationCompletedAt = (data.template ?? null)?.computationCompletedAt ?? null;
 		}
 	});
 
@@ -141,11 +151,28 @@
 			}
 		};
 
+		const onStatusUpdated = (event: Event) => {
+			const detail = (event as CustomEvent<{
+				collectionId: string;
+				tournamentId: string | null;
+				status: 'open' | 'processing' | 'processed';
+				computedAt?: string | null;
+			}>).detail;
+			if (!detail) return;
+			if (detail.tournamentId !== selectedTournamentId) return;
+			computationStatus = normalizeStatus(detail.status);
+			if ('computedAt' in detail) {
+				computationCompletedAt = detail.computedAt ?? computationCompletedAt;
+			}
+		};
+
 		window.addEventListener('pickems:settings-updated', onSettingsUpdated as EventListener);
+		window.addEventListener('pickems:status-updated', onStatusUpdated as EventListener);
 
 		return () => {
 			clearInterval(tick);
 			window.removeEventListener('pickems:settings-updated', onSettingsUpdated as EventListener);
+			window.removeEventListener('pickems:status-updated', onStatusUpdated as EventListener);
 		};
 	});
 
@@ -444,6 +471,8 @@
 	closeAt={autoCloseAt}
 	locked={isPickemsLocked}
 	{navLinks}
+	computationStatus={computationStatus}
+	computationCompletedAt={computationCompletedAt}
 />
 
 <section class="space-y-8">

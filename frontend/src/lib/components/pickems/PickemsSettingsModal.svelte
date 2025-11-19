@@ -9,9 +9,13 @@
 		tournamentId,
 		tournamentName,
 		currentCloseAt,
+		computationStatus = 'open',
+		computationCompletedAt = null,
+		computationError = null,
 		onClose,
 		onComplete,
-		onCompute
+		onCompute,
+		onStatusChange
 	} = $props();
 
 	// native input ref
@@ -45,14 +49,44 @@
 				? `Compute Pick'Em results for ${tournamentName}`
 				: "Compute Pick'Em results"
 	);
+	const normalizedStatus = $derived<
+		'open' | 'processing' | 'processed'
+	>(() => {
+		if (computationStatus === 'processing') return 'processing';
+		if (computationStatus === 'processed' || computationStatus === 'completed') return 'processed';
+		return 'open';
+	});
 	const computeDisabledReason = $derived(
 		(() => {
 			if (!collectionId) return 'Collection context is unavailable.';
 			if (!tournamentId) return "Select a tournament to enable Pick'Em computation.";
+			if (normalizedStatus === 'processing') return "Pick'Em computation is already running.";
+			if (normalizedStatus === 'processed') return "Pick'Em results are already processed.";
 			return null;
 		})()
 	);
 	const computeDisabled = $derived(Boolean(computeDisabledReason));
+	const statusDescriptor = $derived(() => {
+		if (normalizedStatus === 'processing') {
+			return {
+				label: "Results processing…",
+				class: 'text-amber-200',
+				badge: 'border border-amber-400/40 bg-amber-500/10 text-amber-100'
+			};
+		}
+		if (normalizedStatus === 'processed') {
+			return {
+				label: 'Results processed',
+				class: 'text-emerald-200',
+				badge: 'border border-emerald-400/40 bg-emerald-500/10 text-emerald-100'
+			};
+		}
+		return {
+			label: 'Awaiting computation',
+			class: 'text-slate-300',
+			badge: 'border border-slate-700/70 bg-slate-800/60 text-slate-200'
+		};
+	});
 
 	function toLocalInput(value: string): string {
 		const date = new Date(value);
@@ -75,6 +109,13 @@
 		date.setFullYear(y, m - 1, d);
 		date.setHours(Number(hh), Number(mm), 0, 0);
 		return Number.isNaN(date.getTime()) ? null : date;
+	}
+
+	function formatTimestamp(value: string | null): string | null {
+		if (!value) return null;
+		const date = new Date(value);
+		if (Number.isNaN(date.getTime())) return null;
+		return date.toLocaleString();
 	}
 
 	let minValue = $state(toLocalInput(new Date().toISOString()));
@@ -217,6 +258,24 @@
 		await submit(null);
 	}
 
+	function broadcastStatusUpdate(
+		status: 'open' | 'processing' | 'processed',
+		computedAt: string | null = null
+	) {
+		if (typeof window === 'undefined') return;
+		if (!collectionId || !tournamentId) return;
+		window.dispatchEvent(
+			new CustomEvent('pickems:status-updated', {
+				detail: {
+					collectionId,
+					tournamentId,
+					status,
+					computedAt
+				}
+			})
+		);
+	}
+
 	function requestComputeConfirmation() {
 		if (computeDisabled) {
 			computeError = computeDisabledReason ?? 'Pick\'Em computation is currently unavailable.';
@@ -258,13 +317,8 @@
 			if (typeof onCompute === 'function') {
 				onCompute(payload);
 			}
-			if (typeof window !== 'undefined') {
-				window.dispatchEvent(
-					new CustomEvent<ComputePayload>('pickems:computation-started', {
-						detail: payload
-					})
-				);
-			}
+			onStatusChange?.('processing', null);
+			broadcastStatusUpdate('processing', null);
 			computeSuccess = true;
 			computeConfirming = false;
 			setTimeout(() => {
@@ -424,6 +478,22 @@
 							Run the Pick'Em computation to finalize submissions for the selected tournament. This
 							will signal that all matches have concluded and begin scoring entries.
 						</p>
+					</div>
+					<div class={`rounded-xl ${statusDescriptor.badge} p-4`}>
+						<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">
+							Status
+						</p>
+						<p class={`mt-1 text-base font-semibold ${statusDescriptor.class}`}>
+							{statusDescriptor.label}
+						</p>
+						{#if normalizedStatus === 'processed' && computationCompletedAt}
+							<p class="text-xs text-slate-400">
+								Processed on {formatTimestamp(computationCompletedAt) ?? computationCompletedAt}
+							</p>
+						{/if}
+						{#if computationError}
+							<p class="text-xs text-rose-300">Last run error: {computationError}</p>
+						{/if}
 					</div>
 					<div class="space-y-1 text-xs text-slate-400">
 						<div>

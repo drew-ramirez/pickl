@@ -66,7 +66,7 @@ export interface PickEmTemplateDocument {
 	tournamentId: string;
 	revision: number;
 	autoCloseAt?: string | null;
-	computationStatus?: 'idle' | 'processing' | 'completed';
+	computationStatus?: 'open' | 'processing' | 'processed';
 	computationRequestedAt?: string | null;
 	computationCompletedAt?: string | null;
 	computationError?: string | null;

@@ -387,7 +387,7 @@ export function createDefaultPickemTemplate(
 		tournamentId,
 		revision: 1,
 		autoCloseAt: null,
-		computationStatus: 'idle',
+		computationStatus: 'open',
 		computationRequestedAt: null,
 		computationCompletedAt: null,
 		computationError: null,

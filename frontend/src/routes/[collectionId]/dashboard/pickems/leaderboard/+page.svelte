@@ -2,6 +2,7 @@
 	import { page } from '$app/stores';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
 	import type { PageData } from './$types';
+	import { onMount } from 'svelte';
 
 	type NavLink = { label: string; href: string; active: boolean };
 
@@ -37,9 +38,37 @@
 		}))
 	);
 
+const normalizeStatus = (status?: string | null) =>
+	status === 'processing' ? 'processing' : status === 'processed' || status === 'completed' ? 'processed' : 'open';
+
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
 	const standings = $derived(data.standings ?? []);
+	let computationStatus = $state<'open' | 'processing' | 'processed'>(
+		normalizeStatus(data.template?.computationStatus)
+	);
+	let computationCompletedAt = $state<string | null>(data.template?.computationCompletedAt ?? null);
+
+	onMount(() => {
+		const handler: EventListener = (event) => {
+			const detail = (event as CustomEvent<{
+				collectionId: string;
+				tournamentId: string | null;
+				status: 'open' | 'processing' | 'processed';
+				computedAt?: string | null;
+			}>).detail;
+			if (!detail) return;
+			if (detail.tournamentId !== (data.selectedTournamentId ?? null)) return;
+			computationStatus = normalizeStatus(detail.status);
+			if ('computedAt' in detail) {
+				computationCompletedAt = detail.computedAt ?? computationCompletedAt;
+			}
+		};
+		window.addEventListener('pickems:status-updated', handler);
+		return () => {
+			window.removeEventListener('pickems:status-updated', handler);
+		};
+	});
 
 	const avatarUrl = (entry: {
 		userId: string;
@@ -64,6 +93,8 @@
 	isSaving={false}
 	saveError={null}
 	{navLinks}
+	computationStatus={computationStatus}
+	computationCompletedAt={computationCompletedAt}
 />
 
 {#if !selectedTournament}

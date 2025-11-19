@@ -5,6 +5,7 @@ import { getPickEmTemplate, upsertPickEmTemplate } from '$lib/server/mongo/picke
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import { enqueuePickemComputation } from '$lib/server/pickems/computation-queue';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import { normalizePickemStatus } from '$lib/server/pickems/status-utils';
 
 export const POST: RequestHandler = async (event) => {
 	if (!hasMongoConfiguration()) {
@@ -33,12 +34,12 @@ export const POST: RequestHandler = async (event) => {
 	const template =
 		(await getPickEmTemplate(collectionId, tournamentId)) ??
 		createDefaultPickemTemplate(collectionId, tournamentId);
-	const status = template.computationStatus ?? 'idle';
+	const status = normalizePickemStatus(template.computationStatus);
 
 	if (status === 'processing') {
 		return json({ error: 'PickEms computation is already in progress.' }, { status: 409 });
 	}
-	if (status === 'completed') {
+	if (status === 'processed') {
 		return json({ error: 'PickEms have already been computed for this tournament.' }, { status: 409 });
 	}
 

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
+	import { onMount } from 'svelte';
 
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
@@ -14,7 +15,12 @@
 	type PickemsPageData = {
 		selectedTournamentId?: string | null;
 		selectedTournament?: { name?: string | null };
-		template?: { autoCloseAt?: string | null };
+		template?: {
+			autoCloseAt?: string | null;
+			computationStatus?: 'open' | 'processing' | 'processed' | null;
+			computationCompletedAt?: string | null;
+			computationError?: string | null;
+		};
 	};
 
 	const { data, children } = $props<{
@@ -35,12 +41,90 @@
 		};
 	}>();
 
-	const collectionName = data.collection.name ?? data.collection.collectionId;
+	const collectionId = data.collection.collectionId;
+	const collectionName = data.collection.name ?? collectionId;
 	const tournaments = data.tournaments ?? [];
 	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
 	let showPickemsSettings = $state(false);
 	let pickemsCloseOverride = $state<string | null | undefined>(undefined);
+	let pickemsStatusOverride = $state<string | null | undefined>(undefined);
+	let pickemsComputedAtOverride = $state<string | null | undefined>(undefined);
+	let pickemsStatusErrorOverride = $state<string | null | undefined>(undefined);
 	let lastPickemsMetaKey = '';
+	let statusPollTimer: ReturnType<typeof setInterval> | null = null;
+
+	const normalizeStatusValue = (value: string | null | undefined): 'open' | 'processing' | 'processed' => {
+		if (value === 'processing') return 'processing';
+		if (value === 'processed' || value === 'completed') return 'processed';
+		return 'open';
+	};
+
+	function setLocalPickemsStatus(
+		status: string,
+		computedAt?: string | null,
+		error?: string | null
+	) {
+		const normalized = normalizeStatusValue(status);
+		pickemsStatusOverride = normalized;
+		if (computedAt !== undefined) {
+			pickemsComputedAtOverride = computedAt;
+		}
+		if (error !== undefined) {
+			pickemsStatusErrorOverride = error;
+		}
+	}
+
+	function stopPickemsStatusPolling() {
+		if (statusPollTimer) {
+			clearInterval(statusPollTimer);
+			statusPollTimer = null;
+		}
+	}
+
+	async function refreshPickemsStatus() {
+		if (typeof window === 'undefined') return;
+		const tournamentId = pickemsMeta?.tournamentId;
+		if (!tournamentId) return;
+		try {
+			const response = await fetch(
+				`/api/collections/${encodeURIComponent(collectionId)}/pickems/status?tournamentId=${encodeURIComponent(tournamentId)}`,
+				{ headers: { 'accept': 'application/json' } }
+			);
+			if (!response.ok) return;
+			const body = await response.json().catch(() => ({}));
+			const status = normalizeStatusValue(body?.data?.status ?? 'open');
+			const completedAt = body?.data?.completedAt ?? null;
+			const error = body?.data?.error ?? null;
+			setLocalPickemsStatus(status, completedAt, error);
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(
+					new CustomEvent('pickems:status-updated', {
+						detail: {
+							collectionId,
+							tournamentId,
+							status,
+							computedAt: completedAt,
+							error
+						}
+					})
+				);
+			}
+			if (status !== 'processing') {
+				stopPickemsStatusPolling();
+			}
+		} catch {
+			// ignore polling errors
+		}
+	}
+
+	function startPickemsStatusPolling() {
+		if (typeof window === 'undefined') return;
+		if (statusPollTimer) return;
+		statusPollTimer = window.setInterval(() => {
+			void refreshPickemsStatus();
+		}, 5000);
+		void refreshPickemsStatus();
+	}
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -97,11 +181,27 @@
 					const baseCloseAt = pageData.template?.autoCloseAt ?? null;
 					const effectiveCloseAt =
 						pickemsCloseOverride !== undefined ? pickemsCloseOverride : baseCloseAt;
+					const baseStatus = normalizeStatusValue(pageData.template?.computationStatus ?? 'open');
+					const effectiveStatus =
+						pickemsStatusOverride !== undefined ? pickemsStatusOverride : baseStatus;
+					const baseComputedAt = pageData.template?.computationCompletedAt ?? null;
+					const effectiveComputedAt =
+						pickemsComputedAtOverride !== undefined
+							? pickemsComputedAtOverride
+							: baseComputedAt;
+					const baseError = pageData.template?.computationError ?? null;
+					const effectiveError =
+						pickemsStatusErrorOverride !== undefined
+							? pickemsStatusErrorOverride
+							: baseError;
 					return {
 						tournamentId: pageData.selectedTournamentId ?? null,
 						tournamentName: pageData.selectedTournament?.name ?? null,
 						closeAt: effectiveCloseAt,
-						baseCloseAt
+						baseCloseAt,
+						computationStatus: effectiveStatus,
+						computationCompletedAt: effectiveComputedAt,
+						computationError: effectiveError
 					};
 				})()
 			: null
@@ -111,7 +211,7 @@
 		isPickemsRoute()
 			? (() => {
 					const pageData = ($page.data ?? {}) as PickemsPageData;
-					return `${pageData.selectedTournamentId ?? ''}|${pageData.template?.autoCloseAt ?? ''}`;
+					return `${pageData.selectedTournamentId ?? ''}|${pageData.template?.autoCloseAt ?? ''}|${pageData.template?.computationStatus ?? ''}|${pageData.template?.computationCompletedAt ?? ''}|${pageData.template?.computationError ?? ''}`;
 				})()
 			: null
 	);
@@ -120,11 +220,48 @@
 		const key = pickemsMetaKey ?? '';
 		if (key !== lastPickemsMetaKey) {
 			pickemsCloseOverride = undefined;
+			pickemsStatusOverride = undefined;
+			pickemsComputedAtOverride = undefined;
+			pickemsStatusErrorOverride = undefined;
 			lastPickemsMetaKey = key;
 		}
 		if (!pickemsMeta) {
 			showPickemsSettings = false;
 		}
+	});
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const status = pickemsMeta?.computationStatus ?? 'open';
+		if (status === 'processing') {
+			startPickemsStatusPolling();
+		} else {
+			stopPickemsStatusPolling();
+		}
+	});
+
+	onMount(() => {
+		if (typeof window === 'undefined') return;
+		const handler = (event: Event) => {
+			const detail = (event as CustomEvent<{
+				collectionId: string;
+				tournamentId: string | null;
+				status: string;
+				computedAt?: string | null;
+				error?: string | null;
+			}>).detail;
+			if (!detail) return;
+			if (detail.collectionId !== collectionId) return;
+			if (detail.tournamentId && detail.tournamentId !== (pickemsMeta?.tournamentId ?? null)) {
+				return;
+			}
+			setLocalPickemsStatus(detail.status, detail.computedAt ?? null, detail.error ?? null);
+		};
+		window.addEventListener('pickems:status-updated', handler as EventListener);
+		return () => {
+			window.removeEventListener('pickems:status-updated', handler as EventListener);
+			stopPickemsStatusPolling();
+		};
 	});
 
 	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
@@ -416,6 +553,9 @@
 		tournamentId={pickemsMeta?.tournamentId ?? null}
 		tournamentName={pickemsMeta?.tournamentName ?? null}
 		currentCloseAt={pickemsMeta?.closeAt ?? null}
+		computationStatus={pickemsMeta?.computationStatus ?? 'open'}
+		computationCompletedAt={pickemsMeta?.computationCompletedAt ?? null}
+		computationError={pickemsMeta?.computationError ?? null}
 		onClose={() => {
 			showPickemsSettings = false;
 		}}
@@ -428,6 +568,9 @@
 					})
 				);
 			}
+		}}
+		onStatusChange={(status: string, computedAt: string | null = null) => {
+			setLocalPickemsStatus(status, computedAt);
 		}}
 	/>
 {/if}

@@ -27,7 +27,7 @@ export async function runPickemComputation(job: PickemComputationJob): Promise<v
 			);
 			template = await upsertPickEmTemplate({
 				...template,
-				computationStatus: 'completed',
+				computationStatus: 'processed',
 				computationCompletedAt: new Date().toISOString(),
 				computationError: 'No games available for this tournament.',
 				updatedAt: new Date()
@@ -49,7 +49,7 @@ export async function runPickemComputation(job: PickemComputationJob): Promise<v
 		const completedAt = new Date().toISOString();
 		await upsertPickEmTemplate({
 			...template,
-			computationStatus: 'completed',
+			computationStatus: 'processed',
 			computationCompletedAt: completedAt,
 			computationError: null,
 			computedResults: {
@@ -76,7 +76,7 @@ export async function runPickemComputation(job: PickemComputationJob): Promise<v
 	} catch (error) {
 		await upsertPickEmTemplate({
 			...template,
-			computationStatus: 'idle',
+			computationStatus: 'open',
 			computationError: error instanceof Error ? error.message : 'PickEms computation failed.',
 			updatedAt: new Date()
 		});

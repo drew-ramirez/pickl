@@ -42,13 +42,18 @@
 		}))
 	);
 
+	const normalizeStatus = (status?: string | null) =>
+		status === 'processing' ? 'processing' : status === 'processed' || status === 'completed' ? 'processed' : 'open';
+
 	const selectedTournament = data.selectedTournament ?? null;
 	const autoCloseAt = data.template?.autoCloseAt ?? null;
 	const locked = Boolean(data.locked);
 	const bracket = data.bracket ?? null;
 	const viewer = data.viewer ?? null;
 	const viewerIsAdmin = $derived(Boolean(viewer?.isCollectionAdmin));
-	let computationState = $state<'idle' | 'processing'>('idle');
+	const initialComputationStatus = normalizeStatus(data.template?.computationStatus);
+	let computationState = $state<'open' | 'processing' | 'processed'>(initialComputationStatus);
+	let computationCompletedAt = $state<string | null>(data.template?.computationCompletedAt ?? null);
 	const viewerCanSubmit = $derived(Boolean(viewer));
 	const loginHref = $derived(() => {
 		const params = new URLSearchParams();
@@ -83,15 +88,19 @@
 		const handler: EventListener = (event) => {
 			const detail = (event as CustomEvent<{
 				collectionId: string;
-				tournamentId: string;
+				tournamentId: string | null;
+				status: 'open' | 'processing' | 'processed';
 			}>).detail;
 			if (!detail) return;
 			if (detail.tournamentId !== (data.selectedTournamentId ?? null)) return;
-			computationState = 'processing';
+			computationState = normalizeStatus(detail.status);
+			if ('computedAt' in detail) {
+				computationCompletedAt = detail.computedAt ?? computationCompletedAt;
+			}
 		};
-		window.addEventListener('pickems:computation-started', handler);
+		window.addEventListener('pickems:status-updated', handler);
 		return () => {
-			window.removeEventListener('pickems:computation-started', handler);
+			window.removeEventListener('pickems:status-updated', handler);
 		};
 	});
 
@@ -192,6 +201,8 @@
 	{isSaving}
 	{saveError}
 	{navLinks}
+	computationStatus={computationState}
+	computationCompletedAt={computationCompletedAt}
 />
 
 {#if computationState === 'processing'}
