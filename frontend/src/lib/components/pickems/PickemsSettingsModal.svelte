@@ -29,6 +29,10 @@
 	let mode = $state<SettingsMode>('schedule');
 	let saving = $state(false);
 	let errorMessage = $state<string | null>(null);
+	let computeConfirming = $state(false);
+	let computeSubmitting = $state(false);
+	let computeError = $state<string | null>(null);
+	let computeSuccess = $state(false);
 
 	// derived
 	const hasTournament = $derived(Boolean(tournamentId));
@@ -78,6 +82,10 @@
 	function resetState() {
 		errorMessage = null;
 		saving = false;
+		computeConfirming = false;
+		computeSubmitting = false;
+		computeError = null;
+		computeSuccess = false;
 		minValue = toLocalInput(new Date().toISOString());
 		mode = 'schedule';
 
@@ -113,6 +121,9 @@
 	$effect(() => {
 		if (mode === 'compute') {
 			showCalendar = false;
+		} else {
+			computeConfirming = false;
+			computeError = null;
 		}
 	});
 
@@ -206,21 +217,66 @@
 		await submit(null);
 	}
 
-	function triggerComputation() {
-		if (computeDisabledReason || !tournamentId) return;
-		const payload: ComputePayload = {
-			collectionId,
-			tournamentId,
-			tournamentName: tournamentName ?? null
-		};
-		if (typeof onCompute === 'function') {
-			onCompute(payload);
-		} else if (typeof window !== 'undefined') {
-			window.dispatchEvent(
-				new CustomEvent<ComputePayload>('pickems:compute-requested', { detail: payload })
-			);
+	function requestComputeConfirmation() {
+		if (computeDisabled) {
+			computeError = computeDisabledReason ?? 'Pick\'Em computation is currently unavailable.';
+			return;
 		}
-		closeModal();
+		computeConfirming = true;
+		computeError = null;
+	}
+
+	async function runComputation() {
+		if (computeDisabled || !tournamentId) return;
+		computeSubmitting = true;
+		computeError = null;
+		try {
+			const response = await fetch(
+				`/api/collections/${encodeURIComponent(collectionId)}/pickems/compute`,
+				{
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						tournamentId
+					})
+				}
+			);
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				const reason =
+					typeof result?.error === 'string'
+						? result.error
+						: 'Failed to start Pick\'Em computation.';
+				throw new Error(reason);
+			}
+
+			const payload: ComputePayload = {
+				collectionId,
+				tournamentId,
+				tournamentName: tournamentName ?? null
+			};
+			if (typeof onCompute === 'function') {
+				onCompute(payload);
+			}
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(
+					new CustomEvent<ComputePayload>('pickems:computation-started', {
+						detail: payload
+					})
+				);
+			}
+			computeSuccess = true;
+			computeConfirming = false;
+			setTimeout(() => {
+				closeModal();
+			}, 1500);
+		} catch (error) {
+			console.error('[pickems] failed to start computation', error);
+			computeError =
+				error instanceof Error ? error.message : 'Failed to start Pick\'Em computation.';
+		} finally {
+			computeSubmitting = false;
+		}
 	}
 </script>
 
@@ -379,28 +435,64 @@
 							<span class="font-mono text-slate-200">{tournamentId ?? '—'}</span>
 						</div>
 					</div>
-					{#if computeDisabledReason}
+					{#if computeError}
+						<p class="text-xs text-rose-300">{computeError}</p>
+					{:else if computeDisabledReason}
 						<p class="text-xs text-amber-300">{computeDisabledReason}</p>
+					{/if}
+					{#if computeSuccess}
+						<p class="text-sm text-emerald-300">
+							Pick'Em computation has been started. Results will update shortly.
+						</p>
+					{:else}
+						{#if computeConfirming}
+							<div class="rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+								This will close Pick'Em submissions and immediately start processing results. Are you
+								sure you want to continue?
+							</div>
+						{/if}
 					{/if}
 					<div class="flex justify-end gap-2 pt-2">
 						<button
 							type="button"
-							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500"
-							onclick={closeModal}
+							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-50"
+							onclick={() => {
+								if (computeSubmitting) return;
+								if (computeConfirming) {
+                                    computeConfirming = false;
+								} else {
+									closeModal();
+								}
+							}}
+							disabled={computeSubmitting}
 						>
-							Cancel
+							{computeConfirming ? 'Back' : 'Cancel'}
 						</button>
-						<button
-							type="button"
-							class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
-							disabled={computeDisabled}
-							onclick={triggerComputation}
-							data-action="close-pickems"
-							data-collection-id={collectionId}
-							data-tournament-id={tournamentId ?? undefined}
-						>
-							Run Pick'Em computation
-						</button>
+						{#if !computeSuccess}
+							<button
+								type="button"
+								class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
+								disabled={computeDisabled || computeSubmitting}
+								onclick={() => {
+									if (computeConfirming) {
+										runComputation();
+									} else {
+										requestComputeConfirmation();
+									}
+								}}
+								data-action="close-pickems"
+								data-collection-id={collectionId}
+								data-tournament-id={tournamentId ?? undefined}
+							>
+								{#if computeSubmitting}
+									Starting…
+								{:else if computeConfirming}
+									Confirm & run
+								{:else}
+									Run Pick'Em computation
+								{/if}
+							</button>
+						{/if}
 					</div>
 				</div>
 			{/if}

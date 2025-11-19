@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { onMount } from 'svelte';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
 	import KnockoutBracket from '$lib/components/pickems/KnockoutBracket.svelte';
 	import type { KnockoutMatchSnapshot } from '$lib/types/knockouts';
@@ -47,6 +48,7 @@
 	const bracket = data.bracket ?? null;
 	const viewer = data.viewer ?? null;
 	const viewerIsAdmin = $derived(Boolean(viewer?.isCollectionAdmin));
+	let computationState = $state<'idle' | 'processing'>('idle');
 	const viewerCanSubmit = $derived(Boolean(viewer));
 	const loginHref = $derived(() => {
 		const params = new URLSearchParams();
@@ -76,6 +78,22 @@
 	let saveStatus = $state<'idle' | 'success' | 'error'>('idle');
 
 	const dependents = buildDependents(bracket ? bracket.matches : []);
+
+	onMount(() => {
+		const handler: EventListener = (event) => {
+			const detail = (event as CustomEvent<{
+				collectionId: string;
+				tournamentId: string;
+			}>).detail;
+			if (!detail) return;
+			if (detail.tournamentId !== (data.selectedTournamentId ?? null)) return;
+			computationState = 'processing';
+		};
+		window.addEventListener('pickems:computation-started', handler);
+		return () => {
+			window.removeEventListener('pickems:computation-started', handler);
+		};
+	});
 
 	$effect(() => {
 		// refresh from incoming data
@@ -175,6 +193,14 @@
 	{saveError}
 	{navLinks}
 />
+
+{#if computationState === 'processing'}
+	<div
+		class="mb-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+	>
+		Pick'ems results are being computed. Scores will update automatically once processing completes.
+	</div>
+{/if}
 
 {#if bracket}
 	{#if !viewerCanSubmit}
