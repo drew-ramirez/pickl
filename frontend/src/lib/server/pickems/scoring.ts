@@ -6,7 +6,7 @@ import type {
 import type { QuestionOutcome } from './outcomes';
 import type { TournamentUserPickemSnapshot } from '$lib/server/mongo/users-repository';
 import { overwriteUserPickems } from '$lib/server/mongo/users-repository';
-import { normalizeKey } from './aggregation';
+import { normalizeKey, stripTagline } from './aggregation';
 
 const RANK_TIER_MULTIPLIERS = [1, 0.8, 0.6, 0.4, 0.2];
 
@@ -105,7 +105,10 @@ function calculatePointsForAnswer(
 	if (!selections.length || !outcome.rankingKeys.length) return 0;
 
 	const rankIndexes = selections
-		.map((selection) => outcome.rankingKeys.indexOf(normalizeKey(selection)))
+		.map((selection) => {
+			const cleaned = stripTagline(selection) || selection;
+			return outcome.rankingKeys.indexOf(normalizeKey(cleaned));
+		})
 		.filter((index): index is number => index >= 0);
 	if (!rankIndexes.length) return 0;
 

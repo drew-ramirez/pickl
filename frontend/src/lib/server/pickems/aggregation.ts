@@ -74,6 +74,17 @@ export function formatDisplayName(value: string | null | undefined, fallback = '
 	return value.trim();
 }
 
+export function stripTagline(value: string | null | undefined): string {
+	if (typeof value !== 'string') return '';
+	const [name] = value.split('#');
+	return name.trim();
+}
+
+export function formatPlayerName(value: string | null | undefined, fallback = ''): string {
+	const base = stripTagline(value);
+	return base.length ? base : fallback.trim();
+}
+
 export function normalizeKey(value: string | null | undefined): string {
 	return formatDisplayName(value).toLowerCase();
 }
@@ -170,7 +181,7 @@ export function aggregateTournamentGames(games: any[]): AggregatedTournamentStat
 
 			const teamPlayers = Array.isArray(teamRaw?.players) ? teamRaw.players : [];
 			teamPlayers.forEach((playerRaw: any) => {
-				const playerName = formatDisplayName(playerRaw?.summoner, 'Unknown Summoner');
+				const playerName = formatPlayerName(playerRaw?.summoner, 'Unknown Summoner');
 				const championName = formatDisplayName(playerRaw?.champion, 'Unknown Champion');
 				const { kills: playerKills, deaths: playerDeaths, assists: playerAssists } = parseKda(
 					playerRaw?.combat?.kda
