@@ -69,6 +69,20 @@ export interface PickEmTemplateDocument {
 	computationStatus?: 'idle' | 'processing' | 'completed';
 	computationRequestedAt?: string | null;
 	computationCompletedAt?: string | null;
+	computationError?: string | null;
+	computedResults?: {
+		lastUpdatedAt: string;
+		questions: Record<
+			string,
+			{
+				winners: string[];
+				rankings?: string[];
+				optionId?: string | null;
+				value?: number | string | null;
+				detail?: string | null;
+			}
+		>;
+	};
 	crystalBall?: {
 		title?: string;
 		description?: string;

@@ -774,3 +774,66 @@ export async function saveUserPickems(
 
 	return mergedPickems;
 }
+
+export interface TournamentUserPickemSnapshot {
+	userId: string;
+	username: string;
+	globalName?: string | null;
+	discriminator?: string | null;
+	avatar?: string | null;
+	pickems: UserPickems;
+}
+
+export async function listTournamentUserPickems(
+	collectionId: string,
+	tournamentId: string
+): Promise<TournamentUserPickemSnapshot[]> {
+	const normalizedCollection = collectionId.trim();
+	const normalizedTournament = tournamentId.trim();
+	if (!normalizedCollection.length || !normalizedTournament.length) return [];
+
+	const collection = await getUsersCollection();
+	const documents = await collection
+		.find(
+			{
+				pickems: { $exists: true },
+				'pickems.collectionId': normalizedCollection,
+				'pickems.tournaments.tournamentId': normalizedTournament
+			},
+			{
+				projection: {
+					userId: 1,
+					username: 1,
+					globalName: 1,
+					discriminator: 1,
+					avatar: 1,
+					pickems: 1
+				}
+			}
+		)
+		.toArray();
+
+	return documents
+		.map((document) => ({
+			userId: document.userId,
+			username: document.username,
+			globalName: document.globalName ?? null,
+			discriminator: document.discriminator ?? null,
+			avatar: document.avatar ?? null,
+			pickems: normalizeUserPickems(document.pickems) ?? []
+		}))
+		.filter((entry): entry is TournamentUserPickemSnapshot => Boolean(entry.userId));
+}
+
+export async function overwriteUserPickems(userId: string, pickems: UserPickems): Promise<void> {
+	const collection = await getUsersCollection();
+	await collection.updateOne(
+		{ userId },
+		{
+			$set: {
+				pickems,
+				updatedAt: new Date()
+			}
+		}
+	);
+}

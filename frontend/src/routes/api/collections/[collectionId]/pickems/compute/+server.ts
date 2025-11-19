@@ -47,6 +47,7 @@ export const POST: RequestHandler = async (event) => {
 		...template,
 		computationStatus: 'processing',
 		computationRequestedAt: now,
+		computationError: null,
 		updatedAt: new Date()
 	});
 

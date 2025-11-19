@@ -390,6 +390,7 @@ export function createDefaultPickemTemplate(
 		computationStatus: 'idle',
 		computationRequestedAt: null,
 		computationCompletedAt: null,
+		computationError: null,
 		crystalBall: JSON.parse(JSON.stringify(BASE_TEMPLATE.crystalBall)),
 		stages: [],
 		createdAt: now,
