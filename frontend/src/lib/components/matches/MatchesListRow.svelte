@@ -7,6 +7,10 @@
 
 	const props = $props<{ match: MatchSummary }>();
 	const m = $derived(props.match);
+	const blueLabel = $derived(m.blue.displayName ?? m.blue.shortName ?? m.blue.name ?? 'Blue Side');
+	const redLabel = $derived(m.red.displayName ?? m.red.shortName ?? m.red.name ?? 'Red Side');
+	const winnerLabel = $derived(m.winner === 'Blue Side' ? blueLabel : redLabel);
+	const vsLabel = $derived(`${blueLabel} vs ${redLabel}`);
 	let open = $state(false);
 
 	function headerTintStyle(winner: 'Blue Side' | 'Red Side', winPercent = 70) {
@@ -66,8 +70,9 @@
 			<!-- centered summary -->
 			<div class="text-center">
 				<div class="font-semibold text-slate-200">
-					{m.winner.toUpperCase()} WON • {m.blue.kills}-{m.red.kills} • {m.gameTime}
+					{winnerLabel} WON • {m.blue.kills}-{m.red.kills} • {m.gameTime}
 				</div>
+				<div class="text-xs text-slate-400">{vsLabel}</div>
 				<div class="text-xs text-slate-400">{m.map} • {m.queue} • {m.dateText}</div>
 				{#if m.topDamage}
 					<div class="mt-0.5 text-xs text-slate-400">

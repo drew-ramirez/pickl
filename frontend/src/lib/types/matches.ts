@@ -31,7 +31,11 @@ export interface PlayerLine {
 }
 
 export interface TeamSummary {
-	name: Side;
+	// `side` is the canonical slot (Blue/Red). `name` is the label we render (displayName fallback).
+	side: Side;
+	name: string;
+	displayName?: string;
+	shortName?: string;
 	kills: number;
 	deaths: number;
 	assists: number;

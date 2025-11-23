@@ -15,6 +15,9 @@ export const OBJECTIVES_ORDER: ObjectiveKind[] = [
 	'elders_or_grubs'
 ];
 
+const isSide = (value: unknown): value is Side =>
+	value === 'Blue Side' || value === 'Red Side';
+
 export function toMinutes(hhmmssOrMmss: string): number {
 	const parts = (hhmmssOrMmss ?? '0:00').split(':').map((n) => Number(n) || 0);
 	if (parts.length === 2) return parts[0] + parts[1] / 60;
@@ -33,18 +36,57 @@ function mapObjectives(arr: number[]): Record<ObjectiveKind, number> {
 	return out;
 }
 
+function resolveSide(teamRaw: any): Side {
+	if (isSide(teamRaw?.side)) return teamRaw.side;
+	if (isSide(teamRaw?.name)) return teamRaw.name;
+
+	const playerSide = (teamRaw?.players ?? []).find((p: any) => isSide(p?.team))?.team;
+	if (isSide(playerSide)) return playerSide;
+
+	// fallback to blue so the UI still renders even if side is missing
+	return 'Blue Side';
+}
+
+function resolveDisplayName(teamRaw: any, side: Side): {
+	displayName?: string;
+	shortName?: string;
+	label: string;
+} {
+	const displayName =
+		typeof teamRaw?.displayName === 'string' && teamRaw.displayName.trim().length
+			? teamRaw.displayName.trim()
+			: !isSide(teamRaw?.name) && typeof teamRaw?.name === 'string' && teamRaw.name.trim().length
+				? teamRaw.name.trim()
+				: undefined;
+
+	const shortName =
+		typeof teamRaw?.shortName === 'string' && teamRaw.shortName.trim().length
+			? teamRaw.shortName.trim()
+			: undefined;
+
+	return {
+		displayName,
+		shortName,
+		label: displayName ?? shortName ?? side
+	};
+}
+
 function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
+	const side = resolveSide(teamRaw);
+	const identity = resolveDisplayName(teamRaw, side);
+
 	const [kills, deaths, assists] = teamRaw.kills_deaths_assists ?? [0, 0, 0];
 	const gold = Number(teamRaw.team_gold_earned_display ?? 0);
 
 	const players: PlayerLine[] = (teamRaw.players ?? []).map((p: any) => {
+		const playerSide = isSide(p.team) ? p.team : side;
 		const { k, d, a } = parseKda(p.combat?.kda ?? '0/0/0');
 		const cs =
 			Number(p.income_and_minions?.minions_killed ?? 0) +
 			Number(p.income_and_minions?.neutral_minions_killed ?? 0);
 
 		const pl: PlayerLine = {
-			team: p.team as Side,
+			team: playerSide,
 			summoner: p.summoner ?? '',
 			champion: p.champion ?? '',
 			k,
@@ -76,7 +118,10 @@ function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
 	});
 
 	return {
-		name: teamRaw.name as Side,
+		side,
+		name: identity.label,
+		displayName: identity.displayName,
+		shortName: identity.shortName,
 		kills: Number(kills ?? 0),
 		deaths: Number(deaths ?? 0),
 		assists: Number(assists ?? 0),
@@ -94,14 +139,14 @@ function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
 export function buildMatchSummary(raw: any): MatchSummary {
 	const minutes = toMinutes(raw?.meta?.game_time ?? '0:00');
 
-	const blue = teamFromRaw(
-		(raw?.teams ?? []).find((t: any) => t.name === 'Blue Side') ?? {},
-		minutes
-	);
-	const red = teamFromRaw(
-		(raw?.teams ?? []).find((t: any) => t.name === 'Red Side') ?? {},
-		minutes
-	);
+	const teams = Array.isArray(raw?.teams) ? raw.teams : [];
+	const withSides = teams.map((t: any) => ({ raw: t, side: resolveSide(t) as Side }));
+
+	const blueRaw = withSides.find((t) => t.side === 'Blue Side')?.raw ?? teams[0] ?? {};
+	const redRaw = withSides.find((t) => t.side === 'Red Side')?.raw ?? teams[1] ?? {};
+
+	const blue = teamFromRaw(blueRaw, minutes);
+	const red = teamFromRaw(redRaw, minutes);
 
 	const allPlayers = [...blue.players, ...red.players];
 	const topDmg =
