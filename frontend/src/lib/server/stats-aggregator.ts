@@ -20,6 +20,8 @@ interface RawGame {
 
 interface RawTeam {
 	name?: string | null;
+	displayName?: string | null;
+	shortName?: string | null;
 	kills_deaths_assists?: [MaybeNumber, MaybeNumber, MaybeNumber];
 	team_gold_earned_display?: MaybeNumber;
 	objectives_from_scoreboard_order?: MaybeNumber[];
@@ -161,6 +163,8 @@ function matchesScope(game: LoadedGame, filter?: StatsScopeFilter): boolean {
 
 interface TeamSummary {
 	name: string;
+	displayName?: string;
+	shortName?: string;
 	record: string;
 	winRate: string;
 	kda: string;
@@ -340,6 +344,8 @@ interface TeamPlayerContribution {
 
 interface TeamAccumulator {
 	name: string;
+	displayName?: string;
+	shortName?: string;
 	games: number;
 	wins: number;
 	kills: number;
@@ -832,6 +838,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 	const matchTimeline: MatchTimelineEntry[] = [];
 
 	for (const game of games) {
+		const isTournamentContext = game.scope === 'tournament';
 		const winningTeams = determineWinningTeamIndices(game);
 		const teamKills = game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0);
 
@@ -860,11 +867,26 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 				0
 			);
 			const teamName = team.name ?? `Team ${index + 1}`;
+			const displayName =
+				isTournamentContext &&
+				typeof team.displayName === 'string' &&
+				team.displayName.trim().length
+					? team.displayName.trim()
+					: undefined;
+			const shortName =
+				isTournamentContext &&
+				typeof team.shortName === 'string' &&
+				team.shortName.trim().length
+					? team.shortName.trim()
+					: undefined;
+
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
 				teamAccumulators
 					.set(teamName, {
 						name: teamName,
+						displayName,
+						shortName,
 						games: 0,
 						wins: 0,
 						kills: 0,
@@ -876,6 +898,14 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 						playerContributions: new Map()
 					})
 					.get(teamName)!;
+
+			// Preserve the first non-empty display/short name we encounter for this team bucket
+			if (!teamAccumulator.displayName && displayName) {
+				teamAccumulator.displayName = displayName;
+			}
+			if (!teamAccumulator.shortName && shortName) {
+				teamAccumulator.shortName = shortName;
+			}
 
 			teamAccumulator.games += 1;
 			if (winningTeams.has(index)) {
@@ -1307,6 +1337,8 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 			return {
 				name: team.name,
+				displayName: team.displayName,
+				shortName: team.shortName,
 				record: `${team.wins}-${losses}`,
 				winRate: formatPercent(team.wins / Math.max(1, team.games)),
 				kda: kdaValue.toFixed(1),

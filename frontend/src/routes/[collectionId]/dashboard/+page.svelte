@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+import { page } from '$app/stores';
 	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
 	import PlayerAvatar from '$lib/components/icons/PlayerAvatar.svelte';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
 
-	export let data: {
+const { data } = $props<{
+	data: {
 		collection: { collectionId: string; name: string };
 		tournaments: Array<{
 			tournamentId: string;
@@ -13,32 +14,25 @@
 		}>;
 		stats: StatsPageData;
 	};
+}>();
 
-	let collectionName = data.collection.name ?? data.collection.collectionId;
-	let tournaments = data.tournaments ?? [];
-	let stats: StatsPageData = data.stats;
-	let overviewMetrics = stats.overviewMetrics;
-	let teamSummaries = stats.teamSummaries;
-	let playerHighlights = stats.playerHighlights;
-	let championAnalytics = stats.championAnalytics;
-	let totalGames = stats.totalGames;
-	let lastUpdated = stats.lastUpdated;
-	let sourceSummary = stats.sourceSummary;
+	const collectionName = $derived(data.collection.name ?? data.collection.collectionId);
+	const tournaments = $derived(data.tournaments ?? []);
+	const stats: StatsPageData = $derived(data.stats);
+	const overviewMetrics = $derived(stats.overviewMetrics);
+	const teamSummaries = $derived(stats.teamSummaries);
+	const playerHighlights = $derived(stats.playerHighlights);
+	const championAnalytics = $derived(stats.championAnalytics);
+	const totalGames = $derived(stats.totalGames);
+	const lastUpdated = $derived(stats.lastUpdated);
+	const sourceSummary = $derived(stats.sourceSummary);
 
-	$: collectionName = data.collection.name ?? data.collection.collectionId;
-	$: tournaments = data.tournaments ?? [];
-	$: stats = data.stats;
-	$: ({
-		overviewMetrics,
-		teamSummaries,
-		playerHighlights,
-		championAnalytics,
-		totalGames,
-		lastUpdated,
-		sourceSummary
-	} = stats);
-
-	$: currentScope = $page.url.searchParams.get('scope') ?? 'all';
+	const currentScope = $derived($page.url.searchParams.get('scope') ?? 'all');
+	const showTournamentLabels = $derived(
+		typeof currentScope === 'string' && currentScope.startsWith('tournament:')
+	);
+	const teamLabel = (team: { displayName?: string; shortName?: string; name: string }) =>
+		showTournamentLabels ? team.displayName ?? team.shortName ?? team.name : team.name;
 </script>
 
 <div class="space-y-16">
@@ -116,7 +110,7 @@
 									<p class="text-xs tracking-widest text-slate-500 uppercase">
 										{team.winRate} win rate
 									</p>
-									<h3 class="text-xl font-semibold text-slate-100">{team.name}</h3>
+									<h3 class="text-xl font-semibold text-slate-100">{teamLabel(team)}</h3>
 									<p class="text-sm text-slate-400">Record {team.record}</p>
 								</div>
 								<div class="text-right text-xs text-slate-400">
