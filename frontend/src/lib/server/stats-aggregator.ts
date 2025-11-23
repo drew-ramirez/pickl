@@ -866,7 +866,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 				(sum, player) => sum + (player.damage_dealt?.total_to_champions ?? 0),
 				0
 			);
-			const teamName = team.name ?? `Team ${index + 1}`;
+			const baseName = team.name ?? `Team ${index + 1}`;
 			const displayName =
 				isTournamentContext &&
 				typeof team.displayName === 'string' &&
@@ -879,6 +879,8 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 				team.shortName.trim().length
 					? team.shortName.trim()
 					: undefined;
+			// Use display/short name as the aggregation key in tournament scope so we group real teams
+			const teamName = isTournamentContext ? displayName ?? shortName ?? baseName : baseName;
 
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
