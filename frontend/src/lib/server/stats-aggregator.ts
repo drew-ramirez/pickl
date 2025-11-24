@@ -754,6 +754,7 @@ export async function loadStats(
 async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Promise<StatsPageData> {
 	const games = await loadGames(collectionId, scope);
 	const fallbackCollectionId = collectionId ?? 'default';
+	const useTournamentLabels = scope?.scope === 'tournament';
 
 	if (!games.length) {
 		return {
@@ -839,6 +840,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 	for (const game of games) {
 		const isTournamentContext = game.scope === 'tournament';
+		const allowCustomLabels = useTournamentLabels && isTournamentContext;
 		const winningTeams = determineWinningTeamIndices(game);
 		const teamKills = game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0);
 
@@ -868,19 +870,19 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			);
 			const baseName = team.name ?? `Team ${index + 1}`;
 			const displayName =
-				isTournamentContext &&
+				allowCustomLabels &&
 				typeof team.displayName === 'string' &&
 				team.displayName.trim().length
 					? team.displayName.trim()
 					: undefined;
 			const shortName =
-				isTournamentContext &&
+				allowCustomLabels &&
 				typeof team.shortName === 'string' &&
 				team.shortName.trim().length
 					? team.shortName.trim()
 					: undefined;
-			// Use display/short name as the aggregation key in tournament scope so we group real teams
-			const teamName = isTournamentContext ? displayName ?? shortName ?? baseName : baseName;
+			// Only group by display/short name when the current view is tournament-only
+			const teamName = allowCustomLabels ? displayName ?? shortName ?? baseName : baseName;
 
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
@@ -902,10 +904,10 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 					.get(teamName)!;
 
 			// Preserve the first non-empty display/short name we encounter for this team bucket
-			if (!teamAccumulator.displayName && displayName) {
+			if (allowCustomLabels && !teamAccumulator.displayName && displayName) {
 				teamAccumulator.displayName = displayName;
 			}
-			if (!teamAccumulator.shortName && shortName) {
+			if (allowCustomLabels && !teamAccumulator.shortName && shortName) {
 				teamAccumulator.shortName = shortName;
 			}
 
