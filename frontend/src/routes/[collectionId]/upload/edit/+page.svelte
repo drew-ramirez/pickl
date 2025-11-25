@@ -1,11 +1,11 @@
 <script lang="ts">
-	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
-	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
-	import { applyOverridesToPayload } from '../shared/editor-helpers';
-	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
-	import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
-	import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
+import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
+import { onMount } from 'svelte';
+import { page } from '$app/stores';
+import { applyOverridesToPayload } from '../shared/editor-helpers';
+import type { PlayerLine, MatchSummary } from '$lib/types/matches';
+import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
+import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
 
 	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -41,7 +41,12 @@
 	const fetchRecent = async () => {
 		loadError = null;
 		try {
-			const res = await fetch('/api/games/search?limit=12');
+			const params = new URLSearchParams();
+			params.set('limit', '12');
+			params.set('collectionId', $page.params.collectionId ?? '');
+			if (fromDate) params.set('from', fromDate);
+			if (toDate) params.set('to', toDate);
+			const res = await fetch(`/api/games/search?${params.toString()}`);
 			if (!res.ok) throw new Error(`Failed to load recent (${res.status})`);
 			const { data } = await res.json();
 			recent = (data ?? []).map((g: any) => ({
@@ -60,6 +65,7 @@
 		}
 		const params = new URLSearchParams();
 		params.set('q', selectedId.trim());
+		params.set('collectionId', $page.params.collectionId ?? '');
 		if (fromDate) params.set('from', fromDate);
 		if (toDate) params.set('to', toDate);
 		params.set('limit', '10');
@@ -72,7 +78,7 @@
 				label: formatGameLabel(g)
 			}));
 		} catch {
-			// ignore suggestions errors
+			suggestions = [];
 		}
 	};
 
@@ -260,36 +266,106 @@
 </script>
 
 <section class="space-y-6">
-	<header
-		class="rounded-2xl border border-slate-800/70 bg-slate-950/70 px-6 py-4 shadow-lg shadow-slate-950/50"
-	>
-		<div class="flex flex-wrap items-center gap-3">
-			<div class="flex flex-col">
-				<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Upload</p>
-				<h1 class="text-xl font-semibold text-slate-50">Edit</h1>
-				<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
+		<header class="rounded-2xl border border-slate-800/70 bg-slate-950/70 px-6 py-4 shadow-lg shadow-slate-950/50">
+			<div class="flex flex-col gap-3">
+				<div class="flex flex-col">
+					<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Upload</p>
+					<h1 class="text-xl font-semibold text-slate-50">Edit</h1>
+					<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
+				</div>
+
+				<div class="flex flex-wrap items-center gap-3">
+					<div class="flex flex-wrap gap-2">
+						<input
+							type="text"
+							placeholder="Search by team, player, or slug"
+							class="w-80 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
+							bind:value={selectedId}
+							oninput={() => fetchSuggestions()}
+						/>
+						<div class="flex items-center gap-2 text-xs text-slate-400">
+							<label for="from-date">From</label>
+							<input
+								id="from-date"
+								type="date"
+								class="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1 text-xs text-slate-100 outline-none focus:border-pink-500"
+								bind:value={fromDate}
+							/>
+							<label for="to-date">To</label>
+							<input
+								id="to-date"
+								type="date"
+								class="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1 text-xs text-slate-100 outline-none focus:border-pink-500"
+								bind:value={toDate}
+							/>
+							<button
+								type="button"
+								class="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-pink-500/60 hover:text-pink-100"
+								onclick={() => {
+									void fetchRecent();
+									void fetchSuggestions();
+								}}
+							>
+								Apply Dates
+							</button>
+						</div>
+						<button
+							type="button"
+							class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+							onclick={() => fetchGame(selectedId)}
+							disabled={!selectedId || loadState === 'loading'}
+						>
+							{loadState === 'loading' ? 'Loading…' : 'Load Game'}
+						</button>
+					</div>
+					{#if loadError}
+						<span class="text-sm font-semibold text-rose-300">{loadError}</span>
+					{/if}
+				</div>
+
+				{#if suggestions.length}
+					<div class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-3">
+						<p class="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">Matches</p>
+						<ul class="grid gap-2 sm:grid-cols-2">
+							{#each suggestions as s}
+								<li>
+									<button
+										type="button"
+										class="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-left text-sm text-slate-100 hover:border-pink-500/60 hover:text-pink-100"
+										onclick={() => fetchGame(s.id)}
+									>
+										<span class="truncate">{s.label}</span>
+										<span class="text-[11px] text-slate-400">Load</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{:else}
+					<div class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-3">
+						<p class="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">Recent</p>
+						{#if recent.length}
+							<ul class="grid gap-2 sm:grid-cols-2">
+								{#each recent as r}
+									<li>
+										<button
+											type="button"
+											class="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-left text-sm text-slate-100 hover:border-pink-500/60 hover:text-pink-100"
+											onclick={() => fetchGame(r.id)}
+										>
+											<span class="truncate">{r.label}</span>
+											<span class="text-[11px] text-slate-400">Load</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="text-sm text-slate-500">No recent games found.</p>
+						{/if}
+					</div>
+				{/if}
 			</div>
-			<div class="flex flex-wrap gap-2">
-				<input
-					type="text"
-					placeholder="Enter game slug or ID"
-					class="w-64 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
-					bind:value={selectedId}
-				/>
-				<button
-					type="button"
-					class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
-					onclick={() => fetchGame(selectedId)}
-					disabled={!selectedId || loadState === 'loading'}
-				>
-					{loadState === 'loading' ? 'Loading…' : 'Load Game'}
-				</button>
-			</div>
-			{#if loadError}
-				<span class="text-sm font-semibold text-rose-300">{loadError}</span>
-			{/if}
-		</div>
-	</header>
+		</header>
 
 	{#if loadState === 'ready' && match}
 		<EditableMatchStats
