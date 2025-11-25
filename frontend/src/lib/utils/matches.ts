@@ -3,8 +3,9 @@ import type {
 	TeamSummary,
 	PlayerLine,
 	ObjectiveKind,
-	Side
-} from '$routes/[collectionId]/dashboard/matches/data-types';
+	Side,
+	PlayerStats
+} from '$lib/types/matches';
 
 export const OBJECTIVES_ORDER: ObjectiveKind[] = [
 	'towers',
@@ -15,8 +16,38 @@ export const OBJECTIVES_ORDER: ObjectiveKind[] = [
 	'elders_or_grubs'
 ];
 
+type NumericInput = number | string | null | undefined;
+
 const isSide = (value: unknown): value is Side =>
 	value === 'Blue Side' || value === 'Red Side';
+
+function toNumber(value: NumericInput): number {
+	const asNumber = typeof value === 'number' ? value : Number(value);
+	return Number.isFinite(asNumber) ? asNumber : 0;
+}
+
+export function toDisplayNumber(value: NumericInput, options?: Intl.NumberFormatOptions): string {
+	return toNumber(value).toLocaleString(undefined, options);
+}
+
+export function toKdaString(k: number, d: number, a: number): string {
+	return `${k}/${d}/${a}`;
+}
+
+function normalizeKdaString(value: unknown): string {
+	return typeof value === 'string' && value.trim().length ? value.trim() : toKdaString(0, 0, 0);
+}
+
+function toOptionalBoolean(value: unknown): boolean | undefined {
+	if (value === null || value === undefined) return undefined;
+	if (typeof value === 'string') {
+		const normalized = value.trim().toLowerCase();
+		if (normalized === 'true' || normalized === 'yes' || normalized === '1') return true;
+		if (normalized === 'false' || normalized === 'no' || normalized === '0') return false;
+	}
+	if (typeof value === 'number') return value !== 0;
+	return Boolean(value);
+}
 
 export function toMinutes(hhmmssOrMmss: string): number {
 	const parts = (hhmmssOrMmss ?? '0:00').split(':').map((n) => Number(n) || 0);
@@ -71,6 +102,62 @@ function resolveDisplayName(teamRaw: any, side: Side): {
 	};
 }
 
+function buildPlayerStats(raw: any): PlayerStats {
+	const combatKda = normalizeKdaString(raw?.combat?.kda);
+	return {
+		combat: {
+			kda: combatKda,
+			largestKillingSpree: toNumber(raw?.combat?.largest_killing_spree),
+			largestMultiKill: toNumber(raw?.combat?.largest_multi_kill),
+			crowdControlScore: toNumber(raw?.combat?.crowd_control_score),
+			firstBloodKill: toOptionalBoolean(raw?.combat?.first_blood ?? raw?.combat?.first_blood_kill)
+		},
+		damageDealt: {
+			totalToChampions: toNumber(raw?.damage_dealt?.total_to_champions),
+			physicalToChampions: toNumber(raw?.damage_dealt?.physical_to_champions),
+			magicToChampions: toNumber(raw?.damage_dealt?.magic_to_champions),
+			trueToChampions: toNumber(raw?.damage_dealt?.true_to_champions),
+			totalDealt: toNumber(raw?.damage_dealt?.total_dealt),
+			physicalDealt: toNumber(raw?.damage_dealt?.physical_dealt),
+			magicDealt: toNumber(raw?.damage_dealt?.magic_dealt),
+			trueDealt: toNumber(raw?.damage_dealt?.true_dealt),
+			largestCriticalStrike: toNumber(raw?.damage_dealt?.largest_critical_strike),
+			totalDamageToTurrets: toNumber(raw?.damage_dealt?.total_damage_to_turrets),
+			totalDamageToObjectives: toNumber(raw?.damage_dealt?.total_damage_to_objectives)
+		},
+		damageTakenAndHealed: {
+			damageHealed: toNumber(raw?.damage_taken_and_healed?.damage_healed),
+			damageTaken: toNumber(raw?.damage_taken_and_healed?.damage_taken),
+			physicalDamageTaken: toNumber(raw?.damage_taken_and_healed?.physical_damage_taken),
+			magicDamageTaken: toNumber(raw?.damage_taken_and_healed?.magic_damage_taken),
+			trueDamageTaken: toNumber(raw?.damage_taken_and_healed?.true_damage_taken),
+			selfMitigatedDamage: toNumber(raw?.damage_taken_and_healed?.self_mitigated_damage)
+		},
+		vision: {
+			visionScore: toNumber(raw?.vision?.vision_score),
+			wardsPlaced: toNumber(raw?.vision?.wards_placed),
+			wardsDestroyed: toNumber(raw?.vision?.wards_destroyed),
+			controlWardsPurchased: toNumber(raw?.vision?.control_wards_purchased)
+		},
+		incomeAndMinions: {
+			goldEarned: toNumber(raw?.income_and_minions?.gold_earned),
+			goldSpent: toNumber(raw?.income_and_minions?.gold_spent),
+			minionsKilled: toNumber(raw?.income_and_minions?.minions_killed),
+			neutralMinionsKilled: toNumber(raw?.income_and_minions?.neutral_minions_killed),
+			neutralMinionsKilledInTeamJungle: toNumber(
+				raw?.income_and_minions?.neutral_minions_killed_in_team_jungle
+			),
+			neutralMinionsKilledInEnemyJungle: toNumber(
+				raw?.income_and_minions?.neutral_minions_killed_in_enemy_jungle
+			)
+		},
+		misc: {
+			towersDestroyed: toNumber(raw?.misc?.towers_destroyed),
+			inhibitorsDestroyed: toNumber(raw?.misc?.inhibitors_destroyed)
+		}
+	};
+}
+
 function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
 	const side = resolveSide(teamRaw);
 	const identity = resolveDisplayName(teamRaw, side);
@@ -80,10 +167,9 @@ function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
 
 	const players: PlayerLine[] = (teamRaw.players ?? []).map((p: any) => {
 		const playerSide = isSide(p.team) ? p.team : side;
-		const { k, d, a } = parseKda(p.combat?.kda ?? '0/0/0');
-		const cs =
-			Number(p.income_and_minions?.minions_killed ?? 0) +
-			Number(p.income_and_minions?.neutral_minions_killed ?? 0);
+		const stats = buildPlayerStats(p);
+		const { k, d, a } = parseKda(stats.combat.kda);
+		const cs = stats.incomeAndMinions.minionsKilled + stats.incomeAndMinions.neutralMinionsKilled;
 
 		const pl: PlayerLine = {
 			team: playerSide,
@@ -93,16 +179,17 @@ function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
 			d,
 			a,
 			kdaRatio: (k + a) / Math.max(1, d),
-			damageToChamps: Number(p.damage_dealt?.total_to_champions ?? 0),
+			damageToChamps: stats.damageDealt.totalToChampions,
 			damageShare: 0,
 			cs,
 			csPerMin: minutes > 0 ? cs / minutes : 0,
-			gold: Number(p.income_and_minions?.gold_earned ?? 0),
+			gold: stats.incomeAndMinions.goldEarned,
 			goldShare: 0,
-			visionScore: Number(p.vision?.vision_score ?? 0),
-			objectiveDamage: Number(p.damage_dealt?.total_damage_to_objectives ?? 0),
-			towersDestroyed: Number(p.misc?.towers_destroyed ?? 0),
-			inhibitorsDestroyed: Number(p.misc?.inhibitors_destroyed ?? 0)
+			visionScore: stats.vision.visionScore,
+			objectiveDamage: stats.damageDealt.totalDamageToObjectives,
+			towersDestroyed: stats.misc.towersDestroyed,
+			inhibitorsDestroyed: stats.misc.inhibitorsDestroyed,
+			stats
 		};
 		return pl;
 	});
@@ -140,7 +227,10 @@ export function buildMatchSummary(raw: any): MatchSummary {
 	const minutes = toMinutes(raw?.meta?.game_time ?? '0:00');
 
 	const teams = Array.isArray(raw?.teams) ? raw.teams : [];
-	const withSides = teams.map((t: any) => ({ raw: t, side: resolveSide(t) as Side }));
+	const withSides: Array<{ raw: any; side: Side }> = teams.map((t: any) => ({
+		raw: t,
+		side: resolveSide(t) as Side
+	}));
 
 	const blueRaw = withSides.find((t) => t.side === 'Blue Side')?.raw ?? teams[0] ?? {};
 	const redRaw = withSides.find((t) => t.side === 'Red Side')?.raw ?? teams[1] ?? {};

@@ -10,6 +10,67 @@ export type ObjectiveKind =
 	| 'heralds'
 	| 'elders_or_grubs';
 
+export interface PlayerStatsCombat {
+	kda: string;
+	largestKillingSpree: number;
+	largestMultiKill: number;
+	crowdControlScore: number;
+	firstBloodKill?: boolean;
+}
+
+export interface PlayerStatsDamageDealt {
+	totalToChampions: number;
+	physicalToChampions: number;
+	magicToChampions: number;
+	trueToChampions: number;
+	totalDealt: number;
+	physicalDealt: number;
+	magicDealt: number;
+	trueDealt: number;
+	largestCriticalStrike: number;
+	totalDamageToTurrets: number;
+	totalDamageToObjectives: number;
+}
+
+export interface PlayerStatsDamageTakenAndHealed {
+	damageHealed: number;
+	damageTaken: number;
+	physicalDamageTaken: number;
+	magicDamageTaken: number;
+	trueDamageTaken: number;
+	selfMitigatedDamage: number;
+}
+
+export interface PlayerStatsVision {
+	visionScore: number;
+	wardsPlaced: number;
+	wardsDestroyed: number;
+	controlWardsPurchased: number;
+}
+
+export interface PlayerStatsIncomeAndMinions {
+	goldEarned: number;
+	goldSpent: number;
+	minionsKilled: number;
+	neutralMinionsKilled: number;
+	neutralMinionsKilledInTeamJungle: number;
+	neutralMinionsKilledInEnemyJungle: number;
+}
+
+export interface PlayerStatsMisc {
+	towersDestroyed: number;
+	inhibitorsDestroyed: number;
+}
+
+export interface PlayerStats {
+	combat: PlayerStatsCombat;
+	damageDealt: PlayerStatsDamageDealt;
+	damageTakenAndHealed: PlayerStatsDamageTakenAndHealed;
+	vision: PlayerStatsVision;
+	incomeAndMinions: PlayerStatsIncomeAndMinions;
+	misc: PlayerStatsMisc;
+}
+
 export interface PlayerLine {
 	team: Side;
 	summoner: string;
@@ -28,6 +89,7 @@ export interface PlayerLine {
 	objectiveDamage: number;
 	towersDestroyed: number;
 	inhibitorsDestroyed: number;
+	stats: PlayerStats;
 }
 
 export interface TeamSummary {
