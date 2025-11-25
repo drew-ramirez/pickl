@@ -30,6 +30,7 @@ import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
 import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
 import ParserRunSection from './sections/ParserRunSection.svelte';
 import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
+import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
 import {
 	applyOverridesToPayload as applyOverridesToPayloadHelper,
 	normalizeSlotsByTeam,
