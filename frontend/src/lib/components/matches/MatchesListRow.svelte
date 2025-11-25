@@ -1,9 +1,7 @@
 <script lang="ts">
 	import type { MatchSummary } from '$lib/types/matches';
-	import ObjectivesRail from '$lib/components/matches/ObjectivesRail.svelte';
-	import TeamTotalsCombined from '$lib/components/matches/TeamTotalsCombined.svelte';
-	import PlayerComparePanel from '$lib/components/matches/PlayerComparePanel.svelte';
 	import TeamLineUp from './TeamLineUp.svelte';
+	import MatchStatsDetails from './MatchStatsDetails.svelte';
 
 	const props = $props<{ match: MatchSummary }>();
 	const m = $derived(props.match);
@@ -99,10 +97,8 @@
 	</div>
 
 	{#if open}
-		<div class="space-y-4 px-5 pt-3 pb-5">
-			<ObjectivesRail blue={m.blue} red={m.red} />
-			<TeamTotalsCombined blue={m.blue} red={m.red} />
-			<PlayerComparePanel players={[...m.blue.players, ...m.red.players]} />
+		<div class="px-5 pt-3 pb-5">
+			<MatchStatsDetails match={m} />
 		</div>
 	{/if}
 </article>
