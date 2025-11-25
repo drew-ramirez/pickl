@@ -1,11 +1,12 @@
 <script lang="ts">
-import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
-import { onMount } from 'svelte';
-import { page } from '$app/stores';
-import { applyOverridesToPayload } from '../shared/editor-helpers';
-import type { PlayerLine, MatchSummary } from '$lib/types/matches';
-import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
-import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
+	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
+	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
+	import { applyOverridesToPayload } from '../shared/editor-helpers';
+	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
+	import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
+	import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
+	import ChipFilterInput, { type Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
 
 	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -26,6 +27,7 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 	let suggestions = $state<Array<{ id: string; label: string }>>([]);
 	let fromDate = $state('');
 	let toDate = $state('');
+	let filters = $state<FilterToken[]>([]);
 
 	const toTeamSide = (name: string): TeamSide => (name === 'Red Side' ? 'red' : 'blue');
 
@@ -69,6 +71,13 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 		if (fromDate) params.set('from', fromDate);
 		if (toDate) params.set('to', toDate);
 		params.set('limit', '10');
+		filters.forEach((t) => {
+			if (t.key === 'player') params.append('player', t.value);
+			if (t.key === 'champion') params.append('champion', t.value);
+			if (t.key === 'team') params.append('team', t.value);
+			if (t.key === 'scope') params.append('scope', t.value);
+			if (t.key === 'text') params.append('q', t.value);
+		});
 		try {
 			const res = await fetch(`/api/games/search?${params.toString()}`);
 			if (!res.ok) return;
@@ -275,13 +284,17 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 				</div>
 
 				<div class="flex flex-wrap items-center gap-2">
-					<input
-						type="text"
-						placeholder="Search by team, player, or slug"
-						class="h-10 min-w-[240px] flex-1 rounded-lg border border-slate-800 bg-slate-950/70 px-3 text-sm text-slate-100 outline-none focus:border-pink-500"
-						bind:value={selectedId}
-						oninput={() => fetchSuggestions()}
-					/>
+					<div class="flex min-w-0 flex-1">
+						<ChipFilterInput
+							tokens={filters}
+							keySuggestions={['player', 'champion', 'team', 'scope']}
+							valueSuggestions={[...new Set([...recent, ...suggestions].flatMap((s) => s.label.split(/\s+/)))]}
+							on:change={({ detail }) => {
+								filters = detail.tokens;
+								void fetchSuggestions();
+							}}
+						/>
+					</div>
 					<label class="flex items-center gap-2 text-xs text-slate-400" for="from-date">
 						From
 						<input
