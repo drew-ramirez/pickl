@@ -8,15 +8,17 @@
 		players: PlayerRow[];
 		teamNames: Record<TeamSide, string>;
 		teamOrder?: TeamSide[];
-		pendingChampionSwap: string | null;
-		pendingStatsSwap: string | null;
-		exportPreview: string;
-		copyFeedback: string;
-		tournaments?: Array<{
-			tournamentId: string;
-			name: string;
-			stages?: Array<{ stageId: string; name: string }>;
-		}>;
+	pendingChampionSwap: string | null;
+	pendingStatsSwap: string | null;
+	exportPreview: string;
+	copyFeedback: string;
+	teamDisplayNames: Record<TeamSide, string>;
+	team1Side: 'Blue Side' | 'Red Side';
+	tournaments?: Array<{
+		tournamentId: string;
+		name: string;
+		stages?: Array<{ stageId: string; name: string }>;
+	}>;
 		firstBloodId: string | null;
 		saveScope: 'pickup' | 'tournament';
 		saveTournamentId: string;
@@ -30,10 +32,12 @@
 	const players = $derived(props.players ?? []);
 	const teamNames = $derived(props.teamNames);
 	const teamOrder = $derived(props.teamOrder ?? (['blue', 'red'] as TeamSide[]));
+	const team1Side = $derived(props.team1Side);
 	const pendingChampionSwap = $derived(props.pendingChampionSwap);
 	const pendingStatsSwap = $derived(props.pendingStatsSwap);
 	const exportPreview = $derived(props.exportPreview ?? '');
 	const copyFeedback = $derived(props.copyFeedback ?? '');
+	const teamDisplayNames = $derived(props.teamDisplayNames);
 	const tournaments = $derived(props.tournaments ?? []);
 	const firstBloodId = $derived(props.firstBloodId ?? null);
 	const saveScope = $derived(props.saveScope);
@@ -67,6 +71,8 @@
 	const clearOverrides = () => dispatch('clear');
 	const setScope = (scope: 'pickup' | 'tournament') => dispatch('setScope', { scope });
 	const setFirstBlood = (id: string | null) => dispatch('setFirstBlood', { id });
+	const setTeamDisplayName = (side: TeamSide, value: string) =>
+		dispatch('setTeamDisplayName', { side, value });
 	const setTournamentId = (value: string) => dispatch('setTournamentId', { value });
 	const setTournamentStage = (value: string) => dispatch('setTournamentStage', { value });
 	const setSlug = (value: string) => dispatch('setSlug', { value });
@@ -111,7 +117,42 @@
 			</div>
 		</header>
 
-		<div class="mb-4 flex flex-wrap items-center gap-3">
+	<div class="mb-4 flex flex-wrap items-center gap-3">
+		<div class="grid gap-2 sm:grid-cols-2 sm:items-end">
+				<div>
+					<p class="text-[10px] font-semibold tracking-[0.3em] text-slate-500 uppercase">
+						Team 1 name ({team1Side === 'Blue Side' ? 'Blue Side' : 'Red Side'})
+					</p>
+					<input
+						type="text"
+						class="w-[240px] rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
+						placeholder="Team 1 display name"
+						value={team1Side === 'Blue Side' ? teamDisplayNames.blue : teamDisplayNames.red}
+						oninput={(event) =>
+							setTeamDisplayName(
+								team1Side === 'Blue Side' ? 'blue' : 'red',
+								(event.currentTarget as HTMLInputElement).value
+							)}
+				/>
+			</div>
+			<div>
+				<p class="text-[10px] font-semibold tracking-[0.3em] text-slate-500 uppercase">
+					Team 2 name ({team1Side === 'Blue Side' ? 'Red Side' : 'Blue Side'})
+				</p>
+				<input
+					type="text"
+					class="w-[240px] rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
+					placeholder="Team 2 display name"
+					value={team1Side === 'Blue Side' ? teamDisplayNames.red : teamDisplayNames.blue}
+					oninput={(event) =>
+						setTeamDisplayName(
+							team1Side === 'Blue Side' ? 'red' : 'blue',
+							(event.currentTarget as HTMLInputElement).value
+						)}
+				/>
+			</div>
+		</div>
+
 			<div>
 				<p class="text-[10px] font-semibold tracking-[0.3em] text-slate-500 uppercase">
 					First Blood

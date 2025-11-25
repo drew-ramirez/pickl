@@ -61,9 +61,10 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 	// state
 	// ---------------------------------------------------------------------------
 	let screenshots = $state<Array<ScreenshotEntry | null>>(emptyScreens());
-	let players = $state<PlayerRow[]>(createEmptyPlayers(uuid));
-	let teamNames = $state<Record<TeamSide, string>>({ ...DEFAULT_TEAM_NAMES });
-	let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjectives());
+let players = $state<PlayerRow[]>(createEmptyPlayers(uuid));
+let teamNames = $state<Record<TeamSide, string>>({ ...DEFAULT_TEAM_NAMES });
+let teamDisplayNames = $state<Record<TeamSide, string>>({ ...DEFAULT_TEAM_NAMES });
+let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjectives());
 	let config = $state<ScreenshotConfig>(createDefaultConfig());
 
 	let pendingChampionSwap = $state<string | null>(null);
@@ -162,13 +163,14 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 	const persistLightState = () => {
 		if (typeof localStorage === 'undefined') return;
 		try {
-			const payload = {
-				parserResult,
-				players,
-				teamNames,
-				teamObjectives,
-				playerStatAssignments,
-				firstBloodId,
+		const payload = {
+			parserResult,
+			players,
+			teamNames,
+			teamDisplayNames,
+			teamObjectives,
+			playerStatAssignments,
+			firstBloodId,
 				config,
 				screenshotsMeta: screenshots.map((shot, index) =>
 					shot
@@ -201,24 +203,27 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 	};
 
 	const restorePersistedState = async () => {
-		if (typeof localStorage === 'undefined') return;
-		try {
-			const raw = localStorage.getItem(storageKey);
-			if (!raw) return;
-			const cached = JSON.parse(raw);
+	if (typeof localStorage === 'undefined') return;
+	try {
+		const raw = localStorage.getItem(storageKey);
+		if (!raw) return;
+		const cached = JSON.parse(raw);
 
 			if (cached?.parserResult) {
 				parserResult = cached.parserResult;
 			}
-			if (Array.isArray(cached.players) && cached.players.length === TOTAL_ROWS) {
-				players = cached.players;
-			}
-			if (cached.teamNames && typeof cached.teamNames === 'object') {
-				teamNames = { ...DEFAULT_TEAM_NAMES, ...cached.teamNames };
-			}
-			if (cached.teamObjectives && typeof cached.teamObjectives === 'object') {
-				teamObjectives = { ...teamObjectives, ...cached.teamObjectives };
-			}
+		if (Array.isArray(cached.players) && cached.players.length === TOTAL_ROWS) {
+			players = cached.players;
+		}
+		if (cached.teamNames && typeof cached.teamNames === 'object') {
+			teamNames = { ...DEFAULT_TEAM_NAMES, ...cached.teamNames };
+		}
+		if (cached.teamDisplayNames && typeof cached.teamDisplayNames === 'object') {
+			teamDisplayNames = { ...DEFAULT_TEAM_NAMES, ...cached.teamDisplayNames };
+		}
+		if (cached.teamObjectives && typeof cached.teamObjectives === 'object') {
+			teamObjectives = { ...teamObjectives, ...cached.teamObjectives };
+		}
 			if (cached.playerStatAssignments && typeof cached.playerStatAssignments === 'object') {
 				playerStatAssignments = cached.playerStatAssignments;
 			}
@@ -293,6 +298,7 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		parserError = null;
 		playerStatAssignments = {};
 		teamObjectives = createDefaultObjectives();
+		teamDisplayNames = { ...DEFAULT_TEAM_NAMES };
 		persistLightState();
 	};
 
@@ -437,17 +443,19 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		}
 	};
 
-	const hydrateFromParser = (payload: Record<string, any>) => {
-		const template = createEmptyPlayers(uuid);
-		const names = { ...DEFAULT_TEAM_NAMES };
-		const teams = Array.isArray(payload?.teams) ? payload.teams : [];
-		const statAssignments: Record<string, any> = {};
-		const objectivesDraft = createDefaultObjectives();
+const hydrateFromParser = (payload: Record<string, any>) => {
+	const template = createEmptyPlayers(uuid);
+	const names = { ...DEFAULT_TEAM_NAMES };
+	const displayNames: Record<TeamSide, string> = { ...DEFAULT_TEAM_NAMES };
+	const teams = Array.isArray(payload?.teams) ? payload.teams : [];
+	const statAssignments: Record<string, any> = {};
+	const objectivesDraft = createDefaultObjectives();
 
-		teams.slice(0, TEAM_ORDER.length).forEach((team, index) => {
-			const side = TEAM_ORDER[index];
-			if (team?.name) names[side] = team.name;
-			objectivesDraft[side] = objectivesArrayToRecord(team?.objectives_from_scoreboard_order);
+	teams.slice(0, TEAM_ORDER.length).forEach((team, index) => {
+		const side = TEAM_ORDER[index];
+		if (team?.name) names[side] = team.name;
+		if (team?.displayName) displayNames[side] = team.displayName;
+		objectivesDraft[side] = objectivesArrayToRecord(team?.objectives_from_scoreboard_order);
 			const roster = Array.isArray(team?.players) ? team.players.slice(0, 5) : [];
 			roster.forEach((entry: any, slotIndex: number) => {
 				const abs = side === 'blue' ? slotIndex : 5 + slotIndex;
@@ -466,27 +474,30 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 				statAssignments[row.id] = clonePayload(entry ?? {});
 			});
 		});
-		return {
-			players: template,
-			teamNames: names,
-			assignments: statAssignments,
-			objectives: objectivesDraft
-		};
+	return {
+		players: template,
+		teamNames: names,
+		displayNames,
+		assignments: statAssignments,
+		objectives: objectivesDraft
 	};
+};
 
-	const applyHydratedState = (hydrated: {
-		players: PlayerRow[];
-		teamNames: Record<TeamSide, string>;
-		assignments: Record<string, any>;
-		objectives: Record<TeamSide, TeamObjectives>;
-	}) => {
-		players = hydrated.players;
-		teamNames = hydrated.teamNames;
-		pendingChampionSwap = null;
-		pendingStatsSwap = null;
-		playerStatAssignments = hydrated.assignments;
-		teamObjectives = hydrated.objectives;
-		firstBloodId = null;
+const applyHydratedState = (hydrated: {
+	players: PlayerRow[];
+	teamNames: Record<TeamSide, string>;
+	displayNames: Record<TeamSide, string>;
+	assignments: Record<string, any>;
+	objectives: Record<TeamSide, TeamObjectives>;
+}) => {
+	players = hydrated.players;
+	teamNames = hydrated.teamNames;
+	teamDisplayNames = hydrated.displayNames;
+	pendingChampionSwap = null;
+	pendingStatsSwap = null;
+	playerStatAssignments = hydrated.assignments;
+	teamObjectives = hydrated.objectives;
+	firstBloodId = null;
 	};
 
 	const applyOverridesToPayload = (basePayload: Record<string, any>) => {
@@ -502,11 +513,11 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 			clone.teams = clone.teams.map((team: any, idx: number) => {
 				const overrides = playersByTeam.get(team?.name ?? '');
 				if (!overrides) return team;
-				const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-				const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
-					const override = sorted[i];
-					if (!override) return entry;
-					const assigned = playerStatAssignments[override.id] ?? entry;
+		const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
+		const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
+			const override = sorted[i];
+			if (!override) return entry;
+			const assigned = playerStatAssignments[override.id] ?? entry;
 					const base = clonePayload(assigned ?? {});
 					const isFirstBlood = firstBloodId === override.id;
 					return {
@@ -542,23 +553,26 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 						}
 					};
 				});
-				const sideKey =
-					team?.name === teamNames.blue
-						? 'blue'
-						: team?.name === teamNames.red
-							? 'red'
-							: TEAM_ORDER[idx];
-				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
-				const objectivesArray = objectiveInput
-					? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
-					: team.objectives_from_scoreboard_order;
-				return {
-					...team,
-					players: updatedPlayers,
-					objectives_from_scoreboard_order: objectivesArray
-				};
-			});
-		}
+		const sideKey =
+			team?.name === teamNames.blue
+				? 'blue'
+				: team?.name === teamNames.red
+					? 'red'
+					: TEAM_ORDER[idx];
+		const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
+		const objectivesArray = objectiveInput
+			? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
+			: team.objectives_from_scoreboard_order;
+		const nextTeam = {
+			...team,
+			players: updatedPlayers,
+			objectives_from_scoreboard_order: objectivesArray
+		};
+		const displayName = teamDisplayNames[sideKey]?.trim?.();
+		if (displayName) nextTeam.displayName = displayName;
+		return nextTeam;
+	});
+}
 
 		return clone;
 	};
@@ -640,11 +654,18 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		}
 	};
 
-	const applyStage = (stageId: string) => {
-		saveTournamentStage = stageId;
-	};
+const applyStage = (stageId: string) => {
+	saveTournamentStage = stageId;
+};
 
-	const buildGamePayload = () => {
+const applyTeamDisplayName = (side: TeamSide, value: string) => {
+	const sanitized = sanitizeUserText(value);
+	teamDisplayNames = { ...teamDisplayNames, [side]: sanitized };
+	if (parserResult) regenExportPreview();
+	else persistLightState();
+};
+
+const buildGamePayload = () => {
 		if (!parserResult) return null;
 		const payload = applyOverridesToPayload(parserResult);
 		if (collectionId) {
@@ -789,12 +810,14 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		on:updateObjective={({ detail }) => updateObjective(detail.side, detail.key, detail.value)}
 	/>
 
-	<ParserRunSection {parserRunning} {parserError} on:run={submitToParser} />
+		<ParserRunSection {parserRunning} {parserError} on:run={submitToParser} />
 
-	{#if parserResult}
+		{#if parserResult}
 			<VerifyAssignmentsSection
 				{players}
 				{teamNames}
+				team1Side={config.team1_side}
+				teamDisplayNames={teamDisplayNames}
 				teamOrder={TEAM_ORDER}
 				{exportPreview}
 				{copyFeedback}
@@ -815,6 +838,7 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 				on:copy={copyExport}
 				on:setFirstBlood={({ detail }) => setFirstBlood(detail.id)}
 				on:setScope={({ detail }) => applyScope(detail.scope)}
+				on:setTeamDisplayName={({ detail }) => applyTeamDisplayName(detail.side, detail.value)}
 				on:setTournamentId={({ detail }) => applyTournament(detail.value)}
 				on:setTournamentStage={({ detail }) => applyStage(detail.value)}
 				on:setSlug={({ detail }) => (saveSlug = detail.value)}
