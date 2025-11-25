@@ -274,53 +274,52 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 					<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
 				</div>
 
-				<div class="flex flex-wrap items-center gap-3">
-					<div class="flex flex-wrap gap-2">
+				<div class="flex flex-wrap items-center gap-2">
+					<input
+						type="text"
+						placeholder="Search by team, player, or slug"
+						class="h-10 min-w-[240px] flex-1 rounded-lg border border-slate-800 bg-slate-950/70 px-3 text-sm text-slate-100 outline-none focus:border-pink-500"
+						bind:value={selectedId}
+						oninput={() => fetchSuggestions()}
+					/>
+					<label class="flex items-center gap-2 text-xs text-slate-400" for="from-date">
+						From
 						<input
-							type="text"
-							placeholder="Search by team, player, or slug"
-							class="w-80 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
-							bind:value={selectedId}
-							oninput={() => fetchSuggestions()}
+							id="from-date"
+							type="date"
+							class="h-10 rounded-lg border border-slate-800 bg-slate-950/70 px-2 text-xs text-slate-100 outline-none focus:border-pink-500"
+							style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238da2c6%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2218%22 rx=%222%22 ry=%222%22/%3E%3Cline x1=%2216%22 y1=%222%22 x2=%2216%22 y2=%226%22/%3E%3Cline x1=%228%22 y1=%222%22 x2=%228%22 y2=%226%22/%3E%3Cline x1=%223%22 y1=%2210%22 x2=%2221%22 y2=%2210%22/%3E%3C/svg%3E'); background-position: right 8px center; background-repeat: no-repeat;"
+						bind:value={fromDate}
 						/>
-						<div class="flex items-center gap-2 text-xs text-slate-400">
-							<label for="from-date">From</label>
-							<input
-								id="from-date"
-								type="date"
-								class="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1 text-xs text-slate-100 outline-none focus:border-pink-500"
-								bind:value={fromDate}
-							/>
-							<label for="to-date">To</label>
-							<input
-								id="to-date"
-								type="date"
-								class="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1 text-xs text-slate-100 outline-none focus:border-pink-500"
-								bind:value={toDate}
-							/>
-							<button
-								type="button"
-								class="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-pink-500/60 hover:text-pink-100"
-								onclick={() => {
-									void fetchRecent();
-									void fetchSuggestions();
-								}}
-							>
-								Apply Dates
-							</button>
-						</div>
-						<button
-							type="button"
-							class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
-							onclick={() => fetchGame(selectedId)}
-							disabled={!selectedId || loadState === 'loading'}
-						>
-							{loadState === 'loading' ? 'Loading…' : 'Load Game'}
-						</button>
-					</div>
-					{#if loadError}
-						<span class="text-sm font-semibold text-rose-300">{loadError}</span>
-					{/if}
+					</label>
+					<label class="flex items-center gap-2 text-xs text-slate-400" for="to-date">
+						To
+						<input
+							id="to-date"
+							type="date"
+							class="h-10 rounded-lg border border-slate-800 bg-slate-950/70 px-2 text-xs text-slate-100 outline-none focus:border-pink-500"
+							style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238da2c6%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2218%22 rx=%222%22 ry=%222%22/%3E%3Cline x1=%2216%22 y1=%222%22 x2=%2216%22 y2=%226%22/%3E%3Cline x1=%228%22 y1=%222%22 x2=%228%22 y2=%226%22/%3E%3Cline x1=%223%22 y1=%2210%22 x2=%2221%22 y2=%2210%22/%3E%3C/svg%3E'); background-position: right 8px center; background-repeat: no-repeat;"
+						bind:value={toDate}
+						/>
+					</label>
+					<button
+						type="button"
+						class="h-10 rounded-lg border border-slate-700 bg-slate-900/70 px-3 text-sm font-semibold text-slate-200 transition hover:border-pink-500/60 hover:text-pink-100"
+						onclick={() => {
+							void fetchRecent();
+							void fetchSuggestions();
+						}}
+					>
+						Apply Dates
+					</button>
+					<button
+						type="button"
+						class="h-10 rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+						onclick={() => fetchGame(selectedId)}
+						disabled={!selectedId || loadState === 'loading'}
+					>
+						{loadState === 'loading' ? 'Loading…' : 'Load Game'}
+					</button>
 				</div>
 
 				{#if suggestions.length}
