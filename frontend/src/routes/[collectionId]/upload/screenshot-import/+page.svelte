@@ -489,6 +489,75 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 		firstBloodId = null;
 	};
 
+	const applyOverridesToPayload = (basePayload: Record<string, any>) => {
+		const clone = clonePayload(basePayload);
+		const playersByTeam = new Map<string, PlayerRow[]>();
+		players.forEach((p) => {
+			const label = teamNames[p.team];
+			if (!playersByTeam.has(label)) playersByTeam.set(label, []);
+			playersByTeam.get(label)!.push(p);
+		});
+
+		if (Array.isArray(clone.teams)) {
+			clone.teams = clone.teams.map((team: any, idx: number) => {
+				const overrides = playersByTeam.get(team?.name ?? '');
+				if (!overrides) return team;
+				const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
+				const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
+					const override = sorted[i];
+					if (!override) return entry;
+					const assigned = playerStatAssignments[override.id] ?? entry;
+					const base = clonePayload(assigned ?? {});
+					const isFirstBlood = firstBloodId === override.id;
+					return {
+						...base,
+						team: team?.name ?? base.team,
+						summoner: override.summoner,
+						champion: override.champion,
+						combat: {
+							...(base.combat ?? {}),
+							kda: override.kda || base.combat?.kda
+						},
+						income_and_minions: {
+							...(base.income_and_minions ?? {}),
+							gold_earned: numericFromString(
+								override.gold,
+								base.income_and_minions?.gold_earned
+							),
+							minions_killed: numericFromString(
+								override.cs,
+								base.income_and_minions?.minions_killed
+							)
+						},
+						damage_dealt: {
+							...(base.damage_dealt ?? {}),
+							total_to_champions: numericFromString(
+								override.damage,
+								base.damage_dealt?.total_to_champions
+							)
+						},
+						misc: {
+							...(base.misc ?? {}),
+							firstblood: isFirstBlood
+						}
+					};
+				});
+				const sideKey = TEAM_ORDER[idx];
+				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
+				const objectivesArray = objectiveInput
+					? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
+					: team.objectives_from_scoreboard_order;
+				return {
+					...team,
+					players: updatedPlayers,
+					objectives_from_scoreboard_order: objectivesArray
+				};
+			});
+		}
+
+		return clone;
+	};
+
 	const populateFromParser = (payload: Record<string, any>) => {
 		parserResult = payload;
 		const hydrated = hydrateFromParser(payload);
@@ -503,68 +572,7 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 			return;
 		}
 
-		const clone = clonePayload(parserResult);
-		const playersByTeam = new Map<string, PlayerRow[]>();
-		players.forEach((p) => {
-			const label = teamNames[p.team];
-			if (!playersByTeam.has(label)) playersByTeam.set(label, []);
-			playersByTeam.get(label)!.push(p);
-		});
-
-		if (Array.isArray(clone.teams)) {
-			clone.teams = clone.teams.map((team: any, idx: number) => {
-				const overrides = playersByTeam.get(team?.name ?? '');
-				if (!overrides) return team;
-				const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-					const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
-						const override = sorted[i];
-						if (!override) return entry;
-						const assigned = playerStatAssignments[override.id] ?? entry;
-						const base = clonePayload(assigned ?? {});
-						const isFirstBlood = firstBloodId === override.id;
-						return {
-							...base,
-							team: team?.name ?? base.team,
-							summoner: override.summoner,
-							champion: override.champion,
-							combat: {
-								...(base.combat ?? {}),
-								kda: override.kda || base.combat?.kda
-							},
-							income_and_minions: {
-								...(base.income_and_minions ?? {}),
-								gold_earned: numericFromString(override.gold, base.income_and_minions?.gold_earned),
-								minions_killed: numericFromString(
-									override.cs,
-									base.income_and_minions?.minions_killed
-								)
-							},
-							damage_dealt: {
-								...(base.damage_dealt ?? {}),
-								total_to_champions: numericFromString(
-									override.damage,
-									base.damage_dealt?.total_to_champions
-								)
-							},
-							misc: {
-								...(base.misc ?? {}),
-								firstblood: isFirstBlood
-							}
-						};
-					});
-				const sideKey = TEAM_ORDER[idx];
-				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
-				const objectivesArray = objectiveInput
-					? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
-					: team.objectives_from_scoreboard_order;
-				return {
-					...team,
-					players: updatedPlayers,
-					objectives_from_scoreboard_order: objectivesArray
-				};
-			});
-		}
-
+		const clone = applyOverridesToPayload(parserResult);
 		exportPreview = JSON.stringify(clone, null, 2);
 		persistLightState();
 	};
@@ -633,7 +641,7 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 
 	const buildGamePayload = () => {
 		if (!parserResult) return null;
-		const payload = clonePayload(parserResult);
+		const payload = applyOverridesToPayload(parserResult);
 		if (collectionId) {
 			payload.collectionIds = Array.from(new Set([...(payload.collectionIds ?? []), collectionId]));
 		}
