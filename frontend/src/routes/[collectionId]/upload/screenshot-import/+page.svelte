@@ -542,7 +542,12 @@ import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mon
 						}
 					};
 				});
-				const sideKey = TEAM_ORDER[idx];
+				const sideKey =
+					team?.name === teamNames.blue
+						? 'blue'
+						: team?.name === teamNames.red
+							? 'red'
+							: TEAM_ORDER[idx];
 				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
 				const objectivesArray = objectiveInput
 					? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
