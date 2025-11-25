@@ -738,42 +738,15 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 			pendingChampionSwap = null;
 			return;
 		}
-		const firstIndex = players.findIndex((p) => p.id === pendingChampionSwap);
-		const secondIndex = players.findIndex((p) => p.id === id);
-		if (firstIndex === -1 || secondIndex === -1) {
-			pendingChampionSwap = null;
-			return;
-		}
-		const nextPlayers = [...players];
-		const first = nextPlayers[firstIndex];
-		const second = nextPlayers[secondIndex];
-		const crossTeam = first.team !== second.team;
-		// swap core fields
-		nextPlayers[firstIndex] = {
-			...first,
-			champion: second.champion,
-			summoner: second.summoner,
-			team: crossTeam ? second.team : first.team,
-			slot: crossTeam ? second.slot : first.slot
-		};
-		nextPlayers[secondIndex] = {
-			...second,
-			champion: first.champion,
-			summoner: first.summoner,
-			team: crossTeam ? first.team : second.team,
-			slot: crossTeam ? first.slot : second.slot
-		};
+		const { players: nextPlayers, assignments } = swapPlayersWithAssignments(
+			players,
+			playerStatAssignments,
+			pendingChampionSwap,
+			id
+		);
 		players = nextPlayers;
-		const nextAssignments = { ...playerStatAssignments };
-		const firstBlock = nextAssignments[first.id];
-		const secondBlock = nextAssignments[second.id];
-		nextAssignments[first.id] = secondBlock;
-		nextAssignments[second.id] = firstBlock;
-		playerStatAssignments = nextAssignments;
+		playerStatAssignments = assignments;
 		pendingChampionSwap = null;
-		if (crossTeam) {
-			players = normalizeSlotsByTeam(players);
-		}
 		if (parserResult) regenExportPreview();
 		else persistLightState();
 	};
@@ -787,46 +760,16 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 			pendingStatsSwap = null;
 			return;
 		}
-		const first = players.find((p) => p.id === pendingStatsSwap);
-		const second = players.find((p) => p.id === id);
-		if (!first || !second) {
-			pendingStatsSwap = null;
-			return;
-		}
-		const crossTeam = first.team !== second.team;
-		players = players.map((p) => {
-			if (p.id === first.id)
-				return {
-					...p,
-					kda: second.kda,
-					cs: second.cs,
-					gold: second.gold,
-					damage: second.damage,
-					team: crossTeam ? second.team : first.team,
-					slot: crossTeam ? second.slot : first.slot
-				};
-			if (p.id === second.id)
-				return {
-					...p,
-					kda: first.kda,
-					cs: first.cs,
-					gold: first.gold,
-					damage: first.damage,
-					team: crossTeam ? first.team : second.team,
-					slot: crossTeam ? first.slot : second.slot
-				};
-			return p;
-		});
-		const nextAssignments = { ...playerStatAssignments };
-		const firstBlock = nextAssignments[first.id];
-		const secondBlock = nextAssignments[second.id];
-		nextAssignments[first.id] = secondBlock;
-		nextAssignments[second.id] = firstBlock;
-		playerStatAssignments = nextAssignments;
+
+		const { players: nextPlayers, assignments } = swapStatsWithAssignments(
+			players,
+			playerStatAssignments,
+			pendingStatsSwap,
+			id
+		);
+		players = nextPlayers;
+		playerStatAssignments = assignments;
 		pendingStatsSwap = null;
-		if (crossTeam) {
-			players = normalizeSlotsByTeam(players);
-		}
 		if (parserResult) regenExportPreview();
 		else persistLightState();
 	};
