@@ -2,8 +2,10 @@
 	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { normalizeSlotsByTeam, applyOverridesToPayload } from '../shared/editor-helpers';
+	import { applyOverridesToPayload } from '../shared/editor-helpers';
 	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
+	import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
+	import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
 
 	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -11,17 +13,30 @@
 		data: Record<string, unknown>;
 	}>();
 
-	let loadState: LoadState = 'idle';
-	let loadError: string | null = null;
-	let selectedId = '';
-	let match: MatchSummary | null = null;
-	let players: PlayerLine[] = [];
-	let pendingPlayerSwap: string | null = null;
-	let pendingStatsSwap: string | null = null;
-	let recent: Array<{ id: string; label: string }> = [];
-	let suggestions: Array<{ id: string; label: string }> = [];
-	let fromDate = '';
-	let toDate = '';
+	type EditablePlayer = PlayerLine & { id: string; slot: number };
+
+	let loadState = $state<LoadState>('idle');
+	let loadError = $state<string | null>(null);
+	let selectedId = $state('');
+	let match = $state<MatchSummary | null>(null);
+	let players = $state<EditablePlayer[]>([]);
+	let pendingPlayerSwap = $state<string | null>(null);
+	let pendingStatsSwap = $state<string | null>(null);
+	let recent = $state<Array<{ id: string; label: string }>>([]);
+	let suggestions = $state<Array<{ id: string; label: string }>>([]);
+	let fromDate = $state('');
+	let toDate = $state('');
+
+	const toTeamSide = (name: string): TeamSide => (name === 'Red Side' ? 'red' : 'blue');
+
+	const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjectives => ({
+		towers: String(obj?.towers ?? ''),
+		inhibitors: String(obj?.inhibitors ?? ''),
+		barons: String(obj?.barons ?? ''),
+		dragons: String(obj?.dragons ?? ''),
+		heralds: String(obj?.heralds ?? ''),
+		elders_or_grubs: String(obj?.elders_or_grubs ?? obj?.elders ?? obj?.grubs ?? '')
+	});
 
 	const fetchRecent = async () => {
 		loadError = null;
@@ -61,6 +76,22 @@
 		}
 	};
 
+	const normalizeSlots = (current: EditablePlayer[]): EditablePlayer[] => {
+		const bySide: Record<'Blue Side' | 'Red Side', EditablePlayer[]> = {
+			'Blue Side': [],
+			'Red Side': []
+		};
+		current.forEach((p) => bySide[p.team].push(p));
+		const resorted: EditablePlayer[] = [];
+		(['Blue Side', 'Red Side'] as const).forEach((side) => {
+			const sorted = bySide[side]
+				.sort((a, b) => a.slot - b.slot || a.summoner.localeCompare(b.summoner))
+				.map((p, idx) => ({ ...p, slot: idx + 1 }));
+			resorted.push(...sorted);
+		});
+		return resorted;
+	};
+
 	const fetchGame = async (id: string) => {
 		loadState = 'loading';
 		loadError = null;
@@ -69,7 +100,15 @@
 			if (!res.ok) throw new Error(`Failed to load game (${res.status})`);
 			const data = await res.json();
 			match = data as MatchSummary;
-			players = normalizeSlotsByTeam([...(match?.blue.players ?? []), ...(match?.red.players ?? [])]);
+			const next: EditablePlayer[] = [
+				...(match?.blue.players ?? []).map((p, idx) => ({
+					...p,
+					id: `blue-${idx}`,
+					slot: idx + 1
+				})),
+				...(match?.red.players ?? []).map((p, idx) => ({ ...p, id: `red-${idx}`, slot: idx + 1 }))
+			];
+			players = normalizeSlots(next);
 			loadState = 'ready';
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : 'Failed to load game';
@@ -86,7 +125,6 @@
 			pendingPlayerSwap = null;
 			return;
 		}
-		// swap champ/summoner and team/slot across players for edit mode
 		const idxA = players.findIndex((p) => p.id === pendingPlayerSwap);
 		const idxB = players.findIndex((p) => p.id === id);
 		if (idxA === -1 || idxB === -1) {
@@ -97,9 +135,21 @@
 		const A = next[idxA];
 		const B = next[idxB];
 		const cross = A.team !== B.team;
-		next[idxA] = { ...A, champion: B.champion, summoner: B.summoner, team: cross ? B.team : A.team, slot: cross ? B.slot : A.slot };
-		next[idxB] = { ...B, champion: A.champion, summoner: A.summoner, team: cross ? A.team : B.team, slot: cross ? A.slot : B.slot };
-		players = normalizeSlotsByTeam(next);
+		next[idxA] = {
+			...A,
+			champion: B.champion,
+			summoner: B.summoner,
+			team: cross ? B.team : A.team,
+			slot: cross ? B.slot : A.slot
+		};
+		next[idxB] = {
+			...B,
+			champion: A.champion,
+			summoner: A.summoner,
+			team: cross ? A.team : B.team,
+			slot: cross ? A.slot : B.slot
+		};
+		players = normalizeSlots(next);
 		pendingPlayerSwap = null;
 	};
 
@@ -108,9 +158,10 @@
 		const teams = Array.isArray(g?.teams) ? g.teams : [];
 		const left = teams[0]?.displayName || teams[0]?.name || 'Team 1';
 		const right = teams[1]?.displayName || teams[1]?.name || 'Team 2';
-		const score = teams[0]?.kills_deaths_assists?.[0] && teams[1]?.kills_deaths_assists?.[0]
-			? `${teams[0].kills_deaths_assists[0]}-${teams[1].kills_deaths_assists[0]}`
-			: '';
+		const score =
+			teams[0]?.kills_deaths_assists?.[0] && teams[1]?.kills_deaths_assists?.[0]
+				? `${teams[0].kills_deaths_assists[0]}-${teams[1].kills_deaths_assists[0]}`
+				: '';
 		return [date, `${left} vs ${right}`, score].filter(Boolean).join(' · ');
 	};
 
@@ -137,9 +188,19 @@
 		const A = next[idxA];
 		const B = next[idxB];
 		const cross = A.team !== B.team;
-		next[idxA] = { ...A, stats: B.stats, team: cross ? B.team : A.team, slot: cross ? B.slot : A.slot };
-		next[idxB] = { ...B, stats: A.stats, team: cross ? A.team : B.team, slot: cross ? A.slot : B.slot };
-		players = normalizeSlotsByTeam(next);
+		next[idxA] = {
+			...A,
+			stats: B.stats,
+			team: cross ? B.team : A.team,
+			slot: cross ? B.slot : A.slot
+		};
+		next[idxB] = {
+			...B,
+			stats: A.stats,
+			team: cross ? A.team : B.team,
+			slot: cross ? A.slot : B.slot
+		};
+		players = normalizeSlots(next);
 		pendingStatsSwap = null;
 	};
 
@@ -153,18 +214,28 @@
 				cursor = cursor[segments[i]];
 			}
 			cursor[segments[segments.length - 1]] =
-				typeof cursor[segments[segments.length - 1]] === 'number'
-					? Number(value) || 0
-					: value;
+				typeof cursor[segments[segments.length - 1]] === 'number' ? Number(value) || 0 : value;
 			return { ...p, stats };
 		});
 	};
 
 	const save = async () => {
 		if (!match) return;
+		const playerRows: PlayerRow[] = players.map((p) => ({
+			id: p.id,
+			team: toTeamSide(p.team),
+			slot: p.slot,
+			champion: p.champion,
+			summoner: p.summoner,
+			kda: p.stats.combat.kda ?? `${p.k}/${p.d}/${p.a}`,
+			cs: String(p.stats.incomeAndMinions.minionsKilled ?? ''),
+			gold: String(p.stats.incomeAndMinions.goldEarned ?? ''),
+			damage: String(p.stats.damageDealt.totalToChampions ?? '')
+		}));
+
 		const payload = applyOverridesToPayload({
 			basePayload: match,
-			players,
+			players: playerRows,
 			playerStatAssignments: {},
 			teamNames: {
 				blue: match.blue.name,
@@ -175,8 +246,8 @@
 				red: match.red.displayName ?? match.red.name
 			},
 			teamObjectives: {
-				blue: match.blue.objectives ?? {},
-				red: match.red.objectives ?? {}
+				blue: toTeamObjectivesStrings(match.blue.objectives as any),
+				red: toTeamObjectivesStrings(match.red.objectives as any)
 			},
 			firstBloodId: null
 		});
@@ -189,10 +260,12 @@
 </script>
 
 <section class="space-y-6">
-	<header class="rounded-2xl border border-slate-800/70 bg-slate-950/70 px-6 py-4 shadow-lg shadow-slate-950/50">
+	<header
+		class="rounded-2xl border border-slate-800/70 bg-slate-950/70 px-6 py-4 shadow-lg shadow-slate-950/50"
+	>
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="flex flex-col">
-				<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Upload</p>
+				<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Upload</p>
 				<h1 class="text-xl font-semibold text-slate-50">Edit</h1>
 				<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
 			</div>
@@ -220,13 +293,13 @@
 
 	{#if loadState === 'ready' && match}
 		<EditableMatchStats
-			players={players}
+			{players}
 			teams={{ blue: match.blue, red: match.red }}
 			onChange={(id, field, value) => handleChange(id as string, field as string, value)}
 			onSwapPlayer={(id) => handleSwapPlayer(id as string)}
 			onSwapStats={(id) => handleSwapStats(id as string)}
-			pendingPlayerSwap={pendingPlayerSwap}
-			pendingStatsSwap={pendingStatsSwap}
+			{pendingPlayerSwap}
+			{pendingStatsSwap}
 		/>
 
 		<div class="flex gap-2">
