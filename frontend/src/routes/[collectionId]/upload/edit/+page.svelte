@@ -1,15 +1,248 @@
 <script lang="ts">
-	const props = $props<{ data: Record<string, unknown> }>();
+	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
+	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
+	import { normalizeSlotsByTeam, applyOverridesToPayload } from '../shared/editor-helpers';
+	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
+
+	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
+
+	const props = $props<{
+		data: Record<string, unknown>;
+	}>();
+
+	let loadState: LoadState = 'idle';
+	let loadError: string | null = null;
+	let selectedId = '';
+	let match: MatchSummary | null = null;
+	let players: PlayerLine[] = [];
+	let pendingPlayerSwap: string | null = null;
+	let pendingStatsSwap: string | null = null;
+	let recent: Array<{ id: string; label: string }> = [];
+	let suggestions: Array<{ id: string; label: string }> = [];
+	let fromDate = '';
+	let toDate = '';
+
+	const fetchRecent = async () => {
+		loadError = null;
+		try {
+			const res = await fetch('/api/games/search?limit=12');
+			if (!res.ok) throw new Error(`Failed to load recent (${res.status})`);
+			const { data } = await res.json();
+			recent = (data ?? []).map((g: any) => ({
+				id: g.id ?? g._id ?? '',
+				label: formatGameLabel(g)
+			}));
+		} catch (err) {
+			loadError = err instanceof Error ? err.message : 'Failed to load recent games';
+		}
+	};
+
+	const fetchSuggestions = async () => {
+		if (!selectedId.trim()) {
+			suggestions = [];
+			return;
+		}
+		const params = new URLSearchParams();
+		params.set('q', selectedId.trim());
+		if (fromDate) params.set('from', fromDate);
+		if (toDate) params.set('to', toDate);
+		params.set('limit', '10');
+		try {
+			const res = await fetch(`/api/games/search?${params.toString()}`);
+			if (!res.ok) return;
+			const { data } = await res.json();
+			suggestions = (data ?? []).map((g: any) => ({
+				id: g.id ?? g._id ?? '',
+				label: formatGameLabel(g)
+			}));
+		} catch {
+			// ignore suggestions errors
+		}
+	};
+
+	const fetchGame = async (id: string) => {
+		loadState = 'loading';
+		loadError = null;
+		try {
+			const res = await fetch(`/${$page.params.collectionId}/api/games/${id}`);
+			if (!res.ok) throw new Error(`Failed to load game (${res.status})`);
+			const data = await res.json();
+			match = data as MatchSummary;
+			players = normalizeSlotsByTeam([...(match?.blue.players ?? []), ...(match?.red.players ?? [])]);
+			loadState = 'ready';
+		} catch (err) {
+			loadError = err instanceof Error ? err.message : 'Failed to load game';
+			loadState = 'error';
+		}
+	};
+
+	const handleSwapPlayer = (id: string) => {
+		if (!pendingPlayerSwap) {
+			pendingPlayerSwap = id;
+			return;
+		}
+		if (pendingPlayerSwap === id) {
+			pendingPlayerSwap = null;
+			return;
+		}
+		// swap champ/summoner and team/slot across players for edit mode
+		const idxA = players.findIndex((p) => p.id === pendingPlayerSwap);
+		const idxB = players.findIndex((p) => p.id === id);
+		if (idxA === -1 || idxB === -1) {
+			pendingPlayerSwap = null;
+			return;
+		}
+		const next = [...players];
+		const A = next[idxA];
+		const B = next[idxB];
+		const cross = A.team !== B.team;
+		next[idxA] = { ...A, champion: B.champion, summoner: B.summoner, team: cross ? B.team : A.team, slot: cross ? B.slot : A.slot };
+		next[idxB] = { ...B, champion: A.champion, summoner: A.summoner, team: cross ? A.team : B.team, slot: cross ? A.slot : B.slot };
+		players = normalizeSlotsByTeam(next);
+		pendingPlayerSwap = null;
+	};
+
+	const formatGameLabel = (g: any) => {
+		const date = g?.meta?.date ?? '';
+		const teams = Array.isArray(g?.teams) ? g.teams : [];
+		const left = teams[0]?.displayName || teams[0]?.name || 'Team 1';
+		const right = teams[1]?.displayName || teams[1]?.name || 'Team 2';
+		const score = teams[0]?.kills_deaths_assists?.[0] && teams[1]?.kills_deaths_assists?.[0]
+			? `${teams[0].kills_deaths_assists[0]}-${teams[1].kills_deaths_assists[0]}`
+			: '';
+		return [date, `${left} vs ${right}`, score].filter(Boolean).join(' · ');
+	};
+
+	onMount(() => {
+		void fetchRecent();
+	});
+
+	const handleSwapStats = (id: string) => {
+		if (!pendingStatsSwap) {
+			pendingStatsSwap = id;
+			return;
+		}
+		if (pendingStatsSwap === id) {
+			pendingStatsSwap = null;
+			return;
+		}
+		const idxA = players.findIndex((p) => p.id === pendingStatsSwap);
+		const idxB = players.findIndex((p) => p.id === id);
+		if (idxA === -1 || idxB === -1) {
+			pendingStatsSwap = null;
+			return;
+		}
+		const next = [...players];
+		const A = next[idxA];
+		const B = next[idxB];
+		const cross = A.team !== B.team;
+		next[idxA] = { ...A, stats: B.stats, team: cross ? B.team : A.team, slot: cross ? B.slot : A.slot };
+		next[idxB] = { ...B, stats: A.stats, team: cross ? A.team : B.team, slot: cross ? A.slot : B.slot };
+		players = normalizeSlotsByTeam(next);
+		pendingStatsSwap = null;
+	};
+
+	const handleChange = (playerId: string, field: string, value: string | number | boolean) => {
+		players = players.map((p) => {
+			if (p.id !== playerId) return p;
+			const stats = structuredClone(p.stats);
+			const segments = field.split('.');
+			let cursor: any = stats;
+			for (let i = 0; i < segments.length - 1; i += 1) {
+				cursor = cursor[segments[i]];
+			}
+			cursor[segments[segments.length - 1]] =
+				typeof cursor[segments[segments.length - 1]] === 'number'
+					? Number(value) || 0
+					: value;
+			return { ...p, stats };
+		});
+	};
+
+	const save = async () => {
+		if (!match) return;
+		const payload = applyOverridesToPayload({
+			basePayload: match,
+			players,
+			playerStatAssignments: {},
+			teamNames: {
+				blue: match.blue.name,
+				red: match.red.name
+			},
+			teamDisplayNames: {
+				blue: match.blue.displayName ?? match.blue.name,
+				red: match.red.displayName ?? match.red.name
+			},
+			teamObjectives: {
+				blue: match.blue.objectives ?? {},
+				red: match.red.objectives ?? {}
+			},
+			firstBloodId: null
+		});
+		await fetch('/api/games', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		});
+	};
 </script>
 
-<section class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40">
-	<header class="mb-4 space-y-1">
-		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Upload</p>
-		<h1 class="text-xl font-semibold text-slate-50">Edit (coming soon)</h1>
-		<p class="text-sm text-slate-400">Select a game to edit and re-save its stats.</p>
+<section class="space-y-6">
+	<header class="rounded-2xl border border-slate-800/70 bg-slate-950/70 px-6 py-4 shadow-lg shadow-slate-950/50">
+		<div class="flex flex-wrap items-center gap-3">
+			<div class="flex flex-col">
+				<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Upload</p>
+				<h1 class="text-xl font-semibold text-slate-50">Edit</h1>
+				<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<input
+					type="text"
+					placeholder="Enter game slug or ID"
+					class="w-64 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
+					bind:value={selectedId}
+				/>
+				<button
+					type="button"
+					class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+					onclick={() => fetchGame(selectedId)}
+					disabled={!selectedId || loadState === 'loading'}
+				>
+					{loadState === 'loading' ? 'Loading…' : 'Load Game'}
+				</button>
+			</div>
+			{#if loadError}
+				<span class="text-sm font-semibold text-rose-300">{loadError}</span>
+			{/if}
+		</div>
 	</header>
-	<p class="text-sm text-slate-500">
-		This page will let you load an existing game, adjust stats, and save updates. Navigation is in place
-		now; functionality will be added next.
-	</p>
+
+	{#if loadState === 'ready' && match}
+		<EditableMatchStats
+			players={players}
+			teams={{ blue: match.blue, red: match.red }}
+			onChange={(id, field, value) => handleChange(id as string, field as string, value)}
+			onSwapPlayer={(id) => handleSwapPlayer(id as string)}
+			onSwapStats={(id) => handleSwapStats(id as string)}
+			pendingPlayerSwap={pendingPlayerSwap}
+			pendingStatsSwap={pendingStatsSwap}
+		/>
+
+		<div class="flex gap-2">
+			<button
+				type="button"
+				class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
+				onclick={save}
+			>
+				Save Updates
+			</button>
+		</div>
+	{:else if loadState === 'idle'}
+		<p class="text-sm text-slate-500">Enter a slug or ID to load a game.</p>
+	{:else if loadState === 'loading'}
+		<p class="text-sm text-slate-400">Loading…</p>
+	{:else if loadState === 'error'}
+		<p class="text-sm text-rose-300">{loadError}</p>
+	{/if}
 </section>
