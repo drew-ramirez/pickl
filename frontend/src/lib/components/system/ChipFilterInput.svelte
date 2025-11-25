@@ -22,6 +22,7 @@
 	}>();
 
 	const availableKeys: TokenKey[] = ['player', 'champion', 'team', 'scope'];
+	//CRUCIAL
 	const keySuggestions: TokenKey[] = $derived(props.keySuggestions ?? availableKeys);
 	const valueSuggestionsByKey = $derived(props.valueSuggestionsByKey ?? {});
 
