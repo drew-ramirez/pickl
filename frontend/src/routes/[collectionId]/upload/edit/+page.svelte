@@ -78,6 +78,17 @@ import { champions } from '$lib/data/champions';
 		elders_or_grubs: String(obj?.elders_or_grubs ?? obj?.elders ?? obj?.grubs ?? '')
 	});
 
+	const applyFilters = (params: URLSearchParams, skipKey?: FilterToken['key'] | null) => {
+		filters.forEach((t) => {
+			if (skipKey && t.key === skipKey) return;
+			if (t.key === 'player') params.append('player', t.value);
+			if (t.key === 'champion') params.append('champion', t.value);
+			if (t.key === 'team') params.append('team', t.value);
+			if (t.key === 'scope') params.append('scope', t.value);
+			if (t.key === 'text') params.append('q', t.value);
+		});
+	};
+
 	const fetchRecent = async () => {
 		loadError = null;
 		try {
@@ -86,6 +97,7 @@ import { champions } from '$lib/data/champions';
 			params.set('collectionId', $page.params.collectionId ?? '');
 			if (fromDate) params.set('from', fromDate);
 			if (toDate) params.set('to', toDate);
+			applyFilters(params);
 			const res = await fetch(`/api/games/search?${params.toString()}`);
 			if (!res.ok) throw new Error(`Failed to load recent (${res.status})`);
 			const { data } = await res.json();
@@ -110,13 +122,7 @@ import { champions } from '$lib/data/champions';
 		if (fromDate) params.set('from', fromDate);
 		if (toDate) params.set('to', toDate);
 		params.set('limit', '10');
-		filters.forEach((t) => {
-			if (t.key === 'player') params.append('player', t.value);
-			if (t.key === 'champion') params.append('champion', t.value);
-			if (t.key === 'team') params.append('team', t.value);
-			if (t.key === 'scope') params.append('scope', t.value);
-			if (t.key === 'text') params.append('q', t.value);
-		});
+		applyFilters(params);
 		try {
 			const res = await fetch(`/api/games/search?${params.toString()}`);
 			if (!res.ok) return;
@@ -391,7 +397,8 @@ import { champions } from '$lib/data/champions';
 							on:inputChange={({ detail }) => handleFilterInput(detail)}
 							on:change={({ detail }) => {
 								filters = detail.tokens;
-								void fetchSuggestions();
+								void fetchRecent();
+								if (selectedId) void fetchSuggestions();
 							}}
 						/>
 					</div>
