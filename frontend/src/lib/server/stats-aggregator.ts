@@ -62,6 +62,29 @@ interface RawPlayer {
 	};
 }
 
+function teamTagFromRaw(team: RawTeam): string {
+	const label =
+		typeof team?.displayName === 'string' && team.displayName.trim().length
+			? team.displayName.trim()
+			: typeof team?.shortName === 'string' && team.shortName.trim().length
+				? team.shortName.trim()
+				: typeof team?.name === 'string' && team.name.trim().length
+					? team.name.trim()
+					: 'Unknown';
+
+	const normalized = label.toLowerCase();
+	if (normalized === 'blue side') return 'BS';
+	if (normalized === 'red side') return 'RS';
+
+	if (label.length <= 18) return label;
+
+	const initials = label
+		.split(/\s+/)
+		.map((word) => word.charAt(0).toUpperCase())
+		.join('');
+	return initials.length >= 2 ? initials : label.slice(0, 4);
+}
+
 interface OverviewMetric {
 	label: string;
 	value: string;
@@ -990,7 +1013,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 						})
 						.get(name)!;
 
-				accumulator.teams.add(team.name ?? 'Unknown Team');
+				accumulator.teams.add(teamTagFromRaw(team));
 				accumulator.games += 1;
 				accumulator.kills += playerKills;
 				accumulator.deaths += playerDeaths;
