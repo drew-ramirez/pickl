@@ -68,7 +68,7 @@
 			<!-- centered summary -->
 			<div class="text-center">
 				<div class="font-semibold text-slate-200">
-					{winnerLabel} WON • {m.blue.kills}-{m.red.kills} • {m.gameTime}
+					{winnerLabel} • {m.blue.kills}-{m.red.kills} • {m.gameTime}
 				</div>
 				<div class="text-xs text-slate-400">{vsLabel}</div>
 				<div class="text-xs text-slate-400">{m.map} • {m.queue} • {m.dateText}</div>
