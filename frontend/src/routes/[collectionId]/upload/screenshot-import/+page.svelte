@@ -838,7 +838,7 @@ const buildGamePayload = () => {
 	};
 </script>
 
-<div class="mx-auto flex max-w-[1400px] flex-col gap-10 px-6 py-10">
+<div class="mx-auto flex max-w-[1400px] flex-col gap-10">
 	<ScreenshotUploadSection
 		{screenshots}
 		on:setScreenshot={({ detail }) => setScreenshot(detail.index, detail.entry)}
