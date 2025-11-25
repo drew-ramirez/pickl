@@ -56,6 +56,8 @@
 	function removeToken(idx: number) {
 		tokens.splice(idx, 1);
 		dispatch('change', { tokens });
+		// keep suggestions visible after removals so users can continue typing
+		showDropdown = true;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -158,6 +160,8 @@
 			activeKey: context.activeKey,
 			valuePartial: context.value
 		});
+		// reopen suggestions as soon as user types again
+		showDropdown = true;
 	}
 </script>
 
