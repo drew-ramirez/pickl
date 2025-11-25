@@ -2,18 +2,18 @@
 	import { champions } from '$lib/data/champions';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
-	import {
-		createDefaultConfig,
-		createEmptyPlayers,
-		TEAM_ORDER,
-		DEFAULT_TEAM_NAMES,
-		clonePayload,
-		numericFromString,
-		createDefaultObjectives,
-		buildObjectiveArray,
-		objectivesArrayToRecord,
-		sanitizeUserText
-	} from './domain';
+import {
+	createDefaultConfig,
+	createEmptyPlayers,
+	TEAM_ORDER,
+	DEFAULT_TEAM_NAMES,
+	clonePayload,
+	numericFromString,
+	createDefaultObjectives,
+	objectivesArrayToRecord,
+	sanitizeUserText,
+	buildObjectiveArray
+} from './domain';
 	import { env as publicEnv } from '$env/dynamic/public';
 
 import type {
@@ -26,10 +26,16 @@ import type {
 } from './types';
 import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mongo/tournaments-repository';
 
-	import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
-	import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
-	import ParserRunSection from './sections/ParserRunSection.svelte';
-	import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
+import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
+import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
+import ParserRunSection from './sections/ParserRunSection.svelte';
+import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
+import {
+	applyOverridesToPayload as applyOverridesToPayloadHelper,
+	normalizeSlotsByTeam,
+	swapPlayersWithAssignments,
+	swapStatsWithAssignments
+} from '../shared/editor-helpers';
 
 	// ---------------------------------------------------------------------------
 	// constants / ids
@@ -669,20 +675,7 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 	else persistLightState();
 };
 
-const normalizeSlotsByTeam = (current: PlayerRow[]): PlayerRow[] => {
-	const bySide: Record<TeamSide, PlayerRow[]> = { blue: [], red: [] };
-	current.forEach((p) => bySide[p.team].push(p));
-	const resorted: PlayerRow[] = [];
-	(TEAM_ORDER as TeamSide[]).forEach((side) => {
-		const sorted = bySide[side]
-			.sort((a, b) => a.slot - b.slot || a.summoner.localeCompare(b.summoner))
-			.map((p, idx) => ({ ...p, slot: idx + 1 }));
-		resorted.push(...sorted);
-	});
-	return resorted;
-};
-
-const buildGamePayload = () => {
+ const buildGamePayload = () => {
 		if (!parserResult) return null;
 		const payload = applyOverridesToPayload(parserResult);
 		if (collectionId) {
