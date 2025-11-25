@@ -9,23 +9,26 @@
 		placeholder?: string;
 		scopeOptions?: string[];
 		keySuggestions?: TokenKey[];
-		// valueSuggestions should be everything you want to autocomplete:
 		valueSuggestions?: string[];
+		valueSuggestionsByKey?: Partial<Record<TokenKey, string[]>>;
+		// valueSuggestions should be everything you want to autocomplete:
 	}>();
 
 	let tokens = $state<Token[]>(props.tokens ?? []);
 	let inputValue = $state('');
 	const dispatch = createEventDispatcher<{
 		change: { tokens: Token[] };
+		inputChange: { raw: string; activeKey: TokenKey | null; valuePartial: string };
 	}>();
 
 	const availableKeys: TokenKey[] = ['player', 'champion', 'team', 'scope'];
-	const keySuggestions: TokenKey[] = props.keySuggestions ?? availableKeys;
+	const keySuggestions: TokenKey[] = $derived(props.keySuggestions ?? availableKeys);
+	const valueSuggestionsByKey = $derived(props.valueSuggestionsByKey ?? {});
 
 	// global value suggestions (players / champs / teams etc.) from parent
-	const valueSuggestions: string[] = (props.valueSuggestions ?? [])
-		.map((v: string) => v.trim())
-		.filter(Boolean);
+	const valueSuggestions: string[] = $derived(
+		(props.valueSuggestions ?? []).map((v: string) => v.trim()).filter(Boolean)
+	);
 
 	let showDropdown = $state(false);
 
@@ -77,6 +80,18 @@
 	}
 
 	// suggestions for the dropdown under the input
+	const normalize = (value: string) => value.toLowerCase().trim();
+
+	const resolveContext = (
+		raw: string
+	): { raw: string; activeKey: TokenKey | null; value: string } => {
+		const trimmed = raw.trim();
+		if (!trimmed.includes(':')) return { raw: trimmed, activeKey: null, value: '' };
+		const [prefix, ...rest] = trimmed.split(':');
+		const key = availableKeys.includes(prefix as TokenKey) ? (prefix as TokenKey) : null;
+		return { raw: trimmed, activeKey: key, value: rest.join(':').trimStart() };
+	};
+
 	const activeSuggestions: string[] = $derived.by(() => {
 		const raw = inputValue.trim();
 
@@ -94,13 +109,22 @@
 		}
 
 		// now we're in "key:partial" state – suggest values
-		const [prefix, partial = ''] = raw.split(':', 2);
-		const matchKey = keySuggestions.find((k: TokenKey) => k === prefix) ?? null;
+		const { activeKey: matchKey, value } = resolveContext(raw);
 
-		if (!matchKey || !valueSuggestions.length) return [];
+		if (!matchKey) return [];
 
-		const lowerPartial = partial.toLowerCase();
-		return valueSuggestions.filter((v: string) => v.toLowerCase().startsWith(lowerPartial));
+		const pool = valueSuggestionsByKey?.[matchKey]?.length
+			? valueSuggestionsByKey[matchKey]!
+			: valueSuggestions;
+
+		if (!pool.length) return [];
+
+		const lowerPartial = normalize(value);
+		const starts = pool.filter((v: string) => normalize(v).startsWith(lowerPartial));
+		const includes = pool.filter(
+			(v: string) => !starts.includes(v) && normalize(v).includes(lowerPartial)
+		);
+		return [...starts, ...includes].slice(0, 20);
 	});
 
 	function applySuggestion(value: string) {
@@ -123,6 +147,16 @@
 		}
 
 		showDropdown = false;
+	}
+
+	function handleInput(event: Event) {
+		inputValue = (event.target as HTMLInputElement)?.value ?? '';
+		const context = resolveContext(inputValue);
+		dispatch('inputChange', {
+			raw: context.raw,
+			activeKey: context.activeKey,
+			valuePartial: context.value
+		});
 	}
 </script>
 
@@ -167,6 +201,7 @@
 			bind:value={inputValue}
 			onkeydown={handleKeydown}
 			onfocus={() => (showDropdown = true)}
+			oninput={handleInput}
 		/>
 	</div>
 

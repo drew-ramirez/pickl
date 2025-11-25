@@ -4,9 +4,10 @@
 	import { page } from '$app/stores';
 	import { applyOverridesToPayload } from '../shared/editor-helpers';
 	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
-	import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
-	import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
-	import ChipFilterInput, { type Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
+import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
+import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
+import ChipFilterInput, { type Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
+import { champions } from '$lib/data/champions';
 
 	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -28,6 +29,43 @@
 	let fromDate = $state('');
 	let toDate = $state('');
 	let filters = $state<FilterToken[]>([]);
+	let playerSuggestions = $state<string[]>([]);
+	let teamSuggestions = $state<string[]>([]);
+	let championSuggestions = $state<string[]>(champions.map((c) => c.displayName));
+	let scopeSuggestions = $state<string[]>(['inhouse', 'tournament']);
+	let inputDebounce: ReturnType<typeof setTimeout> | null = null;
+
+	const normalize = (value: string) => (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+	const getChampionSuggestions = (query: string) => {
+		const q = normalize(query);
+		if (!q) return champions.slice(0, 12).map((c) => c.displayName);
+		const starts = champions.filter((c) => normalize(c.displayName).startsWith(q));
+		const includes = champions.filter(
+			(c) => !starts.includes(c) && normalize(c.displayName).includes(q)
+		);
+		return [...starts, ...includes].slice(0, 12).map((c) => c.displayName);
+	};
+
+	const extractSuggestions = (games: any[]) => {
+		const players = new Set<string>();
+		const teams = new Set<string>();
+		games.forEach((g: any) => {
+			const tms = Array.isArray(g?.teams) ? g.teams : [];
+			for (const t of tms) {
+				const name = (t?.displayName ?? t?.shortName ?? t?.name ?? '').toString().trim();
+				if (name) teams.add(name);
+				const plist = Array.isArray(t?.players) ? t.players : [];
+				for (const p of plist) {
+					if (typeof p?.summoner === 'string' && p.summoner.trim().length) {
+						players.add(p.summoner.trim());
+					}
+				}
+			}
+		});
+		playerSuggestions = Array.from(players);
+		teamSuggestions = Array.from(teams);
+	};
 
 	const toTeamSide = (name: string): TeamSide => (name === 'Red Side' ? 'red' : 'blue');
 
@@ -55,6 +93,7 @@
 				id: g.id ?? g._id ?? '',
 				label: formatGameLabel(g)
 			}));
+			extractSuggestions(data ?? []);
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : 'Failed to load recent games';
 		}
@@ -86,8 +125,56 @@
 				id: g.id ?? g._id ?? '',
 				label: formatGameLabel(g)
 			}));
+			extractSuggestions(data ?? []);
 		} catch {
 			suggestions = [];
+		}
+	};
+
+	const fetchValueSuggestions = async (key: FilterToken['key'] | null, partial: string) => {
+		const q = partial.trim();
+
+		if (key === 'champion') {
+			championSuggestions = getChampionSuggestions(q);
+			return;
+		}
+
+		if (key === 'scope') {
+			const lower = q.toLowerCase();
+			const base = ['inhouse', 'tournament'];
+			scopeSuggestions = lower ? base.filter((s) => s.includes(lower)) : base;
+			return;
+		}
+
+		const params = new URLSearchParams();
+		params.set('limit', '12');
+		params.set('collectionId', $page.params.collectionId ?? '');
+		if (fromDate) params.set('from', fromDate);
+		if (toDate) params.set('to', toDate);
+		if (q) {
+			if (key === 'player' || key === 'team') {
+				params.append(key, q);
+			} else {
+				params.set('q', q);
+			}
+		}
+		// include other filters to keep suggestions relevant, skip the active one
+		filters.forEach((t) => {
+			if (t.key === key) return;
+			if (t.key === 'player') params.append('player', t.value);
+			if (t.key === 'champion') params.append('champion', t.value);
+			if (t.key === 'team') params.append('team', t.value);
+			if (t.key === 'scope') params.append('scope', t.value);
+			if (t.key === 'text') params.append('q', t.value);
+		});
+
+		try {
+			const res = await fetch(`/api/games/search?${params.toString()}`);
+			if (!res.ok) return;
+			const { data } = await res.json();
+			extractSuggestions(data ?? []);
+		} catch {
+			/* ignore */
 		}
 	};
 
@@ -234,6 +321,13 @@
 		});
 	};
 
+	const handleFilterInput = ({ activeKey, valuePartial }: { activeKey: FilterToken['key'] | null; valuePartial: string }) => {
+		if (inputDebounce) clearTimeout(inputDebounce);
+		inputDebounce = setTimeout(() => {
+			void fetchValueSuggestions(activeKey, valuePartial);
+		}, 200);
+	};
+
 	const save = async () => {
 		if (!match) return;
 		const playerRows: PlayerRow[] = players.map((p) => ({
@@ -288,7 +382,13 @@
 						<ChipFilterInput
 							tokens={filters}
 							keySuggestions={['player', 'champion', 'team', 'scope']}
-							valueSuggestions={[...new Set([...recent, ...suggestions].flatMap((s) => s.label.split(/\s+/)))]}
+							valueSuggestionsByKey={{
+								player: playerSuggestions,
+								team: teamSuggestions,
+								champion: championSuggestions,
+								scope: scopeSuggestions
+							}}
+							on:inputChange={({ detail }) => handleFilterInput(detail)}
 							on:change={({ detail }) => {
 								filters = detail.tokens;
 								void fetchSuggestions();
