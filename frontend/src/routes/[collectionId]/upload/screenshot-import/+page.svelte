@@ -531,7 +531,9 @@ const applyHydratedState = (hydrated: {
 						champion: override.champion,
 						combat: {
 							...(base.combat ?? {}),
-							kda: override.kda || base.combat?.kda
+							kda: override.kda || base.combat?.kda,
+							first_blood: isFirstBlood,
+							first_blood_kill: isFirstBlood
 						},
 						income_and_minions: {
 							...(base.income_and_minions ?? {}),
