@@ -11,6 +11,7 @@
 		onSwapPlayer?: (playerId: string) => void;
 		pendingPlayerSwap?: string | null;
 		pendingStatsSwap?: string | null;
+		scrollable?: boolean;
 	}>();
 
 	const players = $derived(props.players ?? []);
@@ -19,6 +20,7 @@
 	const onSwapPlayer = props.onSwapPlayer;
 	const pendingPlayerSwap = $derived(props.pendingPlayerSwap ?? null);
 	const pendingStatsSwap = $derived(props.pendingStatsSwap ?? null);
+	const scrollable = $derived(props.scrollable ?? true);
 
 	type StatField =
 		| 'combat.kda'
@@ -171,7 +173,7 @@
 
 <div class="space-y-4">
 	<div
-		class="rounded-xl border border-slate-900/60 bg-slate-900/40 max-h-[560px] overflow-y-auto scrollbar-theme"
+		class={`rounded-xl border border-slate-900/60 bg-slate-900/40 ${scrollable ? 'max-h-[560px] overflow-y-auto scrollbar-theme' : 'overflow-visible'}`}
 	>
 		<div
 			class="grid items-center border-b border-slate-800/60 px-4 py-3 sticky top-0 z-10 bg-slate-900"

@@ -6,8 +6,9 @@
 	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
 import { objectivesArrayToRecord, TEAM_ORDER } from '../screenshot-import/domain';
 import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
-import ChipFilterInput, { type Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
-import { champions } from '$lib/data/champions';
+	import ChipFilterInput, { type Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
+	import { champions } from '$lib/data/champions';
+	import { buildMatchSummary } from '$lib/utils/matches';
 
 	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -204,15 +205,20 @@ import { champions } from '$lib/data/champions';
 		loadState = 'loading';
 		loadError = null;
 		try {
-			const res = await fetch(`/${$page.params.collectionId}/api/games/${id}`);
-			if (!res.ok) throw new Error(`Failed to load game (${res.status})`);
-			const data = await res.json();
-			match = data as MatchSummary;
-			const next: EditablePlayer[] = [
-				...(match?.blue.players ?? []).map((p, idx) => ({
-					...p,
-					id: `blue-${idx}`,
-					slot: idx + 1
+		const res = await fetch(`/${$page.params.collectionId}/api/games/${id}`);
+		if (!res.ok) throw new Error(`Failed to load game (${res.status})`);
+		const data = await res.json();
+		const summary: MatchSummary =
+			data?.blue && data?.red ? (data as MatchSummary) : buildMatchSummary(data);
+		if (!summary?.blue?.players || !summary?.red?.players) {
+			throw new Error('Game is missing team player data');
+		}
+		match = summary;
+		const next: EditablePlayer[] = [
+			...(match?.blue.players ?? []).map((p, idx) => ({
+				...p,
+				id: `blue-${idx}`,
+				slot: idx + 1
 				})),
 				...(match?.red.players ?? []).map((p, idx) => ({ ...p, id: `red-${idx}`, slot: idx + 1 }))
 			];
@@ -495,6 +501,7 @@ import { champions } from '$lib/data/champions';
 			onSwapStats={(id) => handleSwapStats(id as string)}
 			{pendingPlayerSwap}
 			{pendingStatsSwap}
+			scrollable={false}
 		/>
 
 		<div class="flex gap-2">
