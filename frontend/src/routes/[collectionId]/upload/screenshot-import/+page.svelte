@@ -443,19 +443,23 @@ let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjec
 		}
 	};
 
-const hydrateFromParser = (payload: Record<string, any>) => {
-	const template = createEmptyPlayers(uuid);
-	const names = { ...DEFAULT_TEAM_NAMES };
-	const displayNames: Record<TeamSide, string> = { ...DEFAULT_TEAM_NAMES };
-	const teams = Array.isArray(payload?.teams) ? payload.teams : [];
-	const statAssignments: Record<string, any> = {};
-	const objectivesDraft = createDefaultObjectives();
+	const hydrateFromParser = (payload: Record<string, any>) => {
+		const template = createEmptyPlayers(uuid);
+		const names = { ...DEFAULT_TEAM_NAMES };
+		const displayNames: Record<TeamSide, string> = { ...DEFAULT_TEAM_NAMES };
+		const teams = Array.isArray(payload?.teams) ? payload.teams : [];
+		const statAssignments: Record<string, any> = {};
+		const objectivesDraft = createDefaultObjectives();
 
-	teams.slice(0, TEAM_ORDER.length).forEach((team, index) => {
-		const side = TEAM_ORDER[index];
-		if (team?.name) names[side] = team.name;
-		if (team?.displayName) displayNames[side] = team.displayName;
-		objectivesDraft[side] = objectivesArrayToRecord(team?.objectives_from_scoreboard_order);
+		teams.slice(0, TEAM_ORDER.length).forEach((team, index) => {
+			const side = TEAM_ORDER[index];
+			if (team?.name) names[side] = team.name;
+			if (team?.displayName) displayNames[side] = team.displayName;
+			const parsedObjectives = objectivesArrayToRecord(team?.objectives_from_scoreboard_order);
+			const hasParserObjectives =
+				Array.isArray(team?.objectives_from_scoreboard_order) &&
+				team.objectives_from_scoreboard_order.length > 0;
+			objectivesDraft[side] = hasParserObjectives ? parsedObjectives : teamObjectives[side];
 			const roster = Array.isArray(team?.players) ? team.players.slice(0, 5) : [];
 			roster.forEach((entry: any, slotIndex: number) => {
 				const abs = side === 'blue' ? slotIndex : 5 + slotIndex;
@@ -665,6 +669,19 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 	else persistLightState();
 };
 
+const normalizeSlotsByTeam = (current: PlayerRow[]): PlayerRow[] => {
+	const bySide: Record<TeamSide, PlayerRow[]> = { blue: [], red: [] };
+	current.forEach((p) => bySide[p.team].push(p));
+	const resorted: PlayerRow[] = [];
+	(TEAM_ORDER as TeamSide[]).forEach((side) => {
+		const sorted = bySide[side]
+			.sort((a, b) => a.slot - b.slot || a.summoner.localeCompare(b.summoner))
+			.map((p, idx) => ({ ...p, slot: idx + 1 }));
+		resorted.push(...sorted);
+	});
+	return resorted;
+};
+
 const buildGamePayload = () => {
 		if (!parserResult) return null;
 		const payload = applyOverridesToPayload(parserResult);
@@ -736,8 +753,22 @@ const buildGamePayload = () => {
 		const nextPlayers = [...players];
 		const first = nextPlayers[firstIndex];
 		const second = nextPlayers[secondIndex];
-		nextPlayers[firstIndex] = { ...first, champion: second.champion, summoner: second.summoner };
-		nextPlayers[secondIndex] = { ...second, champion: first.champion, summoner: first.summoner };
+		const crossTeam = first.team !== second.team;
+		// swap core fields
+		nextPlayers[firstIndex] = {
+			...first,
+			champion: second.champion,
+			summoner: second.summoner,
+			team: crossTeam ? second.team : first.team,
+			slot: crossTeam ? second.slot : first.slot
+		};
+		nextPlayers[secondIndex] = {
+			...second,
+			champion: first.champion,
+			summoner: first.summoner,
+			team: crossTeam ? first.team : second.team,
+			slot: crossTeam ? first.slot : second.slot
+		};
 		players = nextPlayers;
 		const nextAssignments = { ...playerStatAssignments };
 		const firstBlock = nextAssignments[first.id];
@@ -746,6 +777,9 @@ const buildGamePayload = () => {
 		nextAssignments[second.id] = firstBlock;
 		playerStatAssignments = nextAssignments;
 		pendingChampionSwap = null;
+		if (crossTeam) {
+			players = normalizeSlotsByTeam(players);
+		}
 		if (parserResult) regenExportPreview();
 		else persistLightState();
 	};
@@ -765,11 +799,28 @@ const buildGamePayload = () => {
 			pendingStatsSwap = null;
 			return;
 		}
+		const crossTeam = first.team !== second.team;
 		players = players.map((p) => {
 			if (p.id === first.id)
-				return { ...p, kda: second.kda, cs: second.cs, gold: second.gold, damage: second.damage };
+				return {
+					...p,
+					kda: second.kda,
+					cs: second.cs,
+					gold: second.gold,
+					damage: second.damage,
+					team: crossTeam ? second.team : first.team,
+					slot: crossTeam ? second.slot : first.slot
+				};
 			if (p.id === second.id)
-				return { ...p, kda: first.kda, cs: first.cs, gold: first.gold, damage: first.damage };
+				return {
+					...p,
+					kda: first.kda,
+					cs: first.cs,
+					gold: first.gold,
+					damage: first.damage,
+					team: crossTeam ? first.team : second.team,
+					slot: crossTeam ? first.slot : second.slot
+				};
 			return p;
 		});
 		const nextAssignments = { ...playerStatAssignments };
@@ -779,6 +830,9 @@ const buildGamePayload = () => {
 		nextAssignments[second.id] = firstBlock;
 		playerStatAssignments = nextAssignments;
 		pendingStatsSwap = null;
+		if (crossTeam) {
+			players = normalizeSlotsByTeam(players);
+		}
 		if (parserResult) regenExportPreview();
 		else persistLightState();
 	};
