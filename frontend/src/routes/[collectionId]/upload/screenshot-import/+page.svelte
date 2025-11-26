@@ -2,18 +2,18 @@
 	import { champions } from '$lib/data/champions';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
-	import {
-		createDefaultConfig,
-		createEmptyPlayers,
-		TEAM_ORDER,
-		DEFAULT_TEAM_NAMES,
-		clonePayload,
-		numericFromString,
-		createDefaultObjectives,
-		buildObjectiveArray,
-		objectivesArrayToRecord,
-		sanitizeUserText
-	} from './domain';
+import {
+	createDefaultConfig,
+	createEmptyPlayers,
+	TEAM_ORDER,
+	DEFAULT_TEAM_NAMES,
+	clonePayload,
+	numericFromString,
+	createDefaultObjectives,
+	objectivesArrayToRecord,
+	sanitizeUserText,
+	buildObjectiveArray
+} from './domain';
 	import { env as publicEnv } from '$env/dynamic/public';
 
 import type {
@@ -26,10 +26,17 @@ import type {
 } from './types';
 import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mongo/tournaments-repository';
 
-	import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
-	import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
-	import ParserRunSection from './sections/ParserRunSection.svelte';
-	import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
+import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
+import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
+import ParserRunSection from './sections/ParserRunSection.svelte';
+import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
+import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
+import {
+	applyOverridesToPayload as applyOverridesToPayloadHelper,
+	normalizeSlotsByTeam,
+	swapPlayersWithAssignments,
+	swapStatsWithAssignments
+} from '../shared/editor-helpers';
 
 	// ---------------------------------------------------------------------------
 	// constants / ids
@@ -669,20 +676,7 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 	else persistLightState();
 };
 
-const normalizeSlotsByTeam = (current: PlayerRow[]): PlayerRow[] => {
-	const bySide: Record<TeamSide, PlayerRow[]> = { blue: [], red: [] };
-	current.forEach((p) => bySide[p.team].push(p));
-	const resorted: PlayerRow[] = [];
-	(TEAM_ORDER as TeamSide[]).forEach((side) => {
-		const sorted = bySide[side]
-			.sort((a, b) => a.slot - b.slot || a.summoner.localeCompare(b.summoner))
-			.map((p, idx) => ({ ...p, slot: idx + 1 }));
-		resorted.push(...sorted);
-	});
-	return resorted;
-};
-
-const buildGamePayload = () => {
+ const buildGamePayload = () => {
 		if (!parserResult) return null;
 		const payload = applyOverridesToPayload(parserResult);
 		if (collectionId) {
@@ -744,42 +738,15 @@ const buildGamePayload = () => {
 			pendingChampionSwap = null;
 			return;
 		}
-		const firstIndex = players.findIndex((p) => p.id === pendingChampionSwap);
-		const secondIndex = players.findIndex((p) => p.id === id);
-		if (firstIndex === -1 || secondIndex === -1) {
-			pendingChampionSwap = null;
-			return;
-		}
-		const nextPlayers = [...players];
-		const first = nextPlayers[firstIndex];
-		const second = nextPlayers[secondIndex];
-		const crossTeam = first.team !== second.team;
-		// swap core fields
-		nextPlayers[firstIndex] = {
-			...first,
-			champion: second.champion,
-			summoner: second.summoner,
-			team: crossTeam ? second.team : first.team,
-			slot: crossTeam ? second.slot : first.slot
-		};
-		nextPlayers[secondIndex] = {
-			...second,
-			champion: first.champion,
-			summoner: first.summoner,
-			team: crossTeam ? first.team : second.team,
-			slot: crossTeam ? first.slot : second.slot
-		};
+		const { players: nextPlayers, assignments } = swapPlayersWithAssignments(
+			players,
+			playerStatAssignments,
+			pendingChampionSwap,
+			id
+		);
 		players = nextPlayers;
-		const nextAssignments = { ...playerStatAssignments };
-		const firstBlock = nextAssignments[first.id];
-		const secondBlock = nextAssignments[second.id];
-		nextAssignments[first.id] = secondBlock;
-		nextAssignments[second.id] = firstBlock;
-		playerStatAssignments = nextAssignments;
+		playerStatAssignments = assignments;
 		pendingChampionSwap = null;
-		if (crossTeam) {
-			players = normalizeSlotsByTeam(players);
-		}
 		if (parserResult) regenExportPreview();
 		else persistLightState();
 	};
@@ -793,52 +760,22 @@ const buildGamePayload = () => {
 			pendingStatsSwap = null;
 			return;
 		}
-		const first = players.find((p) => p.id === pendingStatsSwap);
-		const second = players.find((p) => p.id === id);
-		if (!first || !second) {
-			pendingStatsSwap = null;
-			return;
-		}
-		const crossTeam = first.team !== second.team;
-		players = players.map((p) => {
-			if (p.id === first.id)
-				return {
-					...p,
-					kda: second.kda,
-					cs: second.cs,
-					gold: second.gold,
-					damage: second.damage,
-					team: crossTeam ? second.team : first.team,
-					slot: crossTeam ? second.slot : first.slot
-				};
-			if (p.id === second.id)
-				return {
-					...p,
-					kda: first.kda,
-					cs: first.cs,
-					gold: first.gold,
-					damage: first.damage,
-					team: crossTeam ? first.team : second.team,
-					slot: crossTeam ? first.slot : second.slot
-				};
-			return p;
-		});
-		const nextAssignments = { ...playerStatAssignments };
-		const firstBlock = nextAssignments[first.id];
-		const secondBlock = nextAssignments[second.id];
-		nextAssignments[first.id] = secondBlock;
-		nextAssignments[second.id] = firstBlock;
-		playerStatAssignments = nextAssignments;
+
+		const { players: nextPlayers, assignments } = swapStatsWithAssignments(
+			players,
+			playerStatAssignments,
+			pendingStatsSwap,
+			id
+		);
+		players = nextPlayers;
+		playerStatAssignments = assignments;
 		pendingStatsSwap = null;
-		if (crossTeam) {
-			players = normalizeSlotsByTeam(players);
-		}
 		if (parserResult) regenExportPreview();
 		else persistLightState();
 	};
 </script>
 
-<div class="mx-auto flex max-w-[1400px] flex-col gap-10 px-6 py-10">
+<div class="mx-auto flex max-w-[1400px] flex-col gap-10">
 	<ScreenshotUploadSection
 		{screenshots}
 		on:setScreenshot={({ detail }) => setScreenshot(detail.index, detail.entry)}

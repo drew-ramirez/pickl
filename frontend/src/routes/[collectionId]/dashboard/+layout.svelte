@@ -35,12 +35,13 @@
 		};
 	}>();
 
-	const collectionName = data.collection.name ?? data.collection.collectionId;
-	const tournaments = data.tournaments ?? [];
-	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
-	let showPickemsSettings = $state(false);
-	let pickemsCloseOverride = $state<string | null | undefined>(undefined);
-	let lastPickemsMetaKey = '';
+const collectionName = data.collection.name ?? data.collection.collectionId;
+const tournaments = data.tournaments ?? [];
+const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+let showPickemsSettings = $state(false);
+let pickemsCloseOverride = $state<string | null | undefined>(undefined);
+let lastPickemsMetaKey = '';
+const showHero = $derived(!$page.url.pathname.includes('/upload'));
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -259,14 +260,15 @@
 	></div>
 
 	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
+		{#if showHero}
 		<header
 			class="relative z-[60] overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
 		>
-			<div class="relative z-10">
-				<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-					<div>
-						<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
-							Collection Analytics
+		<div class="relative z-10">
+			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+				<div>
+					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
+						Collection Analytics
 						</p>
 						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
 							{collectionName} Dashboard
@@ -401,11 +403,12 @@
 			<div
 				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
 			></div>
-		</header>
+			</header>
+		{/if}
 
-		<section>
-			{@render children?.()}
-		</section>
+			<section>
+				{@render children?.()}
+			</section>
 	</section>
 </div>
 
