@@ -128,20 +128,34 @@ export function applyOverridesToPayload(params: {
 	} = params;
 
 	const clone = clonePayload(basePayload);
-	const playersByTeam = new Map<string, PlayerRow[]>();
+	const playersBySide = new Map<TeamSide, PlayerRow[]>();
 	players.forEach((p) => {
-		const label = teamNames[p.team];
-		if (!playersByTeam.has(label)) playersByTeam.set(label, []);
-		playersByTeam.get(label)!.push(p);
+		const side = p.team;
+		if (!playersBySide.has(side)) playersBySide.set(side, []);
+		playersBySide.get(side)!.push(p);
 	});
 
 	if (Array.isArray(clone.teams)) {
 		clone.teams = clone.teams.map((team: any, idx: number) => {
-			const overrides = playersByTeam.get(team?.name ?? '');
+			const sideKey = team?.name === teamNames.blue ? 'blue' : team?.name === teamNames.red ? 'red' : TEAM_ORDER[idx];
+			const overrides = playersBySide.get(sideKey);
 			if (!overrides) return team;
 			const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-			const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
-				const override = sorted[i];
+			const basePlayers: any[] = Array.isArray(team.players) ? team.players : [];
+
+			const findOverrideForEntry = (entry: any, index: number): PlayerRow | undefined => {
+				const bySummoner = sorted.find(
+					(o) =>
+						typeof entry?.summoner === 'string' &&
+						entry.summoner.trim().toLowerCase() === o.summoner.trim().toLowerCase()
+				);
+				if (bySummoner) return bySummoner;
+				const bySlot = sorted.find((o) => o.slot === index + 1);
+				return bySlot;
+			};
+
+			const updatedPlayers = basePlayers.map((entry, i) => {
+				const override = findOverrideForEntry(entry, i);
 				if (!override) return entry;
 				const assigned = playerStatAssignments[override.id] ?? entry;
 				const base = clonePayload(assigned ?? {});
@@ -175,17 +189,11 @@ export function applyOverridesToPayload(params: {
 					}
 				};
 			});
-			const sideKey =
-				team?.name === teamNames.blue
-					? 'blue'
-					: team?.name === teamNames.red
-						? 'red'
-						: TEAM_ORDER[idx];
-			const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
-			const objectivesArray = objectiveInput
-				? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
-				: team.objectives_from_scoreboard_order;
-			const displayName = teamDisplayNames[sideKey]?.trim?.();
+				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
+				const objectivesArray = objectiveInput
+					? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
+					: team.objectives_from_scoreboard_order;
+				const displayName = teamDisplayNames[sideKey]?.trim?.();
 
 			return {
 				...team,

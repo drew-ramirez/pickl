@@ -17,6 +17,7 @@
   "include": [
     "src",
     "scripts",
+    "tests",
     ".svelte-kit/ambient.d.ts",
     ".svelte-kit/types/**/*.d.ts"
   ]

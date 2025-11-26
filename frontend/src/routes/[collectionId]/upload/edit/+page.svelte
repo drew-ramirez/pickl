@@ -21,6 +21,7 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 	let loadState = $state<LoadState>('idle');
 	let loadError = $state<string | null>(null);
 	let selectedId = $state('');
+	let rawGame = $state<Record<string, any> | null>(null);
 	let match = $state<MatchSummary | null>(null);
 	let players = $state<EditablePlayer[]>([]);
 	let pendingPlayerSwap = $state<string | null>(null);
@@ -208,6 +209,7 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 		const res = await fetch(`/${$page.params.collectionId}/api/games/${id}`);
 		if (!res.ok) throw new Error(`Failed to load game (${res.status})`);
 		const data = await res.json();
+		rawGame = data;
 		const summary: MatchSummary =
 			data?.blue && data?.red ? (data as MatchSummary) : buildMatchSummary(data);
 		if (!summary?.blue?.players || !summary?.red?.players) {
@@ -321,7 +323,7 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 	const handleChange = (playerId: string, field: string, value: string | number | boolean) => {
 		players = players.map((p) => {
 			if (p.id !== playerId) return p;
-			const stats = structuredClone(p.stats);
+			const stats = JSON.parse(JSON.stringify(p.stats));
 			const segments = field.split('.');
 			let cursor: any = stats;
 			for (let i = 0; i < segments.length - 1; i += 1) {
@@ -340,38 +342,68 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 		}, 200);
 	};
 
-	const save = async () => {
-		if (!match) return;
-		const playerRows: PlayerRow[] = players.map((p) => ({
-			id: p.id,
-			team: toTeamSide(p.team),
-			slot: p.slot,
-			champion: p.champion,
-			summoner: p.summoner,
-			kda: p.stats.combat.kda ?? `${p.k}/${p.d}/${p.a}`,
-			cs: String(p.stats.incomeAndMinions.minionsKilled ?? ''),
-			gold: String(p.stats.incomeAndMinions.goldEarned ?? ''),
-			damage: String(p.stats.damageDealt.totalToChampions ?? '')
-		}));
+		const save = async () => {
+			if (!match || !rawGame) return;
+			// capture non-null references for type narrowing
+			const currentMatch = match;
+			const playerRows: PlayerRow[] = players.map((p) => ({
+				id: p.id,
+				team: toTeamSide(p.team),
+				slot: p.slot,
+				champion: p.champion,
+				summoner: p.summoner,
+				kda: p.stats.combat.kda ?? `${p.k}/${p.d}/${p.a}`,
+				cs: String(p.stats.incomeAndMinions.minionsKilled ?? ''),
+				gold: String(p.stats.incomeAndMinions.goldEarned ?? ''),
+				damage: String(p.stats.damageDealt.totalToChampions ?? '')
+			}));
 
-		const payload = applyOverridesToPayload({
-			basePayload: match,
-			players: playerRows,
-			playerStatAssignments: {},
-			teamNames: {
-				blue: match.blue.name,
-				red: match.red.name
-			},
-			teamDisplayNames: {
-				blue: match.blue.displayName ?? match.blue.name,
-				red: match.red.displayName ?? match.red.name
-			},
-			teamObjectives: {
-				blue: toTeamObjectivesStrings(match.blue.objectives as any),
-				red: toTeamObjectivesStrings(match.red.objectives as any)
-			},
-			firstBloodId: null
-		});
+		const rawTeams = Array.isArray(rawGame?.teams) ? rawGame.teams : [];
+			const rawBlue =
+				rawTeams.find(
+					(t: any) =>
+						t?.name === currentMatch.blue.name ||
+						t?.displayName === currentMatch.blue.displayName ||
+						t?.shortName === currentMatch.blue.shortName
+				) ?? rawTeams[0];
+			const rawRed =
+				rawTeams.find(
+					(t: any) =>
+						t?.name === currentMatch.red.name ||
+						t?.displayName === currentMatch.red.displayName ||
+						t?.shortName === currentMatch.red.shortName
+				) ?? rawTeams[1] ?? rawTeams[0];
+
+			const payload = applyOverridesToPayload({
+				basePayload: rawGame,
+				players: playerRows,
+				playerStatAssignments: {},
+				teamNames: {
+					blue: rawBlue?.name ?? currentMatch.blue.name,
+					red: rawRed?.name ?? currentMatch.red.name
+				},
+				teamDisplayNames: {
+					blue: rawBlue?.displayName ?? currentMatch.blue.displayName ?? currentMatch.blue.name,
+					red: rawRed?.displayName ?? currentMatch.red.displayName ?? currentMatch.red.name
+				},
+				teamObjectives: {
+					blue: toTeamObjectivesStrings(currentMatch.blue.objectives as any),
+					red: toTeamObjectivesStrings(currentMatch.red.objectives as any)
+				},
+				firstBloodId: null
+			});
+
+		const collectionId = $page.params.collectionId ?? '';
+		const existingCollections = Array.isArray(rawGame?.collectionIds)
+			? rawGame.collectionIds.filter((c: any) => typeof c === 'string')
+			: [];
+		const nextCollections = new Set(existingCollections);
+		if (collectionId) nextCollections.add(collectionId);
+		payload.collectionIds = Array.from(nextCollections);
+		if (typeof rawGame?.leagueId === 'string' && rawGame.leagueId.trim()) {
+			payload.leagueId = rawGame.leagueId;
+		}
+
 		await fetch('/api/games', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
