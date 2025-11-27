@@ -4,6 +4,7 @@ import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listGames, upsertGame, type UpsertGamePayload } from '$lib/server/mongo/games-repository';
 import { requireAdmin } from '$lib/server/api/admin-auth';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import { logAdminAction } from '$lib/server/admin-logger';
 
 function ensureMongo(): void {
 	if (!hasMongoConfiguration()) {
@@ -103,6 +104,41 @@ export const POST: RequestHandler = async (event) => {
 	payload.collectionIds = Array.from(targetCollections);
 
 	const result = await upsertGame(payload);
+
+	const isCreate = Boolean(result.upsertedId);
+	const hasScreenshotImport =
+		Array.isArray(payload.sources) &&
+		payload.sources.some(
+			(src: any) =>
+				src &&
+				typeof src === 'object' &&
+				(src.reference === 'screenshot-import' || src.type === 'upload')
+		);
+	const action = hasScreenshotImport
+		? 'upload_screenshot'
+		: isCreate
+			? 'create_match'
+			: 'edit_match';
+	const primaryCollectionId = payload.collectionIds?.[0] ?? null;
+
+	void logAdminAction({
+		action,
+		actorId: session.userId,
+		actorName: session.username ?? null,
+		collectionId: primaryCollectionId,
+		resourceType: 'game',
+		resourceId: result.slug ?? payload.slug ?? null,
+		meta: {
+			upsertedId: result.upsertedId,
+			matchedCount: result.matchedCount,
+			modifiedCount: result.modifiedCount,
+			collectionIds: payload.collectionIds,
+			leagueId: payload.leagueId ?? null
+		},
+		event
+	}).catch((err) => {
+		console.error('[admin-log] failed to log game upsert', err);
+	});
 
 	return json(
 		{
