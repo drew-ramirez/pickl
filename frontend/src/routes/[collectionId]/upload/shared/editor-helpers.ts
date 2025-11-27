@@ -134,66 +134,49 @@ export function applyOverridesToPayload(params: {
 		if (!playersBySide.has(side)) playersBySide.set(side, []);
 		playersBySide.get(side)!.push(p);
 	});
+	const assignmentById = new Map<string, any>();
+	const assignmentBySummoner = new Map<string, any>();
+	Object.entries(playerStatAssignments).forEach(([key, value]) => {
+		assignmentById.set(key, value);
+		if (typeof (value as any)?.summoner === 'string') {
+			assignmentBySummoner.set((value as any).summoner.trim().toLowerCase(), value);
+		}
+	});
 
 	if (Array.isArray(clone.teams)) {
 		clone.teams = clone.teams.map((team: any, idx: number) => {
 			const sideKey = team?.name === teamNames.blue ? 'blue' : team?.name === teamNames.red ? 'red' : TEAM_ORDER[idx];
 			const overrides = playersBySide.get(sideKey);
 			if (!overrides) return team;
-			const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-			const basePlayers: any[] = Array.isArray(team.players) ? team.players : [];
+			const sortedOverrides = [...overrides].sort((a, b) => a.slot - b.slot);
 
-			const findOverrideForEntry = (entry: any, index: number): PlayerRow | undefined => {
-				const bySummoner = sorted.find(
-					(o) =>
-						typeof entry?.summoner === 'string' &&
-						entry.summoner.trim().toLowerCase() === o.summoner.trim().toLowerCase()
-				);
-				if (bySummoner) return bySummoner;
-				const bySlot = sorted.find((o) => o.slot === index + 1);
-				return bySlot;
-			};
-
-			const updatedPlayers = basePlayers.map((entry, i) => {
-				const override = findOverrideForEntry(entry, i);
-				if (!override) return entry;
-				const assigned = playerStatAssignments[override.id] ?? entry;
-				const base = clonePayload(assigned ?? {});
+			const updatedPlayers = sortedOverrides.map((override) => {
+				const summonerKey =
+					typeof override?.summoner === 'string' ? override.summoner.trim().toLowerCase() : '';
+				const fromSummoner = summonerKey ? assignmentBySummoner.get(summonerKey) : null;
+				const fromId = assignmentById.get(override.id) ?? assignmentById.get(override.summoner ?? '');
+				const assigned = fromSummoner ?? fromId ?? {};
+				const base = clonePayload(assigned);
 				const isFirstBlood = firstBloodId === override.id;
+
 				return {
 					...base,
 					team: team?.name ?? base.team,
-					summoner: override.summoner,
-					champion: override.champion,
+					summoner: override.summoner ?? base.summoner,
+					champion: override.champion ?? base.champion,
 					combat: {
-						...(base.combat ?? {}),
-						kda: override.kda || base.combat?.kda,
+						...(base as any).combat,
+						kda: override.kda || (base as any).combat?.kda,
 						first_blood: isFirstBlood,
 						first_blood_kill: isFirstBlood
-					},
-					income_and_minions: {
-						...(base.income_and_minions ?? {}),
-						gold_earned: numericFromString(override.gold, base.income_and_minions?.gold_earned),
-						minions_killed: numericFromString(override.cs, base.income_and_minions?.minions_killed)
-					},
-					damage_dealt: {
-						...(base.damage_dealt ?? {}),
-						total_to_champions: numericFromString(
-							override.damage,
-							base.damage_dealt?.total_to_champions
-						)
-					},
-					misc: {
-						...(base.misc ?? {}),
-						firstblood: isFirstBlood
 					}
 				};
 			});
-				const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
-				const objectivesArray = objectiveInput
-					? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
-					: team.objectives_from_scoreboard_order;
-				const displayName = teamDisplayNames[sideKey]?.trim?.();
+			const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
+			const objectivesArray = objectiveInput
+				? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
+				: team.objectives_from_scoreboard_order;
+			const displayName = teamDisplayNames[sideKey]?.trim?.();
 
 			return {
 				...team,

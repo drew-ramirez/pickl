@@ -48,6 +48,22 @@
 	onMount(() => {
 		void fetchLogs();
 	});
+
+	const renderMeta = (meta: Record<string, unknown> | undefined) => {
+		if (!meta) return '—';
+		const parts: string[] = [];
+		if (meta.upsertedId) parts.push(`Upserted ${String(meta.upsertedId)}`);
+		if (typeof meta.modifiedCount === 'number') parts.push(`Modified ${meta.modifiedCount}`);
+		if (typeof meta.matchedCount === 'number') parts.push(`Matched ${meta.matchedCount}`);
+		if (Array.isArray(meta.collectionIds) && meta.collectionIds.length) {
+			parts.push(`Collections: ${meta.collectionIds.join(',')}`);
+		}
+		if (meta.leagueId) parts.push(`League: ${String(meta.leagueId)}`);
+		if (meta.slug) parts.push(`Slug: ${String(meta.slug)}`);
+		if (meta.actionType) parts.push(`Action: ${String(meta.actionType)}`);
+		if (meta.source) parts.push(`Source: ${String(meta.source)}`);
+		return parts.length ? parts.join(' · ') : '—';
+	};
 </script>
 
 <section class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8">
@@ -81,19 +97,7 @@
 								—
 							{/if}
 						</span>
-						<span class="truncate text-slate-400">
-							{#if log.meta}
-								{#if log.meta.upsertedId}
-									Upserted {log.meta.upsertedId}
-								{:else if log.meta.modifiedCount}
-									Modified {log.meta.modifiedCount}
-								{:else}
-									—
-								{/if}
-							{:else}
-								—
-							{/if}
-						</span>
+						<span class="truncate text-slate-400">{renderMeta(log.meta as any)}</span>
 					</div>
 				{/each}
 			{/if}

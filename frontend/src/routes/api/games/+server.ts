@@ -133,7 +133,10 @@ export const POST: RequestHandler = async (event) => {
 			matchedCount: result.matchedCount,
 			modifiedCount: result.modifiedCount,
 			collectionIds: payload.collectionIds,
-			leagueId: payload.leagueId ?? null
+			leagueId: payload.leagueId ?? null,
+			slug: result.slug ?? payload.slug ?? null,
+			actionType: action,
+			source: hasScreenshotImport ? 'screenshot-import' : 'manual'
 		},
 		event
 	}).catch((err) => {

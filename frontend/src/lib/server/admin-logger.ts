@@ -13,16 +13,7 @@ type LogParams = {
 };
 
 export async function logAdminAction(params: LogParams): Promise<void> {
-	const { action, actorId, actorName, collectionId, resourceType, resourceId, meta, event } =
-		params;
-
-	const ip =
-		event?.getClientAddress?.() ||
-		event?.request.headers.get('x-forwarded-for') ||
-		event?.request.headers.get('x-real-ip') ||
-		null;
-
-	const userAgent = event?.request.headers.get('user-agent') ?? null;
+	const { action, actorId, actorName, collectionId, resourceType, resourceId, meta } = params;
 
 	await insertAdminLog({
 		action,
@@ -32,8 +23,6 @@ export async function logAdminAction(params: LogParams): Promise<void> {
 		resourceType: resourceType ?? null,
 		resourceId: resourceId ?? null,
 		meta,
-		ip,
-		userAgent,
 		createdAt: new Date()
 	});
 }

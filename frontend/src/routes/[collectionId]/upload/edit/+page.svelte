@@ -323,14 +323,19 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 	const handleChange = (playerId: string, field: string, value: string | number | boolean) => {
 		players = players.map((p) => {
 			if (p.id !== playerId) return p;
-			const stats = JSON.parse(JSON.stringify(p.stats));
+			const stats = JSON.parse(JSON.stringify(p.stats ?? {}));
 			const segments = field.split('.');
 			let cursor: any = stats;
 			for (let i = 0; i < segments.length - 1; i += 1) {
-				cursor = cursor[segments[i]];
+				const key = segments[i];
+				if (cursor[key] === undefined || cursor[key] === null) {
+					cursor[key] = {};
+				}
+				cursor = cursor[key];
 			}
-			cursor[segments[segments.length - 1]] =
-				typeof cursor[segments[segments.length - 1]] === 'number' ? Number(value) || 0 : value;
+			const leafKey = segments[segments.length - 1];
+			cursor[leafKey] =
+				typeof cursor[leafKey] === 'number' ? Number(value) || 0 : value;
 			return { ...p, stats };
 		});
 	};
@@ -356,74 +361,77 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/t
 			return 0;
 		};
 
-		const playerStatAssignments = Object.fromEntries(
-			players.map((p) => {
-				const combat = p.stats.combat;
-				const dmg = p.stats.damageDealt;
-				const taken = p.stats.damageTakenAndHealed;
-				const vision = p.stats.vision;
-				const income = p.stats.incomeAndMinions;
-				const misc = p.stats.misc;
-				const payload = {
-					team: p.team,
-					summoner: p.summoner,
-					champion: p.champion,
-					combat: {
-						kda: combat.kda,
-						largest_killing_spree: toNumber(combat.largestKillingSpree),
-						largest_multi_kill: toNumber(combat.largestMultiKill),
-						crowd_control_score: toNumber(combat.crowdControlScore),
-						first_blood: Boolean(combat.firstBloodKill),
-						first_blood_kill: Boolean(combat.firstBloodKill)
-					},
-					damage_dealt: {
-						total_to_champions: toNumber(dmg.totalToChampions),
-						physical_to_champions: toNumber(dmg.physicalToChampions),
-						magic_to_champions: toNumber(dmg.magicToChampions),
-						true_to_champions: toNumber(dmg.trueToChampions),
-						total_dealt: toNumber(dmg.totalDealt),
-						physical_dealt: toNumber(dmg.physicalDealt),
-						magic_dealt: toNumber(dmg.magicDealt),
-						true_dealt: toNumber(dmg.trueDealt),
-						largest_critical_strike: toNumber(dmg.largestCriticalStrike),
-						total_damage_to_turrets: toNumber(dmg.totalDamageToTurrets),
-						total_damage_to_objectives: toNumber(dmg.totalDamageToObjectives)
-					},
-					damage_taken_and_healed: {
-						damage_healed: toNumber(taken.damageHealed),
-						damage_taken: toNumber(taken.damageTaken),
-						physical_damage_taken: toNumber(taken.physicalDamageTaken),
-						magic_damage_taken: toNumber(taken.magicDamageTaken),
-						true_damage_taken: toNumber(taken.trueDamageTaken),
-						self_mitigated_damage: toNumber(taken.selfMitigatedDamage)
-					},
-					vision: {
-						vision_score: toNumber(vision.visionScore),
-						wards_placed: toNumber(vision.wardsPlaced),
-						wards_destroyed: toNumber(vision.wardsDestroyed),
-						control_wards_purchased: toNumber(vision.controlWardsPurchased)
-					},
-					income_and_minions: {
-						gold_earned: toNumber(income.goldEarned),
-						gold_spent: toNumber(income.goldSpent),
-						minions_killed: toNumber(income.minionsKilled),
-						neutral_minions_killed: toNumber(income.neutralMinionsKilled),
-						neutral_minions_killed_in_team_jungle: toNumber(
-							income.neutralMinionsKilledInTeamJungle
-						),
-						neutral_minions_killed_in_enemy_jungle: toNumber(
-							income.neutralMinionsKilledInEnemyJungle
-						)
-					},
-					misc: {
-						towers_destroyed: toNumber(misc.towersDestroyed),
-						inhibitors_destroyed: toNumber(misc.inhibitorsDestroyed),
-						firstblood: Boolean(combat.firstBloodKill)
-					}
-				};
-				return [p.id, payload];
-			})
-		);
+	const playerStatAssignments = Object.fromEntries(
+		players.flatMap((p) => {
+			const combat = p.stats.combat;
+			const dmg = p.stats.damageDealt;
+			const taken = p.stats.damageTakenAndHealed;
+			const vision = p.stats.vision;
+			const income = p.stats.incomeAndMinions;
+			const misc = p.stats.misc;
+			const payload = {
+				team: p.team,
+				summoner: p.summoner,
+				champion: p.champion,
+				combat: {
+					kda: combat.kda,
+					largest_killing_spree: toNumber(combat.largestKillingSpree),
+					largest_multi_kill: toNumber(combat.largestMultiKill),
+					crowd_control_score: toNumber(combat.crowdControlScore),
+					first_blood: Boolean(combat.firstBloodKill),
+					first_blood_kill: Boolean(combat.firstBloodKill)
+				},
+				damage_dealt: {
+					total_to_champions: toNumber(dmg.totalToChampions),
+					physical_to_champions: toNumber(dmg.physicalToChampions),
+					magic_to_champions: toNumber(dmg.magicToChampions),
+					true_to_champions: toNumber(dmg.trueToChampions),
+					total_dealt: toNumber(dmg.totalDealt),
+					physical_dealt: toNumber(dmg.physicalDealt),
+					magic_dealt: toNumber(dmg.magicDealt),
+					true_dealt: toNumber(dmg.trueDealt),
+					largest_critical_strike: toNumber(dmg.largestCriticalStrike),
+					total_damage_to_turrets: toNumber(dmg.totalDamageToTurrets),
+					total_damage_to_objectives: toNumber(dmg.totalDamageToObjectives)
+				},
+				damage_taken_and_healed: {
+					damage_healed: toNumber(taken.damageHealed),
+					damage_taken: toNumber(taken.damageTaken),
+					physical_damage_taken: toNumber(taken.physicalDamageTaken),
+					magic_damage_taken: toNumber(taken.magicDamageTaken),
+					true_damage_taken: toNumber(taken.trueDamageTaken),
+					self_mitigated_damage: toNumber(taken.selfMitigatedDamage)
+				},
+				vision: {
+					vision_score: toNumber(vision.visionScore),
+					wards_placed: toNumber(vision.wardsPlaced),
+					wards_destroyed: toNumber(vision.wardsDestroyed),
+					control_wards_purchased: toNumber(vision.controlWardsPurchased)
+				},
+				income_and_minions: {
+					gold_earned: toNumber(income.goldEarned),
+					gold_spent: toNumber(income.goldSpent),
+					minions_killed: toNumber(income.minionsKilled),
+					neutral_minions_killed: toNumber(income.neutralMinionsKilled),
+					neutral_minions_killed_in_team_jungle: toNumber(
+						income.neutralMinionsKilledInTeamJungle
+					),
+					neutral_minions_killed_in_enemy_jungle: toNumber(
+						income.neutralMinionsKilledInEnemyJungle
+					)
+				},
+				misc: {
+					towers_destroyed: toNumber(misc.towersDestroyed),
+					inhibitors_destroyed: toNumber(misc.inhibitorsDestroyed),
+					firstblood: Boolean(combat.firstBloodKill)
+				}
+			};
+			return [
+				[p.id, payload],
+				[p.summoner, payload]
+			];
+		})
+	);
 		const playerRows: PlayerRow[] = players.map((p) => ({
 			id: p.id,
 			team: toTeamSide(p.team),

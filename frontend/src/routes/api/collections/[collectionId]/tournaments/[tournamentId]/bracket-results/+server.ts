@@ -12,6 +12,7 @@ import {
 	type BracketResultInput,
 	type BracketResultSummary
 } from '$lib/server/mongo/bracket-results-repository';
+import { logAdminAction } from '$lib/server/admin-logger';
 
 const ensureMongo = () => {
 	if (!hasMongoConfiguration()) {
@@ -139,5 +140,18 @@ export const POST: RequestHandler = async (event) => {
 		extractStageId(event.request, normalizeStageId(payload.stageId as string | null)) ?? null;
 
 	const summary = await saveBracketResults(collectionId, tournamentId, stageId, matches);
+	void logAdminAction({
+		action: 'update_bracket',
+		actorId: tokenAuthorized ? 'token' : event.locals.session?.userId ?? 'unknown',
+		actorName: tokenAuthorized ? 'admin-token' : event.locals.session?.username ?? null,
+		collectionId,
+		resourceType: 'bracket',
+		resourceId: tournamentId,
+		meta: {
+			tournamentId,
+			stageId,
+			matchCount: matches.length
+		}
+	}).catch((err) => console.error('[admin-log] failed to log bracket update', err));
 	return json({ data: serializeSummary(summary) });
 };
