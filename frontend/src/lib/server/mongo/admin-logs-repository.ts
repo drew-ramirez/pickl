@@ -93,9 +93,24 @@ export async function getAdminLogOptions(filter: { collectionId?: string }) {
 		collection.distinct('resourceType', query),
 		collection.distinct('actorId', query)
 	]);
+	const defaultActions: AdminAction[] = [
+		'upload_screenshot',
+		'create_match',
+		'edit_match',
+		'open_pickem',
+		'close_pickem',
+		'start_bracket',
+		'swap_seed',
+		'other'
+	];
+	const defaultResourceTypes = ['game', 'pickem', 'bracket', 'seed'];
 	return {
-		actions: (actions ?? []).filter(Boolean).map(String),
-		resourceTypes: (resourceTypes ?? []).filter(Boolean).map(String),
+		actions: ((actions ?? []).filter(Boolean).map(String) as string[]).length
+			? (actions ?? []).filter(Boolean).map(String)
+			: defaultActions,
+		resourceTypes: ((resourceTypes ?? []).filter(Boolean).map(String) as string[]).length
+			? (resourceTypes ?? []).filter(Boolean).map(String)
+			: defaultResourceTypes,
 		actors: (actors ?? []).filter(Boolean).map(String)
 	};
 }

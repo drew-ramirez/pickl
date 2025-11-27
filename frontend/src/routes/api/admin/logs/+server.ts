@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listAdminLogs, getAdminLogOptions } from '$lib/server/mongo/admin-logs-repository';
+import { listAdminsForCollections } from '$lib/server/mongo/users-repository';
 
 const WHITELIST_USER_IDS = new Set<string>(['138128674359738368']);
 
@@ -59,7 +60,25 @@ export const GET: RequestHandler = async (event) => {
 		limit: limit ? Number(limit) : undefined
 	});
 
-	const options = includeOptions ? await getAdminLogOptions({ collectionId }) : null;
+	const [options, admins] = includeOptions
+		? await Promise.all([
+				getAdminLogOptions({ collectionId }),
+				listAdminsForCollections(adminCollections)
+			])
+		: [null, null];
 
-	return json({ data: logs, nextCursor, options, collectionId, allowedCollections: adminCollections });
+	const actors = admins
+		? admins
+				.filter((a) => a && a.userId)
+				.map((a) => ({ id: a.userId, name: a.username ?? a.userId }))
+		: [];
+
+	return json({
+		data: logs,
+		nextCursor,
+		options,
+		collectionId,
+		allowedCollections: adminCollections,
+		actors
+	});
 };
