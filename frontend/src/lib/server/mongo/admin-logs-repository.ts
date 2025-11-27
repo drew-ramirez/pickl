@@ -1,0 +1,85 @@
+import { env } from '$env/dynamic/private';
+import { ObjectId, type Collection, type WithId, type Filter } from 'mongodb';
+import { getDatabase } from './client';
+
+export type AdminAction =
+	| 'upload_screenshot'
+	| 'edit_match'
+	| 'create_match'
+	| 'open_pickem'
+	| 'close_pickem'
+	| 'start_bracket'
+	| 'swap_seed'
+	| 'other';
+
+export interface AdminLogDocument {
+	action: AdminAction | string;
+	actorId: string;
+	actorName?: string | null;
+	collectionId?: string | null;
+	resourceType?: string | null;
+	resourceId?: string | null;
+	meta?: Record<string, unknown>;
+	ip?: string | null;
+	userAgent?: string | null;
+	createdAt?: Date;
+}
+
+function getCollectionName(): string {
+	return env.MONGODB_ADMIN_LOGS_COLLECTION || 'admin_logs';
+}
+
+async function getLogsCollection(): Promise<Collection<AdminLogDocument>> {
+	const db = await getDatabase();
+	return db.collection<AdminLogDocument>(getCollectionName());
+}
+
+export async function insertAdminLog(entry: AdminLogDocument): Promise<void> {
+	const collection = await getLogsCollection();
+	const now = new Date();
+	await collection.insertOne({
+		...entry,
+		createdAt: entry.createdAt ?? now
+	});
+}
+
+export interface ListAdminLogsParams {
+	limit?: number;
+	cursor?: string | null;
+	action?: string;
+	actorId?: string;
+	resourceType?: string;
+	collectionId?: string;
+}
+
+export async function listAdminLogs(params: ListAdminLogsParams): Promise<{
+	logs: WithId<AdminLogDocument>[];
+	nextCursor: string | null;
+}> {
+	const collection = await getLogsCollection();
+	const filter: Filter<AdminLogDocument> = {};
+
+	if (params.action) filter.action = params.action;
+	if (params.actorId) filter.actorId = params.actorId;
+	if (params.resourceType) filter.resourceType = params.resourceType;
+	if (params.collectionId) filter.collectionId = params.collectionId;
+
+	if (params.cursor) {
+		try {
+			filter._id = { $lt: new ObjectId(params.cursor) };
+		} catch {
+			// ignore invalid cursor
+		}
+	}
+
+	const limit = Math.min(100, Math.max(1, params.limit ?? 50));
+	const logs = await collection
+		.find(filter)
+		.sort({ _id: -1 })
+		.limit(limit + 1)
+		.toArray();
+
+	const nextCursor = logs.length > limit ? logs[limit]._id.toString() : null;
+
+	return { logs: logs.slice(0, limit), nextCursor };
+}
