@@ -83,3 +83,19 @@ export async function listAdminLogs(params: ListAdminLogsParams): Promise<{
 
 	return { logs: logs.slice(0, limit), nextCursor };
 }
+
+export async function getAdminLogOptions(filter: { collectionId?: string }) {
+	const collection = await getLogsCollection();
+	const query: Filter<AdminLogDocument> = {};
+	if (filter.collectionId) query.collectionId = filter.collectionId;
+	const [actions, resourceTypes, actors] = await Promise.all([
+		collection.distinct('action', query),
+		collection.distinct('resourceType', query),
+		collection.distinct('actorId', query)
+	]);
+	return {
+		actions: (actions ?? []).filter(Boolean).map(String),
+		resourceTypes: (resourceTypes ?? []).filter(Boolean).map(String),
+		actors: (actors ?? []).filter(Boolean).map(String)
+	};
+}

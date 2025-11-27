@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	const { data } = $props();
 
 	type LogEntry = {
 		_id: string;
@@ -14,27 +14,31 @@
 		createdAt?: string;
 	};
 
-	let logs: LogEntry[] = [];
-	let nextCursor: string | null = null;
-	let loading = false;
-	let errorMessage: string | null = null;
+	let logs = $state<LogEntry[]>([]);
+	let nextCursor = $state<string | null>(null);
+	let loading = $state(false);
+	let errorMessage = $state<string | null>(null);
 
-	let filterAction = '';
-	let filterActor = '';
-	let filterResourceType = '';
-	let filterCollection = '';
+	let filterAction = $state('all');
+	let filterActor = $state('all');
+	let filterResourceType = $state('all');
+
+	let actionOptions = $state<string[]>([]);
+	let actorOptions = $state<string[]>([]);
+	let resourceTypeOptions = $state<string[]>([]);
 
 	const fetchLogs = async (cursor?: string | null) => {
 		loading = true;
 		errorMessage = null;
 		try {
 			const params = new URLSearchParams();
-			if (filterAction.trim()) params.set('action', filterAction.trim());
-			if (filterActor.trim()) params.set('actorId', filterActor.trim());
-			if (filterResourceType.trim()) params.set('resourceType', filterResourceType.trim());
-			if (filterCollection.trim()) params.set('collectionId', filterCollection.trim());
+			if (filterAction !== 'all') params.set('action', filterAction);
+			if (filterActor !== 'all') params.set('actorId', filterActor);
+			if (filterResourceType !== 'all') params.set('resourceType', filterResourceType);
+			if (data.collectionId) params.set('collectionId', data.collectionId);
 			if (cursor) params.set('cursor', cursor);
 			params.set('limit', '50');
+			if (!cursor) params.set('includeOptions', 'true');
 			const res = await fetch(`/api/admin/logs?${params.toString()}`);
 			const body = await res.json();
 			if (!res.ok) {
@@ -44,6 +48,11 @@
 				logs = [...logs, ...(body?.data ?? [])];
 			} else {
 				logs = body?.data ?? [];
+				if (body?.options) {
+					actionOptions = ['all', ...(body.options.actions ?? [])];
+					actorOptions = ['all', ...(body.options.actors ?? [])];
+					resourceTypeOptions = ['all', ...(body.options.resourceTypes ?? [])];
+				}
 			}
 			nextCursor = body?.nextCursor ?? null;
 		} catch (err) {
@@ -72,38 +81,39 @@
 	</div>
 
 	<div class="rounded-xl border border-slate-800/70 bg-slate-950/70 p-4 shadow-lg shadow-slate-950/40">
-		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+		<div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-3">
 			<label class="flex flex-col gap-1 text-xs text-slate-300">
 				Action
-				<input
+				<select
 					class="h-9 rounded-md border border-slate-800/70 bg-slate-900/70 px-3 text-sm text-slate-100 outline-none focus:border-pink-500/70"
-					placeholder="edit_match"
 					bind:value={filterAction}
-				/>
+				>
+					{#each actionOptions as opt}
+						<option value={opt}>{opt === 'all' ? 'All' : opt}</option>
+					{/each}
+				</select>
 			</label>
 			<label class="flex flex-col gap-1 text-xs text-slate-300">
-				Actor ID
-				<input
+				Actor
+				<select
 					class="h-9 rounded-md border border-slate-800/70 bg-slate-900/70 px-3 text-sm text-slate-100 outline-none focus:border-pink-500/70"
-					placeholder="user id"
 					bind:value={filterActor}
-				/>
+				>
+					{#each actorOptions as opt}
+						<option value={opt}>{opt === 'all' ? 'All' : opt}</option>
+					{/each}
+				</select>
 			</label>
 			<label class="flex flex-col gap-1 text-xs text-slate-300">
 				Resource Type
-				<input
+				<select
 					class="h-9 rounded-md border border-slate-800/70 bg-slate-900/70 px-3 text-sm text-slate-100 outline-none focus:border-pink-500/70"
-					placeholder="game"
 					bind:value={filterResourceType}
-				/>
-			</label>
-			<label class="flex flex-col gap-1 text-xs text-slate-300">
-				Collection
-				<input
-					class="h-9 rounded-md border border-slate-800/70 bg-slate-900/70 px-3 text-sm text-slate-100 outline-none focus:border-pink-500/70"
-					placeholder="collection id"
-					bind:value={filterCollection}
-				/>
+				>
+					{#each resourceTypeOptions as opt}
+						<option value={opt}>{opt === 'all' ? 'All' : opt}</option>
+					{/each}
+				</select>
 			</label>
 		</div>
 		<div class="mt-3 flex items-center gap-2">
