@@ -51,6 +51,16 @@
 				active: activePath.startsWith(screenshotHref)
 			});
 		}
+		const adminLogsHref = `/admin/logs`;
+		const isGlobalAdmin = Boolean(data.user && permissions && Object.values(permissions).some((entry) => entry?.isAdmin));
+		const isWhitelisted = data.user?.id === '138128674359738368';
+		if (isGlobalAdmin && isWhitelisted) {
+			nav.push({
+				href: adminLogsHref,
+				label: 'Admin Logs',
+				active: activePath.startsWith(adminLogsHref)
+			});
+		}
 		return nav;
 	};
 
