@@ -138,6 +138,15 @@ export const POST: RequestHandler = async (event) => {
 			? (payload.meta as any).date
 			: null;
 	const changeSummary = clientLogSummary ?? null;
+	const clientLogDetails =
+		body && typeof body === 'object' && Array.isArray((body as any).logDetails)
+			? ((body as any).logDetails as unknown[]).filter((v) => {
+					// allow structured detail objects or strings
+					if (typeof v === 'string') return v.trim().length > 0;
+					if (v && typeof v === 'object' && 'name' in (v as any)) return true;
+					return false;
+				})
+			: null;
 	const gameSummaryParts = changeSummary
 		? [changeSummary]
 		: [
@@ -162,7 +171,8 @@ export const POST: RequestHandler = async (event) => {
 			source: hasScreenshotImport ? 'screenshot-import' : 'manual',
 			teams: teamNames,
 			date: dateString,
-			summary: gameSummaryParts.join(' · ')
+			summary: gameSummaryParts.join(' · '),
+			details: clientLogDetails ?? undefined
 		},
 		event
 	}).catch((err) => {

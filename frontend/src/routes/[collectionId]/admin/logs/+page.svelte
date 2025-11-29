@@ -19,6 +19,37 @@
 	let loading = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let expandedMetaId = $state<string | null>(null);
+	let modalLog: LogEntry | null = $state(null);
+
+	const groupDetailsByName = (
+		details: unknown
+	): Array<{ name: string; items: Array<string | { field: string; before: any; after: any }> }> => {
+		if (!Array.isArray(details)) return [];
+
+		// Structured format: [{ name, changes: [{field, before, after}]}]
+		if (details.length && typeof details[0] === 'object' && details[0] !== null && 'name' in (details[0] as any)) {
+			return (details as any[]).map((entry) => ({
+				name: String((entry as any).name ?? ''),
+				items: Array.isArray((entry as any).changes) ? (entry as any).changes : []
+			}));
+		}
+
+		// Fallback: legacy flat strings
+		const map = new Map<string, string[]>();
+		for (const entry of details) {
+			if (typeof entry !== 'string' || !entry.trim()) continue;
+			const parts = entry.split(' ');
+			if (parts.length < 2) {
+				map.set(entry, []);
+				continue;
+			}
+			const name = `${parts[0]} ${parts[1]}`;
+			const rest = parts.slice(2).join(' ');
+			if (!map.has(name)) map.set(name, []);
+			if (rest.trim().length) map.get(name)?.push(rest.trim());
+		}
+		return Array.from(map.entries()).map(([name, items]) => ({ name, items }));
+	};
 
 	const fetchLogs = async (cursor?: string | null) => {
 		loading = true;
@@ -119,7 +150,13 @@
 								type="button"
 								class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-700/70 bg-slate-900/70 text-[10px] text-slate-200 hover:border-pink-500/60"
 								title="View full meta"
-								onclick={() => (expandedMetaId = expandedMetaId === log._id ? null : log._id)}
+								onclick={() => {
+									if (log.action === 'edit_match' && (log.meta as any)?.details) {
+										modalLog = log;
+									} else {
+										expandedMetaId = expandedMetaId === log._id ? null : log._id;
+									}
+								}}
 							>
 								<svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 									<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
@@ -153,3 +190,54 @@
 		</div>
 	{/if}
 </section>
+
+{#if modalLog}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+		<div class="w-full max-w-3xl rounded-xl border border-slate-800 bg-slate-950 p-6 shadow-2xl">
+			<div class="mb-4 flex items-center justify-between">
+				<div>
+					<p class="text-xs uppercase tracking-[0.3em] text-slate-500">Edit Changes</p>
+					<p class="text-lg font-semibold text-slate-50">
+						{modalLog.resourceId ?? modalLog.resourceType ?? 'Match'}
+					</p>
+					<p class="text-xs text-slate-400">
+						{modalLog.createdAt ? new Date(modalLog.createdAt).toLocaleString() : ''}
+					</p>
+				</div>
+				<button
+					type="button"
+					class="rounded-md border border-slate-700 bg-slate-900 px-3 py-1 text-sm text-slate-200 hover:border-pink-500/60"
+					onclick={() => (modalLog = null)}
+				>
+					Close
+				</button>
+			</div>
+			{#if (modalLog.meta as any)?.details?.length}
+				<div class="max-h-[60vh] overflow-y-auto rounded-md border border-slate-800/70 bg-slate-900/60 p-4">
+					<ul class="space-y-3 text-sm text-slate-100">
+						{#each groupDetailsByName((modalLog.meta as any).details) as group}
+							<li class="rounded border border-slate-800/60 bg-slate-900/60 px-3 py-2">
+								<div class="font-semibold text-slate-50">{group.name}</div>
+								{#if group.items.length}
+									<ul class="mt-1 space-y-1 pl-3 text-slate-200">
+										{#each group.items as item}
+											{#if typeof item === 'string'}
+												<li class="leading-tight">{item}</li>
+											{:else}
+												<li class="leading-tight">
+													{item.field}: {item.before}→{item.after}
+												</li>
+											{/if}
+										{/each}
+									</ul>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{:else}
+				<p class="text-sm text-slate-400">No detailed changes available.</p>
+			{/if}
+		</div>
+	</div>
+{/if}

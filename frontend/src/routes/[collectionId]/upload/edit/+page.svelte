@@ -567,15 +567,19 @@
 		};
 
 		const changeSnippets: string[] = [];
+		const changesByPlayer: Record<string, { field: string; before: any; after: any }[]> = {};
 		for (const [pid, fields] of Object.entries(editedFieldsById)) {
 			const player = players.find((p) => p.id === pid);
 			const name = player?.summoner ?? player?.champion ?? pid;
 			for (const [field, { before, after }] of Object.entries(fields)) {
-				if (changeSnippets.length >= 6) break;
 				const label = friendlyLabels[field] ?? field;
-				changeSnippets.push(`${name} ${label} ${before ?? 0}→${after ?? 0}`);
+				const entry = `${name} ${label} ${before ?? 0}→${after ?? 0}`;
+				if (!changesByPlayer[name]) changesByPlayer[name] = [];
+				changesByPlayer[name].push({ field: label, before: before ?? 0, after: after ?? 0 });
+				if (changeSnippets.length < 6) {
+					changeSnippets.push(entry);
+				}
 			}
-			if (changeSnippets.length >= 6) break;
 		}
 		const logSummary =
 			changeSnippets.length > 0 ? changeSnippets.join(', ') : 'Updated match';
@@ -585,7 +589,14 @@
 			await fetch('/api/games', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ...payload, logSummary })
+				body: JSON.stringify({
+					...payload,
+					logSummary,
+					logDetails: Object.entries(changesByPlayer).map(([name, changes]) => ({
+						name,
+						changes
+					}))
+				})
 			});
 			editedFieldsById = {};
 		} finally {
