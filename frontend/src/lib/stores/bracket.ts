@@ -73,11 +73,7 @@ function clearResultsState() {
 }
 
 function setPendingResult(matchId: string, aScore: number, bScore: number) {
-	if (aScore <= 0 && bScore <= 0) {
-		pendingResults.delete(matchId);
-	} else {
-		pendingResults.set(matchId, { a: aScore, b: bScore });
-	}
+	pendingResults.set(matchId, { a: aScore, b: bScore });
 }
 
 function cloneScore(src: MatchScore | undefined): MatchScore | undefined {
@@ -410,12 +406,34 @@ export function loadSavedResults(matches: Array<{ matchId: string; a: number; b:
 	syncResultsDirty();
 }
 
-export function getPendingResultsSnapshot(): Array<{ matchId: string; a: number; b: number }> {
-	return Array.from(pendingResults.entries()).map(([matchId, score]) => ({
-		matchId,
-		a: score.a,
-		b: score.b
-	}));
+export function getPendingResultsSnapshot(): Array<{
+	matchId: string;
+	a: number;
+	b: number;
+	teamAName?: string;
+	teamBName?: string;
+}> {
+	const state = get(bracket);
+	const idx = teamsIndex(state.teams);
+	const matchesById = new Map(state.matches.map((m) => [m.id, m]));
+
+	const slotName = (slot: SlotRef): string =>
+		'teamId' in slot
+			? idx.get(slot.teamId) ?? slot.teamId
+			: resolveSlot(slot, matchesById, idx);
+
+	return Array.from(pendingResults.entries()).map(([matchId, score]) => {
+		const match = matchesById.get(matchId);
+		const teamAName = match ? slotName(match.a) : undefined;
+		const teamBName = match ? slotName(match.b) : undefined;
+		return {
+			matchId,
+			a: score.a,
+			b: score.b,
+			...(teamAName ? { teamAName } : {}),
+			...(teamBName ? { teamBName } : {})
+		};
+	});
 }
 
 export function markResultsSaved() {
