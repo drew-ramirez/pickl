@@ -117,10 +117,10 @@
 			<section id="collections" class="space-y-6">
 				<div class="flex flex-col gap-2">
 					<h2 class="text-sm font-semibold tracking-[0.35em] text-slate-300 uppercase">
-						Collections in focus
+						Public Collections
 					</h2>
 					<p class="text-xs text-slate-300/80">
-						Browse Match Collections powered by PickL. Tap a collection to explore it's dashboards.
+						Browse Match Collections. Click a collection to explore.
 					</p>
 				</div>
 				<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -143,8 +143,6 @@
 								</div>
 								<p class="text-lg font-semibold text-slate-100">{collection.name}</p>
 								<p class="text-xs text-slate-300/80">
-									Dashboards, Pick’Em templates, bracket controls, and roster intelligence tailored
-									for this event.
 								</p>
 								<span class="inline-flex items-center gap-2 text-xs font-semibold text-pink-200">
 									View dashboard
