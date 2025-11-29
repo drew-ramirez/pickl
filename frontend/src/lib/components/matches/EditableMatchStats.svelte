@@ -310,7 +310,7 @@
 		}`}
 	>
 		<div
-			class="grid items-center border-b border-slate-800/60 px-4 py-3 sticky top-0 z-10 bg-slate-900"
+			class="grid items-center border-b border-slate-800/60 bg-slate-900/95 px-4 py-3 sticky top-[64px] z-20 backdrop-blur-sm shadow-sm shadow-slate-950/40"
 			style={`grid-template-columns:${gridTemplate}`}
 		>
 			<div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Players</div>
