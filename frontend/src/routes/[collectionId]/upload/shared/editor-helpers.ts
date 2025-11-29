@@ -157,7 +157,12 @@ export function applyOverridesToPayload(params: {
 				const fromId = assignmentById.get(override.id) ?? assignmentById.get(override.summoner ?? '');
 				const assigned = fromSummoner ?? fromId ?? {};
 				const base = clonePayload(assigned);
-				const isFirstBlood = firstBloodId === override.id;
+				const assignedFirst =
+					(base as any)?.combat?.first_blood ??
+					(base as any)?.combat?.firstblood ??
+					(base as any)?.misc?.firstblood ??
+					false;
+				const isFirstBlood = firstBloodId ? firstBloodId === override.id : Boolean(assignedFirst);
 
 				return {
 					...base,
