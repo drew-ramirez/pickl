@@ -1,9 +1,9 @@
 <script lang="ts">
-import { goto } from '$app/navigation';
-import { page } from '$app/stores';
-import PageHero from '$lib/components/layout/PageHero.svelte';
-import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
-import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
+	import PageHero from '$lib/components/layout/PageHero.svelte';
+	import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
+	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
 
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
@@ -37,13 +37,15 @@ import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.s
 		};
 	}>();
 
-const collectionName = data.collection.name ?? data.collection.collectionId;
-const tournaments = data.tournaments ?? [];
-const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
-let showPickemsSettings = $state(false);
-let pickemsCloseOverride = $state<string | null | undefined>(undefined);
-let lastPickemsMetaKey = '';
-const showHero = $derived(!$page.url.pathname.includes('/upload'));
+	const collectionName = data.collection.name ?? data.collection.collectionId;
+	const tournaments = data.tournaments ?? [];
+	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+
+	let showPickemsSettings = $state(false);
+	let pickemsCloseOverride = $state<string | null | undefined>(undefined);
+	let lastPickemsMetaKey = '';
+
+	const showHero = $derived(!$page.url.pathname.includes('/upload'));
 
 	const prefix = () => {
 		const collectionId = $page.params.collectionId;
@@ -133,7 +135,6 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
 	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
 
-	// build scopes
 	const inhouseScopes: ScopeOption[] = [];
 	for (const tournament of tournaments) {
 		for (const stage of tournament.stages ?? []) {
@@ -188,7 +189,7 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 
 <div class="dashboard-shell relative flex min-h-screen flex-col">
 	<div
-		class="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
+		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
 	></div>
 
 	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
@@ -262,9 +263,9 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 			</PageHero>
 		{/if}
 
-			<section>
-				{@render children?.()}
-			</section>
+		<section>
+			{@render children?.()}
+		</section>
 	</section>
 </div>
 
@@ -301,16 +302,16 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 		position: absolute;
 		inset: 0;
 		border-radius: inherit;
-		background-color: rgba(2, 6, 23, 0.38); /* a bit darker than 0.25 */
+		background-color: rgba(2, 6, 23, 0.38);
 		backdrop-filter: blur(10px);
 		pointer-events: none;
 		z-index: -1;
 	}
 
-	/* tone down the radial layer in the dashboard so it doesn't look brighter than draft/bracket */
+	/* tone down the radial layer so it doesn't look brighter than draft/bracket */
 	:global([data-video-bg='on'] .dashboard-shell > .radial-bg) {
 		opacity: 0.55;
-		backdrop-filter: blur(px);
+		backdrop-filter: blur(8px);
 	}
 
 	/* translucent surfaces when the global video background is enabled */
@@ -320,8 +321,8 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 	:global([data-video-bg='on'] .bg-slate-950\/50),
 	:global([data-video-bg='on'] .bg-slate-950\/95),
 	:global([data-video-bg='on'] .bg-slate-950\/90) {
-		background-color: rgba(15, 23, 42, 0.42) !important; /* slightly darker glass */
-		backdrop-filter: blur(px);
+		background-color: rgba(15, 23, 42, 0.42) !important;
+		backdrop-filter: blur(8px);
 	}
 
 	/* make borders match the glass look */

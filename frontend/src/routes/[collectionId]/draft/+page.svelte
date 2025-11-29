@@ -361,7 +361,7 @@ import PageHero from '$lib/components/layout/PageHero.svelte';
 	}
 </script>
 
-<section class="mx-auto max-w-[1400px] space-y-10 px-6 pt-4 pb-12">
+<section class="w-full space-y-10 pt-4 pb-12">
 	<!-- HEADER -->
 	<PageHero
 		eyebrow="Tournament Draft Board"

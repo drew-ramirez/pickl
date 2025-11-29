@@ -32,7 +32,7 @@
 
 <div class="relative flex min-h-screen flex-col">
 	<div
-		class="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
+		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
 	></div>
 
 	<section class="mx-auto w-full max-w-[1400px] space-y-6 px-6 py-8">
