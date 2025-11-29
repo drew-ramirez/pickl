@@ -25,7 +25,7 @@
 	const rightActions = $derived(props.rightActions);
 	const children = $derived(props.children);
 
-	const badgeTone = (tone?: string) => {
+	const badgeTone = (tone?: 'pink' | 'emerald' | 'slate') => {
 		switch (tone) {
 			case 'emerald':
 				return 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]';
@@ -36,13 +36,17 @@
 		}
 	};
 
-	const surfaceClass = $derived(background === 'solid' ? 'bg-slate-900/50' : 'bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)]');
+	const surfaceClass = $derived(
+		background === 'solid'
+			? 'bg-slate-900/50'
+			: 'bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)]'
+	);
 </script>
 
 <div
-	class={`relative overflow-hidden rounded-3xl border border-slate-900/70 ${surfaceClass} px-8 pt-6 pb-0 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur`}
+	class={`relative w-full overflow-hidden rounded-3xl border border-slate-900/70 ${surfaceClass} px-8 pt-6 pb-0 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur`}
 >
-	<!-- soft top glow -->
+	<!-- soft full-card glow -->
 	<div
 		class={`pointer-events-none absolute inset-0 -z-10 ${
 			background === 'solid'
@@ -101,7 +105,7 @@
 		</div>
 
 		{#if leftActions || children}
-			<!-- bottom band: starts just *under* the description -->
+			<!-- bottom band: starts just under the description -->
 			<div
 				class="-mx-8 mt-1 rounded-b-3xl border-t border-slate-900/70 bg-slate-950/40 px-8 pt-4 pb-3"
 			>
