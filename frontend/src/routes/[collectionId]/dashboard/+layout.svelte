@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
-	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
+import { goto } from '$app/navigation';
+import { page } from '$app/stores';
+import PageHero from '$lib/components/layout/PageHero.svelte';
+import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
+import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
 
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
@@ -155,10 +157,8 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 		}
 	}
 
-	type Item = { type: 'option'; value: string; label: string } | { type: 'group'; label: string };
-
-	function buildScopeItems(): Item[] {
-		const items: Item[] = [
+	function buildScopeItems(): ScopeItem[] {
+		const items: ScopeItem[] = [
 			{ type: 'option', value: allScopeOption.value, label: allScopeOption.label },
 			{ type: 'option', value: pickupsOption.value, label: pickupsOption.label }
 		];
@@ -174,63 +174,6 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 		return items;
 	}
 
-	let scopeOpen = $state(false);
-	let scopeItems = $state<Item[]>(buildScopeItems());
-	let activeIdx = $state(0);
-
-	function labelForScope(v: string): string {
-		for (const it of scopeItems) if (it.type === 'option' && it.value === v) return it.label;
-		return allScopeOption.label;
-	}
-	function indexOfScope(v: string): number {
-		let idx = scopeItems.findIndex((it) => it.type === 'option' && it.value === v);
-		if (idx === -1) idx = scopeItems.findIndex((it) => it.type === 'option');
-		return Math.max(idx, 0);
-	}
-
-	function openScope() {
-		scopeItems = buildScopeItems();
-		activeIdx = indexOfScope(currentScope());
-		scopeOpen = true;
-	}
-	function closeScope() {
-		scopeOpen = false;
-	}
-
-	function nextSelectable(from: number, dir: 1 | -1): number {
-		const n = scopeItems.length;
-		let i = from;
-		for (let step = 0; step < n; step++) {
-			i = (i + dir + n) % n;
-			if (scopeItems[i]?.type === 'option') return i;
-		}
-		return from;
-	}
-
-	function onScopeButtonKey(e: KeyboardEvent) {
-		if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
-			e.preventDefault();
-			openScope();
-		}
-	}
-
-	function onScopeListKey(e: KeyboardEvent) {
-		if (!scopeOpen) return;
-		if (e.key === 'ArrowDown') {
-			e.preventDefault();
-			activeIdx = nextSelectable(activeIdx, 1);
-		} else if (e.key === 'ArrowUp') {
-			e.preventDefault();
-			activeIdx = nextSelectable(activeIdx, -1);
-		} else if (e.key === 'Enter') {
-			e.preventDefault();
-			const it = scopeItems[activeIdx];
-			if (it?.type === 'option') chooseScope(it.value);
-		} else if (e.key === 'Escape' || e.key === 'Tab') {
-			closeScope();
-		}
-	}
-
 	function navigateToScope(selected: string) {
 		const url = new URL($page.url);
 		if (!selected || selected === 'all') url.searchParams.delete('scope');
@@ -240,18 +183,7 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 
 	function chooseScope(value: string) {
 		navigateToScope(value);
-		closeScope();
 	}
-
-	// click-outside
-	$effect(() => {
-		function onDocPointer(e: PointerEvent) {
-			const t = e.target as HTMLElement;
-			if (!t.closest('[data-popover="scope"]')) closeScope();
-		}
-		document.addEventListener('pointerdown', onDocPointer);
-		return () => document.removeEventListener('pointerdown', onDocPointer);
-	});
 </script>
 
 <div class="dashboard-shell relative flex min-h-screen flex-col">
@@ -261,37 +193,22 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 
 	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
 		{#if showHero}
-		<header
-			class="relative z-[60] overflow-visible rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
-		>
-		<div class="relative z-10">
-			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-				<div>
-					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
-						Collection Analytics
-						</p>
-						<h1 class="mt-1 text-3xl font-semibold tracking-tight text-slate-100">
-							{collectionName} Dashboard
-						</h1>
-					</div>
-
-					{#if isCollectionAdmin}
+			<PageHero
+				eyebrow="Collection Analytics"
+				title={`${collectionName} Dashboard`}
+				subtitle="Explore aggregated data from Player to Champion-level grid breakdowns."
+			>
+				{#if isCollectionAdmin}
+					{#snippet rightActions()}
 						<span
 							class="rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 						>
 							Admin Mode
 						</span>
-					{/if}
-				</div>
+					{/snippet}
+				{/if}
 
-				<p class="mt-2 max-w-2xl text-sm text-slate-300">
-					Explore aggregated data from Player to Champion-level grid breakdowns.
-				</p>
-
-				<!-- tabs + scope -->
-				<div
-					class="mt-6 flex flex-col gap-4 md:mt-6 md:flex-row md:items-center md:justify-between"
-				>
+				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 					<nav class="flex flex-wrap items-center gap-2">
 						{#each tabs() as tab}
 							<a
@@ -305,71 +222,15 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 						{/each}
 					</nav>
 
-					<div
-						class="flex flex-wrap items-center gap-2 text-xs text-slate-400"
-						data-popover="scope"
-					>
-						<span id="scope-label" class="font-semibold tracking-[0.3em] text-slate-400 uppercase"
-							>View:</span
-						>
+					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+						<span class="font-semibold tracking-[0.3em] text-slate-400 uppercase">View:</span>
 
-						<div class="relative">
-							<button
-								id="scope-trigger"
-								type="button"
-								class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06]
-           px-3 py-2 text-sm font-semibold text-slate-100 hover:border-white/20
-           focus:border-pink-400/60 focus:outline-none"
-								aria-haspopup="listbox"
-								aria-expanded={scopeOpen}
-								aria-controls="scope-listbox"
-								aria-labelledby="scope-label scope-trigger"
-								onclick={() => (scopeOpen ? closeScope() : openScope())}
-								onkeydown={onScopeButtonKey}
-							>
-								{labelForScope(currentScope())}
-								<span class="-mr-1 text-slate-400">▾</span>
-							</button>
-
-							{#if scopeOpen}
-								<div
-									id="scope-listbox"
-									role="listbox"
-									tabindex="0"
-									onkeydown={onScopeListKey}
-									aria-labelledby="scope-label"
-									class="absolute right-0 z-[1300] mt-1 w-80 overflow-hidden rounded-xl
-             border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
-             ring-white/8"
-									aria-activedescendant={`scope-opt-${activeIdx}`}
-								>
-									{#each scopeItems as it, i}
-										{#if it.type === 'group'}
-											<div
-												role="presentation"
-												class="px-3 py-1.5 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
-											>
-												{it.label}
-											</div>
-										{:else}
-											<button
-												id={`scope-opt-${i}`}
-												role="option"
-												type="button"
-												aria-selected={currentScope() === it.value}
-												class={`block w-full cursor-pointer px-3 py-2 text-left text-sm
-                    ${i === activeIdx ? 'bg-white/[0.08] text-white' : 'text-slate-200 hover:bg-white/[0.06]'}
-                    ${currentScope() === it.value ? 'font-semibold' : ''}`}
-												onmouseenter={() => (activeIdx = i)}
-												onclick={() => chooseScope(it.value)}
-											>
-												{it.label}
-											</button>
-										{/if}
-									{/each}
-								</div>
-							{/if}
-						</div>
+						<ScopeDropdown
+							label="Scope"
+							items={buildScopeItems()}
+							value={currentScope()}
+							on:select={({ detail }) => chooseScope(detail.value)}
+						/>
 
 						{#if pickemsMeta && isCollectionAdmin}
 							<button
@@ -398,12 +259,7 @@ const showHero = $derived(!$page.url.pathname.includes('/upload'));
 						{/if}
 					</div>
 				</div>
-			</div>
-
-			<div
-				class="pointer-events-none absolute inset-x-0 top-0 z-0 h-30 rounded-3xl bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
-			></div>
-			</header>
+			</PageHero>
 		{/if}
 
 			<section>

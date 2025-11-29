@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
-	import TeamCard from '$lib/components/TeamCard.svelte';
+import TeamCard from '$lib/components/TeamCard.svelte';
+import PageHero from '$lib/components/layout/PageHero.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
@@ -362,38 +363,28 @@
 
 <section class="mx-auto max-w-[1400px] space-y-10 px-6 pt-4 pb-12">
 	<!-- HEADER -->
-	<header
-		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
+	<PageHero
+		eyebrow="Tournament Draft Board"
+		title={`${data.collection.name} Draft Board`}
+		subtitle="Drag players into roster slots and refine via filters"
 	>
-		<div class="relative z-10 space-y-6">
-			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-				<div class="space-y-2">
-					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
-						Tournament Draft Board
-					</p>
-					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
-						{data.collection.name} Draft Board
-					</h1>
-					<p class="max-w-xl text-sm text-slate-300">
-						Drag players into roster slots and refine via filters
-					</p>
-				</div>
+		{#if isCollectionAdmin}
+			{#snippet rightActions()}
+				<span
+					class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
+						$mode === 'admin'
+							? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
+							: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
+					}`}
+				>
+					{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
+				</span>
+			{/snippet}
+		{/if}
 
-				{#if isCollectionAdmin}
-					<span
-						class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
-							$mode === 'admin'
-								? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
-								: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
-						}`}
-					>
-						{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
-					</span>
-				{/if}
-			</div>
-
-			{#if isCollectionAdmin}
-				<div class="mt-4 flex flex-wrap items-center gap-2 md:mt-6">
+		{#if isCollectionAdmin}
+			{#snippet leftActions()}
+				<div class="flex flex-wrap items-center gap-2">
 					<button
 						type="button"
 						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -449,13 +440,9 @@
 						Save Draft
 					</button>
 				</div>
-			{/if}
-		</div>
-
-		<div
-			class="pointer-events-none absolute inset-x-0 top-0 z-0 h-31 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
-		></div>
-	</header>
+			{/snippet}
+		{/if}
+	</PageHero>
 
 	<!-- TEAM ROSTERS -->
 	<div class="grid grid-cols-7 gap-3">
