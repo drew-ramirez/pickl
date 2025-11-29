@@ -27,7 +27,7 @@
 	const featureHighlights = [
 		{
 			title: 'Tounrament Pick’Ems',
-			body: 'Pick’em templates that score themselves off match results and know which players are on which team.'
+			body: 'Pick’em templates that score themselves off match results'
 		},
 		{
 			title: 'Control Every Stage',
