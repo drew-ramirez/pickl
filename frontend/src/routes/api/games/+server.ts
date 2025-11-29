@@ -109,11 +109,6 @@ export const POST: RequestHandler = async (event) => {
 
 	payload.collectionIds = Array.from(targetCollections);
 
-	const existingGame =
-		typeof payload.slug === 'string' && payload.slug.trim().length
-			? await getGameBySlugOrId(payload.slug.trim())
-			: null;
-
 	const result = await upsertGame(payload);
 
 	const isCreate = Boolean(result.upsertedId);
@@ -137,11 +132,7 @@ export const POST: RequestHandler = async (event) => {
 		payload.meta && typeof (payload.meta as any).date === 'string'
 			? (payload.meta as any).date
 			: null;
-	const changeSummary = clientLogSummary
-		? clientLogSummary
-		: !isCreate && existingGame
-			? summarizeChanges(existingGame, payload)
-			: null;
+	const changeSummary = clientLogSummary ?? null;
 	const gameSummaryParts = changeSummary
 		? [changeSummary]
 		: [
