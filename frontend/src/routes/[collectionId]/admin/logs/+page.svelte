@@ -18,6 +18,7 @@
 	let nextCursor = $state<string | null>(null);
 	let loading = $state(false);
 	let errorMessage = $state<string | null>(null);
+	let expandedMetaId = $state<string | null>(null);
 
 	const fetchLogs = async (cursor?: string | null) => {
 		loading = true;
@@ -112,8 +113,28 @@
 						<span class="truncate">
 							{log.resourceId ?? log.resourceType ?? '—'}
 						</span>
-						<span class="truncate text-slate-400">{renderMeta(log.meta as any, log.action)}</span>
+						<span class="flex items-center gap-2 text-slate-400">
+							<span class="truncate">{renderMeta(log.meta as any, log.action)}</span>
+							<button
+								type="button"
+								class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-700/70 bg-slate-900/70 text-[10px] text-slate-200 hover:border-pink-500/60"
+								title="View full meta"
+								onclick={() => (expandedMetaId = expandedMetaId === log._id ? null : log._id)}
+							>
+								<svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
+									<path d="M14 2v6h6"></path>
+								</svg>
+							</button>
+						</span>
 					</div>
+					{#if expandedMetaId === log._id}
+						<div class="col-span-5 px-4 pb-3 text-xs text-slate-200">
+							<div class="rounded border border-slate-800/80 bg-slate-900/70 p-3 leading-snug">
+								{renderMeta(log.meta as any, log.action)}
+							</div>
+						</div>
+					{/if}
 				{/each}
 			{/if}
 		</div>
