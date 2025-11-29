@@ -150,7 +150,8 @@ export const POST: RequestHandler = async (event) => {
 		meta: {
 			tournamentId,
 			stageId,
-			matchCount: matches.length
+			matchCount: matches.length,
+			summary: `Updated bracket ${tournamentId}${stageId ? ` · stage:${stageId}` : ''} · matches:${matches.length}`
 		}
 	}).catch((err) => console.error('[admin-log] failed to log bracket update', err));
 	return json({ data: serializeSummary(summary) });

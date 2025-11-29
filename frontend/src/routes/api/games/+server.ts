@@ -20,7 +20,7 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
 	if (!candidate.meta || typeof candidate.meta !== 'object') return null;
 	if (!Array.isArray(candidate.teams)) return null;
 
-	const reserved = new Set(['_id', 'createdAt', 'updatedAt']);
+	const reserved = new Set(['_id', 'createdAt', 'updatedAt', 'logSummary']);
 
 	const sanitized: UpsertGamePayload = {
 		slug: typeof candidate.slug === 'string' ? candidate.slug : undefined,
@@ -36,6 +36,7 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
 
 	return sanitized;
 }
+
 
 export const GET: RequestHandler = async (event) => {
 	ensureMongo();
@@ -61,6 +62,11 @@ export const POST: RequestHandler = async (event) => {
 	} catch {
 		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
 	}
+
+	const clientLogSummary =
+		body && typeof body === 'object' && typeof (body as any).logSummary === 'string'
+			? ((body as any).logSummary as string)
+			: null;
 
 	const payload = sanitizeGamePayload(body);
 
@@ -103,6 +109,11 @@ export const POST: RequestHandler = async (event) => {
 
 	payload.collectionIds = Array.from(targetCollections);
 
+	const existingGame =
+		typeof payload.slug === 'string' && payload.slug.trim().length
+			? await getGameBySlugOrId(payload.slug.trim())
+			: null;
+
 	const result = await upsertGame(payload);
 
 	const isCreate = Boolean(result.upsertedId);
@@ -114,12 +125,31 @@ export const POST: RequestHandler = async (event) => {
 				typeof src === 'object' &&
 				(src.reference === 'screenshot-import' || src.type === 'upload')
 		);
-	const action = hasScreenshotImport
-		? 'upload_screenshot'
-		: isCreate
-			? 'create_match'
-			: 'edit_match';
+	const action = isCreate ? 'create_match' : 'edit_match';
 	const primaryCollectionId = payload.collectionIds?.[0] ?? null;
+	const teamNames =
+		Array.isArray(payload.teams) && payload.teams.length
+			? payload.teams
+					.map((t: any) => (t && typeof t === 'object' && typeof t.name === 'string' ? t.name : null))
+					.filter(Boolean)
+			: [];
+	const dateString =
+		payload.meta && typeof (payload.meta as any).date === 'string'
+			? (payload.meta as any).date
+			: null;
+	const changeSummary = clientLogSummary
+		? clientLogSummary
+		: !isCreate && existingGame
+			? summarizeChanges(existingGame, payload)
+			: null;
+	const gameSummaryParts = changeSummary
+		? [changeSummary]
+		: [
+				isCreate ? 'Created match' : 'Updated match',
+				teamNames.length ? `teams: ${teamNames.join(' vs ')}` : null,
+				dateString ? `date: ${dateString}` : null,
+				hasScreenshotImport ? 'source: screenshot-import' : 'source: manual'
+			].filter(Boolean);
 
 	void logAdminAction({
 		action,
@@ -135,8 +165,10 @@ export const POST: RequestHandler = async (event) => {
 			collectionIds: payload.collectionIds,
 			leagueId: payload.leagueId ?? null,
 			slug: result.slug ?? payload.slug ?? null,
-			actionType: action,
-			source: hasScreenshotImport ? 'screenshot-import' : 'manual'
+			source: hasScreenshotImport ? 'screenshot-import' : 'manual',
+			teams: teamNames,
+			date: dateString,
+			summary: gameSummaryParts.join(' · ')
 		},
 		event
 	}).catch((err) => {

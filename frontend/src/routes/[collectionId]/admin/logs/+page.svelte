@@ -49,19 +49,38 @@
 		void fetchLogs();
 	});
 
-	const renderMeta = (meta: Record<string, unknown> | undefined) => {
+	const renderMeta = (meta: Record<string, unknown> | undefined, action?: string) => {
 		if (!meta) return '—';
+		if (typeof meta.summary === 'string' && meta.summary.trim().length) return meta.summary;
+
 		const parts: string[] = [];
-		if (meta.upsertedId) parts.push(`Upserted ${String(meta.upsertedId)}`);
-		if (typeof meta.modifiedCount === 'number') parts.push(`Modified ${meta.modifiedCount}`);
-		if (typeof meta.matchedCount === 'number') parts.push(`Matched ${meta.matchedCount}`);
-		if (Array.isArray(meta.collectionIds) && meta.collectionIds.length) {
-			parts.push(`Collections: ${meta.collectionIds.join(',')}`);
+
+		if (action === 'upload_screenshot' || action === 'create_match' || action === 'edit_match') {
+			if (meta.slug) parts.push(`slug:${String(meta.slug)}`);
+			if (Array.isArray(meta.teams) && meta.teams.length) {
+				parts.push(`teams: ${(meta.teams as string[]).join(' vs ')}`);
+			}
+			if (typeof meta.date === 'string') parts.push(`date: ${meta.date}`);
+			if (meta.source) parts.push(`source: ${String(meta.source)}`);
+		} else if (action === 'start_tournament') {
+			if (meta.name) parts.push(`"${String(meta.name)}"`);
+			if (typeof meta.stageCount === 'number') parts.push(`stages:${meta.stageCount}`);
+			if (typeof meta.teamCount === 'number') parts.push(`teams:${meta.teamCount}`);
+		} else if (action === 'update_bracket' || action === 'start_bracket' || action === 'swap_seed') {
+			if (meta.tournamentId) parts.push(`tournament:${String(meta.tournamentId)}`);
+			if (meta.stageId) parts.push(`stage:${String(meta.stageId)}`);
+			if (typeof meta.matchCount === 'number') parts.push(`matches:${meta.matchCount}`);
+			if (meta.fromSeed && meta.toSeed) {
+				parts.push(`swap ${String(meta.fromSeed)}↔${String(meta.toSeed)}`);
+			}
 		}
-		if (meta.leagueId) parts.push(`League: ${String(meta.leagueId)}`);
-		if (meta.slug) parts.push(`Slug: ${String(meta.slug)}`);
-		if (meta.actionType) parts.push(`Action: ${String(meta.actionType)}`);
-		if (meta.source) parts.push(`Source: ${String(meta.source)}`);
+
+		if (typeof meta.modifiedCount === 'number') parts.push(`modified:${meta.modifiedCount}`);
+		if (typeof meta.matchedCount === 'number') parts.push(`matched:${meta.matchedCount}`);
+		if (Array.isArray(meta.collectionIds) && meta.collectionIds.length) {
+			parts.push(`collections:${meta.collectionIds.join(',')}`);
+		}
+
 		return parts.length ? parts.join(' · ') : '—';
 	};
 </script>
@@ -97,7 +116,7 @@
 								—
 							{/if}
 						</span>
-						<span class="truncate text-slate-400">{renderMeta(log.meta as any)}</span>
+						<span class="truncate text-slate-400">{renderMeta(log.meta as any, log.action)}</span>
 					</div>
 				{/each}
 			{/if}

@@ -231,7 +231,8 @@ export const POST: RequestHandler = async (event) => {
 		meta: {
 			name: payload.name,
 			stageCount: payload.stages?.length ?? 0,
-			teamCount: payload.teams?.length ?? 0
+			teamCount: payload.teams?.length ?? 0,
+			summary: `Tournament "${payload.name}" · stages:${payload.stages?.length ?? 0} · teams:${payload.teams?.length ?? 0}`
 		}
 	}).catch((err) => console.error('[admin-log] failed to log tournament create/update', err));
 

@@ -32,6 +32,9 @@
 	let fromDate = $state('');
 	let toDate = $state('');
 	let filters = $state<FilterToken[]>([]);
+	let baselineStatsById = $state<Record<string, any>>({});
+	let editedFieldsById = $state<Record<string, Record<string, { before: any; after: any }>>>({});
+	let saving = $state(false);
 	let playerSuggestions = $state<string[]>([]);
 	let teamSuggestions = $state<string[]>([]);
 	let championSuggestions = $state<string[]>(champions.map((c) => c.displayName));
@@ -206,6 +209,7 @@
 	const fetchGame = async (id: string) => {
 		loadState = 'loading';
 		loadError = null;
+		const cloneStats = (obj: unknown) => JSON.parse(JSON.stringify(obj ?? {}));
 		try {
 			const res = await fetch(`/${$page.params.collectionId}/api/games/${id}`);
 			if (!res.ok) throw new Error(`Failed to load game (${res.status})`);
@@ -230,6 +234,10 @@
 				}))
 			];
 			players = normalizeSlots(next);
+			baselineStatsById = Object.fromEntries(
+				players.map((p) => [p.id, cloneStats(p.stats ?? {})])
+			);
+			editedFieldsById = {};
 			loadState = 'ready';
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : 'Failed to load game';
@@ -342,6 +350,28 @@
 			cursor[leafKey] = typeof cursor[leafKey] === 'number' ? Number(value) || 0 : value;
 			return { ...p, stats };
 		});
+
+		// Track diffs for logging
+		const baseline = baselineStatsById[playerId] ?? {};
+		const getNested = (obj: any) =>
+			field.split('.').reduce((acc, key) => (acc && typeof acc === 'object' ? acc[key] : undefined), obj);
+		const before = getNested(baseline);
+		const afterCandidate = players.find((p) => p.id === playerId)?.stats ?? {};
+		const after = getNested(afterCandidate);
+		const isSame = before === after;
+		const current = editedFieldsById[playerId] ?? {};
+		if (isSame) {
+			delete current[field];
+		} else {
+			current[field] = { before, after };
+		}
+		if (Object.keys(current).length === 0) {
+			const next = { ...editedFieldsById };
+			delete next[playerId];
+			editedFieldsById = next;
+		} else {
+			editedFieldsById = { ...editedFieldsById, [playerId]: current };
+		}
 	};
 
 	const handleFilterInput = ({
@@ -506,11 +536,75 @@
 			payload.leagueId = rawGame.leagueId;
 		}
 
-		await fetch('/api/games', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload)
-		});
+		// Build change summary for logging
+		const friendlyLabels: Record<string, string> = {
+			// Combat
+			'combat.kda': 'KDA',
+			'combat.largestKillingSpree': 'largestKillingSpree',
+			'combat.largestMultiKill': 'largestMultiKill',
+			'combat.crowdControlScore': 'crowdControlScore',
+			'combat.firstblood': 'firstBlood',
+			// Damage dealt
+			'damageDealt.totalToChampions': 'totalToChamps',
+			'damageDealt.physicalToChampions': 'physicalToChamps',
+			'damageDealt.magicToChampions': 'magicToChamps',
+			'damageDealt.trueToChampions': 'trueToChamps',
+			'damageDealt.totalDealt': 'totalDealt',
+			'damageDealt.physicalDealt': 'physicalDealt',
+			'damageDealt.magicDealt': 'magicDealt',
+			'damageDealt.trueDealt': 'trueDealt',
+			'damageDealt.largestCriticalStrike': 'largestCrit',
+			'damageDealt.totalDamageToTurrets': 'dmgToTurrets',
+			'damageDealt.totalDamageToObjectives': 'dmgToObjectives',
+			// Damage taken & healed
+			'damageTakenAndHealed.damageTaken': 'damageTaken',
+			'damageTakenAndHealed.physicalDamageTaken': 'physicalTaken',
+			'damageTakenAndHealed.magicDamageTaken': 'magicTaken',
+			'damageTakenAndHealed.trueDamageTaken': 'trueTaken',
+			'damageTakenAndHealed.selfMitigatedDamage': 'selfMitigated',
+			'damageTakenAndHealed.damageHealed': 'damageHealed',
+			// Vision
+			'vision.visionScore': 'visionScore',
+			'vision.wardsPlaced': 'wardsPlaced',
+			'vision.wardsDestroyed': 'wardsDestroyed',
+			'vision.controlWardsPurchased': 'controlWards',
+			// Income & minions
+			'incomeAndMinions.goldEarned': 'goldEarned',
+			'incomeAndMinions.goldSpent': 'goldSpent',
+			'incomeAndMinions.minionsKilled': 'minionsKilled',
+			'incomeAndMinions.neutralMinionsKilled': 'neutralMinions',
+			'incomeAndMinions.neutralMinionsKilledInTeamJungle': 'jungleTeam',
+			'incomeAndMinions.neutralMinionsKilledInEnemyJungle': 'jungleEnemy',
+			// Misc
+			'misc.towersDestroyed': 'towersDestroyed',
+			'misc.inhibitorsDestroyed': 'inhibitorsDestroyed'
+		};
+
+		const changeSnippets: string[] = [];
+		for (const [pid, fields] of Object.entries(editedFieldsById)) {
+			const player = players.find((p) => p.id === pid);
+			const name = player?.summoner ?? player?.champion ?? pid;
+			for (const [field, { before, after }] of Object.entries(fields)) {
+				if (changeSnippets.length >= 6) break;
+				const label = friendlyLabels[field] ?? field;
+				changeSnippets.push(`${name} ${label} ${before ?? 0}→${after ?? 0}`);
+			}
+			if (changeSnippets.length >= 6) break;
+		}
+		const logSummary =
+			changeSnippets.length > 0 ? changeSnippets.join(', ') : 'Updated match';
+
+		saving = true;
+		try {
+			await fetch('/api/games', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ ...payload, logSummary })
+			});
+			editedFieldsById = {};
+		} finally {
+			saving = false;
+		}
 	};
 </script>
 
@@ -525,7 +619,7 @@
 				<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
 			</div>
 
-			<div class="flex flex-wrap items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 				<div class="flex min-w-0 flex-1">
 					<ChipFilterInput
 						tokens={filters}
@@ -573,14 +667,6 @@
 					}}
 				>
 					Apply Dates
-				</button>
-				<button
-					type="button"
-					class="h-10 rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
-					onclick={() => fetchGame(selectedId)}
-					disabled={!selectedId || loadState === 'loading'}
-				>
-					{loadState === 'loading' ? 'Loading…' : 'Load Game'}
 				</button>
 			</div>
 
@@ -645,10 +731,11 @@
 		<div class="flex gap-2">
 			<button
 				type="button"
-				class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
+				class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed"
 				onclick={save}
+				disabled={!Object.keys(editedFieldsById).length || saving}
 			>
-				Save Updates
+				{saving ? 'Saving…' : Object.keys(editedFieldsById).length ? 'Save Updates' : 'Save Updates'}
 			</button>
 		</div>
 	{:else if loadState === 'idle'}
