@@ -536,14 +536,15 @@ const applyHydratedState = (hydrated: {
 						team: team?.name ?? base.team,
 						summoner: override.summoner,
 						champion: override.champion,
-						combat: {
-							...(base.combat ?? {}),
-							kda: override.kda || base.combat?.kda
-						},
-						income_and_minions: {
-							...(base.income_and_minions ?? {}),
-							gold_earned: numericFromString(
-								override.gold,
+							combat: {
+								...(base.combat ?? {}),
+								kda: override.kda || base.combat?.kda,
+								firstblood: isFirstBlood
+							},
+							income_and_minions: {
+								...(base.income_and_minions ?? {}),
+								gold_earned: numericFromString(
+									override.gold,
 								base.income_and_minions?.gold_earned
 							),
 							minions_killed: numericFromString(
@@ -553,17 +554,16 @@ const applyHydratedState = (hydrated: {
 						},
 						damage_dealt: {
 							...(base.damage_dealt ?? {}),
-							total_to_champions: numericFromString(
-								override.damage,
-								base.damage_dealt?.total_to_champions
-							)
-						},
-						misc: {
-							...(base.misc ?? {}),
-							firstblood: isFirstBlood
-						}
-					};
-				});
+								total_to_champions: numericFromString(
+									override.damage,
+									base.damage_dealt?.total_to_champions
+								)
+							},
+							misc: {
+								...(base.misc ?? {})
+							}
+						};
+					});
 		const sideKey =
 			team?.name === teamNames.blue
 				? 'blue'

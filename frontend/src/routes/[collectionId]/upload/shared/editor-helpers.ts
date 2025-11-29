@@ -169,6 +169,10 @@ export function applyOverridesToPayload(params: {
 						kda: override.kda || (base as any).combat?.kda,
 						first_blood: isFirstBlood,
 						first_blood_kill: isFirstBlood
+					},
+					misc: {
+						...(base as any).misc,
+						firstblood: isFirstBlood
 					}
 				};
 			});

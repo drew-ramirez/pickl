@@ -27,7 +27,7 @@
 		| 'combat.largestKillingSpree'
 		| 'combat.largestMultiKill'
 		| 'combat.crowdControlScore'
-		| 'combat.firstBloodKill'
+		| 'combat.firstblood'
 		| 'damageDealt.totalToChampions'
 		| 'damageDealt.physicalToChampions'
 		| 'damageDealt.magicToChampions'
@@ -95,8 +95,8 @@
 				},
 				{
 					label: 'First Blood',
-					field: 'combat.firstBloodKill',
-					get: (p) => Boolean(p.stats.combat.firstBloodKill)
+					field: 'combat.firstblood',
+					get: (p) => Boolean(p.stats.combat.firstblood)
 				}
 			]
 		},

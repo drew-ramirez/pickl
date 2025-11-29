@@ -15,7 +15,7 @@ export interface PlayerStatsCombat {
 	largestKillingSpree: number;
 	largestMultiKill: number;
 	crowdControlScore: number;
-	firstBloodKill?: boolean;
+	firstblood?: boolean;
 }
 
 export interface PlayerStatsDamageDealt {

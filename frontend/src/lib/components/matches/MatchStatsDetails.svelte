@@ -29,14 +29,14 @@
 		{
 			key: 'combat',
 			label: 'Combat',
-			rows: [
-				{ label: 'KDA', get: (p) => p.stats.combat.kda },
+				rows: [
+					{ label: 'KDA', get: (p) => p.stats.combat.kda },
 				{ label: 'Largest Killing Spree', get: (p) => p.stats.combat.largestKillingSpree, highlightLeader: true },
 				{ label: 'Largest Multi Kill', get: (p) => p.stats.combat.largestMultiKill, highlightLeader: true },
 				{ label: 'Crowd Control Score', get: (p) => p.stats.combat.crowdControlScore, highlightLeader: true },
 				{
 					label: 'First Blood',
-					get: (p) => Boolean(p.stats.combat.firstBloodKill),
+					get: (p) => Boolean(p.stats.combat.firstblood),
 					format: (v) => (v ? '●' : '○')
 				}
 			]
