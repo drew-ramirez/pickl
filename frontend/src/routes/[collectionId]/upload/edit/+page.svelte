@@ -489,22 +489,8 @@
 		}));
 
 		const rawTeams = Array.isArray(rawGame?.teams) ? rawGame.teams : [];
-		const rawBlue =
-			rawTeams.find(
-				(t: any) =>
-					t?.name === currentMatch.blue.name ||
-					t?.displayName === currentMatch.blue.displayName ||
-					t?.shortName === currentMatch.blue.shortName
-			) ?? rawTeams[0];
-		const rawRed =
-			rawTeams.find(
-				(t: any) =>
-					t?.name === currentMatch.red.name ||
-					t?.displayName === currentMatch.red.displayName ||
-					t?.shortName === currentMatch.red.shortName
-			) ??
-			rawTeams[1] ??
-			rawTeams[0];
+		const rawBlue = rawTeams[0] ?? null;
+		const rawRed = rawTeams[1] ?? null;
 
 		const payload = applyOverridesToPayload({
 			basePayload: rawGame,

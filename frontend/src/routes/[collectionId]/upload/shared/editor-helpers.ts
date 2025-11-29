@@ -145,7 +145,7 @@ export function applyOverridesToPayload(params: {
 
 	if (Array.isArray(clone.teams)) {
 		clone.teams = clone.teams.map((team: any, idx: number) => {
-			const sideKey = team?.name === teamNames.blue ? 'blue' : team?.name === teamNames.red ? 'red' : TEAM_ORDER[idx];
+			const sideKey = TEAM_ORDER[idx];
 			const overrides = playersBySide.get(sideKey);
 			if (!overrides) return team;
 			const sortedOverrides = [...overrides].sort((a, b) => a.slot - b.slot);
