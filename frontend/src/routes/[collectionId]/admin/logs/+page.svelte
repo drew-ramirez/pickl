@@ -110,11 +110,7 @@
 						<span class="truncate font-semibold text-pink-200">{log.action}</span>
 						<span class="truncate">{log.actorName ?? log.actorId}</span>
 						<span class="truncate">
-							{#if log.resourceType || log.resourceId}
-								{log.resourceType ?? '—'}{log.resourceId ? `:${log.resourceId}` : ''}
-							{:else}
-								—
-							{/if}
+							{log.resourceId ?? log.resourceType ?? '—'}
 						</span>
 						<span class="truncate text-slate-400">{renderMeta(log.meta as any, log.action)}</span>
 					</div>

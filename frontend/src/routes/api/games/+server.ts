@@ -125,7 +125,12 @@ export const POST: RequestHandler = async (event) => {
 	const teamNames =
 		Array.isArray(payload.teams) && payload.teams.length
 			? payload.teams
-					.map((t: any) => (t && typeof t === 'object' && typeof t.name === 'string' ? t.name : null))
+					.map((t: any) => {
+						if (!t || typeof t !== 'object') return null;
+						if (typeof (t as any).displayName === 'string') return (t as any).displayName;
+						if (typeof (t as any).name === 'string') return (t as any).name;
+						return null;
+					})
 					.filter(Boolean)
 			: [];
 	const dateString =
@@ -136,10 +141,8 @@ export const POST: RequestHandler = async (event) => {
 	const gameSummaryParts = changeSummary
 		? [changeSummary]
 		: [
-				isCreate ? 'Created match' : 'Updated match',
-				teamNames.length ? `teams: ${teamNames.join(' vs ')}` : null,
-				dateString ? `date: ${dateString}` : null,
-				hasScreenshotImport ? 'source: screenshot-import' : 'source: manual'
+				teamNames.length ? `${teamNames.join(' vs ')}` : null,
+				dateString ? `${dateString}` : null
 			].filter(Boolean);
 
 	void logAdminAction({
