@@ -4,6 +4,7 @@ import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listGames, upsertGame, type UpsertGamePayload } from '$lib/server/mongo/games-repository';
 import { requireAdmin } from '$lib/server/api/admin-auth';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import { logAdminAction } from '$lib/server/admin-logger';
 
 function ensureMongo(): void {
 	if (!hasMongoConfiguration()) {
@@ -19,7 +20,7 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
 	if (!candidate.meta || typeof candidate.meta !== 'object') return null;
 	if (!Array.isArray(candidate.teams)) return null;
 
-	const reserved = new Set(['_id', 'createdAt', 'updatedAt']);
+	const reserved = new Set(['_id', 'createdAt', 'updatedAt', 'logSummary']);
 
 	const sanitized: UpsertGamePayload = {
 		slug: typeof candidate.slug === 'string' ? candidate.slug : undefined,
@@ -35,6 +36,7 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
 
 	return sanitized;
 }
+
 
 export const GET: RequestHandler = async (event) => {
 	ensureMongo();
@@ -60,6 +62,11 @@ export const POST: RequestHandler = async (event) => {
 	} catch {
 		return json({ error: 'Request body must be valid JSON.' }, { status: 400 });
 	}
+
+	const clientLogSummary =
+		body && typeof body === 'object' && typeof (body as any).logSummary === 'string'
+			? ((body as any).logSummary as string)
+			: null;
 
 	const payload = sanitizeGamePayload(body);
 
@@ -103,6 +110,74 @@ export const POST: RequestHandler = async (event) => {
 	payload.collectionIds = Array.from(targetCollections);
 
 	const result = await upsertGame(payload);
+
+	const isCreate = Boolean(result.upsertedId);
+	const hasScreenshotImport =
+		Array.isArray(payload.sources) &&
+		payload.sources.some(
+			(src: any) =>
+				src &&
+				typeof src === 'object' &&
+				(src.reference === 'screenshot-import' || src.type === 'upload')
+		);
+	const action = isCreate ? 'create_match' : 'edit_match';
+	const primaryCollectionId = payload.collectionIds?.[0] ?? null;
+	const teamNames =
+		Array.isArray(payload.teams) && payload.teams.length
+			? payload.teams
+					.map((t: any) => {
+						if (!t || typeof t !== 'object') return null;
+						if (typeof (t as any).displayName === 'string') return (t as any).displayName;
+						if (typeof (t as any).name === 'string') return (t as any).name;
+						return null;
+					})
+					.filter(Boolean)
+			: [];
+	const dateString =
+		payload.meta && typeof (payload.meta as any).date === 'string'
+			? (payload.meta as any).date
+			: null;
+	const changeSummary = clientLogSummary ?? null;
+	const clientLogDetails =
+		body && typeof body === 'object' && Array.isArray((body as any).logDetails)
+			? ((body as any).logDetails as unknown[]).filter((v) => {
+					// allow structured detail objects or strings
+					if (typeof v === 'string') return v.trim().length > 0;
+					if (v && typeof v === 'object' && 'name' in (v as any)) return true;
+					return false;
+				})
+			: null;
+	const gameSummaryParts = changeSummary
+		? [changeSummary]
+		: [
+				teamNames.length ? `${teamNames.join(' vs ')}` : null,
+				dateString ? `${dateString}` : null
+			].filter(Boolean);
+
+	void logAdminAction({
+		action,
+		actorId: session.userId,
+		actorName: session.username ?? null,
+		collectionId: primaryCollectionId,
+		resourceType: 'game',
+		resourceId: result.slug ?? payload.slug ?? null,
+		meta: {
+			upsertedId: result.upsertedId,
+			matchedCount: result.matchedCount,
+			modifiedCount: result.modifiedCount,
+			collectionIds: payload.collectionIds,
+			leagueId: payload.leagueId ?? null,
+			slug: result.slug ?? payload.slug ?? null,
+			source: hasScreenshotImport ? 'screenshot-import' : 'manual',
+			teams: teamNames,
+			date: dateString,
+			summary: gameSummaryParts.join(' · '),
+			details: clientLogDetails ?? undefined
+		},
+		event
+	}).catch((err) => {
+		console.error('[admin-log] failed to log game upsert', err);
+	});
 
 	return json(
 		{

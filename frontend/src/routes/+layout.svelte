@@ -17,13 +17,16 @@
 	const navLinks = () => {
 		const activePath = $page.url.pathname;
 		const collectionId = $page.params.collectionId;
-		if (!collectionId) return [];
+		const user = data.user;
+		const permissions = user?.collectionPermissions ?? null;
+
+		if (!collectionId) {
+			return [];
+		}
 		const prefix = `/${collectionId}`;
 		const draftHref = `${prefix}/draft`;
 		const dashboardHref = `${prefix}/dashboard`;
 		const bracketHref = `${prefix}/bracket`;
-		const user = data.user;
-		const permissions = user?.collectionPermissions ?? null;
 		const nav = [
 			{
 				href: dashboardHref,
@@ -51,8 +54,18 @@
 				active: activePath.startsWith(screenshotHref)
 			});
 		}
-		return nav;
-	};
+			const adminLogsHref = `${prefix}/admin/logs`;
+			const isGlobalAdmin = Boolean(data.user && permissions && Object.values(permissions).some((entry) => entry?.isAdmin));
+			const isWhitelisted = data.user?.id === '138128674359738368';
+			if (isGlobalAdmin && isWhitelisted) {
+				nav.push({
+					href: adminLogsHref,
+					label: 'Admin Logs',
+					active: activePath.startsWith(adminLogsHref)
+				});
+			}
+			return nav;
+		};
 
 	const baseHref = () => '/';
 

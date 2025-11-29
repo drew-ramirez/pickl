@@ -176,3 +176,16 @@ export async function saveFirstRoundConfig(
 	const document = await collection.findOne(filter);
 	return document ? withoutMongoId(document) : null;
 }
+
+export function buildMatchIdTeamMap(config: BracketConfigSummary | null): Record<string, { teamAId: string | null; teamBId: string | null }> {
+	if (!config || !Array.isArray(config.firstRound)) return {};
+	const map: Record<string, { teamAId: string | null; teamBId: string | null }> = {};
+	for (const entry of config.firstRound) {
+		if (!entry?.matchId) continue;
+		map[entry.matchId] = {
+			teamAId: entry.teamAId ?? null,
+			teamBId: entry.teamBId ?? null
+		};
+	}
+	return map;
+}

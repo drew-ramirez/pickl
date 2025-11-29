@@ -6,6 +6,8 @@ export interface BracketResultMatch {
 	matchId: string;
 	a: number;
 	b: number;
+	teamAName?: string;
+	teamBName?: string;
 }
 
 export interface BracketResultDocument extends Document {
@@ -28,6 +30,8 @@ export type BracketResultInput = Array<{
 	matchId: string;
 	a?: number | null;
 	b?: number | null;
+	teamAName?: string | null;
+	teamBName?: string | null;
 }>;
 
 function getCollectionName(): string {
@@ -57,13 +61,31 @@ function normalizeMatches(matches: BracketResultInput): BracketResultMatch[] {
 	for (const entry of matches) {
 		if (!entry || typeof entry !== 'object') continue;
 		if (typeof entry.matchId !== 'string' || !entry.matchId.trim().length) continue;
+
 		const matchId = entry.matchId.trim();
 		if (seen.has(matchId)) continue;
 		seen.add(matchId);
+
 		const a = clampScore(entry.a);
 		const b = clampScore(entry.b);
-		if (a === 0 && b === 0) continue;
-		normalized.push({ matchId, a, b });
+
+		const teamAName =
+			typeof entry.teamAName === 'string' && entry.teamAName.trim().length
+				? entry.teamAName.trim()
+				: undefined;
+
+		const teamBName =
+			typeof entry.teamBName === 'string' && entry.teamBName.trim().length
+				? entry.teamBName.trim()
+				: undefined;
+
+		normalized.push({
+			matchId,
+			a,
+			b,
+			...(teamAName ? { teamAName } : {}),
+			...(teamBName ? { teamBName } : {})
+		});
 	}
 
 	return normalized;

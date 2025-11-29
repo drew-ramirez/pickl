@@ -14,6 +14,7 @@ import {
 	isUserCollectionAdmin
 } from '$lib/server/mongo/users-repository';
 import { hasAdminToken } from '$lib/server/auth/admin-token';
+import { logAdminAction } from '$lib/server/admin-logger';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	if (!hasMongoConfiguration()) {
@@ -219,6 +220,21 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	const result = await upsertTournament(collectionId, payload);
+
+	void logAdminAction({
+		action: 'start_tournament',
+		actorId: tokenAuthorized ? 'token' : event.locals.session?.userId ?? 'unknown',
+		actorName: tokenAuthorized ? 'admin-token' : event.locals.session?.username ?? null,
+		collectionId,
+		resourceType: 'tournament',
+		resourceId: result?.tournamentId ?? payload.tournamentId ?? payload.slug ?? payload.name,
+		meta: {
+			name: payload.name,
+			stageCount: payload.stages?.length ?? 0,
+			teamCount: payload.teams?.length ?? 0,
+			summary: `Tournament "${payload.name}" · stages:${payload.stages?.length ?? 0} · teams:${payload.teams?.length ?? 0}`
+		}
+	}).catch((err) => console.error('[admin-log] failed to log tournament create/update', err));
 
 	return json({ data: result }, { status: 201 });
 };

@@ -110,7 +110,7 @@ function buildPlayerStats(raw: any): PlayerStats {
 			largestKillingSpree: toNumber(raw?.combat?.largest_killing_spree),
 			largestMultiKill: toNumber(raw?.combat?.largest_multi_kill),
 			crowdControlScore: toNumber(raw?.combat?.crowd_control_score),
-			firstBloodKill: toOptionalBoolean(
+			firstblood: toOptionalBoolean(
 				raw?.combat?.first_blood ??
 					raw?.combat?.first_blood_kill ??
 					raw?.misc?.firstblood ??

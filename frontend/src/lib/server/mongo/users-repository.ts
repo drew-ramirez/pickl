@@ -51,6 +51,17 @@ export interface UpsertDiscordUserPayload {
 	pickems?: UserPickems;
 }
 
+export async function listAdminsForCollections(collectionIds: string[]) {
+	if (!collectionIds.length) return [];
+	const collection = await getUsersCollection();
+	const normalized = collectionIds.map((c) => c.trim()).filter(Boolean);
+	const permissionQueries = normalized.map((id) => ({ [`collectionPermissions.${id}.isAdmin`]: true }));
+	const filter = { $or: permissionQueries };
+	const cursor = collection.find(filter, { projection: { userId: 1, username: 1 } });
+	const admins = await cursor.toArray();
+	return admins.map((u) => ({ userId: u.userId, username: u.username }));
+}
+
 function getCollectionName(): string {
 	return process.env.MONGODB_USERS_COLLECTION || 'users';
 }

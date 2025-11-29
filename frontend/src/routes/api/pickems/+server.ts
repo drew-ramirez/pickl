@@ -440,3 +440,5 @@ function sanitizeStagePick(pick: StageBucketPickInput, stage: StageIndexEntry, t
 		updatedAt: timestamp
 	};
 }
+
+// TODO: Add admin logging for pickem admin actions (open/close) when corresponding endpoints exist.
