@@ -202,7 +202,7 @@ export interface LoadedGame {
 	tournamentId: string | null;
 	tournamentStageId: string | null;
 	meta: Required<NonNullable<RawGame['meta']>>;
-	teams: Required<RawTeam>[];
+	teams: RawTeam[];
 	players: RawPlayer[];
 	durationSeconds: number;
 }
