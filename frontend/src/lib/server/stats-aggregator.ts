@@ -15,6 +15,18 @@ import {
 	type TeamSummary,
 	type OverviewMetric
 } from './stats/types';
+import {
+	average,
+	createChampionAccumulator,
+	createPlayerAccumulator,
+	createTeamAccumulator,
+	determineWinningTeamIndices
+} from './stats/compute-utils';
+import type {
+	ChampionAccumulator,
+	PlayerAccumulator,
+	TeamAccumulator
+} from './stats/internal-types';
 import { loadGames, sortGames } from './stats/loaders';
 export type {
 	ChampionAnalyticsEntry,
@@ -104,64 +116,6 @@ export function invalidateStatsCache(
 });
 }
 
-interface PlayerAccumulator {
-	name: string;
-	teams: Set<string>;
-	games: number;
-	wins: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-	totalDamageToChamps: number;
-	totalCs: number;
-	totalVisionScore: number;
-	totalWardsPlaced: number;
-	totalDurationSeconds: number;
-	damageShareSum: number;
-	damageShareSamples: number;
-	goldEarned: number;
-	championCounts: Map<string, number>;
-}
-
-interface ChampionAccumulator {
-	champion: string;
-	picks: number;
-	wins: number;
-	bans: number;
-	totalDamageToChamps: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-	totalDurationSeconds: number;
-	totalCs: number;
-	totalGold: number;
-}
-
-interface TeamPlayerContribution {
-	name: string;
-	games: number;
-	damage: number;
-	damageShareSum: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-}
-
-interface TeamAccumulator {
-	name: string;
-	displayName?: string;
-	shortName?: string;
-	games: number;
-	wins: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-	gold: number;
-	towers: number;
-	totalDamageToChamps: number;
-	playerContributions: Map<string, TeamPlayerContribution>;
-}
-
 const ACCENT_CLASSES = [
 	'bg-emerald-500/20 text-emerald-200',
 	'bg-sky-500/20 text-sky-200',
@@ -177,23 +131,6 @@ const DEFAULT_OVERVIEW: OverviewMetric[] = [
 		change: null
 	}
 ];
-function average(array: number[]): number {
-	if (!array.length) return 0;
-	const total = array.reduce((sum, value) => sum + value, 0);
-	return total / array.length;
-}
-
-function determineWinningTeamIndices(game: LoadedGame): Set<number> {
-	const goldValues = game.teams.map((team) => team.team_gold_earned_display ?? 0);
-	const maxGold = Math.max(...goldValues);
-
-	return new Set(
-		goldValues
-			.map((value, index) => ({ value, index }))
-			.filter((entry) => entry.value === maxGold)
-			.map((entry) => entry.index)
-	);
-}
 
 export async function loadStats(
 	collectionId?: string,
@@ -330,7 +267,9 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 	for (const game of games) {
 		const isTournamentContext = game.scope === 'tournament';
 		const allowCustomLabels = useTournamentLabels && isTournamentContext;
-		const winningTeams = determineWinningTeamIndices(game);
+		const winningTeams = determineWinningTeamIndices(
+			game.teams.map((team) => team.team_gold_earned_display ?? 0)
+		);
 		const teamKills = game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0);
 
 		totalDurationSeconds += game.durationSeconds;
@@ -375,22 +314,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
-				teamAccumulators
-					.set(teamName, {
-						name: teamName,
-						displayName,
-						shortName,
-						games: 0,
-						wins: 0,
-						kills: 0,
-						deaths: 0,
-						assists: 0,
-						gold: 0,
-						towers: 0,
-						totalDamageToChamps: 0,
-						playerContributions: new Map()
-					})
-					.get(teamName)!;
+				teamAccumulators.set(teamName, createTeamAccumulator(teamName)).get(teamName)!;
 
 			// Preserve the first non-empty display/short name we encounter for this team bucket
 			if (allowCustomLabels && !teamAccumulator.displayName && displayName) {
@@ -458,26 +382,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 				const accumulator =
 					playerAccumulators.get(name) ??
-					playerAccumulators
-						.set(name, {
-							name,
-							teams: new Set(),
-							games: 0,
-							wins: 0,
-							kills: 0,
-							deaths: 0,
-							assists: 0,
-							totalDamageToChamps: 0,
-							totalCs: 0,
-							totalVisionScore: 0,
-							totalWardsPlaced: 0,
-							totalDurationSeconds: 0,
-							damageShareSum: 0,
-							damageShareSamples: 0,
-							goldEarned: 0,
-							championCounts: new Map()
-						})
-						.get(name)!;
+					playerAccumulators.set(name, createPlayerAccumulator(name)).get(name)!;
 
 				accumulator.teams.add(teamTagFromRaw(team));
 				accumulator.games += 1;
@@ -503,21 +408,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 				const championAccumulator =
 					championAccumulators.get(champion) ??
-					championAccumulators
-						.set(champion, {
-							champion,
-							picks: 0,
-							wins: 0,
-							bans: 0,
-							totalDamageToChamps: 0,
-							kills: 0,
-							deaths: 0,
-							assists: 0,
-							totalDurationSeconds: 0,
-							totalCs: 0,
-							totalGold: 0
-						})
-						.get(champion)!;
+					championAccumulators.set(champion, createChampionAccumulator(champion)).get(champion)!;
 
 				championAccumulator.picks += 1;
 				championAccumulator.totalDamageToChamps += damageToChamps;
