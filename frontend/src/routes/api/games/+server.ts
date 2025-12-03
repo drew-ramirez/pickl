@@ -1,10 +1,17 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
-import { listGames, upsertGame, type UpsertGamePayload } from '$lib/server/mongo/games-repository';
+import {
+	listGames,
+	upsertGame,
+	type GameScopeFilter,
+	type UpsertGamePayload
+} from '$lib/server/mongo/games-repository';
 import { requireAdmin } from '$lib/server/api/admin-auth';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 import { logAdminAction } from '$lib/server/admin-logger';
+import { invalidateStatsCache, loadStats } from '$lib/server/stats-aggregator';
+import { listTournaments } from '$lib/server/mongo/tournaments-repository';
 
 function ensureMongo(): void {
 	if (!hasMongoConfiguration()) {
@@ -178,6 +185,31 @@ export const POST: RequestHandler = async (event) => {
 	}).catch((err) => {
 		console.error('[admin-log] failed to log game upsert', err);
 	});
+
+	// Kick off stats recompute for affected collections and scopes (fire-and-forget).
+	for (const collectionId of payload.collectionIds) {
+		void (async () => {
+			try {
+				// build scopes: all, pickup, and per-tournament
+				const scopes: GameScopeFilter[] = [{}, { scope: 'pickup' }];
+				const tournaments = await listTournaments(collectionId);
+				for (const tournament of tournaments) {
+					if (tournament.tournamentId) {
+						scopes.push({ scope: 'tournament', tournamentId: tournament.tournamentId });
+					}
+				}
+
+				for (const scope of scopes) {
+					invalidateStatsCache({ collectionId, scope });
+					void loadStats(collectionId, scope).catch((err) => {
+						console.warn('[stats] recompute after game upsert failed', { collectionId, scope }, err);
+					});
+				}
+			} catch (err) {
+				console.warn('[stats] failed to schedule recompute after game upsert', { collectionId }, err);
+			}
+		})();
+	}
 
 	return json(
 		{
