@@ -22,6 +22,7 @@ import {
 	createTeamAccumulator,
 	determineWinningTeamIndices
 } from './stats/compute-utils';
+import { getStatsSnapshot, saveStatsSnapshot } from './mongo/stats-snapshots-repository';
 import type {
 	ChampionAccumulator,
 	PlayerAccumulator,
@@ -37,6 +38,7 @@ export type {
 } from './stats/types';
 
 const STATS_CACHE_TTL_MS = 30_000;
+const STATS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
 
 type CacheKey = string;
 
@@ -422,6 +424,8 @@ export async function loadStats(
 ): Promise<StatsPageData> {
 	const useCache = isCacheActive();
 	const cacheKey = createStatsCacheKey(collectionId, scope);
+	const normalizedCollectionId = normalizeCollectionId(collectionId);
+	const scopeKey = createScopeCacheKey(scope);
 
 	if (useCache) {
 		const cached = statsCache.get(cacheKey);
@@ -435,6 +439,20 @@ export async function loadStats(
 		}
 	}
 
+	// Try persistent snapshot before computing
+	const snapshot = await getStatsSnapshot(normalizedCollectionId, scopeKey).catch(() => null);
+	if (snapshot && (!snapshot.expiresAt || snapshot.expiresAt.getTime() > Date.now())) {
+		if (useCache) {
+			statsCache.set(cacheKey, {
+				data: snapshot.data,
+				expiresAt: Date.now() + STATS_CACHE_TTL_MS,
+				collectionId: normalizedCollectionId,
+				scopeKey
+			});
+		}
+		return snapshot.data;
+	}
+
 	const computePromise = buildStats(collectionId, scope);
 
 	if (useCache) {
@@ -444,12 +462,22 @@ export async function loadStats(
 	try {
 		const result = await computePromise;
 
+		// Persist snapshot for cross-process caching
+		void saveStatsSnapshot({
+			collectionId: normalizedCollectionId,
+			scopeKey,
+			data: result,
+			ttlMs: STATS_SNAPSHOT_TTL_MS
+		}).catch((err) => {
+			console.warn('[stats-aggregator] Failed to save stats snapshot', err);
+		});
+
 		if (useCache) {
 			statsCache.set(cacheKey, {
 				data: result,
 				expiresAt: Date.now() + STATS_CACHE_TTL_MS,
-				collectionId: normalizeCollectionId(collectionId),
-				scopeKey: createScopeCacheKey(scope)
+				collectionId: normalizedCollectionId,
+				scopeKey
 			});
 		}
 
