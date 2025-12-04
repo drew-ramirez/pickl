@@ -14,6 +14,7 @@ type TeamAccumulator = {
 	games: number;
 	uniqueChamps: Set<string>;
 	longestGameSeconds: number;
+	shortestGameSeconds: number | null;
 };
 
 const TOP_N = 5;
@@ -22,7 +23,8 @@ function createTeam(id: string): TeamAccumulator {
 	return {
 		games: 0,
 		uniqueChamps: new Set<string>(),
-		longestGameSeconds: 0
+		longestGameSeconds: 0,
+		shortestGameSeconds: null
 	};
 }
 
@@ -62,6 +64,9 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 				acc.longestGameSeconds,
 				parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0
 			);
+			const duration = parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0;
+			acc.shortestGameSeconds =
+				acc.shortestGameSeconds === null ? duration : Math.min(acc.shortestGameSeconds, duration);
 
 			const players = Array.isArray(team.players) ? team.players : [];
 			for (const player of players) {
@@ -134,4 +139,48 @@ export function buildTeamLongestGameLeaderboard(games: LoadedGame[]) {
 		});
 
 	return { longestGame: leaders };
+}
+
+export function buildTeamShortestGameLeaderboard(games: LoadedGame[]) {
+	const teams = new Map<string, TeamAccumulator>();
+
+	for (const game of games) {
+		const duration = parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0;
+		game.teams.forEach((team, teamIndex) => {
+			const teamId = normalizeTeamId(team, teamIndex);
+			const acc = teams.get(teamId) ?? createTeam(teamId);
+			acc.games += 1;
+			acc.shortestGameSeconds =
+				acc.shortestGameSeconds === null ? duration : Math.min(acc.shortestGameSeconds, duration);
+			teams.set(teamId, acc);
+		});
+	}
+
+	const leaders = Array.from(teams.entries())
+		.filter(([, acc]) => acc.shortestGameSeconds !== null)
+		.sort(
+			(a, b) =>
+				(a[1].shortestGameSeconds ?? Number.POSITIVE_INFINITY) -
+					(b[1].shortestGameSeconds ?? Number.POSITIVE_INFINITY) ||
+				b[1].games - a[1].games
+		)
+		.slice(0, TOP_N)
+		.map(([teamId, acc]) => {
+			const { label, icon } = teamLabel(
+				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
+					(t, idx) => normalizeTeamId(t, idx) === teamId
+				),
+				teamId
+			);
+			return {
+				teamId,
+				label,
+				icon,
+				value: acc.shortestGameSeconds ?? 0,
+				percent: 0,
+				games: acc.games
+			};
+		});
+
+	return { shortestGame: leaders };
 }
