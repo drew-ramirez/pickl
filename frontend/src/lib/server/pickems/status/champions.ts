@@ -31,7 +31,7 @@ function getChampionMeta(championId: string): { label: string; icon: string | nu
 	const champion = resolveChampion(championId);
 	return {
 		label: champion?.displayName ?? championId,
-		icon: champion ? championSplashCentered(champion.championId) ?? null : null
+		icon: champion ? championSplashCentered(champion.alias) ?? null : null
 	};
 }
 
