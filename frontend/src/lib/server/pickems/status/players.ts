@@ -20,6 +20,12 @@ type PlayerAccumulator = {
 	uniqueChampions: Set<string>;
 	pentakills: number;
 	firstBloods: number;
+	killsSingle: number;
+	objectiveDamageSingle: number;
+	totalDamageSingle: number;
+	wardsDestroyedSingle: number;
+	assistsSingle: number;
+	goldSingle: number;
 };
 
 const MIN_GAMES_FOR_KDA = 3;
@@ -33,7 +39,13 @@ function createPlayer(id: string): PlayerAccumulator {
 		assists: 0,
 		uniqueChampions: new Set<string>(),
 		pentakills: 0,
-		firstBloods: 0
+		firstBloods: 0,
+		killsSingle: 0,
+		objectiveDamageSingle: 0,
+		totalDamageSingle: 0,
+		wardsDestroyedSingle: 0,
+		assistsSingle: 0,
+		goldSingle: 0
 	};
 }
 
@@ -83,6 +95,18 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				if ((player as any)?.combat?.first_blood === true) {
 					acc.firstBloods += 1;
 				}
+
+				const objectiveDamage = player?.damage_dealt?.total_damage_to_objectives ?? 0;
+				const totalDamage = player?.damage_dealt?.total_to_champions ?? 0;
+				const wardsDestroyed = player?.vision?.wards_destroyed ?? 0;
+				const goldEarned = player?.income_and_minions?.gold_earned ?? 0;
+
+				acc.objectiveDamageSingle = Math.max(acc.objectiveDamageSingle, Number(objectiveDamage) || 0);
+				acc.totalDamageSingle = Math.max(acc.totalDamageSingle, Number(totalDamage) || 0);
+				acc.killsSingle = Math.max(acc.killsSingle, kills);
+				acc.wardsDestroyedSingle = Math.max(acc.wardsDestroyedSingle, Number(wardsDestroyed) || 0);
+				acc.assistsSingle = Math.max(acc.assistsSingle, assists);
+				acc.goldSingle = Math.max(acc.goldSingle, Number(goldEarned) || 0);
 
 				players.set(playerId, acc);
 			});
@@ -166,6 +190,103 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 					icon,
 					value: acc.firstBloods,
 					percent,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			})
+		,
+		killsSingle: entries
+			.sort((a, b) => b[1].killsSingle - a[1].killsSingle)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.killsSingle,
+					percent: 0,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			}),
+		objectiveDamageSingle: entries
+			.sort((a, b) => b[1].objectiveDamageSingle - a[1].objectiveDamageSingle)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.objectiveDamageSingle,
+					percent: 0,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			}),
+		totalDamageSingle: entries
+			.sort((a, b) => b[1].totalDamageSingle - a[1].totalDamageSingle)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.totalDamageSingle,
+					percent: 0,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			}),
+		wardsDestroyed: entries
+			.sort((a, b) => b[1].wardsDestroyedSingle - a[1].wardsDestroyedSingle)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.wardsDestroyedSingle,
+					percent: 0,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			}),
+		assistsSingle: entries
+			.sort((a, b) => b[1].assistsSingle - a[1].assistsSingle)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.assistsSingle,
+					percent: 0,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			}),
+		goldSingle: entries
+			.sort((a, b) => b[1].goldSingle - a[1].goldSingle)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.goldSingle,
+					percent: 0,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
