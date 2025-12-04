@@ -19,6 +19,7 @@ type PlayerAccumulator = {
 	assists: number;
 	uniqueChampions: Set<string>;
 	pentakills: number;
+	firstBloods: number;
 };
 
 const MIN_GAMES_FOR_KDA = 3;
@@ -31,7 +32,8 @@ function createPlayer(id: string): PlayerAccumulator {
 		deaths: 0,
 		assists: 0,
 		uniqueChampions: new Set<string>(),
-		pentakills: 0
+		pentakills: 0,
+		firstBloods: 0
 	};
 }
 
@@ -72,10 +74,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				}
 
 				if (
-					typeof player?.combat?.largest_multi_kill === 'number' &&
-					player.combat.largest_multi_kill >= 5
+					typeof (player as any)?.combat?.largest_multi_kill === 'number' &&
+					(player as any).combat.largest_multi_kill >= 5
 				) {
 					acc.pentakills += 1;
+				}
+
+				if ((player as any)?.combat?.first_blood === true) {
+					acc.firstBloods += 1;
 				}
 
 				players.set(playerId, acc);
@@ -85,6 +91,7 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 
 	const entries = Array.from(players.entries());
 	const totalPentakills = entries.reduce((sum, [, acc]) => sum + acc.pentakills, 0);
+	const totalFirstBloods = entries.reduce((sum, [, acc]) => sum + acc.firstBloods, 0);
 
 	const highestKda = entries
 		.filter(([, acc]) => acc.games >= MIN_GAMES_FOR_KDA)
@@ -140,6 +147,24 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 					label,
 					icon,
 					value: acc.pentakills,
+					percent,
+					games: acc.games,
+					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
+					uniqueChamps: acc.uniqueChampions.size
+				};
+			})
+		,
+		firstBloods: entries
+			.sort((a, b) => b[1].firstBloods - a[1].firstBloods)
+			.slice(0, TOP_N)
+			.map(([playerId, acc]) => {
+				const { label, icon } = labelForPlayer(playerId);
+				const percent = totalFirstBloods > 0 ? acc.firstBloods / totalFirstBloods : 0;
+				return {
+					playerId,
+					label,
+					icon,
+					value: acc.firstBloods,
 					percent,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
