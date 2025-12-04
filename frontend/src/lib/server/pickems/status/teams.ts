@@ -15,6 +15,7 @@ type TeamAccumulator = {
 	uniqueChamps: Set<string>;
 	longestGameSeconds: number;
 	shortestGameSeconds: number | null;
+	kills: number;
 };
 
 const TOP_N = 5;
@@ -24,7 +25,8 @@ function createTeam(id: string): TeamAccumulator {
 		games: 0,
 		uniqueChamps: new Set<string>(),
 		longestGameSeconds: 0,
-		shortestGameSeconds: null
+		shortestGameSeconds: null,
+		kills: 0
 	};
 }
 
@@ -73,6 +75,9 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 				const champ = typeof player?.champion === 'string' ? player.champion.trim() : '';
 				if (champ) acc.uniqueChamps.add(champ);
 			}
+
+			const [teamKills] = team.kills_deaths_assists ?? [0, 0, 0];
+			acc.kills += Number(teamKills) || 0;
 
 			teams.set(teamId, acc);
 		});
@@ -183,4 +188,41 @@ export function buildTeamShortestGameLeaderboard(games: LoadedGame[]) {
 		});
 
 	return { shortestGame: leaders };
+}
+
+export function buildTeamMostKillsLeaderboard(games: LoadedGame[]) {
+	const teams = new Map<string, TeamAccumulator>();
+
+	for (const game of games) {
+		game.teams.forEach((team, teamIndex) => {
+			const teamId = normalizeTeamId(team, teamIndex);
+			const acc = teams.get(teamId) ?? createTeam(teamId);
+			acc.games += 1;
+			const [teamKills] = team.kills_deaths_assists ?? [0, 0, 0];
+			acc.kills += Number(teamKills) || 0;
+			teams.set(teamId, acc);
+		});
+	}
+
+	const leaders = Array.from(teams.entries())
+		.sort((a, b) => b[1].kills - a[1].kills || b[1].games - a[1].games)
+		.slice(0, TOP_N)
+		.map(([teamId, acc]) => {
+			const { label, icon } = teamLabel(
+				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
+					(t, idx) => normalizeTeamId(t, idx) === teamId
+				),
+				teamId
+			);
+			return {
+				teamId,
+				label,
+				icon,
+				value: acc.kills,
+				percent: 0,
+				games: acc.games
+			};
+		});
+
+	return { mostKills: leaders };
 }
