@@ -1,0 +1,94 @@
+import { getProfileIconUrl } from '$lib/utils/riot-assets';
+import { parseDuration, type LoadedGame } from '../../stats/types';
+
+export interface TeamPickemsLeader {
+	teamId: string;
+	label: string;
+	icon: string | null;
+	value: number;
+	percent: number;
+	games: number;
+}
+
+type TeamAccumulator = {
+	games: number;
+	uniqueChamps: Set<string>;
+};
+
+const TOP_N = 5;
+
+function createTeam(id: string): TeamAccumulator {
+	return {
+		games: 0,
+		uniqueChamps: new Set<string>()
+	};
+}
+
+function teamLabel(team: any, fallbackId: string): { label: string; icon: string | null } {
+	const name =
+		typeof team?.displayName === 'string' && team.displayName.trim().length
+			? team.displayName.trim()
+			: typeof team?.shortName === 'string' && team.shortName.trim().length
+				? team.shortName.trim()
+				: typeof team?.name === 'string' && team.name.trim().length
+					? team.name.trim()
+					: fallbackId;
+	return {
+		label: name,
+		icon: getProfileIconUrl(Number.NaN)
+	};
+}
+
+function normalizeTeamId(team: any, fallbackIndex: number): string {
+	if (typeof team?.id === 'string' && team.id.trim().length) return team.id.trim();
+	const name =
+		typeof team?.name === 'string' && team.name.trim().length
+			? team.name.trim()
+			: `team-${fallbackIndex + 1}`;
+	return name;
+}
+
+export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
+	const teams = new Map<string, TeamAccumulator>();
+
+	for (const game of games) {
+		game.teams.forEach((team, teamIndex) => {
+			const teamId = normalizeTeamId(team, teamIndex);
+			const acc = teams.get(teamId) ?? createTeam(teamId);
+			acc.games += 1;
+
+			const players = Array.isArray(team.players) ? team.players : [];
+			for (const player of players) {
+				const champ = typeof player?.champion === 'string' ? player.champion.trim() : '';
+				if (champ) acc.uniqueChamps.add(champ);
+			}
+
+			teams.set(teamId, acc);
+		});
+	}
+
+	const total = games.length;
+
+	const leaders = Array.from(teams.entries())
+		.sort((a, b) => b[1].uniqueChamps.size - a[1].uniqueChamps.size || b[1].games - a[1].games)
+		.slice(0, TOP_N)
+		.map(([teamId, acc]) => {
+			const { label, icon } = teamLabel(
+				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
+					(t, idx) => normalizeTeamId(t, idx) === teamId
+				),
+				teamId
+			);
+			const value = acc.uniqueChamps.size;
+			return {
+				teamId,
+				label,
+				icon,
+				value,
+				percent: total > 0 ? acc.games / total : 0,
+				games: acc.games
+			};
+		});
+
+	return { uniqueChamps: leaders };
+}
