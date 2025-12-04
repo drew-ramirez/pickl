@@ -13,6 +13,7 @@ export interface TeamPickemsLeader {
 type TeamAccumulator = {
 	games: number;
 	uniqueChamps: Set<string>;
+	longestGameSeconds: number;
 };
 
 const TOP_N = 5;
@@ -20,7 +21,8 @@ const TOP_N = 5;
 function createTeam(id: string): TeamAccumulator {
 	return {
 		games: 0,
-		uniqueChamps: new Set<string>()
+		uniqueChamps: new Set<string>(),
+		longestGameSeconds: 0
 	};
 }
 
@@ -56,6 +58,10 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 			const teamId = normalizeTeamId(team, teamIndex);
 			const acc = teams.get(teamId) ?? createTeam(teamId);
 			acc.games += 1;
+			acc.longestGameSeconds = Math.max(
+				acc.longestGameSeconds,
+				parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0
+			);
 
 			const players = Array.isArray(team.players) ? team.players : [];
 			for (const player of players) {
@@ -91,4 +97,41 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 		});
 
 	return { uniqueChamps: leaders };
+}
+
+export function buildTeamLongestGameLeaderboard(games: LoadedGame[]) {
+	const teams = new Map<string, TeamAccumulator>();
+
+	for (const game of games) {
+		const duration = parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0;
+		game.teams.forEach((team, teamIndex) => {
+			const teamId = normalizeTeamId(team, teamIndex);
+			const acc = teams.get(teamId) ?? createTeam(teamId);
+			acc.games += 1;
+			acc.longestGameSeconds = Math.max(acc.longestGameSeconds, duration);
+			teams.set(teamId, acc);
+		});
+	}
+
+	const leaders = Array.from(teams.entries())
+		.sort((a, b) => b[1].longestGameSeconds - a[1].longestGameSeconds || b[1].games - a[1].games)
+		.slice(0, TOP_N)
+		.map(([teamId, acc]) => {
+			const { label, icon } = teamLabel(
+				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
+					(t, idx) => normalizeTeamId(t, idx) === teamId
+				),
+				teamId
+			);
+			return {
+				teamId,
+				label,
+				icon,
+				value: acc.longestGameSeconds,
+				percent: 0,
+				games: acc.games
+			};
+		});
+
+	return { longestGame: leaders };
 }
