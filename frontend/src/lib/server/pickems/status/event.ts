@@ -9,6 +9,18 @@ export interface EventPickemsLeader {
 
 const TOP_N = 5;
 
+function detectSide(team: any): 'blue' | 'red' | null {
+	const raw =
+		(typeof team?.displayName === 'string' && team.displayName) ||
+		(typeof team?.shortName === 'string' && team.shortName) ||
+		(typeof team?.name === 'string' && team.name) ||
+		'';
+	const normalized = raw.toLowerCase().trim();
+	if (normalized.includes('blue side') || normalized === 'blue') return 'blue';
+	if (normalized.includes('red side') || normalized === 'red') return 'red';
+	return null;
+}
+
 export function buildEventPentakillsLeaderboard(games: LoadedGame[]) {
 	let totalPentakills = 0;
 
@@ -49,4 +61,38 @@ export function buildEventPentakillsLeaderboard(games: LoadedGame[]) {
 		}));
 
 	return { pentakills: leaders };
+}
+
+export function buildEventSideWinsLeaderboard(games: LoadedGame[]) {
+	const sideWins: Record<'blue' | 'red', number> = { blue: 0, red: 0 };
+
+	for (const game of games) {
+		const winningTeams = determineWinningTeamIndices(
+			game.teams.map((team) => team.team_gold_earned_display ?? 0)
+		);
+
+		game.teams.forEach((team, teamIndex) => {
+			const side = detectSide(team);
+			if (!side) return;
+			if (winningTeams.has(teamIndex)) {
+				sideWins[side] += 1;
+			}
+		});
+	}
+
+	const totalWins = sideWins.blue + sideWins.red;
+	const leaders: EventPickemsLeader[] = [
+		{
+			label: 'Blue Side',
+			value: sideWins.blue,
+			percent: totalWins > 0 ? sideWins.blue / totalWins : 0
+		},
+		{
+			label: 'Red Side',
+			value: sideWins.red,
+			percent: totalWins > 0 ? sideWins.red / totalWins : 0
+		}
+	].sort((a, b) => b.value - a.value);
+
+	return { sideWins: leaders };
 }
