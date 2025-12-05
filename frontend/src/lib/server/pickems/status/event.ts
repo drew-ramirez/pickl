@@ -96,3 +96,35 @@ export function buildEventSideWinsLeaderboard(games: LoadedGame[]) {
 
 	return { sideWins: leaders };
 }
+
+export function buildEventSideDragonsLeaderboard(games: LoadedGame[]) {
+	const sideDragons: Record<'blue' | 'red', number> = { blue: 0, red: 0 };
+
+	for (const game of games) {
+		game.teams.forEach((team) => {
+			const side = detectSide(team);
+			if (!side) return;
+
+			const dragons = Array.isArray(team.objectives_from_scoreboard_order)
+				? Number(team.objectives_from_scoreboard_order[3]) || 0
+				: 0;
+			sideDragons[side] += dragons;
+		});
+	}
+
+	const total = sideDragons.blue + sideDragons.red;
+	const leaders: EventPickemsLeader[] = [
+		{
+			label: 'Blue Side',
+			value: sideDragons.blue,
+			percent: total > 0 ? sideDragons.blue / total : 0
+		},
+		{
+			label: 'Red Side',
+			value: sideDragons.red,
+			percent: total > 0 ? sideDragons.red / total : 0
+		}
+	].sort((a, b) => b.value - a.value);
+
+	return { sideDragons: leaders };
+}
