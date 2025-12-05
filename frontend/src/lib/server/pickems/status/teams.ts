@@ -16,6 +16,7 @@ type TeamAccumulator = {
 	longestGameSeconds: number;
 	shortestGameSeconds: number | null;
 	kills: number;
+	objectives: number;
 };
 
 const TOP_N = 5;
@@ -26,7 +27,8 @@ function createTeam(id: string): TeamAccumulator {
 		uniqueChamps: new Set<string>(),
 		longestGameSeconds: 0,
 		shortestGameSeconds: null,
-		kills: 0
+		kills: 0,
+		objectives: 0
 	};
 }
 
@@ -78,6 +80,13 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 
 			const [teamKills] = team.kills_deaths_assists ?? [0, 0, 0];
 			acc.kills += Number(teamKills) || 0;
+
+			// objectives: barons (index 2) + dragons (index 3)
+			const obj = Array.isArray(team.objectives_from_scoreboard_order)
+				? (Number(team.objectives_from_scoreboard_order[2]) || 0) +
+					(Number(team.objectives_from_scoreboard_order[3]) || 0)
+				: 0;
+			acc.objectives += obj;
 
 			teams.set(teamId, acc);
 		});
@@ -225,4 +234,46 @@ export function buildTeamMostKillsLeaderboard(games: LoadedGame[]) {
 		});
 
 	return { mostKills: leaders };
+}
+
+export function buildTeamObjectivesLeaderboard(games: LoadedGame[]) {
+	const teams = new Map<string, TeamAccumulator>();
+
+	for (const game of games) {
+		game.teams.forEach((team, teamIndex) => {
+			const teamId = normalizeTeamId(team, teamIndex);
+			const acc = teams.get(teamId) ?? createTeam(teamId);
+			acc.games += 1;
+
+			const obj = Array.isArray(team.objectives_from_scoreboard_order)
+				? (Number(team.objectives_from_scoreboard_order[2]) || 0) +
+					(Number(team.objectives_from_scoreboard_order[3]) || 0)
+				: 0;
+			acc.objectives += obj;
+
+			teams.set(teamId, acc);
+		});
+	}
+
+	const leaders = Array.from(teams.entries())
+		.sort((a, b) => b[1].objectives - a[1].objectives || b[1].games - a[1].games)
+		.slice(0, TOP_N)
+		.map(([teamId, acc]) => {
+			const { label, icon } = teamLabel(
+				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
+					(t, idx) => normalizeTeamId(t, idx) === teamId
+				),
+				teamId
+			);
+			return {
+				teamId,
+				label,
+				icon,
+				value: acc.objectives,
+				percent: 0,
+				games: acc.games
+			};
+		});
+
+	return { objectives: leaders };
 }
