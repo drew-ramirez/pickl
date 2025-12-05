@@ -5,15 +5,13 @@
 	import type { PageData } from './$types';
 
 	type NavLink = { label: string; href: string; active: boolean };
-
-	// local copy of the StatusCard entry type
 	type LeaderEntry = {
 		label: string;
 		value: number | string;
 		percent?: number;
 		icon?: string | null;
+		subtitle?: string;
 	};
-
 	type LabeledLeaderEntry = LeaderEntry & { valueLabel?: string };
 
 	const props = $props<{ data: PageData }>();
@@ -27,7 +25,6 @@
 	] as const;
 
 	const navSegments = navRoutes.map((route) => route.segment);
-
 	const pathname = $derived($page.url.pathname);
 	const search = $derived($page.url.search ?? '');
 
@@ -42,7 +39,6 @@
 	};
 
 	const navBasePath = $derived(buildNavBasePath(pathname));
-
 	const navLinks = $derived<NavLink[]>(
 		navRoutes.map((route) => ({
 			label: route.label,
@@ -57,7 +53,6 @@
 	const status = $derived(data.status);
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
-
 	const locked = $derived(
 		Boolean(autoCloseAt) && !Number.isNaN(Date.parse(autoCloseAt))
 			? Date.now() >= Date.parse(autoCloseAt)
@@ -100,59 +95,56 @@
 	<section class="mt-6 space-y-6">
 		<!-- Champions -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-			<StatusCard title="Champions – Most Picked" entries={status.champions.mostPicked} />
-			<StatusCard title="Champions – Most Banned" entries={status.champions.mostBanned} />
-			<StatusCard title="Champions – Highest Winrate" entries={status.champions.highestWinrate} />
-			<StatusCard title="Champions – Lowest Winrate" entries={status.champions.lowestWinrate} />
+			<StatusCard title="Champions — Most Picked" entries={status.champions.mostPicked} />
+			<StatusCard title="Champions — Most Banned" entries={status.champions.mostBanned} />
+			<StatusCard title="Champions — Highest Winrate" entries={status.champions.highestWinrate} />
+			<StatusCard title="Champions — Lowest Winrate" entries={status.champions.lowestWinrate} />
 
 			<div class="lg:col-span-2">
-				<StatusCard title="Champions – Most Kills" entries={status.champions.mostKills} />
+				<StatusCard title="Champions — Most Kills" entries={status.champions.mostKills} />
 			</div>
 		</div>
 
 		<!-- Players: combat / clutch -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-			<StatusCard title="Players – Highest KDA" entries={status.players.highestKda} />
-			<StatusCard title="Players – Most Unique Champs" entries={status.players.mostUniqueChamps} />
-			<StatusCard title="Players – Pentakills" entries={status.players.pentakills} />
-			<StatusCard title="Players – First Bloods" entries={status.players.firstBloods} />
+			<StatusCard title="Players — Highest KDA" entries={status.players.highestKda} />
+			<StatusCard title="Players — Most Unique Champs" entries={status.players.mostUniqueChamps} />
+			<StatusCard title="Players — Pentakills" entries={status.players.pentakills} />
+			<StatusCard title="Players — First Bloods" entries={status.players.firstBloods} />
 
 			<div class="lg:col-span-2">
-				<StatusCard title="Players – Kills (Single Game)" entries={status.players.killsSingle} />
+				<StatusCard title="Players — Kills (Single Game)" entries={status.players.killsSingle} />
 			</div>
 		</div>
 
 		<!-- Players: damage / utility -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<StatusCard
-				title="Players – Objective Damage (Single Game)"
+				title="Players — Objective Damage (Single Game)"
 				entries={status.players.objectiveDamageSingle}
 			/>
 			<StatusCard
-				title="Players – Total Damage (Single Game)"
+				title="Players — Total Damage (Single Game)"
 				entries={status.players.totalDamageSingle}
 			/>
-			<StatusCard title="Players – Wards Destroyed" entries={status.players.wardsDestroyed} />
-			<StatusCard title="Players – Assists (Single Game)" entries={status.players.assistsSingle} />
+			<StatusCard title="Players — Wards Destroyed" entries={status.players.wardsDestroyed} />
+			<StatusCard title="Players — Assists (Single Game)" entries={status.players.assistsSingle} />
 
 			<div class="lg:col-span-2">
-				<StatusCard
-					title="Players – Gold Earned (Single Game)"
-					entries={status.players.goldSingle}
-				/>
+				<StatusCard title="Players — Gold Earned (Single Game)" entries={status.players.goldSingle} />
 			</div>
 		</div>
 
 		<!-- Teams: macro / comps -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-			<StatusCard title="Teams – Unique Champs" entries={status.teams.uniqueChamps} />
-			<StatusCard title="Teams – Most Kills" entries={status.teams.mostKills} />
-			<StatusCard title="Teams – Objectives (Barons + Dragons)" entries={status.teams.objectives} />
-			<StatusCard title="Teams – Towers" entries={status.teams.towers} />
+			<StatusCard title="Teams — Unique Champs" entries={status.teams.uniqueChamps} />
+			<StatusCard title="Teams — Most Kills" entries={status.teams.mostKills} />
+			<StatusCard title="Teams — Objectives (Barons + Dragons)" entries={status.teams.objectives} />
+			<StatusCard title="Teams — Towers" entries={status.teams.towers} />
 
 			<div class="lg:col-span-2">
 				<StatusCard
-					title="Teams – Longest Game"
+					title="Teams — Longest Game"
 					entries={mapWithLabel(status.teams.longestGame.map(toSecondsEntry))}
 				/>
 			</div>
@@ -162,7 +154,7 @@
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<div class="lg:col-span-2">
 				<StatusCard
-					title="Teams – Shortest Game"
+					title="Teams — Shortest Game"
 					entries={mapWithLabel(status.teams.shortestGame.map(toSecondsEntry))}
 				/>
 			</div>
@@ -170,16 +162,13 @@
 
 		<!-- Event -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-			<StatusCard title="Event – Pentakills" entries={status.event.pentakills} />
-			<StatusCard title="Event – Side Wins" entries={status.event.sideWins} />
-			<StatusCard title="Event – Side Dragons" entries={status.event.sideDragons} />
-			<StatusCard title="Event – Towers" entries={status.event.towers} />
+			<StatusCard title="Event — Pentakills" entries={status.event.pentakills} />
+			<StatusCard title="Event — Side Wins" entries={status.event.sideWins} />
+			<StatusCard title="Event — Side Dragons" entries={status.event.sideDragons} />
+			<StatusCard title="Event — Towers" entries={status.event.towers} />
 
 			<div class="lg:col-span-2">
-				<StatusCard
-					title="Event – Longest Game"
-					entries={mapWithLabel(status.event.longestGame.map(toSecondsEntry))}
-				/>
+				<StatusCard title="Event — Longest Game" entries={status.event.longestGame} />
 			</div>
 		</div>
 	</section>

@@ -4,6 +4,7 @@
 		value: number | string;
 		percent?: number;
 		icon?: string | null;
+		subtitle?: string;
 	};
 
 	const props = $props<{
@@ -91,7 +92,11 @@
 									</span>
 								</div>
 
-								{#if entry.percent !== undefined}
+								{#if entry.subtitle}
+									<p class="text-xs text-slate-500">
+										{entry.subtitle}
+									</p>
+								{:else if entry.percent !== undefined}
 									<p class="text-xs text-slate-500">
 										{formatPercent(entry.percent)}
 									</p>
