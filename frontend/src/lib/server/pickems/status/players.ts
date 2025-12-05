@@ -28,6 +28,8 @@ type PlayerAccumulator = {
 	goldSingle: number;
 };
 
+type PlayerCatalog = Array<[string, { gameName: string; profileIconId: number }]>;
+
 const MIN_GAMES_FOR_KDA = 3;
 const TOP_N = 5;
 
@@ -49,7 +51,14 @@ function createPlayer(id: string): PlayerAccumulator {
 	};
 }
 
-function labelForPlayer(id: string): { label: string; icon: string | null } {
+function labelForPlayer(id: string, catalog?: PlayerCatalog): { label: string; icon: string | null } {
+	const found = catalog?.find(([pid]) => pid === id);
+	if (found) {
+		return {
+			label: found[0],
+			icon: getProfileIconUrl(found[1].profileIconId)
+		};
+	}
 	return {
 		label: id,
 		icon: getProfileIconUrl(Number.NaN)
@@ -64,7 +73,7 @@ function normalizePlayerId(player: any, fallbackIndex: number): string {
 	return `player-${fallbackIndex + 1}`;
 }
 
-export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
+export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: PlayerCatalog) {
 	const players = new Map<string, PlayerAccumulator>();
 
 	for (const game of games) {
@@ -126,7 +135,7 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 		})
 		.slice(0, TOP_N)
 		.map(([playerId, acc]) => {
-			const { label, icon } = labelForPlayer(playerId);
+			const { label, icon } = labelForPlayer(playerId, catalog);
 			const value = (acc.kills + acc.assists) / Math.max(1, acc.deaths);
 			return {
 				playerId,
@@ -144,7 +153,7 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 		.sort((a, b) => b[1].uniqueChampions.size - a[1].uniqueChampions.size)
 		.slice(0, TOP_N)
 		.map(([playerId, acc]) => {
-			const { label, icon } = labelForPlayer(playerId);
+			const { label, icon } = labelForPlayer(playerId, catalog);
 			return {
 				playerId,
 				label,
@@ -161,15 +170,15 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 		highestKda,
 		mostUniqueChamps,
 		pentakills: entries
-			.sort((a, b) => b[1].pentakills - a[1].pentakills)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				const percent = totalPentakills > 0 ? acc.pentakills / totalPentakills : 0;
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].pentakills - a[1].pentakills)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			const percent = totalPentakills > 0 ? acc.pentakills / totalPentakills : 0;
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.pentakills,
 					percent,
 					games: acc.games,
@@ -179,15 +188,15 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 			})
 		,
 		firstBloods: entries
-			.sort((a, b) => b[1].firstBloods - a[1].firstBloods)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				const percent = totalFirstBloods > 0 ? acc.firstBloods / totalFirstBloods : 0;
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].firstBloods - a[1].firstBloods)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			const percent = totalFirstBloods > 0 ? acc.firstBloods / totalFirstBloods : 0;
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.firstBloods,
 					percent,
 					games: acc.games,
@@ -197,14 +206,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 			})
 		,
 		killsSingle: entries
-			.sort((a, b) => b[1].killsSingle - a[1].killsSingle)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].killsSingle - a[1].killsSingle)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.killsSingle,
 					percent: 0,
 					games: acc.games,
@@ -213,14 +222,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				};
 			}),
 		objectiveDamageSingle: entries
-			.sort((a, b) => b[1].objectiveDamageSingle - a[1].objectiveDamageSingle)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].objectiveDamageSingle - a[1].objectiveDamageSingle)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.objectiveDamageSingle,
 					percent: 0,
 					games: acc.games,
@@ -229,14 +238,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				};
 			}),
 		totalDamageSingle: entries
-			.sort((a, b) => b[1].totalDamageSingle - a[1].totalDamageSingle)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].totalDamageSingle - a[1].totalDamageSingle)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.totalDamageSingle,
 					percent: 0,
 					games: acc.games,
@@ -245,14 +254,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				};
 			}),
 		wardsDestroyed: entries
-			.sort((a, b) => b[1].wardsDestroyedSingle - a[1].wardsDestroyedSingle)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].wardsDestroyedSingle - a[1].wardsDestroyedSingle)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.wardsDestroyedSingle,
 					percent: 0,
 					games: acc.games,
@@ -261,14 +270,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				};
 			}),
 		assistsSingle: entries
-			.sort((a, b) => b[1].assistsSingle - a[1].assistsSingle)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].assistsSingle - a[1].assistsSingle)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.assistsSingle,
 					percent: 0,
 					games: acc.games,
@@ -277,14 +286,14 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[]) {
 				};
 			}),
 		goldSingle: entries
-			.sort((a, b) => b[1].goldSingle - a[1].goldSingle)
-			.slice(0, TOP_N)
-			.map(([playerId, acc]) => {
-				const { label, icon } = labelForPlayer(playerId);
-				return {
-					playerId,
-					label,
-					icon,
+		.sort((a, b) => b[1].goldSingle - a[1].goldSingle)
+		.slice(0, TOP_N)
+		.map(([playerId, acc]) => {
+			const { label, icon } = labelForPlayer(playerId, catalog);
+			return {
+				playerId,
+				label,
+				icon,
 					value: acc.goldSingle,
 					percent: 0,
 					games: acc.games,

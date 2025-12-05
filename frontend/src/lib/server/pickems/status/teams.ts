@@ -20,6 +20,8 @@ type TeamAccumulator = {
 	towers: number;
 };
 
+type TeamCatalog = Array<{ id: string; name: string; logo: string }>;
+
 const TOP_N = 5;
 
 function createTeam(id: string): TeamAccumulator {
@@ -34,7 +36,16 @@ function createTeam(id: string): TeamAccumulator {
 	};
 }
 
-function teamLabel(team: any, fallbackId: string): { label: string; icon: string | null } {
+function teamLabel(team: any, fallbackId: string, catalog?: TeamCatalog): { label: string; icon: string | null } {
+	const normalizedId = normalizeTeamId(team, 0);
+	const match = catalog?.find((entry) => entry.id === normalizedId);
+	if (match) {
+		return {
+			label: match.name,
+			icon: match.logo
+		};
+	}
+
 	const name =
 		typeof team?.displayName === 'string' && team.displayName.trim().length
 			? team.displayName.trim()
@@ -58,7 +69,7 @@ function normalizeTeamId(team: any, fallbackIndex: number): string {
 	return name;
 }
 
-export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
+export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[], catalog?: TeamCatalog) {
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
@@ -111,7 +122,8 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
 					(t, idx) => normalizeTeamId(t, idx) === teamId
 				),
-				teamId
+				teamId,
+				catalog
 			);
 			const value = acc.uniqueChamps.size;
 			return {
@@ -127,7 +139,7 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 	return { uniqueChamps: leaders };
 }
 
-export function buildTeamLongestGameLeaderboard(games: LoadedGame[]) {
+export function buildTeamLongestGameLeaderboard(games: LoadedGame[], catalog?: TeamCatalog) {
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
@@ -149,7 +161,8 @@ export function buildTeamLongestGameLeaderboard(games: LoadedGame[]) {
 				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
 					(t, idx) => normalizeTeamId(t, idx) === teamId
 				),
-				teamId
+				teamId,
+				catalog
 			);
 			return {
 				teamId,
@@ -164,7 +177,7 @@ export function buildTeamLongestGameLeaderboard(games: LoadedGame[]) {
 	return { longestGame: leaders };
 }
 
-export function buildTeamShortestGameLeaderboard(games: LoadedGame[]) {
+export function buildTeamShortestGameLeaderboard(games: LoadedGame[], catalog?: TeamCatalog) {
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
@@ -193,7 +206,8 @@ export function buildTeamShortestGameLeaderboard(games: LoadedGame[]) {
 				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
 					(t, idx) => normalizeTeamId(t, idx) === teamId
 				),
-				teamId
+				teamId,
+				catalog
 			);
 			return {
 				teamId,
@@ -208,7 +222,7 @@ export function buildTeamShortestGameLeaderboard(games: LoadedGame[]) {
 	return { shortestGame: leaders };
 }
 
-export function buildTeamMostKillsLeaderboard(games: LoadedGame[]) {
+export function buildTeamMostKillsLeaderboard(games: LoadedGame[], catalog?: TeamCatalog) {
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
@@ -230,7 +244,8 @@ export function buildTeamMostKillsLeaderboard(games: LoadedGame[]) {
 				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
 					(t, idx) => normalizeTeamId(t, idx) === teamId
 				),
-				teamId
+				teamId,
+				catalog
 			);
 			return {
 				teamId,
@@ -245,7 +260,7 @@ export function buildTeamMostKillsLeaderboard(games: LoadedGame[]) {
 	return { mostKills: leaders };
 }
 
-export function buildTeamObjectivesLeaderboard(games: LoadedGame[]) {
+export function buildTeamObjectivesLeaderboard(games: LoadedGame[], catalog?: TeamCatalog) {
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
@@ -279,7 +294,8 @@ export function buildTeamObjectivesLeaderboard(games: LoadedGame[]) {
 				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
 					(t, idx) => normalizeTeamId(t, idx) === teamId
 				),
-				teamId
+				teamId,
+				catalog
 			);
 			return {
 				teamId,
@@ -294,7 +310,7 @@ export function buildTeamObjectivesLeaderboard(games: LoadedGame[]) {
 	return { objectives: leaders };
 }
 
-export function buildTeamTowersLeaderboard(games: LoadedGame[]) {
+export function buildTeamTowersLeaderboard(games: LoadedGame[], catalog?: TeamCatalog) {
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
@@ -322,7 +338,8 @@ export function buildTeamTowersLeaderboard(games: LoadedGame[]) {
 				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
 					(t, idx) => normalizeTeamId(t, idx) === teamId
 				),
-				teamId
+				teamId,
+				catalog
 			);
 			return {
 				teamId,

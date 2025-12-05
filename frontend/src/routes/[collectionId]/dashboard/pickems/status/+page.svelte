@@ -1,25 +1,37 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
-	import StatusCard, { type LeaderEntry } from '$lib/components/pickems/StatusCard.svelte';
+	import StatusCard from '$lib/components/pickems/StatusCard.svelte';
 	import type { PageData } from './$types';
 
 	type NavLink = { label: string; href: string; active: boolean };
 
+	// local copy of the StatusCard entry type
+	type LeaderEntry = {
+		label: string;
+		value: number | string;
+		percent?: number;
+		icon?: string | null;
+	};
+
+	type LabeledLeaderEntry = LeaderEntry & { valueLabel?: string };
+
 	const props = $props<{ data: PageData }>();
-	const data = props.data;
+	const data = $derived(props.data);
 
 	const navRoutes = [
 		{ label: 'Crystal Ball', segment: 'crystalball' },
 		{ label: 'Knockouts', segment: 'knockouts' },
 		{ label: 'Leaderboard', segment: 'leaderboard' },
 		{ label: 'CB Status', segment: 'status' }
-	];
+	] as const;
+
 	const navSegments = navRoutes.map((route) => route.segment);
+
 	const pathname = $derived($page.url.pathname);
 	const search = $derived($page.url.search ?? '');
 
-	const buildNavBasePath = (path: string) => {
+	const buildNavBasePath = (path: string): string => {
 		for (const seg of navSegments) {
 			const suffix = `/${seg}`;
 			if (path.endsWith(suffix)) {
@@ -30,6 +42,7 @@
 	};
 
 	const navBasePath = $derived(buildNavBasePath(pathname));
+
 	const navLinks = $derived<NavLink[]>(
 		navRoutes.map((route) => ({
 			label: route.label,
@@ -41,21 +54,30 @@
 		}))
 	);
 
-	const status = data.status;
-	const selectedTournament = data.selectedTournament ?? null;
-	const autoCloseAt = data.template?.autoCloseAt ?? null;
-	const locked = Boolean(autoCloseAt) && !Number.isNaN(Date.parse(autoCloseAt))
-		? Date.now() >= Date.parse(autoCloseAt)
-		: false;
+	const status = $derived(data.status);
+	const selectedTournament = $derived(data.selectedTournament ?? null);
+	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
 
-	const formatSeconds = (value: number) => {
+	const locked = $derived(
+		Boolean(autoCloseAt) && !Number.isNaN(Date.parse(autoCloseAt))
+			? Date.now() >= Date.parse(autoCloseAt)
+			: false
+	);
+
+	const formatSeconds = (value: number): string => {
 		if (!Number.isFinite(value) || value <= 0) return '--';
 		const minutes = Math.floor(value / 60);
 		const seconds = Math.floor(value % 60);
 		return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 	};
 
-	const mapWithLabel = (entries: Array<LeaderEntry & { valueLabel?: string }>) =>
+	// helper so we don't get implicit-any on map callbacks
+	const toSecondsEntry = (entry: LeaderEntry): LabeledLeaderEntry => ({
+		...entry,
+		valueLabel: formatSeconds(Number(entry.value))
+	});
+
+	const mapWithLabel = (entries: LabeledLeaderEntry[]): LabeledLeaderEntry[] =>
 		entries.map((entry) => ({
 			...entry,
 			value: entry.valueLabel ?? entry.value
@@ -105,21 +127,11 @@
 			<StatusCard title="Teams – Unique Champs" entries={status.teams.uniqueChamps} />
 			<StatusCard
 				title="Teams – Longest Game"
-				entries={mapWithLabel(
-					status.teams.longestGame.map((entry) => ({
-						...entry,
-						valueLabel: formatSeconds(Number(entry.value))
-					}))
-				)}
+				entries={mapWithLabel(status.teams.longestGame.map(toSecondsEntry))}
 			/>
 			<StatusCard
 				title="Teams – Shortest Game"
-				entries={mapWithLabel(
-					status.teams.shortestGame.map((entry) => ({
-						...entry,
-						valueLabel: formatSeconds(Number(entry.value))
-					}))
-				)}
+				entries={mapWithLabel(status.teams.shortestGame.map(toSecondsEntry))}
 			/>
 			<StatusCard title="Teams – Most Kills" entries={status.teams.mostKills} />
 			<StatusCard title="Teams – Objectives (Barons + Dragons)" entries={status.teams.objectives} />
@@ -132,12 +144,7 @@
 			<StatusCard title="Event – Side Dragons" entries={status.event.sideDragons} />
 			<StatusCard
 				title="Event – Longest Game"
-				entries={mapWithLabel(
-					status.event.longestGame.map((entry) => ({
-						...entry,
-						valueLabel: formatSeconds(Number(entry.value))
-					}))
-				)}
+				entries={mapWithLabel(status.event.longestGame.map(toSecondsEntry))}
 			/>
 			<StatusCard title="Event – Towers" entries={status.event.towers} />
 		</div>

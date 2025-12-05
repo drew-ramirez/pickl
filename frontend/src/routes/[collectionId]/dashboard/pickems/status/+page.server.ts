@@ -15,7 +15,9 @@ export const load: PageServerLoad = async ({ parent }) => {
 				}
 			: undefined;
 
-	const status = await loadPickemsStatus(collectionId, scopeFilter);
+	const status = await loadPickemsStatus(collectionId, scopeFilter, {
+		tournament: parentData.selectedTournament ?? null
+	});
 
 	return {
 		...parentData,
