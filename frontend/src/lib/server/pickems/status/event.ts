@@ -128,3 +128,23 @@ export function buildEventSideDragonsLeaderboard(games: LoadedGame[]) {
 
 	return { sideDragons: leaders };
 }
+
+export function buildEventLongestGameLeaderboard(games: LoadedGame[]) {
+	const leaders = games
+		.map((game, idx) => {
+			const duration = parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0;
+			return {
+				label: game.meta?.game_id ?? `game-${idx + 1}`,
+				value: duration
+			};
+		})
+		.sort((a, b) => b.value - a.value)
+		.slice(0, 1)
+		.map((entry) => ({
+			label: entry.label,
+			value: entry.value,
+			percent: 0
+		}));
+
+	return { longestGame: leaders };
+}
