@@ -51,11 +51,27 @@ function createPlayer(id: string): PlayerAccumulator {
 	};
 }
 
+const normalizeKey = (value: string | null | undefined) =>
+	value ? value.trim().toLowerCase() : '';
+
 function labelForPlayer(id: string, catalog?: PlayerCatalog): { label: string; icon: string | null } {
-	const found = catalog?.find(([pid]) => pid === id);
+	const normalizedId = normalizeKey(id);
+	const normalizedIdNoTag = normalizeKey(id.split('#')[0] ?? id);
+
+	const found = catalog?.find(([pid, meta]) => {
+		const normPid = normalizeKey(pid);
+		const normGameName = normalizeKey(meta.gameName);
+		return (
+			normPid === normalizedId ||
+			normPid === normalizedIdNoTag ||
+			normGameName === normalizedId ||
+			normGameName === normalizedIdNoTag
+		);
+	});
+
 	if (found) {
 		return {
-			label: found[0],
+			label: found[1].gameName || found[0],
 			icon: getProfileIconUrl(found[1].profileIconId)
 		};
 	}
