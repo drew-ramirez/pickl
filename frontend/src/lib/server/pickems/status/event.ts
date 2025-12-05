@@ -148,3 +148,34 @@ export function buildEventLongestGameLeaderboard(games: LoadedGame[]) {
 
 	return { longestGame: leaders };
 }
+
+export function buildEventTowersLeaderboard(games: LoadedGame[]) {
+	let totalTowers = 0;
+
+	const entries = games.map((game, idx) => {
+		const towersThisGame = game.teams.reduce((sum, team) => {
+			const towers = Array.isArray(team.objectives_from_scoreboard_order)
+				? Number(team.objectives_from_scoreboard_order[0]) || 0
+				: typeof (team as any)?.misc?.towers_destroyed === 'number'
+					? Number((team as any)?.misc?.towers_destroyed)
+					: 0;
+			return sum + towers;
+		}, 0);
+		totalTowers += towersThisGame;
+		return {
+			label: game.meta?.game_id ?? `game-${idx + 1}`,
+			value: towersThisGame
+		};
+	});
+
+	const leaders = entries
+		.sort((a, b) => b.value - a.value)
+		.slice(0, 1)
+		.map((entry) => ({
+			label: entry.label,
+			value: entry.value,
+			percent: totalTowers > 0 ? entry.value / totalTowers : 0
+		}));
+
+	return { towers: leaders };
+}
