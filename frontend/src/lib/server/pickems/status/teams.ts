@@ -17,6 +17,7 @@ type TeamAccumulator = {
 	shortestGameSeconds: number | null;
 	kills: number;
 	objectives: number;
+	towers: number;
 };
 
 const TOP_N = 5;
@@ -28,7 +29,8 @@ function createTeam(id: string): TeamAccumulator {
 		longestGameSeconds: 0,
 		shortestGameSeconds: null,
 		kills: 0,
-		objectives: 0
+		objectives: 0,
+		towers: 0
 	};
 }
 
@@ -87,6 +89,13 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[]) {
 					(Number(team.objectives_from_scoreboard_order[3]) || 0)
 				: 0;
 			acc.objectives += obj;
+
+			const towers = Array.isArray(team.objectives_from_scoreboard_order)
+				? Number(team.objectives_from_scoreboard_order[0]) || 0
+				: typeof (team as any)?.misc?.towers_destroyed === 'number'
+					? Number((team as any)?.misc?.towers_destroyed)
+					: 0;
+			acc.towers += towers;
 
 			teams.set(teamId, acc);
 		});
@@ -251,6 +260,13 @@ export function buildTeamObjectivesLeaderboard(games: LoadedGame[]) {
 				: 0;
 			acc.objectives += obj;
 
+			const towers = Array.isArray(team.objectives_from_scoreboard_order)
+				? Number(team.objectives_from_scoreboard_order[0]) || 0
+				: typeof (team as any)?.misc?.towers_destroyed === 'number'
+					? Number((team as any)?.misc?.towers_destroyed)
+					: 0;
+			acc.towers += towers;
+
 			teams.set(teamId, acc);
 		});
 	}
@@ -276,4 +292,47 @@ export function buildTeamObjectivesLeaderboard(games: LoadedGame[]) {
 		});
 
 	return { objectives: leaders };
+}
+
+export function buildTeamTowersLeaderboard(games: LoadedGame[]) {
+	const teams = new Map<string, TeamAccumulator>();
+
+	for (const game of games) {
+		game.teams.forEach((team, teamIndex) => {
+			const teamId = normalizeTeamId(team, teamIndex);
+			const acc = teams.get(teamId) ?? createTeam(teamId);
+			acc.games += 1;
+
+			const towers = Array.isArray(team.objectives_from_scoreboard_order)
+				? Number(team.objectives_from_scoreboard_order[0]) || 0
+				: typeof (team as any)?.misc?.towers_destroyed === 'number'
+					? Number((team as any)?.misc?.towers_destroyed)
+					: 0;
+			acc.towers += towers;
+
+			teams.set(teamId, acc);
+		});
+	}
+
+	const leaders = Array.from(teams.entries())
+		.sort((a, b) => b[1].towers - a[1].towers || b[1].games - a[1].games)
+		.slice(0, TOP_N)
+		.map(([teamId, acc]) => {
+			const { label, icon } = teamLabel(
+				games.find((g) => g.teams.some((t, idx) => normalizeTeamId(t, idx) === teamId))?.teams.find(
+					(t, idx) => normalizeTeamId(t, idx) === teamId
+				),
+				teamId
+			);
+			return {
+				teamId,
+				label,
+				icon,
+				value: acc.towers,
+				percent: 0,
+				games: acc.games
+			};
+		});
+
+	return { towers: leaders };
 }
