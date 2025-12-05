@@ -25,7 +25,6 @@
 		return `${Math.round(value * 100)}%`;
 	};
 
-	// split into rows of up to 3 items
 	function chunkRows(items: LeaderEntry[]): LeaderEntry[][] {
 		const rows: LeaderEntry[][] = [];
 		let i = 0;

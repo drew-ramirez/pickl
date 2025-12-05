@@ -71,7 +71,6 @@
 		return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 	};
 
-	// helper so we don't get implicit-any on map callbacks
 	const toSecondsEntry = (entry: LeaderEntry): LabeledLeaderEntry => ({
 		...entry,
 		valueLabel: formatSeconds(Number(entry.value))
@@ -99,54 +98,89 @@
 	</p>
 {:else}
 	<section class="mt-6 space-y-6">
+		<!-- Champions -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<StatusCard title="Champions – Most Picked" entries={status.champions.mostPicked} />
 			<StatusCard title="Champions – Most Banned" entries={status.champions.mostBanned} />
 			<StatusCard title="Champions – Highest Winrate" entries={status.champions.highestWinrate} />
 			<StatusCard title="Champions – Lowest Winrate" entries={status.champions.lowestWinrate} />
-			<StatusCard title="Champions – Most Kills" entries={status.champions.mostKills} />
+
+			<div class="lg:col-span-2">
+				<StatusCard title="Champions – Most Kills" entries={status.champions.mostKills} />
+			</div>
 		</div>
 
+		<!-- Players: combat / clutch -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<StatusCard title="Players – Highest KDA" entries={status.players.highestKda} />
 			<StatusCard title="Players – Most Unique Champs" entries={status.players.mostUniqueChamps} />
 			<StatusCard title="Players – Pentakills" entries={status.players.pentakills} />
 			<StatusCard title="Players – First Bloods" entries={status.players.firstBloods} />
-			<StatusCard title="Players – Kills (Single Game)" entries={status.players.killsSingle} />
+
+			<div class="lg:col-span-2">
+				<StatusCard title="Players – Kills (Single Game)" entries={status.players.killsSingle} />
+			</div>
+		</div>
+
+		<!-- Players: damage / utility -->
+		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<StatusCard
 				title="Players – Objective Damage (Single Game)"
 				entries={status.players.objectiveDamageSingle}
 			/>
-			<StatusCard title="Players – Total Damage (Single Game)" entries={status.players.totalDamageSingle} />
+			<StatusCard
+				title="Players – Total Damage (Single Game)"
+				entries={status.players.totalDamageSingle}
+			/>
 			<StatusCard title="Players – Wards Destroyed" entries={status.players.wardsDestroyed} />
 			<StatusCard title="Players – Assists (Single Game)" entries={status.players.assistsSingle} />
-			<StatusCard title="Players – Gold Earned (Single Game)" entries={status.players.goldSingle} />
+
+			<div class="lg:col-span-2">
+				<StatusCard
+					title="Players – Gold Earned (Single Game)"
+					entries={status.players.goldSingle}
+				/>
+			</div>
 		</div>
 
+		<!-- Teams: macro / comps -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<StatusCard title="Teams – Unique Champs" entries={status.teams.uniqueChamps} />
-			<StatusCard
-				title="Teams – Longest Game"
-				entries={mapWithLabel(status.teams.longestGame.map(toSecondsEntry))}
-			/>
-			<StatusCard
-				title="Teams – Shortest Game"
-				entries={mapWithLabel(status.teams.shortestGame.map(toSecondsEntry))}
-			/>
 			<StatusCard title="Teams – Most Kills" entries={status.teams.mostKills} />
 			<StatusCard title="Teams – Objectives (Barons + Dragons)" entries={status.teams.objectives} />
 			<StatusCard title="Teams – Towers" entries={status.teams.towers} />
+
+			<div class="lg:col-span-2">
+				<StatusCard
+					title="Teams – Longest Game"
+					entries={mapWithLabel(status.teams.longestGame.map(toSecondsEntry))}
+				/>
+			</div>
 		</div>
 
+		<!-- Teams: tempo -->
+		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+			<div class="lg:col-span-2">
+				<StatusCard
+					title="Teams – Shortest Game"
+					entries={mapWithLabel(status.teams.shortestGame.map(toSecondsEntry))}
+				/>
+			</div>
+		</div>
+
+		<!-- Event -->
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<StatusCard title="Event – Pentakills" entries={status.event.pentakills} />
 			<StatusCard title="Event – Side Wins" entries={status.event.sideWins} />
 			<StatusCard title="Event – Side Dragons" entries={status.event.sideDragons} />
-			<StatusCard
-				title="Event – Longest Game"
-				entries={mapWithLabel(status.event.longestGame.map(toSecondsEntry))}
-			/>
 			<StatusCard title="Event – Towers" entries={status.event.towers} />
+
+			<div class="lg:col-span-2">
+				<StatusCard
+					title="Event – Longest Game"
+					entries={mapWithLabel(status.event.longestGame.map(toSecondsEntry))}
+				/>
+			</div>
 		</div>
 	</section>
 {/if}
