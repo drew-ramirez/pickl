@@ -20,9 +20,19 @@ type TeamAccumulator = {
 	towers: number;
 };
 
-type TeamCatalog = Array<{ id: string; name: string; logo: string }>;
+type TeamCatalog = Array<{ id: string; name: string; logo: string; players: string[] }>;
 
 const TOP_N = 5;
+
+function resolveDurationSeconds(game: LoadedGame): number {
+	const parsed = parseDuration(game.meta?.game_time ?? null);
+	if (Number.isFinite(parsed) && parsed > 0) return parsed;
+
+	if (Number.isFinite(game.durationSeconds) && game.durationSeconds > 0) return game.durationSeconds;
+
+	const numeric = Number(game.meta?.game_time);
+	return Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
+}
 
 function createTeam(id: string): TeamAccumulator {
 	return {
@@ -37,8 +47,43 @@ function createTeam(id: string): TeamAccumulator {
 }
 
 function teamLabel(team: any, fallbackId: string, catalog?: TeamCatalog): { label: string; icon: string | null } {
+	const normalizeLabel = (value: string) => value.toLowerCase().trim();
 	const normalizedId = normalizeTeamId(team, 0);
-	const match = catalog?.find((entry) => entry.id === normalizedId);
+	const match = catalog?.find(
+		(entry) =>
+			entry.id === normalizedId ||
+			(entry.name && normalizeLabel(entry.name) === normalizeLabel(normalizedId))
+	);
+
+	if (!match && catalog?.length && Array.isArray(team?.players)) {
+		const teamPlayerIds = new Set<string>();
+
+		const pushId = (value: string | null | undefined) => {
+			if (!value || typeof value !== 'string') return;
+			const normalized = value.trim().toLowerCase();
+			if (!normalized) return;
+			teamPlayerIds.add(normalized);
+			const [tagless] = normalized.split('#');
+			if (tagless) teamPlayerIds.add(tagless);
+		};
+
+		(team.players as any[]).forEach((player) => {
+			if (!player || typeof player !== 'object') return;
+			pushId((player as any)?.summoner);
+			pushId((player as any)?.summonerName);
+			pushId((player as any)?.riotId);
+			pushId((player as any)?.gameName);
+		});
+
+		const rosterMatch = catalog.find((entry) => entry.players.some((p) => teamPlayerIds.has(p)));
+		if (rosterMatch) {
+			return {
+				label: rosterMatch.name,
+				icon: rosterMatch.logo
+			};
+		}
+	}
+
 	if (match) {
 		return {
 			label: match.name,
@@ -62,6 +107,11 @@ function teamLabel(team: any, fallbackId: string, catalog?: TeamCatalog): { labe
 
 function normalizeTeamId(team: any, fallbackIndex: number): string {
 	if (typeof team?.id === 'string' && team.id.trim().length) return team.id.trim();
+	const displayLabel =
+		(typeof team?.displayName === 'string' && team.displayName.trim().length && team.displayName.trim()) ||
+		(typeof team?.shortName === 'string' && team.shortName.trim().length && team.shortName.trim()) ||
+		null;
+	if (displayLabel) return displayLabel;
 	const name =
 		typeof team?.name === 'string' && team.name.trim().length
 			? team.name.trim()
@@ -143,7 +193,9 @@ export function buildTeamLongestGameLeaderboard(games: LoadedGame[], catalog?: T
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
-		const duration = parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0;
+		const duration = resolveDurationSeconds(game);
+		if (duration <= 0) continue;
+
 		game.teams.forEach((team, teamIndex) => {
 			const teamId = normalizeTeamId(team, teamIndex);
 			const acc = teams.get(teamId) ?? createTeam(teamId);
@@ -181,7 +233,9 @@ export function buildTeamShortestGameLeaderboard(games: LoadedGame[], catalog?: 
 	const teams = new Map<string, TeamAccumulator>();
 
 	for (const game of games) {
-		const duration = parseDuration(game.meta?.game_time ?? null) || game.durationSeconds || 0;
+		const duration = resolveDurationSeconds(game);
+		if (duration <= 0) continue;
+
 		game.teams.forEach((team, teamIndex) => {
 			const teamId = normalizeTeamId(team, teamIndex);
 			const acc = teams.get(teamId) ?? createTeam(teamId);

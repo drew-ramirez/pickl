@@ -22,12 +22,32 @@ import {
 	buildEventTowersLeaderboard
 } from './event';
 
+type PickemsTournamentOption = { tournamentId?: string | null; teams?: Array<any> | null };
+
 export async function loadPickemsStatus(
 	collectionId: string,
 	scope?: StatsScopeFilter,
-	options?: { tournament?: { teams?: Array<any> | null } | null }
+	options?: { tournament?: PickemsTournamentOption | null }
 ) {
-	const games = await loadGames(collectionId, scope);
+	const normalizedTournamentId =
+		typeof options?.tournament?.tournamentId === 'string' &&
+		options.tournament.tournamentId.trim().length
+			? options.tournament.tournamentId.trim()
+			: scope?.tournamentId ?? undefined;
+
+	const normalizedScope: StatsScopeFilter | undefined =
+		scope?.scope === 'tournament'
+			? {
+					...scope,
+					tournamentId: normalizedTournamentId ?? scope.tournamentId,
+					// Ignore stage filtering so all tournament games are considered for pickems status
+					tournamentStageId: undefined
+				}
+			: !scope && normalizedTournamentId
+				? { scope: 'tournament', tournamentId: normalizedTournamentId }
+				: scope;
+
+	const games = await loadGames(collectionId, normalizedScope);
 	const teamCatalog = options?.tournament ? buildTeamCatalogFromTournament(options.tournament) : [];
 	const playerCatalog = options?.tournament ? buildPlayerCatalogFromTournament(options.tournament) : [];
 
