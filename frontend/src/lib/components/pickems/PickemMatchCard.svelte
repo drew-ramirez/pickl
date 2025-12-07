@@ -99,7 +99,7 @@
 						<span
 							class="h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.8)]"
 							aria-label="your pick"
-						/>
+						></span>
 					{/if}
 					<span class="truncate">{p.name}</span>
 				</div>

@@ -4,7 +4,8 @@ import { parseDuration, type LoadedGame } from '../../stats/types';
 export interface EventPickemsLeader {
 	label: string;
 	value: number;
-	percent: number;
+	percent?: number;
+	subtitle?: string;
 }
 
 const TOP_N = 5;
