@@ -1,235 +1,44 @@
-import { existsSync } from 'fs';
-import { readdir, readFile } from 'fs/promises';
-import path from 'path';
-import { hasMongoConfiguration } from './mongo/client';
-import { listGames, type GameScope, type GameScopeFilter } from './mongo/games-repository';
-
-type MaybeNumber = number | undefined | null;
-
-interface RawGame {
-	meta?: {
-		result?: string | null;
-		map?: string | null;
-		queue?: string | null;
-		game_time?: string | null;
-		date?: string | null;
-		game_id?: string | null;
-	};
-	teams?: RawTeam[];
-}
-
-interface RawTeam {
-	name?: string | null;
-	displayName?: string | null;
-	shortName?: string | null;
-	kills_deaths_assists?: [MaybeNumber, MaybeNumber, MaybeNumber];
-	team_gold_earned_display?: MaybeNumber;
-	objectives_from_scoreboard_order?: MaybeNumber[];
-	bans?: (string | null | undefined)[];
-	players?: RawPlayer[];
-}
-
-interface RawPlayer {
-	team?: string | null;
-	summoner?: string | null;
-	champion?: string | null;
-	combat?: {
-		kda?: string | null;
-	};
-	damage_dealt?: {
-		total_to_champions?: MaybeNumber;
-		total_damage_to_objectives?: MaybeNumber;
-		total_damage_to_turrets?: MaybeNumber;
-	};
-	damage_taken_and_healed?: {
-		damage_taken?: MaybeNumber;
-		damage_healed?: MaybeNumber;
-	};
-	vision?: {
-		vision_score?: MaybeNumber;
-		wards_placed?: MaybeNumber;
-		wards_destroyed?: MaybeNumber;
-		control_wards_purchased?: MaybeNumber;
-	};
-	income_and_minions?: {
-		gold_earned?: MaybeNumber;
-		minions_killed?: MaybeNumber;
-		neutral_minions_killed?: MaybeNumber;
-	};
-	misc?: {
-		towers_destroyed?: MaybeNumber;
-		inhibitors_destroyed?: MaybeNumber;
-	};
-}
-
-function teamTagFromRaw(team: RawTeam): string {
-	const label =
-		typeof team?.displayName === 'string' && team.displayName.trim().length
-			? team.displayName.trim()
-			: typeof team?.shortName === 'string' && team.shortName.trim().length
-				? team.shortName.trim()
-				: typeof team?.name === 'string' && team.name.trim().length
-					? team.name.trim()
-					: 'Unknown';
-
-	const normalized = label.toLowerCase();
-	if (normalized === 'blue side') return 'BS';
-	if (normalized === 'red side') return 'RS';
-
-	if (label.length <= 18) return label;
-
-	const initials = label
-		.split(/\s+/)
-		.map((word) => word.charAt(0).toUpperCase())
-		.join('');
-	return initials.length >= 2 ? initials : label.slice(0, 4);
-}
-
-interface OverviewMetric {
-	label: string;
-	value: string;
-	change?: string | null;
-	accent: string;
-	description?: string;
-}
-
-interface PlayerHighlight {
-	name: string;
-	team: string;
-	games: number;
-	kda: string;
-	winRate: string;
-	damageShare: string;
-	csPerMin: string;
-	wardsPlaced: string;
-	signature: string;
-	damagePerGame: string;
-}
-
-export interface ChampionAnalyticsEntry {
-	champion: string;
-	pickRate: string;
-	banRate: string;
-	winRate: string;
-	presence: string;
-	games: number;
-	primaryRole: string;
-	hot: boolean;
-}
-
-export interface ChampionDetail {
-	champion: string;
-	picks: number;
-	bans: number;
-	presence: string;
-	presenceValue: number;
-	wins: number;
-	losses: number;
-	winRate: string;
-	kda: string;
-	averageGameTime: string;
-	csPerMin: string;
-	damagePerMin: string;
-	goldPerMin: string;
-}
-
-export interface PlayerDetail {
-	name: string;
-	teams: string;
-	games: number;
-	wins: number;
-	losses: number;
-	winRate: string;
-	kda: string;
-	averageGameTime: string;
-	csPerMin: string;
-	damagePerMin: string;
-	goldPerMin: string;
-	damageShare: string;
-	visionScorePerGame: string;
-	wardsPerGame: string;
-	signatureChampion: string;
-}
-
-export type StatsScopeFilter = GameScopeFilter;
-
-function matchesScope(game: LoadedGame, filter?: StatsScopeFilter): boolean {
-	if (!filter) return true;
-
-	const normalizedScope = filter.scope;
-
-	if (normalizedScope === 'pickup') {
-		const isPickup = game.scope === 'pickup' || (!game.tournamentId && !game.tournamentStageId);
-		return isPickup;
-	}
-
-	if (normalizedScope === 'tournament') {
-		if (game.scope !== 'tournament' && !game.tournamentId) {
-			return false;
-		}
-	}
-
-	if (filter.tournamentId && game.tournamentId !== filter.tournamentId) {
-		return false;
-	}
-
-	if (filter.tournamentStageId && game.tournamentStageId !== filter.tournamentStageId) {
-		return false;
-	}
-
-	if (normalizedScope && normalizedScope !== 'tournament') {
-		return game.scope === normalizedScope;
-	}
-
-	return true;
-}
-
-interface TeamSummary {
-	name: string;
-	displayName?: string;
-	shortName?: string;
-	record: string;
-	winRate: string;
-	kda: string;
-	avgGold: string;
-	damagePerGame: string;
-	towersPerGame: string;
-	topPerformers: { name: string; note: string }[];
-}
-
-interface MatchTimelineEntry {
-	code: string;
-	games: string;
-	result: string;
-	keyMoment: string | null;
-	date: string;
-	duration: string;
-}
-
-export interface StatsPageData {
-	overviewMetrics: OverviewMetric[];
-	teamSummaries: TeamSummary[];
-	playerHighlights: PlayerHighlight[];
-	championAnalytics: ChampionAnalyticsEntry[];
-	championDetails: ChampionDetail[];
-	playerDetails: PlayerDetail[];
-	matchTimeline: MatchTimelineEntry[];
-	totalGames: number;
-	lastUpdated: string | null;
-	sourceSummary?: {
-		collectionId: string;
-		pickupGames: number;
-		tournamentGames: number;
-		total: number;
-		tournamentsByStage: Array<{
-			tournamentId: string | null;
-			stageId: string | null;
-			games: number;
-		}>;
-	};
-}
+import {
+	formatDuration,
+	formatNumber,
+	formatPercent,
+	parseKda,
+	teamTagFromRaw,
+	type ChampionAnalyticsEntry,
+	type ChampionDetail,
+	type LoadedGame,
+	type MatchTimelineEntry,
+	type PlayerDetail,
+	type PlayerHighlight,
+	type StatsPageData,
+	type StatsScopeFilter,
+	type TeamSummary,
+	type OverviewMetric
+} from './stats/types';
+import {
+	average,
+	createChampionAccumulator,
+	createPlayerAccumulator,
+	createTeamAccumulator,
+	determineWinningTeamIndices
+} from './stats/compute-utils';
+import { getStatsSnapshot, saveStatsSnapshot } from './mongo/stats-snapshots-repository';
+import type {
+	ChampionAccumulator,
+	PlayerAccumulator,
+	TeamAccumulator
+} from './stats/internal-types';
+import { loadGames, sortGames } from './stats/loaders';
+export type {
+	ChampionAnalyticsEntry,
+	ChampionDetail,
+	PlayerDetail,
+	StatsPageData,
+	StatsScopeFilter
+} from './stats/types';
 
 const STATS_CACHE_TTL_MS = 30_000;
+const STATS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
 
 type CacheKey = string;
 
@@ -305,79 +114,292 @@ export function invalidateStatsCache(
 		const [keyCollection, keyScope] = key.split('::');
 		const matchesCollection = normalizedCollection ? keyCollection === normalizedCollection : true;
 		const matchesScope = scopeKey ? keyScope === scopeKey : true;
-		return matchesCollection && matchesScope;
+	return matchesCollection && matchesScope;
+});
+}
+
+function buildOverview(
+	totalGames: number,
+	totalDurationSeconds: number,
+	teamKdaValues: number[],
+	killDifferentials: number[]
+): OverviewMetric[] {
+	const overview: OverviewMetric[] = [
+		{
+			label: 'Games Played',
+			value: `${totalGames}`,
+			change: null,
+			accent: ACCENT_CLASSES[0]
+		}
+	];
+
+	if (totalGames > 0) {
+		overview.push(
+			{
+				label: 'Average Game Length',
+				value: formatDuration(totalDurationSeconds / totalGames),
+				change: null,
+				accent: ACCENT_CLASSES[1]
+			},
+			{
+				label: 'Average Team KDA',
+				value: formatNumber(average(teamKdaValues), { decimals: 1 }),
+				change: null,
+				accent: ACCENT_CLASSES[2]
+			},
+			{
+				label: 'Average Kill Spread',
+				value: formatNumber(average(killDifferentials), { decimals: 1 }),
+				change: null,
+				accent: ACCENT_CLASSES[3]
+			}
+		);
+	}
+
+	return overview;
+}
+
+function buildPlayerHighlights(playerAccumulators: Map<string, PlayerAccumulator>): PlayerHighlight[] {
+	const MIN_HIGHLIGHT_GAMES = 10;
+
+	return Array.from(playerAccumulators.values())
+		.map((player) => {
+			const gamesPlayed = Math.max(1, player.games);
+			const durationMinutes = player.totalDurationSeconds / 60;
+			const csPerMinute = durationMinutes > 0 ? player.totalCs / durationMinutes : 0;
+			const averageDamageShare =
+				player.damageShareSamples > 0 ? player.damageShareSum / player.damageShareSamples : 0;
+			const kdaNumeric =
+				player.deaths === 0
+					? player.kills + player.assists
+					: (player.kills + player.assists) / Math.max(1, player.deaths);
+			const winRateValue = player.wins / gamesPlayed;
+			const performanceScore = kdaNumeric * 0.6 + averageDamageShare * 2 + winRateValue;
+			const signatureChampion =
+				Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '--';
+
+			return {
+				name: player.name,
+				team: Array.from(player.teams).join(', '),
+				games: player.games,
+				kda: player.deaths === 0 ? 'Perfect' : kdaNumeric.toFixed(1),
+				kdaNumeric,
+				performanceScore,
+				winRate: formatPercent(player.wins / gamesPlayed),
+				damageShare: formatPercent(averageDamageShare),
+				csPerMin: csPerMinute.toFixed(1),
+				wardsPlaced: (player.totalWardsPlaced / gamesPlayed).toFixed(1),
+				signature: signatureChampion,
+				damagePerGame: formatNumber(player.totalDamageToChamps / gamesPlayed, {
+					decimals: 0,
+					compact: true
+				})
+			};
+		})
+		.filter((player) => player.games > MIN_HIGHLIGHT_GAMES)
+		.sort(
+			(a, b) =>
+				(b.performanceScore ?? 0) - (a.performanceScore ?? 0) ||
+				(b.kdaNumeric ?? 0) - (a.kdaNumeric ?? 0)
+		)
+		.slice(0, 6)
+		.map(({ kdaNumeric, performanceScore, ...rest }) => rest);
+}
+
+function buildPlayerDetails(playerAccumulators: Map<string, PlayerAccumulator>): PlayerDetail[] {
+	const playerStats = Array.from(playerAccumulators.values()).map((player) => {
+		const games = Math.max(1, player.games);
+		const wins = player.wins;
+		const losses = Math.max(0, player.games - wins);
+		const averageDurationSeconds = player.totalDurationSeconds / games;
+		const minutesPlayed = player.totalDurationSeconds / 60;
+		const csPerMinValue = minutesPlayed > 0 ? player.totalCs / minutesPlayed : 0;
+		const damagePerMinValue = minutesPlayed > 0 ? player.totalDamageToChamps / minutesPlayed : 0;
+		const goldPerMinValue = minutesPlayed > 0 ? player.goldEarned / minutesPlayed : 0;
+		const visionScorePerGameValue = player.totalVisionScore / games;
+		const wardsPerGameValue = player.totalWardsPlaced / games;
+		const damageShareValue =
+			player.damageShareSamples > 0 ? player.damageShareSum / player.damageShareSamples : 0;
+		const kdaValue =
+			player.deaths === 0
+				? Number.POSITIVE_INFINITY
+				: (player.kills + player.assists) / Math.max(1, player.deaths);
+		const signatureChampion =
+			Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '--';
+
+		return {
+			name: player.name,
+			teams: Array.from(player.teams).join(', '),
+			games: player.games,
+			wins,
+			losses,
+			winRateValue: wins / games,
+			kdaValue,
+			averageDurationSeconds,
+			csPerMinValue,
+			damagePerMinValue,
+			goldPerMinValue,
+			damageShareValue,
+			visionScorePerGameValue,
+			wardsPerGameValue,
+			signatureChampion
+		};
 	});
+
+	return playerStats
+		.slice()
+		.sort((a, b) => b.wins - a.wins || b.damagePerMinValue - a.damagePerMinValue)
+		.map((player) => ({
+			name: player.name,
+			teams: player.teams,
+			games: player.games,
+			wins: player.wins,
+			losses: player.losses,
+			winRate: formatPercent(player.winRateValue),
+			kda: player.kdaValue === Number.POSITIVE_INFINITY ? 'Perfect' : player.kdaValue.toFixed(1),
+			averageGameTime: formatDuration(player.averageDurationSeconds),
+			csPerMin: player.csPerMinValue.toFixed(1),
+			damagePerMin: formatNumber(player.damagePerMinValue, { decimals: 0 }),
+			goldPerMin: formatNumber(player.goldPerMinValue, { decimals: 0 }),
+			damageShare: formatPercent(player.damageShareValue),
+			visionScorePerGame: player.visionScorePerGameValue.toFixed(1),
+			wardsPerGame: player.wardsPerGameValue.toFixed(1),
+			signatureChampion: player.signatureChampion
+		}));
 }
 
-interface LoadedGame {
-	id: string;
-	path: string;
-	collectionId: string;
-	scope: GameScope;
-	tournamentId: string | null;
-	tournamentStageId: string | null;
-	meta: Required<NonNullable<RawGame['meta']>>;
-	teams: Required<RawTeam>[];
-	players: RawPlayer[];
-	durationSeconds: number;
+function buildChampionStats(
+	championAccumulators: Map<string, ChampionAccumulator>,
+	totalPickOccurrences: number,
+	totalGames: number
+): { championAnalytics: ChampionAnalyticsEntry[]; championDetails: ChampionDetail[] } {
+	const championStats = Array.from(championAccumulators.values()).map((champion) => {
+		const pickRateValue = totalPickOccurrences > 0 ? champion.picks / totalPickOccurrences : 0;
+		const banRateValue = totalGames > 0 ? champion.bans / totalGames : 0;
+		const presenceValue = totalGames > 0 ? (champion.picks + champion.bans) / totalGames : 0;
+		const winRateValue = champion.picks > 0 ? champion.wins / champion.picks : 0;
+		const losses = Math.max(0, champion.picks - champion.wins);
+		const averageDurationSeconds =
+			champion.picks > 0 ? champion.totalDurationSeconds / champion.picks : 0;
+		const minutesPlayed = champion.totalDurationSeconds / 60;
+		const csPerMinValue = minutesPlayed > 0 ? champion.totalCs / minutesPlayed : 0;
+		const damagePerMinValue = minutesPlayed > 0 ? champion.totalDamageToChamps / minutesPlayed : 0;
+		const goldPerMinValue = minutesPlayed > 0 ? champion.totalGold / minutesPlayed : 0;
+		const kdaValue =
+			champion.deaths === 0
+				? Number.POSITIVE_INFINITY
+				: (champion.kills + champion.assists) / Math.max(1, champion.deaths);
+
+		return {
+			champion: champion.champion,
+			picks: champion.picks,
+			bans: champion.bans,
+			wins: champion.wins,
+			losses,
+			pickRateValue,
+			banRateValue,
+			presenceValue,
+			winRateValue,
+			kdaValue,
+			averageDurationSeconds,
+			csPerMinValue,
+			damagePerMinValue,
+			goldPerMinValue
+		};
+	});
+
+	const championAnalytics: ChampionAnalyticsEntry[] = championStats
+		.slice()
+		.sort((a, b) => b.presenceValue - a.presenceValue || b.picks - a.picks)
+		.slice(0, 10)
+		.map((champion) => {
+			const hot =
+				champion.winRateValue >= 0.6 ||
+				champion.presenceValue >= 0.5 ||
+				champion.pickRateValue >= 0.12 ||
+				champion.banRateValue >= 0.25;
+
+			return {
+				champion: champion.champion,
+				pickRate: formatPercent(champion.pickRateValue),
+				banRate: formatPercent(champion.banRateValue),
+				winRate: champion.picks > 0 ? formatPercent(champion.winRateValue) : '--',
+				presence: formatPercent(champion.presenceValue),
+				games: champion.picks,
+				primaryRole: '--',
+				hot
+			};
+		});
+
+	const championDetails: ChampionDetail[] = championStats
+		.slice()
+		.sort((a, b) => b.presenceValue - a.presenceValue || b.picks - a.picks)
+		.map((champion) => ({
+			champion: champion.champion,
+			picks: champion.picks,
+			bans: champion.bans,
+			presence: formatPercent(champion.presenceValue),
+			presenceValue: champion.presenceValue,
+			wins: champion.wins,
+			losses: champion.losses,
+			winRate: champion.picks > 0 ? formatPercent(champion.winRateValue) : '--',
+			kda:
+				champion.kdaValue === Number.POSITIVE_INFINITY ? 'Perfect' : champion.kdaValue.toFixed(1),
+			averageGameTime: formatDuration(champion.averageDurationSeconds),
+			csPerMin: champion.csPerMinValue.toFixed(1),
+			damagePerMin: formatNumber(champion.damagePerMinValue, { decimals: 0 }),
+			goldPerMin: formatNumber(champion.goldPerMinValue, { decimals: 0 })
+		}));
+
+	return { championAnalytics, championDetails };
 }
 
-interface PlayerAccumulator {
-	name: string;
-	teams: Set<string>;
-	games: number;
-	wins: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-	totalDamageToChamps: number;
-	totalCs: number;
-	totalVisionScore: number;
-	totalWardsPlaced: number;
-	totalDurationSeconds: number;
-	damageShareSum: number;
-	damageShareSamples: number;
-	goldEarned: number;
-	championCounts: Map<string, number>;
-}
+function buildTeamSummaries(teamAccumulators: Map<string, TeamAccumulator>): TeamSummary[] {
+	return Array.from(teamAccumulators.values())
+		.map((team) => {
+			const losses = Math.max(0, team.games - team.wins);
+			const kdaValue = (team.kills + team.assists) / Math.max(1, team.deaths);
+			const avgGold = team.gold / Math.max(1, team.games);
+			const avgDamage = team.totalDamageToChamps / Math.max(1, team.games);
+			const towersPerGame = team.towers / Math.max(1, team.games);
 
-interface ChampionAccumulator {
-	champion: string;
-	picks: number;
-	wins: number;
-	bans: number;
-	totalDamageToChamps: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-	totalDurationSeconds: number;
-	totalCs: number;
-	totalGold: number;
-}
+			const topPerformers = Array.from(team.playerContributions.values())
+				.map((contribution) => {
+					const avgShare =
+						contribution.games > 0 ? contribution.damageShareSum / contribution.games : 0;
+					const kda =
+						contribution.deaths === 0
+							? contribution.kills + contribution.assists
+							: (contribution.kills + contribution.assists) / Math.max(1, contribution.deaths);
+					const kdaLabel = contribution.deaths === 0 ? 'Perfect' : kda.toFixed(1);
 
-interface TeamPlayerContribution {
-	name: string;
-	games: number;
-	damage: number;
-	damageShareSum: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-}
+					return {
+						name: contribution.name,
+						avgShare,
+						kda,
+						note: `Damage share ${formatPercent(avgShare)} | ${
+							kdaLabel === 'Perfect' ? 'Perfect KDA' : `KDA ${kdaLabel}`
+						}`
+					};
+				})
+				.sort((a, b) => b.avgShare - a.avgShare || b.kda - a.kda)
+				.slice(0, 5)
+				.map(({ name, note }) => ({ name, note }));
 
-interface TeamAccumulator {
-	name: string;
-	displayName?: string;
-	shortName?: string;
-	games: number;
-	wins: number;
-	kills: number;
-	deaths: number;
-	assists: number;
-	gold: number;
-	towers: number;
-	totalDamageToChamps: number;
-	playerContributions: Map<string, TeamPlayerContribution>;
+			return {
+				name: team.name,
+				displayName: team.displayName,
+				shortName: team.shortName,
+				record: `${team.wins}-${losses}`,
+				winRate: formatPercent(team.wins / Math.max(1, team.games)),
+				kda: kdaValue.toFixed(1),
+				avgGold: `${formatNumber(avgGold, { decimals: 1, compact: true })} gold`,
+				damagePerGame: `${formatNumber(avgDamage, { decimals: 1, compact: true })} dmg`,
+				towersPerGame: `${towersPerGame.toFixed(1)} towers/game`,
+				topPerformers
+			};
+		})
+		.sort((a, b) => Number.parseFloat(b.winRate) - Number.parseFloat(a.winRate));
 }
 
 const ACCENT_CLASSES = [
@@ -396,345 +418,14 @@ const DEFAULT_OVERVIEW: OverviewMetric[] = [
 	}
 ];
 
-function parseDuration(value: string | null | undefined): number {
-	if (!value) return 0;
-	const parts = value.split(':').map((segment) => Number.parseInt(segment.trim(), 10));
-
-	if (parts.length === 2) {
-		const [minutes, seconds] = parts;
-		if (Number.isFinite(minutes) && Number.isFinite(seconds)) {
-			return minutes * 60 + seconds;
-		}
-	}
-
-	return 0;
-}
-
-function formatDuration(seconds: number): string {
-	if (!Number.isFinite(seconds) || seconds <= 0) return '--';
-
-	const totalSeconds = Math.round(seconds);
-	const minutes = Math.floor(totalSeconds / 60);
-	const remainder = totalSeconds % 60;
-	return `${minutes}:${remainder.toString().padStart(2, '0')}`;
-}
-
-function parseKda(value: string | null | undefined) {
-	const fallback = { kills: 0, deaths: 0, assists: 0 };
-	if (!value) return fallback;
-
-	const [kills, deaths, assists] = value
-		.split('/')
-		.map((segment) => Number.parseInt(segment.trim(), 10));
-
-	return {
-		kills: Number.isFinite(kills) ? kills : 0,
-		deaths: Number.isFinite(deaths) ? deaths : 0,
-		assists: Number.isFinite(assists) ? assists : 0
-	};
-}
-
-function formatPercent(value: number): string {
-	if (!Number.isFinite(value) || value <= 0) return '0%';
-	return `${(value * 100).toFixed(1)}%`;
-}
-
-function formatNumber(
-	value: number,
-	options: { decimals?: number; compact?: boolean } = {}
-): string {
-	const { decimals = 0, compact = false } = options;
-
-	if (!Number.isFinite(value)) return '0';
-
-	const formatter = new Intl.NumberFormat('en-US', {
-		minimumFractionDigits: decimals,
-		maximumFractionDigits: decimals,
-		notation: compact ? 'compact' : 'standard'
-	});
-
-	return formatter.format(value);
-}
-
-function isObject<T>(value: T | null | undefined): value is T {
-	return typeof value === 'object' && value !== null;
-}
-
-async function collectJsonFiles(dir: string): Promise<string[]> {
-	const discovered: string[] = [];
-	const queue: string[] = [dir];
-
-	while (queue.length) {
-		const current = queue.pop();
-		if (!current) continue;
-
-		const entries = await readdir(current, { withFileTypes: true }).catch(() => []);
-
-		for (const entry of entries) {
-			const fullPath = path.join(current, entry.name);
-
-			if (entry.isDirectory()) {
-				queue.push(fullPath);
-				continue;
-			}
-
-			if (entry.isFile() && entry.name.endsWith('.json')) {
-				discovered.push(fullPath);
-			}
-		}
-	}
-
-	return discovered;
-}
-
-function inferContextFromPath(
-	filePath: string,
-	collectionIdHint?: string
-): { collectionId: string; scope: GameScope } {
-	const normalizedHint = collectionIdHint?.trim();
-	if (normalizedHint) {
-		const scope: GameScope = filePath.includes('tournament') ? 'tournament' : 'pickup';
-		return { collectionId: normalizedHint, scope };
-	}
-
-	const parts = filePath.split(/[\\/]/);
-	const collectionsIndex = parts.findIndex((part) => part === 'collections');
-
-	if (collectionsIndex !== -1 && parts.length > collectionsIndex + 1) {
-		const id = parts[collectionsIndex + 1] ?? 'default';
-		const scope: GameScope = parts.includes('tournaments') ? 'tournament' : 'pickup';
-		return { collectionId: id, scope };
-	}
-
-	const scope: GameScope = parts.includes('tournaments') ? 'tournament' : 'pickup';
-	return { collectionId: 'default', scope };
-}
-
-const globbedGames = import.meta.glob('../../static/{games,collections}/**/*.json', {
-	eager: true
-}) as Record<string, { default: RawGame }>;
-
-async function loadGames(
-	collectionId?: string,
-	scopeFilter?: GameScopeFilter
-): Promise<LoadedGame[]> {
-	if (hasMongoConfiguration()) {
-		const mongoGames = await loadGamesFromMongo(collectionId, scopeFilter);
-		if (mongoGames.length) {
-			return scopeFilter
-				? mongoGames.filter((game) => matchesScope(game, scopeFilter))
-				: mongoGames;
-		}
-	}
-
-	return loadGamesFromDisk(collectionId, scopeFilter);
-}
-
-async function loadGamesFromMongo(
-	collectionId?: string,
-	scopeFilter?: GameScopeFilter
-): Promise<LoadedGame[]> {
-	try {
-		const documents = await listGames(collectionId, scopeFilter);
-		const games: LoadedGame[] = [];
-
-		for (const document of documents) {
-			const slug =
-				typeof document.slug === 'string' && document.slug.length
-					? document.slug
-					: document._id.toString();
-			const virtualPath = path.join('mongo', `${slug}.json`);
-			const scope: GameScope =
-				document.scope === 'tournament'
-					? 'tournament'
-					: document.scope === 'pickup'
-						? 'pickup'
-						: document.tournamentId
-							? 'tournament'
-							: 'pickup';
-			const gameCollectionId =
-				collectionId ??
-				(Array.isArray(document.collectionIds) && document.collectionIds.length
-					? (document.collectionIds[0] ?? null)
-					: null) ??
-				document.leagueId ??
-				'default';
-			const tournamentId =
-				typeof document.tournamentId === 'string' && document.tournamentId.trim().length
-					? document.tournamentId.trim()
-					: null;
-			const tournamentStageId =
-				typeof document.tournamentStageId === 'string' && document.tournamentStageId.trim().length
-					? document.tournamentStageId.trim()
-					: null;
-			const loaded = normalizeGame(document as RawGame, virtualPath, {
-				collectionId: gameCollectionId,
-				scope,
-				tournamentId,
-				tournamentStageId
-			});
-
-			if (loaded) {
-				games.push(loaded);
-			}
-		}
-
-		const filtered = scopeFilter ? games.filter((game) => matchesScope(game, scopeFilter)) : games;
-		return sortGames(filtered);
-	} catch (error) {
-		console.warn('[stats-aggregator] Failed to load games from MongoDB:', error);
-		return [];
-	}
-}
-
-async function loadGamesFromDisk(
-	collectionId?: string,
-	scopeFilter?: GameScopeFilter
-): Promise<LoadedGame[]> {
-	type DiskTarget = { dir: string; collectionId: string; scope: GameScope };
-	const normalizedCollection = collectionId?.trim();
-	const games: LoadedGame[] = [];
-	const seen = new Set<string>();
-
-	const resolvePath = (...segments: string[]) => path.resolve(process.cwd(), ...segments);
-
-	const targets: DiskTarget[] = [];
-
-	if (normalizedCollection) {
-		targets.push(
-			{
-				dir: resolvePath('static', 'collections', normalizedCollection, 'games'),
-				collectionId: normalizedCollection,
-				scope: 'pickup'
-			},
-			{
-				dir: resolvePath('static', 'collections', normalizedCollection, 'tournaments'),
-				collectionId: normalizedCollection,
-				scope: 'tournament'
-			},
-			{
-				dir: resolvePath('collections', normalizedCollection, 'games'),
-				collectionId: normalizedCollection,
-				scope: 'pickup'
-			},
-			{
-				dir: resolvePath('collections', normalizedCollection, 'tournaments'),
-				collectionId: normalizedCollection,
-				scope: 'tournament'
-			},
-			{
-				dir: resolvePath('static', 'games', normalizedCollection),
-				collectionId: normalizedCollection,
-				scope: 'pickup'
-			},
-			{
-				dir: resolvePath('games', normalizedCollection),
-				collectionId: normalizedCollection,
-				scope: 'pickup'
-			},
-			{
-				dir: resolvePath('..', 'games', normalizedCollection),
-				collectionId: normalizedCollection,
-				scope: 'pickup'
-			}
-		);
-	}
-
-	const genericTargets: DiskTarget[] = [
-		{
-			dir: resolvePath('static', 'games'),
-			collectionId: normalizedCollection ?? 'default',
-			scope: 'pickup'
-		},
-		{ dir: resolvePath('games'), collectionId: normalizedCollection ?? 'default', scope: 'pickup' },
-		{
-			dir: resolvePath('..', 'games'),
-			collectionId: normalizedCollection ?? 'default',
-			scope: 'pickup'
-		}
-	];
-
-	const ingestTargets = async (candidates: DiskTarget[]) => {
-		for (const candidate of candidates) {
-			if (!existsSync(candidate.dir)) continue;
-
-			const files = await collectJsonFiles(candidate.dir);
-
-			for (const filePath of files) {
-				if (seen.has(filePath)) continue;
-				seen.add(filePath);
-
-				try {
-					const rawContent = await readFile(filePath, 'utf-8');
-					const parsed = JSON.parse(rawContent) as RawGame;
-					const loaded = normalizeGame(parsed, filePath, {
-						collectionId: candidate.collectionId,
-						scope: candidate.scope
-					});
-
-					if (loaded) games.push(loaded);
-				} catch (error) {
-					console.warn(`[stats-aggregator] Failed to parse ${filePath}:`, error);
-				}
-			}
-		}
-	};
-
-	await ingestTargets(targets);
-
-	if (!games.length) {
-		await ingestTargets(genericTargets);
-	}
-
-	if (!games.length && Object.keys(globbedGames).length) {
-		for (const [virtualPath, module] of Object.entries(globbedGames)) {
-			const { collectionId: inferredCollection, scope } = inferContextFromPath(
-				virtualPath,
-				normalizedCollection
-			);
-			const loaded = normalizeGame(module.default, virtualPath, {
-				collectionId: inferredCollection,
-				scope
-			});
-			if (loaded) games.push(loaded);
-		}
-	}
-
-	if (!games.length) {
-		const inspectedDirs = [...targets, ...genericTargets].map((target) => target.dir);
-		console.warn('[stats-aggregator] No games found. Checked directories:', inspectedDirs);
-	}
-
-	const filteredGames = scopeFilter
-		? games.filter((game) => matchesScope(game, scopeFilter))
-		: games;
-	return sortGames(filteredGames);
-}
-
-function average(array: number[]): number {
-	if (!array.length) return 0;
-	const total = array.reduce((sum, value) => sum + value, 0);
-	return total / array.length;
-}
-
-function determineWinningTeamIndices(game: LoadedGame): Set<number> {
-	const goldValues = game.teams.map((team) => team.team_gold_earned_display ?? 0);
-	const maxGold = Math.max(...goldValues);
-
-	return new Set(
-		goldValues
-			.map((value, index) => ({ value, index }))
-			.filter((entry) => entry.value === maxGold)
-			.map((entry) => entry.index)
-	);
-}
-
 export async function loadStats(
 	collectionId?: string,
 	scope?: StatsScopeFilter
 ): Promise<StatsPageData> {
 	const useCache = isCacheActive();
 	const cacheKey = createStatsCacheKey(collectionId, scope);
+	const normalizedCollectionId = normalizeCollectionId(collectionId);
+	const scopeKey = createScopeCacheKey(scope);
 
 	if (useCache) {
 		const cached = statsCache.get(cacheKey);
@@ -748,6 +439,20 @@ export async function loadStats(
 		}
 	}
 
+	// Try persistent snapshot before computing
+	const snapshot = await getStatsSnapshot(normalizedCollectionId, scopeKey).catch(() => null);
+	if (snapshot && (!snapshot.expiresAt || snapshot.expiresAt.getTime() > Date.now())) {
+		if (useCache) {
+			statsCache.set(cacheKey, {
+				data: snapshot.data,
+				expiresAt: Date.now() + STATS_CACHE_TTL_MS,
+				collectionId: normalizedCollectionId,
+				scopeKey
+			});
+		}
+		return snapshot.data;
+	}
+
 	const computePromise = buildStats(collectionId, scope);
 
 	if (useCache) {
@@ -757,12 +462,22 @@ export async function loadStats(
 	try {
 		const result = await computePromise;
 
+		// Persist snapshot for cross-process caching
+		void saveStatsSnapshot({
+			collectionId: normalizedCollectionId,
+			scopeKey,
+			data: result,
+			ttlMs: STATS_SNAPSHOT_TTL_MS
+		}).catch((err) => {
+			console.warn('[stats-aggregator] Failed to save stats snapshot', err);
+		});
+
 		if (useCache) {
 			statsCache.set(cacheKey, {
 				data: result,
 				expiresAt: Date.now() + STATS_CACHE_TTL_MS,
-				collectionId: normalizeCollectionId(collectionId),
-				scopeKey: createScopeCacheKey(scope)
+				collectionId: normalizedCollectionId,
+				scopeKey
 			});
 		}
 
@@ -864,7 +579,9 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 	for (const game of games) {
 		const isTournamentContext = game.scope === 'tournament';
 		const allowCustomLabels = useTournamentLabels && isTournamentContext;
-		const winningTeams = determineWinningTeamIndices(game);
+		const winningTeams = determineWinningTeamIndices(
+			game.teams.map((team) => team.team_gold_earned_display ?? 0)
+		);
 		const teamKills = game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0);
 
 		totalDurationSeconds += game.durationSeconds;
@@ -909,22 +626,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
-				teamAccumulators
-					.set(teamName, {
-						name: teamName,
-						displayName,
-						shortName,
-						games: 0,
-						wins: 0,
-						kills: 0,
-						deaths: 0,
-						assists: 0,
-						gold: 0,
-						towers: 0,
-						totalDamageToChamps: 0,
-						playerContributions: new Map()
-					})
-					.get(teamName)!;
+				teamAccumulators.set(teamName, createTeamAccumulator(teamName)).get(teamName)!;
 
 			// Preserve the first non-empty display/short name we encounter for this team bucket
 			if (allowCustomLabels && !teamAccumulator.displayName && displayName) {
@@ -992,26 +694,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 				const accumulator =
 					playerAccumulators.get(name) ??
-					playerAccumulators
-						.set(name, {
-							name,
-							teams: new Set(),
-							games: 0,
-							wins: 0,
-							kills: 0,
-							deaths: 0,
-							assists: 0,
-							totalDamageToChamps: 0,
-							totalCs: 0,
-							totalVisionScore: 0,
-							totalWardsPlaced: 0,
-							totalDurationSeconds: 0,
-							damageShareSum: 0,
-							damageShareSamples: 0,
-							goldEarned: 0,
-							championCounts: new Map()
-						})
-						.get(name)!;
+					playerAccumulators.set(name, createPlayerAccumulator(name)).get(name)!;
 
 				accumulator.teams.add(teamTagFromRaw(team));
 				accumulator.games += 1;
@@ -1037,21 +720,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 
 				const championAccumulator =
 					championAccumulators.get(champion) ??
-					championAccumulators
-						.set(champion, {
-							champion,
-							picks: 0,
-							wins: 0,
-							bans: 0,
-							totalDamageToChamps: 0,
-							kills: 0,
-							deaths: 0,
-							assists: 0,
-							totalDurationSeconds: 0,
-							totalCs: 0,
-							totalGold: 0
-						})
-						.get(champion)!;
+					championAccumulators.set(champion, createChampionAccumulator(champion)).get(champion)!;
 
 				championAccumulator.picks += 1;
 				championAccumulator.totalDamageToChamps += damageToChamps;
@@ -1116,266 +785,15 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		});
 	}
 
-	const overviewMetrics: OverviewMetric[] = [
-		{
-			label: 'Games Played',
-			value: `${totalGames}`,
-			change: null,
-			accent: ACCENT_CLASSES[0]
-		}
-	];
-
-	if (totalGames > 0) {
-		overviewMetrics.push(
-			{
-				label: 'Average Game Length',
-				value: formatDuration(totalDurationSeconds / totalGames),
-				change: null,
-				accent: ACCENT_CLASSES[1]
-			},
-			{
-				label: 'Average Team KDA',
-				value: formatNumber(average(teamKdaValues), { decimals: 1 }),
-				change: null,
-				accent: ACCENT_CLASSES[2]
-			},
-			{
-				label: 'Average Kill Spread',
-				value: formatNumber(average(killDifferentials), { decimals: 1 }),
-				change: null,
-				accent: ACCENT_CLASSES[3]
-			}
-		);
-	}
-
-	const MIN_HIGHLIGHT_GAMES = 10;
-
-	const playerHighlights: PlayerHighlight[] = Array.from(playerAccumulators.values())
-		.map((player) => {
-			const gamesPlayed = Math.max(1, player.games);
-			const durationMinutes = player.totalDurationSeconds / 60;
-			const csPerMinute = durationMinutes > 0 ? player.totalCs / durationMinutes : 0;
-			const averageDamageShare =
-				player.damageShareSamples > 0 ? player.damageShareSum / player.damageShareSamples : 0;
-			const kdaNumeric =
-				player.deaths === 0
-					? player.kills + player.assists
-					: (player.kills + player.assists) / Math.max(1, player.deaths);
-			const winRateValue = player.wins / gamesPlayed;
-			const performanceScore = kdaNumeric * 0.6 + averageDamageShare * 2 + winRateValue;
-			const signatureChampion =
-				Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '--';
-
-			return {
-				name: player.name,
-				team: Array.from(player.teams).join(', '),
-				games: player.games,
-				kda: player.deaths === 0 ? 'Perfect' : kdaNumeric.toFixed(1),
-				kdaNumeric,
-				performanceScore,
-				winRate: formatPercent(player.wins / gamesPlayed),
-				damageShare: formatPercent(averageDamageShare),
-				csPerMin: csPerMinute.toFixed(1),
-				wardsPlaced: (player.totalWardsPlaced / gamesPlayed).toFixed(1),
-				signature: signatureChampion,
-				damagePerGame: formatNumber(player.totalDamageToChamps / gamesPlayed, {
-					decimals: 0,
-					compact: true
-				})
-			};
-		})
-		.filter((player) => player.games > MIN_HIGHLIGHT_GAMES)
-		.sort(
-			(a, b) =>
-				(b.performanceScore ?? 0) - (a.performanceScore ?? 0) ||
-				(b.kdaNumeric ?? 0) - (a.kdaNumeric ?? 0)
-		)
-		.slice(0, 6)
-		.map(({ kdaNumeric, performanceScore, ...rest }) => rest);
-
-	const playerStats = Array.from(playerAccumulators.values()).map((player) => {
-		const games = Math.max(1, player.games);
-		const wins = player.wins;
-		const losses = Math.max(0, player.games - wins);
-		const averageDurationSeconds = player.totalDurationSeconds / games;
-		const minutesPlayed = player.totalDurationSeconds / 60;
-		const csPerMinValue = minutesPlayed > 0 ? player.totalCs / minutesPlayed : 0;
-		const damagePerMinValue = minutesPlayed > 0 ? player.totalDamageToChamps / minutesPlayed : 0;
-		const goldPerMinValue = minutesPlayed > 0 ? player.goldEarned / minutesPlayed : 0;
-		const visionScorePerGameValue = player.totalVisionScore / games;
-		const wardsPerGameValue = player.totalWardsPlaced / games;
-		const damageShareValue =
-			player.damageShareSamples > 0 ? player.damageShareSum / player.damageShareSamples : 0;
-		const kdaValue =
-			player.deaths === 0
-				? Number.POSITIVE_INFINITY
-				: (player.kills + player.assists) / Math.max(1, player.deaths);
-		const signatureChampion =
-			Array.from(player.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '--';
-
-		return {
-			name: player.name,
-			teams: Array.from(player.teams).join(', '),
-			games: player.games,
-			wins,
-			losses,
-			winRateValue: wins / games,
-			kdaValue,
-			averageDurationSeconds,
-			csPerMinValue,
-			damagePerMinValue,
-			goldPerMinValue,
-			damageShareValue,
-			visionScorePerGameValue,
-			wardsPerGameValue,
-			signatureChampion
-		};
-	});
-
-	const championStats = Array.from(championAccumulators.values()).map((champion) => {
-		const pickRateValue = totalPickOccurrences > 0 ? champion.picks / totalPickOccurrences : 0;
-		const banRateValue = totalGames > 0 ? champion.bans / totalGames : 0;
-		const presenceValue = totalGames > 0 ? (champion.picks + champion.bans) / totalGames : 0;
-		const winRateValue = champion.picks > 0 ? champion.wins / champion.picks : 0;
-		const losses = Math.max(0, champion.picks - champion.wins);
-		const averageDurationSeconds =
-			champion.picks > 0 ? champion.totalDurationSeconds / champion.picks : 0;
-		const minutesPlayed = champion.totalDurationSeconds / 60;
-		const csPerMinValue = minutesPlayed > 0 ? champion.totalCs / minutesPlayed : 0;
-		const damagePerMinValue = minutesPlayed > 0 ? champion.totalDamageToChamps / minutesPlayed : 0;
-		const goldPerMinValue = minutesPlayed > 0 ? champion.totalGold / minutesPlayed : 0;
-		const kdaValue =
-			champion.deaths === 0
-				? Number.POSITIVE_INFINITY
-				: (champion.kills + champion.assists) / Math.max(1, champion.deaths);
-
-		return {
-			champion: champion.champion,
-			picks: champion.picks,
-			bans: champion.bans,
-			wins: champion.wins,
-			losses,
-			pickRateValue,
-			banRateValue,
-			presenceValue,
-			winRateValue,
-			kdaValue,
-			averageDurationSeconds,
-			csPerMinValue,
-			damagePerMinValue,
-			goldPerMinValue
-		};
-	});
-
-	const championAnalytics: ChampionAnalyticsEntry[] = championStats
-		.slice()
-		.sort((a, b) => b.presenceValue - a.presenceValue || b.picks - a.picks)
-		.slice(0, 10)
-		.map((champion) => {
-			const hot =
-				champion.winRateValue >= 0.6 ||
-				champion.presenceValue >= 0.5 ||
-				champion.pickRateValue >= 0.12 ||
-				champion.banRateValue >= 0.25;
-
-			return {
-				champion: champion.champion,
-				pickRate: formatPercent(champion.pickRateValue),
-				banRate: formatPercent(champion.banRateValue),
-				winRate: champion.picks > 0 ? formatPercent(champion.winRateValue) : '--',
-				presence: formatPercent(champion.presenceValue),
-				games: champion.picks,
-				primaryRole: '--',
-				hot
-			};
-		});
-
-	const championDetails: ChampionDetail[] = championStats
-		.slice()
-		.sort((a, b) => b.presenceValue - a.presenceValue || b.picks - a.picks)
-		.map((champion) => ({
-			champion: champion.champion,
-			picks: champion.picks,
-			bans: champion.bans,
-			presence: formatPercent(champion.presenceValue),
-			presenceValue: champion.presenceValue,
-			wins: champion.wins,
-			losses: champion.losses,
-			winRate: champion.picks > 0 ? formatPercent(champion.winRateValue) : '--',
-			kda:
-				champion.kdaValue === Number.POSITIVE_INFINITY ? 'Perfect' : champion.kdaValue.toFixed(1),
-			averageGameTime: formatDuration(champion.averageDurationSeconds),
-			csPerMin: champion.csPerMinValue.toFixed(1),
-			damagePerMin: formatNumber(champion.damagePerMinValue, { decimals: 0 }),
-			goldPerMin: formatNumber(champion.goldPerMinValue, { decimals: 0 })
-		}));
-
-	const playerDetails: PlayerDetail[] = playerStats
-		.slice()
-		.sort((a, b) => b.wins - a.wins || b.damagePerMinValue - a.damagePerMinValue)
-		.map((player) => ({
-			name: player.name,
-			teams: player.teams,
-			games: player.games,
-			wins: player.wins,
-			losses: player.losses,
-			winRate: formatPercent(player.winRateValue),
-			kda: player.kdaValue === Number.POSITIVE_INFINITY ? 'Perfect' : player.kdaValue.toFixed(1),
-			averageGameTime: formatDuration(player.averageDurationSeconds),
-			csPerMin: player.csPerMinValue.toFixed(1),
-			damagePerMin: formatNumber(player.damagePerMinValue, { decimals: 0 }),
-			goldPerMin: formatNumber(player.goldPerMinValue, { decimals: 0 }),
-			damageShare: formatPercent(player.damageShareValue),
-			visionScorePerGame: player.visionScorePerGameValue.toFixed(1),
-			wardsPerGame: player.wardsPerGameValue.toFixed(1),
-			signatureChampion: player.signatureChampion
-		}));
-
-	const teamSummaries: TeamSummary[] = Array.from(teamAccumulators.values())
-		.map((team) => {
-			const losses = Math.max(0, team.games - team.wins);
-			const kdaValue = (team.kills + team.assists) / Math.max(1, team.deaths);
-			const avgGold = team.gold / Math.max(1, team.games);
-			const avgDamage = team.totalDamageToChamps / Math.max(1, team.games);
-			const towersPerGame = team.towers / Math.max(1, team.games);
-
-			const topPerformers = Array.from(team.playerContributions.values())
-				.map((contribution) => {
-					const avgShare =
-						contribution.games > 0 ? contribution.damageShareSum / contribution.games : 0;
-					const kda =
-						contribution.deaths === 0
-							? contribution.kills + contribution.assists
-							: (contribution.kills + contribution.assists) / Math.max(1, contribution.deaths);
-					const kdaLabel = contribution.deaths === 0 ? 'Perfect' : kda.toFixed(1);
-
-					return {
-						name: contribution.name,
-						avgShare,
-						kda,
-						note: `Damage share ${formatPercent(avgShare)} | ${
-							kdaLabel === 'Perfect' ? 'Perfect KDA' : `KDA ${kdaLabel}`
-						}`
-					};
-				})
-				.sort((a, b) => b.avgShare - a.avgShare || b.kda - a.kda)
-				.slice(0, 5)
-				.map(({ name, note }) => ({ name, note }));
-
-			return {
-				name: team.name,
-				displayName: team.displayName,
-				shortName: team.shortName,
-				record: `${team.wins}-${losses}`,
-				winRate: formatPercent(team.wins / Math.max(1, team.games)),
-				kda: kdaValue.toFixed(1),
-				avgGold: `${formatNumber(avgGold, { decimals: 1, compact: true })} gold`,
-				damagePerGame: `${formatNumber(avgDamage, { decimals: 1, compact: true })} dmg`,
-				towersPerGame: `${towersPerGame.toFixed(1)} towers/game`,
-				topPerformers
-			};
-		})
-		.sort((a, b) => Number.parseFloat(b.winRate) - Number.parseFloat(a.winRate));
+	const overviewMetrics = buildOverview(totalGames, totalDurationSeconds, teamKdaValues, killDifferentials);
+	const playerHighlights = buildPlayerHighlights(playerAccumulators);
+	const playerDetails = buildPlayerDetails(playerAccumulators);
+	const { championAnalytics, championDetails } = buildChampionStats(
+		championAccumulators,
+		totalPickOccurrences,
+		totalGames
+	);
+	const teamSummaries = buildTeamSummaries(teamAccumulators);
 
 	const lastUpdated = games[0]?.meta.date ?? null;
 
@@ -1391,57 +809,4 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		lastUpdated,
 		sourceSummary
 	};
-}
-
-function normalizeGame(
-	raw: RawGame,
-	filePath: string,
-	context: {
-		collectionId: string;
-		scope: GameScope;
-		tournamentId?: string | null;
-		tournamentStageId?: string | null;
-	}
-): LoadedGame | null {
-	if (!isObject(raw.meta) || !Array.isArray(raw.teams)) return null;
-
-	const teams = raw.teams.filter(isObject) as Required<RawTeam>[];
-	if (teams.length === 0) return null;
-
-	const durationSeconds = parseDuration(raw.meta?.game_time ?? null);
-	const sanitizedPath = filePath.split('?')[0];
-	const parsedPath = path.parse(sanitizedPath);
-
-	return {
-		id: parsedPath.name,
-		path: sanitizedPath,
-		collectionId: context.collectionId,
-		scope: context.scope,
-		tournamentId: context.tournamentId ?? null,
-		tournamentStageId: context.tournamentStageId ?? null,
-		meta: {
-			result: raw.meta?.result ?? null,
-			map: raw.meta?.map ?? null,
-			queue: raw.meta?.queue ?? null,
-			game_time: raw.meta?.game_time ?? null,
-			date: raw.meta?.date ?? null,
-			game_id: raw.meta?.game_id ?? null
-		},
-		teams,
-		players: teams.flatMap((team) => (Array.isArray(team.players) ? team.players : [])),
-		durationSeconds
-	};
-}
-
-function sortGames(games: LoadedGame[]): LoadedGame[] {
-	return games.sort((a, b) => {
-		const dateA = Date.parse(a.meta.date ?? '');
-		const dateB = Date.parse(b.meta.date ?? '');
-
-		if (Number.isFinite(dateA) && Number.isFinite(dateB)) {
-			return dateB - dateA;
-		}
-
-		return b.id.localeCompare(a.id);
-	});
 }
