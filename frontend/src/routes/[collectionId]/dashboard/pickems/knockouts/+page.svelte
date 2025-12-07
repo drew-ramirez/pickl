@@ -2,45 +2,16 @@
 	import { page } from '$app/stores';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
 	import KnockoutBracket from '$lib/components/pickems/KnockoutBracket.svelte';
+	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { KnockoutMatchSnapshot } from '$lib/types/knockouts';
 	import type { PageData } from './$types';
-
-	type NavLink = { label: string; href: string; active: boolean };
 
 	const props = $props<{ data: PageData }>();
 	const data = props.data;
 
-	const navRoutes = [
-		{ label: 'Crystal Ball', segment: 'crystalball' },
-		{ label: 'Crystal Ball Live', segment: 'status' },
-		{ label: 'Knockouts', segment: 'knockouts' },
-		{ label: 'Leaderboard', segment: 'leaderboard' },
-	];
-	const navSegments = navRoutes.map((route) => route.segment);
 	const pathname = $derived($page.url.pathname);
 	const search = $derived($page.url.search ?? '');
-
-	const buildNavBasePath = (path: string) => {
-		for (const seg of navSegments) {
-			const suffix = `/${seg}`;
-			if (path.endsWith(suffix)) {
-				return path.slice(0, -suffix.length);
-			}
-		}
-		return path.replace(/\/$/, '');
-	};
-
-	const navBasePath = $derived(buildNavBasePath(pathname));
-	const navLinks = $derived<NavLink[]>(
-		navRoutes.map((route) => ({
-			label: route.label,
-			href: `${navBasePath}/${route.segment}${search}`,
-			active:
-				pathname.endsWith(`/${route.segment}`) ||
-				(!navSegments.some((seg) => pathname.endsWith(`/${seg}`)) &&
-					route.segment === 'crystalball')
-		}))
-	);
+	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
 
 	const selectedTournament = data.selectedTournament ?? null;
 	const autoCloseAt = data.template?.autoCloseAt ?? null;

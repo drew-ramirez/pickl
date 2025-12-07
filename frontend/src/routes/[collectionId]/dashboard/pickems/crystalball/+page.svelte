@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
+	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import { champions, championSplashCentered, resolveChampion } from '$lib/data/champions';
 	import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import type {
@@ -38,37 +39,9 @@
 	type PlayerCatalogEntry = [string, { gameName: string; profileIconId: number }];
 	type TeamCatalogEntry = { id: string; name: string; logo: string };
 
-	type NavLink = { label: string; href: string; active: boolean };
-
-	const navRoutes = [
-		{ label: 'Crystal Ball', segment: 'crystalball' },
-		{ label: 'Crystal Ball Live', segment: 'status' },
-		{ label: 'Knockouts', segment: 'knockouts' },
-		{ label: 'Leaderboard', segment: 'leaderboard' },
-	];
-	const navSegments = navRoutes.map((item) => item.segment);
 	const pathname = $derived($page.url.pathname);
 	const search = $derived($page.url.search ?? '');
-	const buildNavBasePath = (path: string) => {
-		for (const seg of navSegments) {
-			const suffix = `/${seg}`;
-			if (path.endsWith(suffix)) {
-				return path.slice(0, -suffix.length);
-			}
-		}
-		return path.replace(/\/$/, '');
-	};
-	const navBasePath = $derived(buildNavBasePath(pathname));
-	const navLinks = $derived<NavLink[]>(
-		navRoutes.map((route) => ({
-			label: route.label,
-			href: `${navBasePath}/${route.segment}${search}`,
-			active:
-				pathname.endsWith(`/${route.segment}`) ||
-				(!navSegments.some((seg) => pathname.endsWith(`/${seg}`)) &&
-					route.segment === 'crystalball')
-		}))
-	);
+	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
 
 	// props
 	const props = $props<{ data: PageData }>();
