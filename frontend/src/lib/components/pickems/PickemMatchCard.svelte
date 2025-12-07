@@ -47,25 +47,15 @@
 			return base + ' border border-white/10 bg-white/0 text-white/45 cursor-default';
 		}
 
-		if (isPicked && winnerSide && isThisSideWinner) {
-			return (
-				base +
-				' border border-dotted border-amber-200/90 bg-emerald-400/10 text-emerald-50 shadow-[0_0_14px_rgba(52,211,153,0.25)]'
-			);
-		}
-
-		if (isPicked && winnerSide && !isThisSideWinner) {
-			return (
-				base +
-				' border border-dotted border-amber-300/90 bg-amber-500/10 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
-			);
-		}
-
 		if (isPicked) {
-			return (
-				base +
-				' border border-dotted border-amber-300/80 bg-amber-500/5 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.18)]'
-			);
+			const pickedBase = base + ' border border-amber-300 bg-amber-500/15 text-amber-50';
+			if (winnerSide && isThisSideWinner) {
+				return pickedBase + ' shadow-[0_0_18px_rgba(52,211,153,0.35)]';
+			}
+			if (winnerSide && !isThisSideWinner) {
+				return pickedBase + ' shadow-[0_0_14px_rgba(251,191,36,0.3)]';
+			}
+			return pickedBase + ' shadow-[0_0_12px_rgba(251,191,36,0.25)]';
 		}
 
 		if (winnerSide && isThisSideWinner) {
@@ -104,7 +94,15 @@
 				on:click={() => handlePick(p)}
 				disabled={locked || !p.ready}
 			>
-				<span class="truncate">{p.name}</span>
+				<div class="flex min-w-0 items-center gap-2">
+					{#if isSelected(p.id)}
+						<span
+							class="h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.8)]"
+							aria-label="your pick"
+						/>
+					{/if}
+					<span class="truncate">{p.name}</span>
+				</div>
 
 				{#if rightBadge(p) === 'winner'}
 					<span
