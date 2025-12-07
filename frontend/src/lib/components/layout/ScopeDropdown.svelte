@@ -92,13 +92,11 @@
 		if (!target?.closest('[data-popover="scope-dropdown"]')) closeMenu();
 	}
 
-	onMount(() => {
-		document.addEventListener('pointerdown', handlePointerDown);
-	});
-
-	onDestroy(() => {
-		document.removeEventListener('pointerdown', handlePointerDown);
-	});
+onMount(() => {
+	if (typeof document === 'undefined') return;
+	document.addEventListener('pointerdown', handlePointerDown);
+	return () => document.removeEventListener('pointerdown', handlePointerDown);
+});
 </script>
 
 <div class="relative" data-popover="scope-dropdown">

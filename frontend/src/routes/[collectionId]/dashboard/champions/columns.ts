@@ -51,11 +51,13 @@ const baseChampionColumns: ChampionColumn[] = [
 	{ key: 'goldPerMin', label: 'GOLD / MIN', tooltip: 'Gold per minute', align: 'right' }
 ];
 
-export const championColumns: ChampionColumn[] = baseChampionColumns.map((col, idx) => ({
-	...col,
-	width: col.width ?? (idx === 0 ? '160px' : 'minmax(84px,1fr)'),
-	sticky: idx === 0
-}));
+export const championColumns: ChampionColumn[] = baseChampionColumns.map(
+	(col, idx): ChampionColumn => ({
+		...col,
+		width: col.width ?? (idx === 0 ? '160px' : 'minmax(84px,1fr)'),
+		sticky: idx === 0
+	})
+);
 
 export const championAccessors: Record<ChampionColumnKey, (row: ChampionDetail & { banRateValue?: number }) => number | string> =
 	{

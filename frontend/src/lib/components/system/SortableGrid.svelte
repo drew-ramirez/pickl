@@ -47,7 +47,7 @@
 	let sortDirection = $state<SortDirection>(defaultInitialSort.direction);
 
 	$effect(() => {
-		if (!columns.some((c) => c.key === sortKey)) {
+		if (!columns.some((c: Column) => c.key === sortKey)) {
 			sortKey = columns[0]?.key ?? '';
 		}
 	});
@@ -55,7 +55,7 @@
 	const isRight = (col: Column) => (col.align ?? 'left') === 'right';
 	const columnTemplate = $derived(
 		columns
-			.map((col, i) => col.width ?? (i === 0 ? '200px' : 'minmax(84px,1fr)'))
+			.map((col: Column, i: number) => col.width ?? (i === 0 ? '200px' : 'minmax(84px,1fr)'))
 			.join(' ')
 	);
 
