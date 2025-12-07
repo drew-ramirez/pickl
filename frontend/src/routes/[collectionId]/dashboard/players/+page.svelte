@@ -143,6 +143,34 @@
 		if (value.toLowerCase() === 'perfect') return Number.POSITIVE_INFINITY;
 		return parseNumber(value);
 	}
+
+	function formatPercent(value: string | number | null | undefined, decimals = 1) {
+		let num = typeof value === 'string' ? percentToNumber(value) : Number(value);
+		if (!Number.isFinite(num)) return '--';
+		if (num <= 1 && num >= 0) num = num * 100;
+		return `${num.toFixed(decimals)}%`;
+	}
+
+	function formatDuration(value: string | number | null | undefined) {
+		if (typeof value === 'string' && value.includes(':')) return value;
+		const seconds =
+			typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : durationToSeconds(String(value));
+		if (!Number.isFinite(seconds) || seconds <= 0) return '--';
+		const minutes = Math.floor(seconds / 60);
+		const remainder = seconds % 60;
+		return `${minutes}:${remainder.toString().padStart(2, '0')}`;
+	}
+
+	function formatNumber(value: string | number | null | undefined, decimals = 0) {
+		const num = parseNumber(value);
+		return Number.isFinite(num) ? num.toFixed(decimals) : '--';
+	}
+
+	function formatKda(value: string | number | null | undefined) {
+		const num = parseKdaValue(typeof value === 'number' ? String(value) : value);
+		if (!Number.isFinite(num) || num === Number.POSITIVE_INFINITY) return 'Perfect';
+		return num.toFixed(1);
+	}
 </script>
 
 <section class="space-y-6">
@@ -184,6 +212,24 @@
 					{:else}
 						<span>{value}</span>
 					{/if}
+				{:else if column.key === 'winRate'}
+					<span>{formatPercent(row.winRate)}</span>
+				{:else if column.key === 'kda'}
+					<span>{formatKda(row.kda)}</span>
+				{:else if column.key === 'averageGameTime'}
+					<span>{formatDuration(row.averageGameTime)}</span>
+				{:else if column.key === 'csPerMin'}
+					<span>{formatNumber(row.csPerMin, 1)}</span>
+				{:else if column.key === 'damagePerMin'}
+					<span>{formatNumber(row.damagePerMin, 0)}</span>
+				{:else if column.key === 'goldPerMin'}
+					<span>{formatNumber(row.goldPerMin, 0)}</span>
+				{:else if column.key === 'damageShare'}
+					<span>{formatPercent(row.damageShare)}</span>
+				{:else if column.key === 'visionScorePerGame'}
+					<span>{formatNumber(row.visionScorePerGame, 1)}</span>
+				{:else if column.key === 'wardsPerGame'}
+					<span>{formatNumber(row.wardsPerGame, 1)}</span>
 				{:else}
 					<span>{value}</span>
 				{/if}
