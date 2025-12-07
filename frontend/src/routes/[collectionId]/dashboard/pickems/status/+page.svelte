@@ -19,10 +19,10 @@
 
 	const navRoutes = [
 		{ label: 'Crystal Ball', segment: 'crystalball' },
+		{ label: 'Crystal Ball Live', segment: 'status' },
 		{ label: 'Knockouts', segment: 'knockouts' },
 		{ label: 'Leaderboard', segment: 'leaderboard' },
-		{ label: 'CB Status', segment: 'status' }
-	] as const;
+	];
 
 	const navSegments = navRoutes.map((route) => route.segment);
 	const pathname = $derived($page.url.pathname);
