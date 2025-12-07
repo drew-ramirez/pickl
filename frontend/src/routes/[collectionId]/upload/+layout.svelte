@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import PageHero from '$lib/components/layout/PageHero.svelte';
+	import PillNav from '$lib/components/system/PillNav.svelte';
 
 	const { data, children } = $props<{
 		data: any;
@@ -43,21 +44,14 @@
 			background="solid"
 		>
 			{#snippet leftActions()}
-				<nav class="flex flex-wrap items-center gap-2">
-					{#each links as link}
-						<a
-							class={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-								isActive(link.href)
-									? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-									: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-700 hover:text-slate-100'
-							} ${link.disabled ? 'pointer-events-none opacity-60' : ''}`}
-							href={link.href}
-							aria-disabled={link.disabled}
-						>
-							{link.label}{link.disabled ? ' (soon)' : ''}
-						</a>
-					{/each}
-				</nav>
+				<PillNav
+					items={links.map((link) => ({
+						label: `${link.label}${link.disabled ? ' (soon)' : ''}`,
+						href: link.href,
+						active: isActive(link.href),
+						disabled: link.disabled
+					}))}
+				/>
 			{/snippet}
 		</PageHero>
 

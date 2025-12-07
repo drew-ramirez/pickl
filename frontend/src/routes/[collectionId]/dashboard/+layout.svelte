@@ -4,6 +4,7 @@
 	import PageHero from '$lib/components/layout/PageHero.svelte';
 	import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
 	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
+	import PillNav from '$lib/components/system/PillNav.svelte';
 
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
@@ -211,16 +212,13 @@
 
 				<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 					<nav class="flex flex-wrap items-center gap-2">
-						{#each tabs() as tab}
-							<a
-								href={tab.href}
-								class={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-									isActive(tab.href)
-										? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_32px_rgba(236,72,153,0.25)]'
-										: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-600 hover:text-slate-100'
-								}`}>{tab.label}</a
-							>
-						{/each}
+						<PillNav
+							items={tabs().map((tab) => ({
+								label: tab.label,
+								href: tab.href,
+								active: isActive(tab.href)
+							}))}
+						/>
 					</nav>
 
 					<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">

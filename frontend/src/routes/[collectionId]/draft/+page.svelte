@@ -3,6 +3,7 @@
 	import { get } from 'svelte/store';
 import TeamCard from '$lib/components/TeamCard.svelte';
 import PageHero from '$lib/components/layout/PageHero.svelte';
+import PillNav from '$lib/components/system/PillNav.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
@@ -384,62 +385,53 @@ import PageHero from '$lib/components/layout/PageHero.svelte';
 
 		{#if isCollectionAdmin}
 			{#snippet leftActions()}
-				<div class="flex flex-wrap items-center gap-2">
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin'}
-						on:click={() => {
+				<PillNav
+					items={[
+						{
+							label: 'Add Team',
+							disabled: $mode !== 'admin',
+							value: 'add'
+						},
+						{
+							label: 'Remove Last Team',
+							disabled: $mode !== 'admin' || $teams.length === 0,
+							value: 'remove'
+						},
+						{
+							label: 'Auto-Balance',
+							disabled: $mode !== 'admin' || $teams.length === 0,
+							value: 'auto'
+						},
+						{
+							label: 'Reset Draft',
+							disabled: $mode !== 'admin',
+							value: 'reset'
+						},
+						{
+							label: 'Save Draft',
+							disabled: $mode !== 'admin' || !allTeamsFilled,
+							value: 'save'
+						}
+					]}
+					on:select={({ detail }) => {
+						const action = detail.item.value;
+						if (action === 'add') {
 							addTeam();
 							broadcastTeams();
-						}}
-					>
-						Add Team
-					</button>
-
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || $teams.length === 0}
-						on:click={() => {
+						} else if (action === 'remove') {
 							removeTeam(Math.max(0, $teams.length - 1));
 							broadcastTeams();
-						}}
-					>
-						Remove Last Team
-					</button>
-					<button
-						type="button"
-						class="rounded-md border border-sky-500/60 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:border-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || $teams.length === 0}
-						on:click={() => {
+						} else if (action === 'auto') {
 							autoBalance();
 							broadcastTeams();
-						}}
-					>
-						Auto-Balance
-					</button>
-					<button
-						type="button"
-						class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin'}
-						on:click={() => {
+						} else if (action === 'reset') {
 							resetTeams();
 							broadcastTeams();
-						}}
-					>
-						Reset Draft
-					</button>
-
-					<button
-						type="button"
-						class="rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || !allTeamsFilled}
-						on:click={openSaveDraftModal}
-					>
-						Save Draft
-					</button>
-				</div>
+						} else if (action === 'save') {
+							openSaveDraftModal();
+						}
+					}}
+				/>
 			{/snippet}
 		{/if}
 	</PageHero>
