@@ -42,8 +42,9 @@
 
 	const navRoutes = [
 		{ label: 'Crystal Ball', segment: 'crystalball' },
+		{ label: 'Crystal Ball Live', segment: 'status' },
 		{ label: 'Knockouts', segment: 'knockouts' },
-		{ label: 'Leaderboard', segment: 'leaderboard' }
+		{ label: 'Leaderboard', segment: 'leaderboard' },
 	];
 	const navSegments = navRoutes.map((item) => item.segment);
 	const pathname = $derived($page.url.pathname);
@@ -101,6 +102,8 @@
 	const lockedAtLabel = $derived(autoCloseAt ? new Date(autoCloseAt).toLocaleString() : null);
 	const isPickemsLocked = $derived(closeTimestamp !== null ? now >= closeTimestamp : false);
 	const canEdit = $derived(viewerCanSubmit && !isPickemsLocked);
+	const showSignInNotice = $derived(!viewerCanSubmit);
+	const showLockedNotice = $derived(viewerCanSubmit && isPickemsLocked);
 
 	$effect(() => {
 		const nextSignature = templateSignature(data.template ?? null);
@@ -466,7 +469,7 @@
 			no pick'ems template is available for this tournament yet. create one to unlock the dashboard.
 		</div>
 	{:else}
-		{#if isPickemsLocked}
+		{#if showLockedNotice}
 			<div
 				class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-6 py-4 text-sm text-rose-200"
 			>
@@ -478,7 +481,7 @@
 			</div>
 		{/if}
 
-		{#if !viewerCanSubmit}
+		{#if showSignInNotice}
 			<div
 				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
 			>

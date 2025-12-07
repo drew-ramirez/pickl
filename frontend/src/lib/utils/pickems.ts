@@ -180,11 +180,11 @@ export function buildPlayerCatalogFromTournament(
 
 export function buildTeamCatalogFromTournament(
 	tournament: TournamentRosterSource
-): Array<{ id: string; name: string; logo: string }> {
+): Array<{ id: string; name: string; logo: string; players: string[] }> {
 	const teams = tournament?.teams ?? [];
 	if (!teams.length) return [];
 
-	const entries: Array<{ id: string; name: string; logo: string }> = [];
+	const entries: Array<{ id: string; name: string; logo: string; players: string[] }> = [];
 
 	teams.forEach((team, index) => {
 		if (!team) return;
@@ -202,7 +202,35 @@ export function buildTeamCatalogFromTournament(
 		});
 
 		const logo = getProfileIconUrl(iconId ?? Number.NaN);
-		entries.push({ id, name, logo });
+
+		const players: string[] = [];
+		const seen = new Set<string>();
+		const addPlayerId = (value: string | null | undefined) => {
+			if (!value || typeof value !== 'string') return;
+			const normalized = value.trim().toLowerCase();
+			if (!normalized) return;
+			if (!seen.has(normalized)) {
+				seen.add(normalized);
+				players.push(normalized);
+			}
+
+			const [tagless] = normalized.split('#');
+			if (tagless && !seen.has(tagless)) {
+				seen.add(tagless);
+				players.push(tagless);
+			}
+		};
+
+		if (Array.isArray(team.players) && team.players.length) {
+			team.players.forEach((player) => {
+				if (!player) return;
+				addPlayerId(player.riotId as string | undefined);
+				addPlayerId(player.summonerName as string | undefined);
+				addPlayerId(player.twitchUsername as string | undefined);
+			});
+		}
+
+		entries.push({ id, name, logo, players });
 	});
 
 	return entries;
