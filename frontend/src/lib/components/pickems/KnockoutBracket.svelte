@@ -137,6 +137,24 @@
 		match: KnockoutMatchSnapshot,
 		slot: SlotRef
 	): { id: string | null; name: string; ready: boolean } {
+		function resolveTeamFromResult(targetSlot: SlotRef): { id: string | null; name: string; ready: boolean } | null {
+			if (!('matchId' in targetSlot)) return null;
+			const upstream = matchLookup.get(targetSlot.matchId);
+			if (!upstream?.result?.winner) return null;
+
+			const winnerSide = upstream.result.winner;
+			const sideToUse = targetSlot.winner ? winnerSide : winnerSide === 'a' ? 'b' : 'a';
+			const upstreamSlot = sideToUse === 'a' ? upstream.a : upstream.b;
+
+			if ('teamId' in upstreamSlot) {
+				const id = upstreamSlot.teamId;
+				const name = teamMap.get(id) ?? id;
+				return { id, name, ready: Boolean(id) && id !== 'BYE' };
+			}
+
+			return resolveTeamFromResult(upstreamSlot);
+		}
+
 		// direct team
 		if ('teamId' in slot) {
 			const id = slot.teamId;
@@ -148,6 +166,9 @@
 		}
 
 		// winner/loser of another match
+		const byResult = resolveTeamFromResult(slot);
+		if (byResult) return byResult;
+
 		const upstreamPick = picks[slot.matchId];
 		if (upstreamPick) {
 			const name = teamMap.get(upstreamPick) ?? upstreamPick;
