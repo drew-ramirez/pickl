@@ -6,7 +6,8 @@ export interface TeamPickemsLeader {
 	label: string;
 	icon: string | null;
 	value: number;
-	percent: number;
+	percent?: number;
+	subtitle?: string;
 	games: number;
 }
 
@@ -162,8 +163,6 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[], catalog?: 
 		});
 	}
 
-	const total = games.length;
-
 	const leaders = Array.from(teams.entries())
 		.sort((a, b) => b[1].uniqueChamps.size - a[1].uniqueChamps.size || b[1].games - a[1].games)
 		.slice(0, TOP_N)
@@ -181,8 +180,9 @@ export function buildTeamUniqueChampsLeaderboard(games: LoadedGame[], catalog?: 
 				label,
 				icon,
 				value,
-				percent: total > 0 ? acc.games / total : 0,
-				games: acc.games
+				percent: undefined,
+				games: acc.games,
+				subtitle: `Games: ${acc.games}`
 			};
 		});
 
@@ -221,8 +221,9 @@ export function buildTeamLongestGameLeaderboard(games: LoadedGame[], catalog?: T
 				label,
 				icon,
 				value: acc.longestGameSeconds,
-				percent: 0,
-				games: acc.games
+				percent: undefined,
+				games: acc.games,
+				subtitle: `Games: ${acc.games}`
 			};
 		});
 
@@ -268,8 +269,9 @@ export function buildTeamShortestGameLeaderboard(games: LoadedGame[], catalog?: 
 				label,
 				icon,
 				value: acc.shortestGameSeconds ?? 0,
-				percent: 0,
-				games: acc.games
+				percent: undefined,
+				games: acc.games,
+				subtitle: `Games: ${acc.games}`
 			};
 		});
 
@@ -306,8 +308,9 @@ export function buildTeamMostKillsLeaderboard(games: LoadedGame[], catalog?: Tea
 				label,
 				icon,
 				value: acc.kills,
-				percent: 0,
-				games: acc.games
+				percent: undefined,
+				games: acc.games,
+				subtitle: `Per game: ${(acc.games > 0 ? acc.kills / acc.games : 0).toFixed(1)} · Games: ${acc.games}`
 			};
 		});
 
@@ -356,8 +359,9 @@ export function buildTeamObjectivesLeaderboard(games: LoadedGame[], catalog?: Te
 				label,
 				icon,
 				value: acc.objectives,
-				percent: 0,
-				games: acc.games
+				percent: undefined,
+				games: acc.games,
+				subtitle: `Per game: ${(acc.games > 0 ? acc.objectives / acc.games : 0).toFixed(1)} · Games: ${acc.games}`
 			};
 		});
 
@@ -400,8 +404,9 @@ export function buildTeamTowersLeaderboard(games: LoadedGame[], catalog?: TeamCa
 				label,
 				icon,
 				value: acc.towers,
-				percent: 0,
-				games: acc.games
+				percent: undefined,
+				games: acc.games,
+				subtitle: `Per game: ${(acc.games > 0 ? acc.towers / acc.games : 0).toFixed(1)} · Games: ${acc.games}`
 			};
 		});
 

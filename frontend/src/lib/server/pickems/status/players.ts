@@ -6,7 +6,8 @@ export interface PlayerPickemsLeader {
 	label: string;
 	icon: string | null;
 	value: number;
-	percent: number;
+	percent?: number;
+	subtitle?: string;
 	games: number;
 	kda: number;
 	uniqueChamps: number;
@@ -158,7 +159,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 				value,
-				percent: 0,
+				percent: undefined,
+				subtitle: `Games: ${acc.games}`,
 				games: acc.games,
 				kda: value,
 				uniqueChamps: acc.uniqueChampions.size
@@ -175,7 +177,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 				value: acc.uniqueChampions.size,
-				percent: 0,
+				percent: undefined,
+				subtitle: `Games: ${acc.games}`,
 				games: acc.games,
 				kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 				uniqueChamps: acc.uniqueChampions.size
@@ -197,6 +200,7 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				icon,
 					value: acc.pentakills,
 					percent,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -215,6 +219,7 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				icon,
 					value: acc.firstBloods,
 					percent,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -231,7 +236,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 					value: acc.killsSingle,
-					percent: 0,
+					percent: undefined,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -247,7 +253,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 					value: acc.objectiveDamageSingle,
-					percent: 0,
+					percent: undefined,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -263,7 +270,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 					value: acc.totalDamageSingle,
-					percent: 0,
+					percent: undefined,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -279,7 +287,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 					value: acc.wardsDestroyedSingle,
-					percent: 0,
+					percent: undefined,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -295,7 +304,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 					value: acc.assistsSingle,
-					percent: 0,
+					percent: undefined,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
@@ -311,7 +321,8 @@ export function buildPlayerPickemsLeaderboards(games: LoadedGame[], catalog?: Pl
 				label,
 				icon,
 					value: acc.goldSingle,
-					percent: 0,
+					percent: undefined,
+					subtitle: `Games: ${acc.games}`,
 					games: acc.games,
 					kda: (acc.kills + acc.assists) / Math.max(1, acc.deaths),
 					uniqueChamps: acc.uniqueChampions.size
