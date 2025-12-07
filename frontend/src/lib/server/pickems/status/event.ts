@@ -43,7 +43,8 @@ export function buildEventPentakillsLeaderboard(games: LoadedGame[]) {
 			{
 				label: 'Total Pentakills',
 				value: totalPentakills,
-				percent: 1
+				percent: undefined,
+				subtitle: `Games: ${games.length}`
 			}
 		]
 	};
@@ -71,12 +72,14 @@ export function buildEventSideWinsLeaderboard(games: LoadedGame[]) {
 		{
 			label: 'Blue Side',
 			value: sideWins.blue,
-			percent: totalWins > 0 ? sideWins.blue / totalWins : 0
+			percent: undefined,
+			subtitle: `Games: ${totalWins}`
 		},
 		{
 			label: 'Red Side',
 			value: sideWins.red,
-			percent: totalWins > 0 ? sideWins.red / totalWins : 0
+			percent: undefined,
+			subtitle: `Games: ${totalWins}`
 		}
 	].sort((a, b) => b.value - a.value);
 
@@ -103,12 +106,14 @@ export function buildEventSideDragonsLeaderboard(games: LoadedGame[]) {
 		{
 			label: 'Blue Side',
 			value: sideDragons.blue,
-			percent: total > 0 ? sideDragons.blue / total : 0
+			percent: undefined,
+			subtitle: `Avg/game: ${games.length ? (sideDragons.blue / games.length).toFixed(1) : '0.0'}`
 		},
 		{
 			label: 'Red Side',
 			value: sideDragons.red,
-			percent: total > 0 ? sideDragons.red / total : 0
+			percent: undefined,
+			subtitle: `Avg/game: ${games.length ? (sideDragons.red / games.length).toFixed(1) : '0.0'}`
 		}
 	].sort((a, b) => b.value - a.value);
 
@@ -197,7 +202,8 @@ export function buildEventTowersLeaderboard(games: LoadedGame[]) {
 			{
 				label: 'Total Towers',
 				value: totalTowers,
-				percent: 1
+				percent: undefined,
+				subtitle: `Avg/game: ${games.length ? (totalTowers / games.length).toFixed(1) : '0.0'}`
 			}
 		]
 	};
