@@ -57,6 +57,14 @@
 		return collectionId ? `/${collectionId}` : '';
 	};
 
+	function defaultPickemsScope(): string | null {
+		if (!tournaments.length) return null;
+		const latest = tournaments[0];
+		const stages = latest.stages?.length ? latest.stages : [{ stageId: 'main', name: 'Main Stage' }];
+		const stageId = stages[0]?.stageId ?? 'main';
+		return `tournament:${latest.tournamentId}:${stageId}`;
+	}
+
 	const dashboardBase = () => {
 		const base = prefix();
 		return base ? `${base}/dashboard` : '/dashboard';
@@ -78,14 +86,18 @@
 
 	const tabs = () => {
 		const scope = currentScope();
+		const pickemsScope =
+			scope.startsWith('tournament:') && scope.includes(':')
+				? scope
+				: defaultPickemsScope() ?? 'all';
 		const items = [
 			{ href: toHref(), label: 'Overview' },
 			{ href: toHref('/players'), label: 'Players' },
 			{ href: toHref('/champions'), label: 'Champions' },
 			{ href: toHref('/matches'), label: 'Matches' }
 		];
-		if (scope.startsWith('tournament:')) {
-			items.push({ href: toHref('/pickems'), label: 'Pick Ems' });
+		if (tournaments.length) {
+			items.push({ href: toHref('/pickems', pickemsScope), label: 'Pick Ems' });
 		}
 		return items;
 	};
