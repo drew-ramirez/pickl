@@ -40,7 +40,8 @@
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments = data.tournaments ?? [];
-	const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+	const viewer = $derived(($page.data as any)?.viewer ?? data.viewer ?? null);
+	const isCollectionAdmin = $derived(Boolean(viewer?.isCollectionAdmin));
 
 	let showPickemsSettings = $state(false);
 	let pickemsCloseOverride = $state<string | null | undefined>(undefined);

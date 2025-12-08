@@ -9,6 +9,7 @@
 
 	const currentPath = $derived($page.url.pathname);
 	const collectionId = $derived($page.params.collectionId ?? '');
+	const isCollectionAdmin = $derived(($page.data as any)?.viewer?.isCollectionAdmin ?? false);
 
 	const links = $derived([
 		{
@@ -43,6 +44,16 @@
 			subtitle="Import new games from screenshots or load an existing game to make corrections."
 			background="solid"
 		>
+			{#if isCollectionAdmin}
+				{#snippet rightActions()}
+					<span
+						class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
+					>
+						Admin Mode
+					</span>
+				{/snippet}
+			{/if}
+
 			{#snippet leftActions()}
 				<PillNav
 					items={links.map((link) => ({

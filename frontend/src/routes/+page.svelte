@@ -41,19 +41,7 @@
 </script>
 
 <div class="relative overflow-hidden">
-	<video
-		class="absolute inset-0 h-full w-full object-cover"
-		src="/media/Amumu.mp4"
-		autoplay
-		muted
-		loop
-		playsinline
-		poster="/media/Amumu.mp4"
-	></video>
-	<div class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"></div>
-	<div
-		class="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col gap-16 px-6 py-24 text-slate-100"
-	>
+	<div class="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col gap-16 px-6 py-24 text-slate-100">
 		<section class="flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
 			<div class="max-w-xl space-y-6">
 				<div class="space-y-2">
