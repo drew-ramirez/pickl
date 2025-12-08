@@ -8,10 +8,7 @@
 		class="radial-bg pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.08),_transparent_55%)]"
 	></div>
 
-	<!-- make this flex-1 so it pushes to the bottom -->
-	<section class="mx-auto w-full max-w-[1400px] flex-1 px-6 py-10">
-		{@render children?.()}
-	</section>
+	{@render children?.()}
 </div>
 
 <style>

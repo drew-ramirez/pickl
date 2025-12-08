@@ -1,17 +1,19 @@
 <script lang="ts">
-	import '../app.css';
-	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
-	import favicon from '$lib/assets/favicon.svg';
-	import amumusquare from '$lib/assets/amumusquare.webp';
-	const { children, data } = $props();
+import '../app.css';
+import { onMount } from 'svelte';
+import { page } from '$app/stores';
+import { browser } from '$app/environment';
+import favicon from '$lib/assets/favicon.svg';
+import amumusquare from '$lib/assets/amumusquare.webp';
+const { children, data } = $props();
 
 	type KoFiOverlay = {
 		draw: (account: string, options: Record<string, unknown>) => void;
 	};
 	type WindowWithKoFi = Window & { kofiWidgetOverlay?: KoFiOverlay };
 
-	let showHeroBackground = $state(true);
+const isMarketingPage = $derived(!$page.params.collectionId);
+const showHeroBackground = $derived(isMarketingPage);
 	let koFiScriptLoaded = $state(false);
 
 	const navLinks = () => {
@@ -69,9 +71,13 @@
 
 	const baseHref = () => '/';
 
-	const currentUser = () => data.user;
+const currentUser = () => data.user;
 
-	const currentPath = () => `${$page.url.pathname}${$page.url.search}`;
+const currentPath = () => {
+	const pathname = $page.url.pathname;
+	if (!browser) return pathname;
+	return `${pathname}${$page.url.search}`;
+};
 
 	const loginHref = () => {
 		const params = new URLSearchParams();
@@ -155,19 +161,25 @@
 </svelte:head>
 
 <div
-	data-video-bg={showHeroBackground ? 'on' : 'off'}
-	class={`relative min-h-screen text-slate-100 ${showHeroBackground ? '' : 'bg-slate-950'}`}
+	data-video-bg={isMarketingPage && showHeroBackground ? 'on' : 'off'}
+	class={`relative min-h-screen text-slate-100 ${isMarketingPage && showHeroBackground ? '' : 'bg-slate-950'}`}
 >
-	{#if showHeroBackground}
-		<video
-			class="pointer-events-none fixed inset-0 z-[-10] h-full w-full object-cover"
-			src="/media/Amumu.mp4"
-			autoplay
-			muted
-			loop
-			playsinline
-		></video>
-		<div class="pointer-events-none fixed inset-0 z-[-9] bg-slate-950/72 backdrop-blur-sm"></div>
+	{#if isMarketingPage && showHeroBackground}
+		<div
+			class="pointer-events-none fixed inset-0 z-[-10]"
+			style={`background:
+				radial-gradient(circle at 18% 20%, rgba(236,72,153,0.22), transparent 42%),
+				radial-gradient(circle at 80% 26%, rgba(56,189,248,0.20), transparent 45%),
+				radial-gradient(circle at 30% 78%, rgba(139,92,246,0.16), transparent 48%),
+				linear-gradient(125deg, #131c34 0%, #101a32 100%);
+				background-size: cover;
+				background-position: center;
+			`}
+		></div>
+		<div
+			class="pointer-events-none fixed inset-0 z-[-9] bg-slate-950/30 backdrop-blur"
+			style="background-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,0.08), rgba(0,0,0,0.35));"
+		></div>
 	{/if}
 
 	<header class="sticky top-0 z-[1000] border-b border-slate-900/60 bg-slate-950/85 backdrop-blur">
@@ -197,18 +209,6 @@
 				</nav>
 
 				<div class="flex items-center gap-3">
-					{#if $page.params.collectionId}
-						<button
-							type="button"
-							class="rounded-lg border border-slate-800/70 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
-							onclick={() => {
-								showHeroBackground = !showHeroBackground;
-							}}
-						>
-							Background {showHeroBackground ? 'ON' : 'OFF'}
-						</button>
-					{/if}
-
 					{#if currentUser()}
 						<div class="relative">
 							<button

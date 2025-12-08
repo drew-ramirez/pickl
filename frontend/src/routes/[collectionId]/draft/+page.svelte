@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
-	import TeamCard from '$lib/components/TeamCard.svelte';
+import TeamCard from '$lib/components/TeamCard.svelte';
+import PageHero from '$lib/components/layout/PageHero.svelte';
+import PillNav from '$lib/components/system/PillNav.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
@@ -360,102 +362,84 @@
 	}
 </script>
 
-<section class="mx-auto max-w-[1400px] space-y-10 px-6 pt-4 pb-12">
+<div class="dashboard-shell relative flex min-h-screen flex-col">
+	<div
+		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
+	></div>
+
+	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
 	<!-- HEADER -->
-	<header
-		class="relative overflow-hidden rounded-3xl border border-slate-900/70 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.12),_transparent_65%)] px-8 py-5 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur"
+	<PageHero
+		eyebrow="Tournament Draft Board"
+		title={`${data.collection.name} Draft Board`}
+		subtitle="Drag players into roster slots and refine via filters"
 	>
-		<div class="relative z-10 space-y-6">
-			<div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-				<div class="space-y-2">
-					<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">
-						Tournament Draft Board
-					</p>
-					<h1 class="text-3xl font-semibold tracking-tight text-slate-100">
-						{data.collection.name} Draft Board
-					</h1>
-					<p class="max-w-xl text-sm text-slate-300">
-						Drag players into roster slots and refine via filters
-					</p>
-				</div>
+		{#if isCollectionAdmin}
+			{#snippet rightActions()}
+				<span
+					class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
+						$mode === 'admin'
+							? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
+							: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
+					}`}
+				>
+					{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
+				</span>
+			{/snippet}
+		{/if}
 
-				{#if isCollectionAdmin}
-					<span
-						class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
-							$mode === 'admin'
-								? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
-								: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
-						}`}
-					>
-						{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
-					</span>
-				{/if}
-			</div>
-
-			{#if isCollectionAdmin}
-				<div class="mt-4 flex flex-wrap items-center gap-2 md:mt-6">
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin'}
-						on:click={() => {
+		{#if isCollectionAdmin}
+			{#snippet leftActions()}
+				<PillNav
+					items={[
+						{
+							label: 'Add Team',
+							disabled: $mode !== 'admin',
+							value: 'add'
+						},
+						{
+							label: 'Remove Last Team',
+							disabled: $mode !== 'admin' || $teams.length === 0,
+							value: 'remove'
+						},
+						{
+							label: 'Auto-Balance',
+							disabled: $mode !== 'admin' || $teams.length === 0,
+							value: 'auto'
+						},
+						{
+							label: 'Reset Draft',
+							disabled: $mode !== 'admin',
+							value: 'reset'
+						},
+						{
+							label: 'Save Draft',
+							disabled: $mode !== 'admin' || !allTeamsFilled,
+							value: 'save'
+						}
+					]}
+					on:select={({ detail }) => {
+						const action = detail.item.value;
+						if (action === 'add') {
 							addTeam();
 							broadcastTeams();
-						}}
-					>
-						Add Team
-					</button>
-
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || $teams.length === 0}
-						on:click={() => {
+						} else if (action === 'remove') {
 							removeTeam(Math.max(0, $teams.length - 1));
 							broadcastTeams();
-						}}
-					>
-						Remove Last Team
-					</button>
-					<button
-						type="button"
-						class="rounded-md border border-sky-500/60 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:border-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || $teams.length === 0}
-						on:click={() => {
+						} else if (action === 'auto') {
 							autoBalance();
 							broadcastTeams();
-						}}
-					>
-						Auto-Balance
-					</button>
-					<button
-						type="button"
-						class="rounded-md border border-rose-700/60 bg-rose-600/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:border-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin'}
-						on:click={() => {
+						} else if (action === 'reset') {
 							resetTeams();
 							broadcastTeams();
-						}}
-					>
-						Reset Draft
-					</button>
-
-					<button
-						type="button"
-						class="rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={$mode !== 'admin' || !allTeamsFilled}
-						on:click={openSaveDraftModal}
-					>
-						Save Draft
-					</button>
-				</div>
-			{/if}
-		</div>
-
-		<div
-			class="pointer-events-none absolute inset-x-0 top-0 z-0 h-31 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.22),_transparent_70%)]"
-		></div>
-	</header>
+						} else if (action === 'save') {
+							openSaveDraftModal();
+						}
+					}}
+				/>
+			{/snippet}
+		{/if}
+	</PageHero>
 
 	<!-- TEAM ROSTERS -->
 	<div class="grid grid-cols-7 gap-3">
@@ -533,8 +517,8 @@
 							</svg>
 						</span>
 					{/if}
-				</div>
-			</div>
+</div>
+</div>
 		{/each}
 	</div>
 
@@ -685,6 +669,7 @@
 			</ul>
 		{/if}
 	</section>
+	</section>
 
 	{#if showSaveDraftModal}
 		<div
@@ -808,4 +793,4 @@
 			</div>
 		</div>
 	{/if}
-</section>
+</div>

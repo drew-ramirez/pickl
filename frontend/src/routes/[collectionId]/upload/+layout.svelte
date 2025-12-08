@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import PageHero from '$lib/components/layout/PageHero.svelte';
+	import PillNav from '$lib/components/system/PillNav.svelte';
 
 	const { data, children } = $props<{
 		data: any;
@@ -7,6 +9,7 @@
 
 	const currentPath = $derived($page.url.pathname);
 	const collectionId = $derived($page.params.collectionId ?? '');
+	const isCollectionAdmin = $derived(($page.data as any)?.viewer?.isCollectionAdmin ?? false);
 
 	const links = $derived([
 		{
@@ -29,37 +32,39 @@
 	}
 </script>
 
-<div class="relative flex min-h-screen flex-col">
+<div class="dashboard-shell relative flex min-h-screen flex-col">
 	<div
-		class="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
+		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
 	></div>
 
-	<section class="mx-auto w-full max-w-[1400px] space-y-6 px-6 py-8">
-		<header class="rounded-3xl border border-slate-900/70 bg-slate-900/50 px-8 py-6 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur">
-			<p class="text-xs font-semibold tracking-[0.45em] text-pink-300/70 uppercase">Upload</p>
-			<h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
-				Screenshot Import &amp; Edits
-			</h1>
-			<p class="mt-2 max-w-2xl text-sm text-slate-300">
-				Import new games from screenshots or load an existing game to make corrections. Manual entry is coming soon.
-			</p>
-
-			<nav class="mt-4 flex flex-wrap items-center gap-2">
-				{#each links as link}
-					<a
-						class={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-							isActive(link.href)
-								? 'border-pink-500/60 bg-pink-500/20 text-pink-200 shadow-[0_0_24px_rgba(236,72,153,0.25)]'
-								: 'border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-700 hover:text-slate-100'
-						} ${link.disabled ? 'pointer-events-none opacity-60' : ''}`}
-						href={link.href}
-						aria-disabled={link.disabled}
+	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
+		<PageHero
+			eyebrow="Upload"
+			title="Screenshot Import &amp; Edits"
+			subtitle="Import new games from screenshots or load an existing game to make corrections."
+			background="solid"
+		>
+			{#if isCollectionAdmin}
+				{#snippet rightActions()}
+					<span
+						class="inline-flex items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-emerald-200 uppercase shadow-[0_0_18px_rgba(16,185,129,0.25)]"
 					>
-						{link.label}{link.disabled ? ' (soon)' : ''}
-					</a>
-				{/each}
-			</nav>
-		</header>
+						Admin Mode
+					</span>
+				{/snippet}
+			{/if}
+
+			{#snippet leftActions()}
+				<PillNav
+					items={links.map((link) => ({
+						label: `${link.label}${link.disabled ? ' (soon)' : ''}`,
+						href: link.href,
+						active: isActive(link.href),
+						disabled: link.disabled
+					}))}
+				/>
+			{/snippet}
+		</PageHero>
 
 		{@render children?.()}
 	</section>

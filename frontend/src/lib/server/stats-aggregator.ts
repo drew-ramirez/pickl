@@ -159,8 +159,15 @@ function buildOverview(
 	return overview;
 }
 
-function buildPlayerHighlights(playerAccumulators: Map<string, PlayerAccumulator>): PlayerHighlight[] {
-	const MIN_HIGHLIGHT_GAMES = 10;
+function buildPlayerHighlights(
+	playerAccumulators: Map<string, PlayerAccumulator>,
+	scope?: StatsScopeFilter
+): PlayerHighlight[] {
+	// Loosen the threshold for tournament-scoped views, stricter for all/inhouses.
+	const isTournamentScope =
+		scope?.scope === 'tournament' ||
+		(scope?.scope && scope.scope.toLowerCase().startsWith('tournament'));
+	const MIN_HIGHLIGHT_GAMES = isTournamentScope ? 3 : 10;
 
 	return Array.from(playerAccumulators.values())
 		.map((player) => {
@@ -196,7 +203,7 @@ function buildPlayerHighlights(playerAccumulators: Map<string, PlayerAccumulator
 				})
 			};
 		})
-		.filter((player) => player.games > MIN_HIGHLIGHT_GAMES)
+		.filter((player) => player.games >= MIN_HIGHLIGHT_GAMES)
 		.sort(
 			(a, b) =>
 				(b.performanceScore ?? 0) - (a.performanceScore ?? 0) ||
@@ -786,7 +793,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 	}
 
 	const overviewMetrics = buildOverview(totalGames, totalDurationSeconds, teamKdaValues, killDifferentials);
-	const playerHighlights = buildPlayerHighlights(playerAccumulators);
+	const playerHighlights = buildPlayerHighlights(playerAccumulators, scope);
 	const playerDetails = buildPlayerDetails(playerAccumulators);
 	const { championAnalytics, championDetails } = buildChampionStats(
 		championAccumulators,

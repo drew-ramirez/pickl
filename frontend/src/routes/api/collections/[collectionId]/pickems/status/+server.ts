@@ -2,6 +2,10 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { loadPickemsStatus } from '$lib/server/pickems/status/aggregator';
 import type { GameScope, GameScopeFilter } from '$lib/server/mongo/games-repository';
 
+const cacheHeaders = {
+	'cache-control': 'public, s-maxage=120, stale-while-revalidate=86400'
+};
+
 export const GET: RequestHandler = async ({ params, url }) => {
 	const collectionId = params.collectionId;
 	const scope = url.searchParams.get('scope') ?? undefined;
@@ -20,5 +24,5 @@ export const GET: RequestHandler = async ({ params, url }) => {
 			: undefined;
 
 	const data = await loadPickemsStatus(collectionId, scopeFilter);
-	return json({ data });
+	return json({ data }, { headers: cacheHeaders });
 };

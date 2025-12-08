@@ -16,6 +16,10 @@ import {
 import { hasAdminToken } from '$lib/server/auth/admin-token';
 import { logAdminAction } from '$lib/server/admin-logger';
 
+const cacheHeaders = {
+	'cache-control': 'public, s-maxage=180, stale-while-revalidate=86400'
+};
+
 export const GET: RequestHandler = async ({ params, locals }) => {
 	if (!hasMongoConfiguration()) {
 		return json({ data: [] });
@@ -36,7 +40,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 
 	const tournaments = await listTournaments(collectionId);
 
-	return json({ data: tournaments });
+	return json({ data: tournaments }, { headers: cacheHeaders });
 };
 
 const sanitizeText = (value: unknown): string | null => {

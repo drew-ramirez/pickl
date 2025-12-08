@@ -3,6 +3,10 @@ import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listGames } from '$lib/server/mongo/games-repository';
 
+const cacheHeaders = {
+	'cache-control': 'public, s-maxage=120, stale-while-revalidate=86400'
+};
+
 export const GET: RequestHandler = async (event) => {
 	if (!hasMongoConfiguration()) {
 		return json({ error: 'MongoDB is not configured' }, { status: 503 });
@@ -75,7 +79,7 @@ const filtered = all
       matchesFrom &&
       matchesTo
     );
-  })
+   })
    .sort((a, b) => {
      const ad = a.meta?.date ?? '';
      const bd = b.meta?.date ?? '';
@@ -85,5 +89,5 @@ const filtered = all
 
  const results = filtered.map(({ _id, ...rest }) => ({ id: _id?.toString?.() ?? '', ...rest }));
 
-	return json({ data: results });
+	return json({ data: results }, { headers: cacheHeaders });
 };
