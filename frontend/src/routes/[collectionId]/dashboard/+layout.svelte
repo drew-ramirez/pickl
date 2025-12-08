@@ -135,7 +135,7 @@
 	});
 
 	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
-	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
+	const inhouseOnlyOption: ScopeOption = { value: 'inhouse-only', label: 'Inhouses only' };
 
 	const inhouseScopes: ScopeOption[] = [];
 	for (const tournament of tournaments) {
@@ -163,7 +163,7 @@
 	function buildScopeItems(): ScopeItem[] {
 		const items: ScopeItem[] = [
 			{ type: 'option', value: allScopeOption.value, label: allScopeOption.label },
-			{ type: 'option', value: pickupsOption.value, label: pickupsOption.label }
+			{ type: 'option', value: inhouseOnlyOption.value, label: inhouseOnlyOption.label }
 		];
 		if (inhouseScopes.length) {
 			items.push({ type: 'group', label: 'Inhouses' });

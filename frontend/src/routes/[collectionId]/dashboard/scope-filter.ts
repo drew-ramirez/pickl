@@ -2,6 +2,7 @@ import type { StatsScopeFilter } from '$lib/server/stats-aggregator';
 
 const DEFAULT_SCOPE = 'all';
 const PICKUP_SCOPE = 'pickups';
+const INHOUSE_ONLY_SCOPE = 'inhouse-only';
 
 /**
  * Translates a scope query string from the dashboard into the structured filter
@@ -14,7 +15,7 @@ export function parseDashboardScope(
 		return undefined;
 	}
 
-	if (value === PICKUP_SCOPE) {
+	if (value === PICKUP_SCOPE || value === INHOUSE_ONLY_SCOPE) {
 		return { scope: 'pickup' };
 	}
 
