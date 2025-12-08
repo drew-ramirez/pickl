@@ -236,7 +236,7 @@ const currentPath = () => {
 
 							{#if showAccountMenu}
 								<div
-									class="absolute right-0 z-[1100] mt-3 w-56 rounded-xl border border-slate-900/70 bg-slate-950/95 p-4 text-left shadow-[0_18px_50px_rgba(15,23,42,0.55)] backdrop-blur"
+									class="absolute right-0 z-[4000] mt-3 w-56 rounded-xl border border-slate-900/70 bg-slate-950/95 p-4 text-left shadow-[0_18px_50px_rgba(15,23,42,0.55)] backdrop-blur"
 									role="menu"
 									tabindex="-1"
 									onclick={(event) => event.stopPropagation()}
