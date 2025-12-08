@@ -28,7 +28,24 @@ export function parseDashboardScope(
 		return undefined;
 	}
 
-	if (kind === 'tournament' || kind === 'inhouse') {
+	if (kind === 'tournament') {
+		return {
+			scope: 'tournament',
+			tournamentId,
+			tournamentStageId: stageId && stageId.length ? stageId : undefined
+		};
+	}
+
+	if (kind === 'inhouse') {
+		// season-scoped inhouses: inhouse:<seasonId>
+		if (parts.length === 2) {
+			return {
+				scope: 'pickup',
+				inhouseSeason: tournamentId
+			};
+		}
+
+		// legacy inhouse stages tied to a tournament/stage
 		return {
 			scope: 'tournament',
 			tournamentId,

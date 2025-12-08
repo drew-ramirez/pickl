@@ -15,10 +15,16 @@ function matchesScope(game: LoadedGame, filter?: StatsScopeFilter): boolean {
 	if (!filter) return true;
 
 	const normalizedScope = filter.scope;
+	const seasonFilter = filter.inhouseSeason?.trim();
 
 	if (normalizedScope === 'pickup') {
 		const isPickup = game.scope === 'pickup' || (!game.tournamentId && !game.tournamentStageId);
-		return isPickup;
+		if (!isPickup) return false;
+		if (seasonFilter) {
+			const season = deriveSeasonFromDate(game.meta.date);
+			return season === seasonFilter;
+		}
+		return true;
 	}
 
 	if (normalizedScope === 'tournament') {
@@ -345,4 +351,19 @@ export function sortGames(games: LoadedGame[]): LoadedGame[] {
 
 		return b.id.localeCompare(a.id);
 	});
+}
+
+function deriveSeasonFromDate(dateValue?: string | null): string | null {
+	if (!dateValue) return null;
+	const parsed = new Date(dateValue);
+	if (Number.isFinite(parsed.valueOf())) {
+		return `S${parsed.getUTCFullYear()}`;
+	}
+
+	const match = dateValue.match(/(20\\d{2}|19\\d{2})/);
+	if (match) {
+		return `S${match[1]}`;
+	}
+
+	return null;
 }

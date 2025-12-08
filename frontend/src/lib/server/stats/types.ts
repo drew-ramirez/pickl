@@ -181,6 +181,7 @@ export interface StatsPageData {
 	matchTimeline: MatchTimelineEntry[];
 	totalGames: number;
 	lastUpdated: string | null;
+	pickupSeasons?: Array<{ id: string; label: string; games: number }>;
 	sourceSummary?: {
 		collectionId: string;
 		pickupGames: number;
