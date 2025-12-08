@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+	import { createEventDispatcher, onMount } from 'svelte';
 
 	export type ScopeOption = { type: 'option'; value: string; label: string };
 	export type ScopeGroup = { type: 'group'; label: string };
@@ -28,12 +28,16 @@
 		for (const it of items) {
 			if (it.type === 'option' && it.value === v) return it.label;
 		}
-		const fallback = items.find((it: ScopeItem) => it.type === 'option') as ScopeOption | undefined;
+		const fallback = items.find((it: ScopeItem) => it.type === 'option') as
+			| ScopeOption
+			| undefined;
 		return fallback?.label ?? v;
 	};
 
 	const indexOf = (v: string): number => {
-		let idx = items.findIndex((it: ScopeItem) => it.type === 'option' && it.value === v);
+		let idx = items.findIndex(
+			(it: ScopeItem) => it.type === 'option' && it.value === v
+		);
 		if (idx === -1) idx = items.findIndex((it: ScopeItem) => it.type === 'option');
 		return Math.max(idx, 0);
 	};
@@ -92,14 +96,19 @@
 		if (!target?.closest('[data-popover="scope-dropdown"]')) closeMenu();
 	}
 
-onMount(() => {
-	if (typeof document === 'undefined') return;
-	document.addEventListener('pointerdown', handlePointerDown);
-	return () => document.removeEventListener('pointerdown', handlePointerDown);
-});
+	onMount(() => {
+		if (typeof document === 'undefined') return;
+		document.addEventListener('pointerdown', handlePointerDown);
+		return () => document.removeEventListener('pointerdown', handlePointerDown);
+	});
 </script>
 
-<div class="relative" data-popover="scope-dropdown">
+<!-- high z-index on the container so this stacking context sits above the stats content -->
+<div
+	class="relative"
+	data-popover="scope-dropdown"
+	style="z-index: 2000;"
+>
 	<button
 		type="button"
 		class={`inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06]
@@ -122,10 +131,11 @@ onMount(() => {
 			role="listbox"
 			tabindex="0"
 			onkeydown={onListKey}
-			class={`absolute right-0 z-[1300] mt-1 w-80 overflow-hidden rounded-xl
+			class={`absolute right-0 mt-1 w-80 overflow-hidden rounded-xl
 				border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
 				ring-white/8 ${menuClass}`}
 			aria-activedescendant={`scope-opt-${activeIdx}`}
+			style="z-index: 2100;"
 		>
 			{#each items as it, i}
 				{#if it.type === 'group'}

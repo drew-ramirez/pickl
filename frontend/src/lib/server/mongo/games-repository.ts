@@ -8,6 +8,7 @@ export interface GameScopeFilter {
 	scope?: GameScope;
 	tournamentId?: string | null;
 	tournamentStageId?: string | null;
+	inhouseSeason?: string | null;
 }
 
 export interface GameSource {

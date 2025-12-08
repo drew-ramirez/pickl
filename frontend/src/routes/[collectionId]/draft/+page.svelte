@@ -418,7 +418,7 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 							value: 'save'
 						}
 					]}
-					on:select={({ detail }) => {
+					on:select={({ detail }: CustomEvent<{ item: { value?: string } }>) => {
 						const action = detail.item.value;
 						if (action === 'add') {
 							addTeam();

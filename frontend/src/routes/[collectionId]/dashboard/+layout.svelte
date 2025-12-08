@@ -5,6 +5,7 @@
 	import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
 	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
 	import PillNav from '$lib/components/system/PillNav.svelte';
+	import type { StatsPageData } from '$lib/server/stats-aggregator';
 
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
@@ -24,6 +25,7 @@
 		data: {
 			collection: { collectionId: string; name: string };
 			tournaments: TournamentInfo[];
+			stats: StatsPageData;
 			viewer: {
 				id: string;
 				username: string;
@@ -40,6 +42,7 @@
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments = data.tournaments ?? [];
+	const pickupSeasons = $derived(data.stats?.pickupSeasons ?? []);
 	const viewer = $derived(($page.data as any)?.viewer ?? data.viewer ?? null);
 	const isCollectionAdmin = $derived(Boolean(viewer?.isCollectionAdmin));
 
@@ -53,6 +56,14 @@
 		const collectionId = $page.params.collectionId;
 		return collectionId ? `/${collectionId}` : '';
 	};
+
+	function defaultPickemsScope(): string | null {
+		if (!tournaments.length) return null;
+		const latest = tournaments[0];
+		const stages = latest.stages?.length ? latest.stages : [{ stageId: 'main', name: 'Main Stage' }];
+		const stageId = stages[0]?.stageId ?? 'main';
+		return `tournament:${latest.tournamentId}:${stageId}`;
+	}
 
 	const dashboardBase = () => {
 		const base = prefix();
@@ -75,14 +86,18 @@
 
 	const tabs = () => {
 		const scope = currentScope();
+		const pickemsScope =
+			scope.startsWith('tournament:') && scope.includes(':')
+				? scope
+				: defaultPickemsScope() ?? 'all';
 		const items = [
 			{ href: toHref(), label: 'Overview' },
 			{ href: toHref('/players'), label: 'Players' },
 			{ href: toHref('/champions'), label: 'Champions' },
 			{ href: toHref('/matches'), label: 'Matches' }
 		];
-		if (scope.startsWith('tournament:')) {
-			items.push({ href: toHref('/pickems'), label: 'Pick Ems' });
+		if (tournaments.length) {
+			items.push({ href: toHref('/pickems', pickemsScope), label: 'Pick Ems' });
 		}
 		return items;
 	};
@@ -134,20 +149,32 @@
 		}
 	});
 
-	const allScopeOption: ScopeOption = { value: 'all', label: 'All games' };
-	const pickupsOption: ScopeOption = { value: 'pickups', label: 'Inhouses only' };
+	const allScopeOption: ScopeOption = { value: 'all', label: 'All Games' };
+	const inhouseOnlyOption: ScopeOption = { value: 'inhouse-only', label: 'All Customs' };
 
-	const inhouseScopes: ScopeOption[] = [];
-	for (const tournament of tournaments) {
-		for (const stage of tournament.stages ?? []) {
-			const format = stage.format ?? '';
-			if (format.startsWith('pickup') || format === 'round-robin') {
-				const value = `inhouse:${tournament.tournamentId}:${stage.stageId}`;
-				!inhouseScopes.some((o) => o.value === value) &&
-					inhouseScopes.push({ value, label: stage.name });
+	const inhouseScopes = $derived((() => {
+		const list: ScopeOption[] = [];
+		const addInhouse = (value: string, label: string) => {
+			if (!list.some((o) => o.value === value)) list.push({ value, label });
+		};
+
+		for (const season of pickupSeasons ?? []) {
+			const value = `inhouse:${season.id}`;
+			addInhouse(value, season.label ?? season.id);
+		}
+
+		for (const tournament of tournaments) {
+			for (const stage of tournament.stages ?? []) {
+				const format = stage.format ?? '';
+				if (format.startsWith('pickup') || format === 'round-robin') {
+					const value = `inhouse:${tournament.tournamentId}:${stage.stageId}`;
+					addInhouse(value, stage.name);
+				}
 			}
 		}
-	}
+
+		return list;
+	})());
 
 	const tournamentScopes: ScopeOption[] = [];
 	for (const tournament of tournaments) {
@@ -163,10 +190,10 @@
 	function buildScopeItems(): ScopeItem[] {
 		const items: ScopeItem[] = [
 			{ type: 'option', value: allScopeOption.value, label: allScopeOption.label },
-			{ type: 'option', value: pickupsOption.value, label: pickupsOption.label }
+			{ type: 'option', value: inhouseOnlyOption.value, label: inhouseOnlyOption.label }
 		];
 		if (inhouseScopes.length) {
-			items.push({ type: 'group', label: 'Inhouses' });
+			items.push({ type: 'group', label: 'Customs' });
 			for (const o of inhouseScopes) items.push({ value: o.value, label: o.label, type: 'option' });
 		}
 		if (tournamentScopes.length) {

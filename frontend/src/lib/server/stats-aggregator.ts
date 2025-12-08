@@ -65,6 +65,9 @@ function createScopeCacheKey(scope?: StatsScopeFilter): string {
 	if (scope.tournamentStageId) {
 		parts.push(`stage:${scope.tournamentStageId}`);
 	}
+	if (scope.inhouseSeason) {
+		parts.push(`season:${scope.inhouseSeason}`);
+	}
 	return parts.join('|');
 }
 
@@ -512,6 +515,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			matchTimeline: [],
 			totalGames: 0,
 			lastUpdated: null,
+			pickupSeasons: [],
 			sourceSummary: {
 				collectionId: fallbackCollectionId,
 				pickupGames: 0,
@@ -544,6 +548,7 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			games: number;
 		}
 	>();
+	const pickupSeasonCounts = new Map<string, number>();
 
 	for (const game of games) {
 		if (game.scope === 'tournament') {
@@ -561,6 +566,10 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			}
 		} else {
 			sourceSummary.pickupGames += 1;
+			const season = deriveSeasonFromDate(game.meta.date);
+			if (season) {
+				pickupSeasonCounts.set(season, (pickupSeasonCounts.get(season) ?? 0) + 1);
+			}
 		}
 	}
 
@@ -801,6 +810,9 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		totalGames
 	);
 	const teamSummaries = buildTeamSummaries(teamAccumulators);
+	const pickupSeasons = Array.from(pickupSeasonCounts.entries())
+		.map(([id, games]) => ({ id, label: id, games }))
+		.sort((a, b) => b.id.localeCompare(a.id));
 
 	const lastUpdated = games[0]?.meta.date ?? null;
 
@@ -814,6 +826,22 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		matchTimeline,
 		totalGames,
 		lastUpdated,
+		pickupSeasons,
 		sourceSummary
 	};
+}
+
+function deriveSeasonFromDate(dateValue?: string | null): string | null {
+	if (!dateValue) return null;
+	const parsed = new Date(dateValue);
+	if (Number.isFinite(parsed.valueOf())) {
+		return `S${parsed.getUTCFullYear()}`;
+	}
+
+	const match = dateValue.match(/(20\\d{2}|19\\d{2})/);
+	if (match) {
+		return `S${match[1]}`;
+	}
+
+	return null;
 }

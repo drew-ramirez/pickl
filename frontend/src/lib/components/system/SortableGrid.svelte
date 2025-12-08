@@ -38,13 +38,17 @@
 	const stickyFirstColumn = $derived(props.stickyFirstColumn ?? true);
 
 	const firstColumnKey = $derived(columns[0]?.key ?? '');
-	const defaultInitialSort = $derived<{ key: string; direction: SortDirection }>({
-		key: props.initialSort?.key ?? firstColumnKey,
-		direction: props.initialSort?.direction ?? 'asc'
-	});
 
-	let sortKey = $state(defaultInitialSort.key);
-	let sortDirection = $state<SortDirection>(defaultInitialSort.direction);
+	let sortKey = $state('');
+	let sortDirection = $state<SortDirection>('asc');
+
+	// Initialize sort once columns are known
+	$effect(() => {
+		if (!sortKey) {
+			sortKey = props.initialSort?.key ?? firstColumnKey;
+			sortDirection = props.initialSort?.direction ?? 'asc';
+		}
+	});
 
 	$effect(() => {
 		if (!columns.some((c: Column) => c.key === sortKey)) {
@@ -97,7 +101,7 @@
 	<div class="scrollbar-theme overflow-auto" style={`max-height:${maxHeight}`}>
 		<!-- HEADER -->
 		<div
-			class="sticky top-0 z-20 bg-slate-950 text-xs tracking-wide text-slate-400 uppercase"
+			class="sticky top-0 z-10 bg-slate-950 text-xs tracking-wide text-slate-400 uppercase"
 			style={`--cols:${columnTemplate}`}
 		>
 			<div class="grid [grid-template-columns:var(--cols)]">
@@ -105,7 +109,7 @@
 					{@const sticky = column.sticky ?? (stickyFirstColumn && column.key === firstColumnKey)}
 					<div
 						class={`px-4 py-3 ${isRight(column) ? 'text-right' : 'text-left'} ${column.key !== firstColumnKey ? 'tabular-nums' : ''} ${
-							sticky ? 'sticky left-0 z-30 bg-slate-950' : ''
+							sticky ? 'sticky left-0 z-5 bg-slate-950' : ''
 						}`}
 					>
 						<button
@@ -113,7 +117,7 @@
 							class={`group inline-flex w-full items-center gap-1 text-xs font-semibold tracking-tight transition ${
 								isRight(column) ? 'justify-end' : 'justify-start'
 							} ${sortKey === column.key ? 'text-slate-200' : 'hover:text-slate-200'}`}
-							on:click={() => toggleSort(column.key)}
+							onclick={() => toggleSort(column.key)}
 							title={column.tooltip}
 							aria-label={column.tooltip ? `Sort by ${column.tooltip}` : `Sort by ${column.label}`}
 						>
@@ -148,7 +152,7 @@
 						<div
 							class={`px-4 py-2 whitespace-nowrap ${right ? 'text-right tabular-nums' : 'text-left'} ${
 								sticky
-									? 'sticky left-0 z-10 border-r border-slate-900/70 bg-slate-950/90 text-slate-200'
+									? 'sticky left-0 z-1 border-r border-slate-900/70 bg-slate-950/90 text-slate-200'
 									: 'text-slate-300'
 							}`}
 						>

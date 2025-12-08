@@ -44,7 +44,7 @@
 </script>
 
 <div
-	class={`relative w-full overflow-visible rounded-3xl border border-slate-900/70 ${surfaceClass} px-8 pt-6 pb-0 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur`}
+	class={`relative z-[100] w-full overflow-visible rounded-3xl border border-slate-900/70 ${surfaceClass} px-8 pt-6 pb-0 shadow-[0_24px_80px_rgba(8,15,33,0.55)] backdrop-blur`}
 >
 	<!-- soft full-card glow -->
 	<div

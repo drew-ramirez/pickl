@@ -2,6 +2,7 @@ import type { StatsScopeFilter } from '$lib/server/stats-aggregator';
 
 const DEFAULT_SCOPE = 'all';
 const PICKUP_SCOPE = 'pickups';
+const INHOUSE_ONLY_SCOPE = 'inhouse-only';
 
 /**
  * Translates a scope query string from the dashboard into the structured filter
@@ -14,7 +15,7 @@ export function parseDashboardScope(
 		return undefined;
 	}
 
-	if (value === PICKUP_SCOPE) {
+	if (value === PICKUP_SCOPE || value === INHOUSE_ONLY_SCOPE) {
 		return { scope: 'pickup' };
 	}
 
@@ -27,7 +28,24 @@ export function parseDashboardScope(
 		return undefined;
 	}
 
-	if (kind === 'tournament' || kind === 'inhouse') {
+	if (kind === 'tournament') {
+		return {
+			scope: 'tournament',
+			tournamentId,
+			tournamentStageId: stageId && stageId.length ? stageId : undefined
+		};
+	}
+
+	if (kind === 'inhouse') {
+		// season-scoped inhouses: inhouse:<seasonId>
+		if (parts.length === 2) {
+			return {
+				scope: 'pickup',
+				inhouseSeason: tournamentId
+			};
+		}
+
+		// legacy inhouse stages tied to a tournament/stage
 		return {
 			scope: 'tournament',
 			tournamentId,
