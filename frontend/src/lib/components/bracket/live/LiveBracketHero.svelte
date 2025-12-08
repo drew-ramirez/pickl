@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
 	import PageHero from '$lib/components/layout/PageHero.svelte';
-	import ScopeDropdown from '$lib/components/layout/ScopeDropdown.svelte';
+	import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
 	import PillNav from '$lib/components/system/PillNav.svelte';
 
 	type Tab = {
@@ -27,12 +27,17 @@
 	const dispatch = createEventDispatcher<{ configure: void }>();
 	const emitConfigure = () => dispatch('configure');
 
-	const defaultTournamentLabel = 'Tournament';
-
 	$: tournamentItems = [
-		{ type: 'option' as const, value: '', label: defaultTournamentLabel },
-		...tournaments.map((t) => ({ type: 'option' as const, value: t.tournamentId, label: t.name }))
-	];
+		{ type: 'group', label: 'Tournament' },
+		...tournaments.map(
+			(t) =>
+				({
+					type: 'option',
+					value: t.tournamentId,
+					label: t.name
+				} satisfies ScopeItem)
+		)
+	] satisfies ScopeItem[];
 
 	function selectTournament(tournamentId: string) {
 		onTournamentChange({ target: { value: tournamentId } } as unknown as Event);
@@ -70,7 +75,7 @@
 		{#if showTournamentSelect && tournaments.length}
 			<div class="flex items-center gap-2">
 				<span class="text-xs font-semibold tracking-[0.35em] text-slate-400 uppercase">
-					Select
+					View:
 				</span>
 				<ScopeDropdown
 					label="Tournament"
