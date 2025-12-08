@@ -1,10 +1,11 @@
 <script lang="ts">
-	import '../app.css';
-	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
-	import favicon from '$lib/assets/favicon.svg';
-	import amumusquare from '$lib/assets/amumusquare.webp';
-	const { children, data } = $props();
+import '../app.css';
+import { onMount } from 'svelte';
+import { page } from '$app/stores';
+import { browser } from '$app/environment';
+import favicon from '$lib/assets/favicon.svg';
+import amumusquare from '$lib/assets/amumusquare.webp';
+const { children, data } = $props();
 
 	type KoFiOverlay = {
 		draw: (account: string, options: Record<string, unknown>) => void;
@@ -70,9 +71,13 @@ const showHeroBackground = $derived(isMarketingPage);
 
 	const baseHref = () => '/';
 
-	const currentUser = () => data.user;
+const currentUser = () => data.user;
 
-	const currentPath = () => `${$page.url.pathname}${$page.url.search}`;
+const currentPath = () => {
+	const pathname = $page.url.pathname;
+	if (!browser) return pathname;
+	return `${pathname}${$page.url.search}`;
+};
 
 	const loginHref = () => {
 		const params = new URLSearchParams();

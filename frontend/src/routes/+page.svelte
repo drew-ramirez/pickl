@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 
 	export let data: {
@@ -15,7 +16,8 @@
 	function loginHref(collectionId?: string) {
 		const params = new URLSearchParams();
 		if (collectionId) params.set('collectionId', collectionId);
-		params.set('redirectTo', `${$page.url.pathname}${$page.url.search}`);
+		const redirect = browser ? `${$page.url.pathname}${$page.url.search}` : $page.url.pathname;
+		params.set('redirectTo', redirect);
 		return `/auth/discord?${params.toString()}`;
 	}
 
