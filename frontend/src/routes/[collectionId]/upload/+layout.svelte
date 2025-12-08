@@ -32,12 +32,12 @@
 	}
 </script>
 
-<div class="relative flex min-h-screen flex-col">
+<div class="dashboard-shell relative flex min-h-screen flex-col">
 	<div
 		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
 	></div>
 
-	<section class="mx-auto w-full max-w-[1400px] space-y-6 px-6 py-8">
+	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
 		<PageHero
 			eyebrow="Upload"
 			title="Screenshot Import &amp; Edits"

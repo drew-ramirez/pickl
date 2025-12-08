@@ -224,7 +224,7 @@
 	}
 </script>
 
-<section class="flex w-full flex-col gap-6 pt-4 pb-10">
+<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
 	<LiveBracketHero
 		tabs={bracketTabs()}
 		{activeTab}
@@ -253,35 +253,35 @@
 			<BracketPreview editable={isCollectionAdmin} />
 		{/if}
 	{/if}
-</section>
 
-{#if isCollectionAdmin && activeTab === 'live'}
-	<div class="mx-auto flex w-full max-w-[1400px] justify-end px-6 pb-4">
-		<div class="flex items-center gap-3">
-			{#if saveStatus === 'success'}
-				<span class="text-sm text-emerald-300">Live results saved.</span>
-			{:else if saveStatus === 'error'}
-				<span class="text-sm text-rose-300">Failed to save results.</span>
-			{:else if $resultsError}
-				<span class="text-sm text-rose-300">{$resultsError}</span>
-			{/if}
-			<button
-				type="button"
-				class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
-				onclick={handleSaveResults}
-				disabled={(!$hasUnsavedResults && !$hasUnsavedRoundRules) ||
-					$savingResults ||
-					!activeTournament}
-			>
-				{#if $savingResults}
-					Saving…
-				{:else}
-					Save Live Results
+	{#if isCollectionAdmin && activeTab === 'live'}
+		<div class="flex w-full justify-end">
+			<div class="flex items-center gap-3">
+				{#if saveStatus === 'success'}
+					<span class="text-sm text-emerald-300">Live results saved.</span>
+				{:else if saveStatus === 'error'}
+					<span class="text-sm text-rose-300">Failed to save results.</span>
+				{:else if $resultsError}
+					<span class="text-sm text-rose-300">{$resultsError}</span>
 				{/if}
-			</button>
+				<button
+					type="button"
+					class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+					onclick={handleSaveResults}
+					disabled={(!$hasUnsavedResults && !$hasUnsavedRoundRules) ||
+						$savingResults ||
+						!activeTournament}
+				>
+					{#if $savingResults}
+						Saving…
+					{:else}
+						Save Live Results
+					{/if}
+				</button>
+			</div>
 		</div>
-	</div>
-{/if}
+	{/if}
+</section>
 
 <SeedingModal
 	open={seedingModalOpen}

@@ -362,7 +362,12 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 	}
 </script>
 
-<section class="w-full space-y-10 pt-4 pb-12">
+<div class="dashboard-shell relative flex min-h-screen flex-col">
+	<div
+		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
+	></div>
+
+	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
 	<!-- HEADER -->
 	<PageHero
 		eyebrow="Tournament Draft Board"
@@ -512,8 +517,8 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 							</svg>
 						</span>
 					{/if}
-				</div>
-			</div>
+</div>
+</div>
 		{/each}
 	</div>
 
@@ -664,6 +669,7 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 			</ul>
 		{/if}
 	</section>
+	</section>
 
 	{#if showSaveDraftModal}
 		<div
@@ -787,4 +793,4 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 			</div>
 		</div>
 	{/if}
-</section>
+</div>
