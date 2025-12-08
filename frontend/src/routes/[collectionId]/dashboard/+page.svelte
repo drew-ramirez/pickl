@@ -33,6 +33,14 @@ const { data } = $props<{
 	);
 	const teamLabel = (team: { displayName?: string; shortName?: string; name: string }) =>
 		showTournamentLabels ? team.displayName ?? team.shortName ?? team.name : team.name;
+	const shouldShowPlayerTeam = (team?: string | null) =>
+		Boolean(
+			showTournamentLabels &&
+				team &&
+				team !== 'BS' &&
+				team !== 'RS' &&
+				team !== 'Unknown'
+		);
 </script>
 
 <div class="space-y-16">
@@ -238,9 +246,11 @@ const { data } = $props<{
 								<div class="flex flex-wrap items-start justify-between gap-3">
 									<div class="space-y-1">
 										<h3 class="text-lg font-semibold text-slate-100">{player.name}</h3>
-										<p class="text-xs tracking-wide text-slate-500 uppercase">
-											{player.team}
-										</p>
+										{#if shouldShowPlayerTeam(player.team)}
+											<p class="text-xs tracking-wide text-slate-500 uppercase">
+												{player.team}
+											</p>
+										{/if}
 										<p class="text-sm text-slate-400">
 											Games {player.games} - Win rate {player.winRate}
 										</p>
