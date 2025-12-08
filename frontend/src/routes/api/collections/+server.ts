@@ -10,6 +10,10 @@ import {
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { requireAdmin } from '$lib/server/api/admin-auth';
 
+const cacheHeaders = {
+	'cache-control': 'public, s-maxage=300, stale-while-revalidate=86400'
+};
+
 const ensureMongo = () => {
 	if (!hasMongoConfiguration()) {
 		throw json({ error: 'MongoDB is not configured.' }, { status: 503 });
@@ -53,11 +57,11 @@ export const GET: RequestHandler = async ({ url }) => {
 	const id = url.searchParams.get('id');
 	if (id) {
 		const collection = await getCollectionById(id);
-		return json({ data: collection });
+		return json({ data: collection }, { headers: cacheHeaders });
 	}
 
 	const collections = await listCollections();
-	return json({ data: collections });
+	return json({ data: collections }, { headers: cacheHeaders });
 };
 
 export const POST: RequestHandler = async (event) => {

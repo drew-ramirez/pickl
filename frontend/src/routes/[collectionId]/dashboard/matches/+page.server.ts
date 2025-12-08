@@ -2,7 +2,7 @@ import type { PageServerLoad } from './$types';
 import { countGames, listGamesOffset } from '$lib/server/mongo/games-repository';
 import { buildMatchSummary } from '$lib/utils/matches';
 
-export const load: PageServerLoad = async ({ parent, url }) => {
+export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 	const parentData = await parent();
 	const collectionId = parentData.collection?.collectionId as string | undefined;
 	const scopeFilter = parentData.scope;
@@ -16,6 +16,10 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		countGames(collectionId, scopeFilter),
 		listGamesOffset(collectionId, scopeFilter, { limit, skip })
 	]);
+
+	setHeaders({
+		'cache-control': 'public, s-maxage=120, stale-while-revalidate=86400'
+	});
 
 	return {
 		collection: parentData.collection,
