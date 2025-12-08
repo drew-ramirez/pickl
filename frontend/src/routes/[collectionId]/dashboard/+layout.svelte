@@ -26,6 +26,7 @@
 			collection: { collectionId: string; name: string };
 			tournaments: TournamentInfo[];
 			stats: StatsPageData;
+			pickupSeasons?: StatsPageData['pickupSeasons'];
 			viewer: {
 				id: string;
 				username: string;
@@ -42,7 +43,7 @@
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments = data.tournaments ?? [];
-	const pickupSeasons = $derived(data.stats?.pickupSeasons ?? []);
+	const pickupSeasons = $derived(data.pickupSeasons ?? data.stats?.pickupSeasons ?? []);
 	const viewer = $derived(($page.data as any)?.viewer ?? data.viewer ?? null);
 	const isCollectionAdmin = $derived(Boolean(viewer?.isCollectionAdmin));
 
