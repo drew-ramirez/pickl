@@ -25,12 +25,12 @@ import type {
 	TeamObjectives
 } from './types';
 import type { TournamentSummary, TournamentStageDocument } from '$lib/server/mongo/tournaments-repository';
+import type { PlayerLine, PlayerStats, TeamSummary, Side, ObjectiveKind } from '$lib/types/matches';
 
 import ScreenshotUploadSection from './sections/ScreenshotUploadSection.svelte';
 import ConfigScoreboardSection from './sections/ConfigScoreboardSection.svelte';
 import ParserRunSection from './sections/ParserRunSection.svelte';
 import VerifyAssignmentsSection from './sections/VerifyAssignmentsSection.svelte';
-import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
 import {
 	applyOverridesToPayload as applyOverridesToPayloadHelper,
 	normalizeSlotsByTeam,
@@ -87,7 +87,7 @@ let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjec
 	let saveScope = $state<'pickup' | 'tournament'>('pickup');
 	let saveTournamentId = $state('');
 	let saveTournamentStage = $state('');
-	let saveSlug = $state('');
+let saveSlug = $state('');
 	let saveError = $state<string | null>(null);
 	let saveSuccess = $state<string | null>(null);
 	let saveRunning = $state(false);
@@ -103,6 +103,354 @@ let teamObjectives = $state<Record<TeamSide, TeamObjectives>>(createDefaultObjec
 
 	// keep db handle
 	let db: IDBDatabase | null = null;
+
+	// ---------------------------------------------------------------------------
+	// helpers: stats mapping for EditableMatchStats
+	// ---------------------------------------------------------------------------
+	const STAT_FIELD_MAP: Record<string, string> = {
+		'combat.kda': 'combat.kda',
+		'combat.largestKillingSpree': 'combat.largest_killing_spree',
+		'combat.largestMultiKill': 'combat.largest_multi_kill',
+		'combat.crowdControlScore': 'combat.crowd_control_score',
+		'combat.firstblood': 'combat.first_blood',
+		'damageDealt.totalToChampions': 'damage_dealt.total_to_champions',
+		'damageDealt.physicalToChampions': 'damage_dealt.physical_to_champions',
+		'damageDealt.magicToChampions': 'damage_dealt.magic_to_champions',
+		'damageDealt.trueToChampions': 'damage_dealt.true_to_champions',
+		'damageDealt.totalDealt': 'damage_dealt.total_dealt',
+		'damageDealt.physicalDealt': 'damage_dealt.physical_dealt',
+		'damageDealt.magicDealt': 'damage_dealt.magic_dealt',
+		'damageDealt.trueDealt': 'damage_dealt.true_dealt',
+		'damageDealt.largestCriticalStrike': 'damage_dealt.largest_critical_strike',
+		'damageDealt.totalDamageToTurrets': 'damage_dealt.total_damage_to_turrets',
+		'damageDealt.totalDamageToObjectives': 'damage_dealt.total_damage_to_objectives',
+		'damageTakenAndHealed.damageTaken': 'damage_taken_and_healed.damage_taken',
+		'damageTakenAndHealed.physicalDamageTaken': 'damage_taken_and_healed.physical_damage_taken',
+		'damageTakenAndHealed.magicDamageTaken': 'damage_taken_and_healed.magic_damage_taken',
+		'damageTakenAndHealed.trueDamageTaken': 'damage_taken_and_healed.true_damage_taken',
+		'damageTakenAndHealed.selfMitigatedDamage': 'damage_taken_and_healed.self_mitigated_damage',
+		'damageTakenAndHealed.damageHealed': 'damage_taken_and_healed.damage_healed',
+		'vision.visionScore': 'vision.vision_score',
+		'vision.wardsPlaced': 'vision.wards_placed',
+		'vision.wardsDestroyed': 'vision.wards_destroyed',
+		'vision.controlWardsPurchased': 'vision.control_wards_purchased',
+		'incomeAndMinions.goldEarned': 'income_and_minions.gold_earned',
+		'incomeAndMinions.goldSpent': 'income_and_minions.gold_spent',
+		'incomeAndMinions.minionsKilled': 'income_and_minions.minions_killed',
+		'incomeAndMinions.neutralMinionsKilled': 'income_and_minions.neutral_minions_killed',
+		'incomeAndMinions.neutralMinionsKilledInTeamJungle':
+			'income_and_minions.neutral_minions_killed_in_team_jungle',
+		'incomeAndMinions.neutralMinionsKilledInEnemyJungle':
+			'income_and_minions.neutral_minions_killed_in_enemy_jungle',
+		'misc.towersDestroyed': 'misc.towers_destroyed',
+		'misc.inhibitorsDestroyed': 'misc.inhibitors_destroyed'
+	};
+
+	const NUMERIC_FIELDS = new Set<string>(
+		Object.keys(STAT_FIELD_MAP).filter((field) => field !== 'combat.kda' && field !== 'combat.firstblood')
+	);
+	const BOOLEAN_FIELDS = new Set<string>(['combat.firstblood']);
+
+	const MATCH_OBJECTIVE_KEYS: ObjectiveKind[] = [
+		'towers',
+		'inhibitors',
+		'barons',
+		'dragons',
+		'heralds',
+		'elders_or_grubs'
+	];
+
+	const toSideLabel = (side: TeamSide): Side => (side === 'blue' ? 'Blue Side' : 'Red Side');
+
+	const parseKda = (value: string | null | undefined): [number, number, number] => {
+		if (!value) return [0, 0, 0];
+		const parts = value.split('/').map((p) => numericFromString(p, 0) ?? 0);
+		return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+	};
+
+	const emptyStats = (): PlayerStats => ({
+		combat: {
+			kda: '',
+			largestKillingSpree: 0,
+			largestMultiKill: 0,
+			crowdControlScore: 0,
+			firstblood: false
+		},
+		damageDealt: {
+			totalToChampions: 0,
+			physicalToChampions: 0,
+			magicToChampions: 0,
+			trueToChampions: 0,
+			totalDealt: 0,
+			physicalDealt: 0,
+			magicDealt: 0,
+			trueDealt: 0,
+			largestCriticalStrike: 0,
+			totalDamageToTurrets: 0,
+			totalDamageToObjectives: 0
+		},
+		damageTakenAndHealed: {
+			damageHealed: 0,
+			damageTaken: 0,
+			physicalDamageTaken: 0,
+			magicDamageTaken: 0,
+			trueDamageTaken: 0,
+			selfMitigatedDamage: 0
+		},
+		vision: {
+			visionScore: 0,
+			wardsPlaced: 0,
+			wardsDestroyed: 0,
+			controlWardsPurchased: 0
+		},
+		incomeAndMinions: {
+			goldEarned: 0,
+			goldSpent: 0,
+			minionsKilled: 0,
+			neutralMinionsKilled: 0,
+			neutralMinionsKilledInTeamJungle: 0,
+			neutralMinionsKilledInEnemyJungle: 0
+		},
+		misc: {
+			towersDestroyed: 0,
+			inhibitorsDestroyed: 0
+		}
+	});
+
+	const buildEditablePlayers = (): Array<PlayerLine & { id: string; slot: number }> => {
+		return players.map((row) => {
+			const summonerKey =
+				typeof row.summoner === 'string' && row.summoner.trim().length
+					? row.summoner.trim().toLowerCase()
+					: null;
+			const assigned =
+				playerStatAssignments[row.id] ??
+				(summonerKey ? playerStatAssignments[summonerKey] : undefined) ??
+				(row.summoner ? playerStatAssignments[row.summoner] : undefined) ??
+				{};
+			const combat = assigned.combat ?? {};
+			const damage = assigned.damage_dealt ?? {};
+			const taken = assigned.damage_taken_and_healed ?? {};
+			const vision = assigned.vision ?? {};
+			const income = assigned.income_and_minions ?? {};
+			const misc = assigned.misc ?? {};
+
+			const kdaString =
+				typeof combat.kda === 'string' && combat.kda.trim().length ? combat.kda : row.kda ?? '';
+			const [k, d, a] = parseKda(kdaString);
+			const isFirstBlood =
+				firstBloodId === row.id
+					? true
+					: Boolean(combat.first_blood ?? combat.firstblood ?? misc.firstblood ?? false);
+
+			const stats = emptyStats();
+			stats.combat = {
+				...stats.combat,
+				kda: kdaString,
+				largestKillingSpree: numericFromString(combat.largest_killing_spree, 0) ?? 0,
+				largestMultiKill: numericFromString(combat.largest_multi_kill, 0) ?? 0,
+				crowdControlScore: numericFromString(combat.crowd_control_score, 0) ?? 0,
+				firstblood: isFirstBlood
+			};
+			stats.damageDealt = {
+				...stats.damageDealt,
+				totalToChampions: numericFromString(damage.total_to_champions, 0) ?? 0,
+				physicalToChampions: numericFromString(damage.physical_to_champions, 0) ?? 0,
+				magicToChampions: numericFromString(damage.magic_to_champions, 0) ?? 0,
+				trueToChampions: numericFromString(damage.true_to_champions, 0) ?? 0,
+				totalDealt: numericFromString(damage.total_dealt, 0) ?? 0,
+				physicalDealt: numericFromString(damage.physical_dealt, 0) ?? 0,
+				magicDealt: numericFromString(damage.magic_dealt, 0) ?? 0,
+				trueDealt: numericFromString(damage.true_dealt, 0) ?? 0,
+				largestCriticalStrike: numericFromString(damage.largest_critical_strike, 0) ?? 0,
+				totalDamageToTurrets: numericFromString(damage.total_damage_to_turrets, 0) ?? 0,
+				totalDamageToObjectives: numericFromString(damage.total_damage_to_objectives, 0) ?? 0
+			};
+			stats.damageTakenAndHealed = {
+				...stats.damageTakenAndHealed,
+				damageHealed: numericFromString(taken.damage_healed, 0) ?? 0,
+				damageTaken: numericFromString(taken.damage_taken, 0) ?? 0,
+				physicalDamageTaken: numericFromString(taken.physical_damage_taken, 0) ?? 0,
+				magicDamageTaken: numericFromString(taken.magic_damage_taken, 0) ?? 0,
+				trueDamageTaken: numericFromString(taken.true_damage_taken, 0) ?? 0,
+				selfMitigatedDamage: numericFromString(taken.self_mitigated_damage, 0) ?? 0
+			};
+			stats.vision = {
+				...stats.vision,
+				visionScore: numericFromString(vision.vision_score, 0) ?? 0,
+				wardsPlaced: numericFromString(vision.wards_placed, 0) ?? 0,
+				wardsDestroyed: numericFromString(vision.wards_destroyed, 0) ?? 0,
+				controlWardsPurchased: numericFromString(vision.control_wards_purchased, 0) ?? 0
+			};
+			stats.incomeAndMinions = {
+				...stats.incomeAndMinions,
+				goldEarned:
+					numericFromString(income.gold_earned, numericFromString(row.gold, 0) ?? 0) ?? 0,
+				goldSpent: numericFromString(income.gold_spent, 0) ?? 0,
+				minionsKilled: numericFromString(income.minions_killed, numericFromString(row.cs, 0) ?? 0) ?? 0,
+				neutralMinionsKilled: numericFromString(income.neutral_minions_killed, 0) ?? 0,
+				neutralMinionsKilledInTeamJungle:
+					numericFromString(income.neutral_minions_killed_in_team_jungle, 0) ?? 0,
+				neutralMinionsKilledInEnemyJungle:
+					numericFromString(income.neutral_minions_killed_in_enemy_jungle, 0) ?? 0
+			};
+			stats.misc = {
+				...stats.misc,
+				towersDestroyed: numericFromString(misc.towers_destroyed, 0) ?? 0,
+				inhibitorsDestroyed: numericFromString(misc.inhibitors_destroyed, 0) ?? 0
+			};
+
+			return {
+				id: row.id,
+				slot: row.slot,
+				team: toSideLabel(row.team),
+				summoner: row.summoner || assigned.summoner || '',
+				champion: row.champion || assigned.champion || '',
+				k,
+				d,
+				a,
+				kdaRatio: 0,
+				damageToChamps: stats.damageDealt.totalToChampions,
+				damageShare: 0,
+				cs: stats.incomeAndMinions.minionsKilled,
+				csPerMin: 0,
+				gold: stats.incomeAndMinions.goldEarned,
+				goldShare: 0,
+				visionScore: stats.vision.visionScore,
+				objectiveDamage: stats.damageDealt.totalDamageToObjectives,
+				towersDestroyed: stats.misc.towersDestroyed,
+				inhibitorsDestroyed: stats.misc.inhibitorsDestroyed,
+				stats
+			};
+		});
+	};
+
+	const toObjectiveRecord = (side: TeamSide): Record<ObjectiveKind, number> => {
+		const objectives = teamObjectives[side];
+		const record: Record<ObjectiveKind, number> = {
+			towers: 0,
+			inhibitors: 0,
+			barons: 0,
+			dragons: 0,
+			heralds: 0,
+			elders_or_grubs: 0
+		};
+		MATCH_OBJECTIVE_KEYS.forEach((key) => {
+			record[key] = numericFromString(objectives?.[key], 0) ?? 0;
+		});
+		return record;
+	};
+
+	const buildEditableTeams = (
+		editablePlayers: Array<PlayerLine & { id: string; slot: number }>
+	): { blue: TeamSummary; red: TeamSummary } => {
+		const bySide: Record<TeamSide, Array<PlayerLine & { id: string; slot: number }>> = {
+			blue: [],
+			red: []
+		};
+		editablePlayers.forEach((p) => {
+			const side: TeamSide = p.team === 'Blue Side' ? 'blue' : 'red';
+			bySide[side].push(p);
+		});
+
+		const makeTeam = (side: TeamSide): TeamSummary => {
+			const list = bySide[side];
+			const totals = list.reduce(
+				(acc, p) => {
+					acc.kills += p.k;
+					acc.deaths += p.d;
+					acc.assists += p.a;
+					acc.gold += p.stats.incomeAndMinions.goldEarned ?? 0;
+					acc.damageToChamps += p.stats.damageDealt.totalToChampions ?? 0;
+					acc.objDamage += p.stats.damageDealt.totalDamageToObjectives ?? 0;
+					acc.vision += p.stats.vision.visionScore ?? 0;
+					acc.cs += p.stats.incomeAndMinions.minionsKilled ?? 0;
+					return acc;
+				},
+				{ kills: 0, deaths: 0, assists: 0, gold: 0, damageToChamps: 0, objDamage: 0, vision: 0, cs: 0 }
+			);
+			const sideLabel = side === 'blue' ? 'Blue Side' : 'Red Side';
+			const name = teamNames[side];
+			const displayName = teamDisplayNames[side]?.trim?.();
+			return {
+				side: sideLabel,
+				name,
+				displayName: displayName || undefined,
+				shortName: undefined,
+				kills: totals.kills,
+				deaths: totals.deaths,
+				assists: totals.assists,
+				gold: totals.gold,
+				objectives: toObjectiveRecord(side),
+				bans: [],
+				players: list,
+				totalDamageToChamps: totals.damageToChamps,
+				totalObjectiveDamage: totals.objDamage,
+				totalVisionScore: totals.vision,
+				totalCs: totals.cs
+			};
+		};
+
+		return {
+			blue: makeTeam('blue'),
+			red: makeTeam('red')
+		};
+	};
+
+	const editablePlayers = $derived(buildEditablePlayers());
+	const editableTeams = $derived(buildEditableTeams(editablePlayers));
+
+	const handleEditableStatChange = (
+		playerId: string,
+		field: string,
+		value: string | number | boolean
+	) => {
+		const path = STAT_FIELD_MAP[field] ?? field;
+		const isNumeric = NUMERIC_FIELDS.has(field);
+		const isBoolean = BOOLEAN_FIELDS.has(field);
+
+		const next = clonePayload(playerStatAssignments[playerId] ?? {});
+		const segments = path.split('.');
+		let cursor: any = next;
+		for (let i = 0; i < segments.length - 1; i += 1) {
+			const key = segments[i];
+			if (!cursor[key] || typeof cursor[key] !== 'object') {
+				cursor[key] = {};
+			}
+			cursor = cursor[key];
+		}
+		const leaf = segments[segments.length - 1];
+		let updated: any = value;
+		if (isBoolean) {
+			updated = Boolean(value);
+		} else if (isNumeric) {
+			updated = numericFromString(value as any, 0) ?? 0;
+		}
+		cursor[leaf] = updated;
+
+		if (field === 'combat.firstblood') {
+			if (!next.combat) next.combat = {};
+			if (!next.misc) next.misc = {};
+			next.combat.first_blood = updated;
+			next.misc.firstblood = updated;
+			firstBloodId = updated ? playerId : firstBloodId === playerId ? null : firstBloodId;
+		}
+
+		playerStatAssignments = { ...playerStatAssignments, [playerId]: next };
+
+		// keep the lightweight player row in sync for quick editing elsewhere
+		players = players.map((p) => {
+			if (p.id !== playerId) return p;
+			if (field === 'combat.kda') return { ...p, kda: String(value ?? '') };
+			if (field === 'incomeAndMinions.minionsKilled') return { ...p, cs: String(value ?? '') };
+			if (field === 'incomeAndMinions.goldEarned') return { ...p, gold: String(value ?? '') };
+			if (field === 'damageDealt.totalToChampions') return { ...p, damage: String(value ?? '') };
+			return p;
+		});
+
+		if (parserResult) regenExportPreview();
+		else persistLightState();
+	};
 
 	// ---------------------------------------------------------------------------
 	// indexedDB helpers
@@ -511,59 +859,58 @@ const applyHydratedState = (hydrated: {
 	firstBloodId = null;
 	};
 
-	const applyOverridesToPayload = (basePayload: Record<string, any>) => {
-		const clone = clonePayload(basePayload);
-		const playersByTeam = new Map<string, PlayerRow[]>();
-		players.forEach((p) => {
-			const label = teamNames[p.team];
+const applyOverridesToPayload = (basePayload: Record<string, any>) => {
+	const clone = clonePayload(basePayload);
+	const playersByTeam = new Map<string, PlayerRow[]>();
+	players.forEach((p) => {
+		const label = teamNames[p.team];
 			if (!playersByTeam.has(label)) playersByTeam.set(label, []);
 			playersByTeam.get(label)!.push(p);
 		});
 
-		if (Array.isArray(clone.teams)) {
-			clone.teams = clone.teams.map((team: any, idx: number) => {
-				const overrides = playersByTeam.get(team?.name ?? '');
-				if (!overrides) return team;
-		const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-		const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
-			const override = sorted[i];
-			if (!override) return entry;
-			const assigned = playerStatAssignments[override.id] ?? entry;
-					const base = clonePayload(assigned ?? {});
-					const isFirstBlood = firstBloodId === override.id;
-					return {
-						...base,
-						team: team?.name ?? base.team,
-						summoner: override.summoner,
-						champion: override.champion,
-							combat: {
-								...(base.combat ?? {}),
-								kda: override.kda || base.combat?.kda,
-								firstblood: isFirstBlood
-							},
-							income_and_minions: {
-								...(base.income_and_minions ?? {}),
-								gold_earned: numericFromString(
-									override.gold,
-								base.income_and_minions?.gold_earned
-							),
-							minions_killed: numericFromString(
-								override.cs,
-								base.income_and_minions?.minions_killed
-							)
-						},
-						damage_dealt: {
-							...(base.damage_dealt ?? {}),
-								total_to_champions: numericFromString(
-									override.damage,
-									base.damage_dealt?.total_to_champions
-								)
-							},
-							misc: {
-								...(base.misc ?? {})
-							}
-						};
-					});
+	if (Array.isArray(clone.teams)) {
+		clone.teams = clone.teams.map((team: any, idx: number) => {
+			const overrides = playersByTeam.get(team?.name ?? '');
+			const sorted = overrides ? [...overrides].sort((a, b) => a.slot - b.slot) : [];
+			const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
+				const override = sorted[i];
+				if (!override) return entry;
+				const assigned = playerStatAssignments[override.id] ?? entry;
+				const base = clonePayload(assigned ?? {});
+				const isFirstBlood = firstBloodId === override.id;
+				return {
+					...base,
+					team: team?.name ?? base.team,
+					summoner: override.summoner,
+					champion: override.champion,
+					combat: {
+						...(base.combat ?? {}),
+						kda: override.kda || base.combat?.kda,
+						firstblood: isFirstBlood
+					},
+					income_and_minions: {
+						...(base.income_and_minions ?? {}),
+						gold_earned: numericFromString(
+							override.gold,
+							base.income_and_minions?.gold_earned
+						),
+						minions_killed: numericFromString(
+							override.cs,
+							base.income_and_minions?.minions_killed
+						)
+					},
+					damage_dealt: {
+						...(base.damage_dealt ?? {}),
+						total_to_champions: numericFromString(
+							override.damage,
+							base.damage_dealt?.total_to_champions
+						)
+					},
+					misc: {
+						...(base.misc ?? {})
+					}
+				};
+			});
 		const sideKey =
 			team?.name === teamNames.blue
 				? 'blue'
@@ -571,9 +918,7 @@ const applyHydratedState = (hydrated: {
 					? 'red'
 					: TEAM_ORDER[idx];
 		const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
-		const objectivesArray = objectiveInput
-			? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
-			: team.objectives_from_scoreboard_order;
+		const objectivesArray = buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order);
 		const nextTeam = {
 			...team,
 			players: updatedPlayers,
@@ -814,6 +1159,8 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 				{copyFeedback}
 				{pendingChampionSwap}
 				{pendingStatsSwap}
+				editablePlayers={editablePlayers}
+				editableTeams={editableTeams}
 				{firstBloodId}
 				{tournaments}
 				{saveScope}
@@ -823,9 +1170,9 @@ const applyTeamDisplayName = (side: TeamSide, value: string) => {
 				{saveRunning}
 				{saveError}
 				{saveSuccess}
-				on:updatePlayer={({ detail }) => updatePlayer(detail.id, detail.field, detail.value)}
 				on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
 				on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
+				on:statChange={({ detail }) => handleEditableStatChange(detail.id, detail.field, detail.value)}
 				on:copy={copyExport}
 				on:setFirstBlood={({ detail }) => setFirstBlood(detail.id)}
 				on:setScope={({ detail }) => applyScope(detail.scope)}
