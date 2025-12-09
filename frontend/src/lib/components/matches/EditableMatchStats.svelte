@@ -277,9 +277,9 @@
 		}
 	];
 
-	const gridTemplate = $derived(
-		`minmax(160px, 220px) repeat(${Math.max(players.length, 1)}, minmax(0, 1fr))`
-	);
+const gridTemplate = $derived(
+	`minmax(160px, 220px) repeat(${Math.max(players.length, 1)}, minmax(0, 1fr))`
+);
 
 	function renderValue(raw: string | number | boolean) {
 		if (typeof raw === 'number') return toDisplayNumber(raw);
@@ -305,12 +305,12 @@
 
 <div class="space-y-4">
 	<div
-		class={`rounded-xl border border-slate-900/60 bg-slate-900/40 ${
-			scrollable ? 'max-h-[560px] overflow-y-auto scrollbar-theme' : 'overflow-visible'
+		class={`relative rounded-xl border border-slate-900/60 bg-slate-900/40 ${
+			scrollable ? 'max-h-[75vh] min-h-[420px] overflow-y-auto scrollbar-theme' : 'overflow-visible'
 		}`}
 	>
 		<div
-			class="grid items-center border-b border-slate-800/60 bg-slate-900/95 px-4 py-3 sticky top-[64px] z-20 backdrop-blur-sm shadow-sm shadow-slate-950/40"
+			class="sticky top-0 z-20 grid items-center border-b border-slate-800/60 bg-slate-900/95 px-4 py-3 backdrop-blur-sm shadow-sm shadow-slate-950/40"
 			style={`grid-template-columns:${gridTemplate}`}
 		>
 			<div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Players</div>
