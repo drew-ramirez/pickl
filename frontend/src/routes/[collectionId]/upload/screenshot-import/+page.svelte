@@ -859,59 +859,58 @@ const applyHydratedState = (hydrated: {
 	firstBloodId = null;
 	};
 
-	const applyOverridesToPayload = (basePayload: Record<string, any>) => {
-		const clone = clonePayload(basePayload);
-		const playersByTeam = new Map<string, PlayerRow[]>();
-		players.forEach((p) => {
-			const label = teamNames[p.team];
+const applyOverridesToPayload = (basePayload: Record<string, any>) => {
+	const clone = clonePayload(basePayload);
+	const playersByTeam = new Map<string, PlayerRow[]>();
+	players.forEach((p) => {
+		const label = teamNames[p.team];
 			if (!playersByTeam.has(label)) playersByTeam.set(label, []);
 			playersByTeam.get(label)!.push(p);
 		});
 
-		if (Array.isArray(clone.teams)) {
-			clone.teams = clone.teams.map((team: any, idx: number) => {
-				const overrides = playersByTeam.get(team?.name ?? '');
-				if (!overrides) return team;
-		const sorted = [...overrides].sort((a, b) => a.slot - b.slot);
-		const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
-			const override = sorted[i];
-			if (!override) return entry;
-			const assigned = playerStatAssignments[override.id] ?? entry;
-					const base = clonePayload(assigned ?? {});
-					const isFirstBlood = firstBloodId === override.id;
-					return {
-						...base,
-						team: team?.name ?? base.team,
-						summoner: override.summoner,
-						champion: override.champion,
-							combat: {
-								...(base.combat ?? {}),
-								kda: override.kda || base.combat?.kda,
-								firstblood: isFirstBlood
-							},
-							income_and_minions: {
-								...(base.income_and_minions ?? {}),
-								gold_earned: numericFromString(
-									override.gold,
-								base.income_and_minions?.gold_earned
-							),
-							minions_killed: numericFromString(
-								override.cs,
-								base.income_and_minions?.minions_killed
-							)
-						},
-						damage_dealt: {
-							...(base.damage_dealt ?? {}),
-								total_to_champions: numericFromString(
-									override.damage,
-									base.damage_dealt?.total_to_champions
-								)
-							},
-							misc: {
-								...(base.misc ?? {})
-							}
-						};
-					});
+	if (Array.isArray(clone.teams)) {
+		clone.teams = clone.teams.map((team: any, idx: number) => {
+			const overrides = playersByTeam.get(team?.name ?? '');
+			const sorted = overrides ? [...overrides].sort((a, b) => a.slot - b.slot) : [];
+			const updatedPlayers = (team.players ?? []).map((entry: any, i: number) => {
+				const override = sorted[i];
+				if (!override) return entry;
+				const assigned = playerStatAssignments[override.id] ?? entry;
+				const base = clonePayload(assigned ?? {});
+				const isFirstBlood = firstBloodId === override.id;
+				return {
+					...base,
+					team: team?.name ?? base.team,
+					summoner: override.summoner,
+					champion: override.champion,
+					combat: {
+						...(base.combat ?? {}),
+						kda: override.kda || base.combat?.kda,
+						firstblood: isFirstBlood
+					},
+					income_and_minions: {
+						...(base.income_and_minions ?? {}),
+						gold_earned: numericFromString(
+							override.gold,
+							base.income_and_minions?.gold_earned
+						),
+						minions_killed: numericFromString(
+							override.cs,
+							base.income_and_minions?.minions_killed
+						)
+					},
+					damage_dealt: {
+						...(base.damage_dealt ?? {}),
+						total_to_champions: numericFromString(
+							override.damage,
+							base.damage_dealt?.total_to_champions
+						)
+					},
+					misc: {
+						...(base.misc ?? {})
+					}
+				};
+			});
 		const sideKey =
 			team?.name === teamNames.blue
 				? 'blue'
@@ -919,9 +918,7 @@ const applyHydratedState = (hydrated: {
 					? 'red'
 					: TEAM_ORDER[idx];
 		const objectiveInput = sideKey ? teamObjectives[sideKey] : undefined;
-		const objectivesArray = objectiveInput
-			? buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order)
-			: team.objectives_from_scoreboard_order;
+		const objectivesArray = buildObjectiveArray(objectiveInput, team.objectives_from_scoreboard_order);
 		const nextTeam = {
 			...team,
 			players: updatedPlayers,
