@@ -4,14 +4,10 @@ import { parseDashboardScope } from './scope-filter';
 
 export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 	const parentData = await parent();
+	const isPickemsRoute = url.pathname.includes('/pickems');
 	const scope = parseDashboardScope(url.searchParams.get('scope'));
-	const stats = await loadStats(params.collectionId, scope);
-
-	// Ensure pickup seasons are available even when viewing a tournament scope
-	const pickupSeasons =
-		stats.pickupSeasons && stats.pickupSeasons.length
-			? stats.pickupSeasons
-			: (await loadStats(params.collectionId, undefined)).pickupSeasons ?? [];
+	const stats = isPickemsRoute ? null : await loadStats(params.collectionId, scope);
+	const pickupSeasons = stats?.pickupSeasons ?? [];
 
 	return {
 		collection: parentData.collection,
