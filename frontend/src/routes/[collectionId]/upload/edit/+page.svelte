@@ -23,15 +23,33 @@
 	let loadError = $state<string | null>(null);
 	let selectedId = $state('');
 	let rawGame = $state<Record<string, any> | null>(null);
-	let match = $state<MatchSummary | null>(null);
-	let players = $state<EditablePlayer[]>([]);
-	let pendingPlayerSwap = $state<string | null>(null);
-	let pendingStatsSwap = $state<string | null>(null);
-	let recent = $state<Array<{ id: string; label: string }>>([]);
-	let suggestions = $state<Array<{ id: string; label: string }>>([]);
-	let fromDate = $state('');
-	let toDate = $state('');
-	let filters = $state<FilterToken[]>([]);
+let match = $state<MatchSummary | null>(null);
+let players = $state<EditablePlayer[]>([]);
+let pendingPlayerSwap = $state<string | null>(null);
+let pendingStatsSwap = $state<string | null>(null);
+let teamObjectives = $state<Record<TeamSide, TeamObjectives>>({
+	blue: {
+		towers: '',
+		inhibitors: '',
+		barons: '',
+		dragons: '',
+		heralds: '',
+		elders_or_grubs: ''
+	},
+	red: {
+		towers: '',
+		inhibitors: '',
+		barons: '',
+		dragons: '',
+		heralds: '',
+		elders_or_grubs: ''
+	}
+});
+let recent = $state<Array<{ id: string; label: string }>>([]);
+let suggestions = $state<Array<{ id: string; label: string }>>([]);
+let fromDate = $state('');
+let toDate = $state('');
+let filters = $state<FilterToken[]>([]);
 	let baselineStatsById = $state<Record<string, any>>({});
 	let editedFieldsById = $state<Record<string, Record<string, { before: any; after: any }>>>({});
 	let saving = $state(false);
@@ -53,11 +71,11 @@
 		return [...starts, ...includes].slice(0, 12).map((c) => c.displayName);
 	};
 
-	const extractSuggestions = (games: any[]) => {
-		const players = new Set<string>();
-		const teams = new Set<string>();
-		games.forEach((g: any) => {
-			const tms = Array.isArray(g?.teams) ? g.teams : [];
+const extractSuggestions = (games: any[]) => {
+	const players = new Set<string>();
+	const teams = new Set<string>();
+	games.forEach((g: any) => {
+		const tms = Array.isArray(g?.teams) ? g.teams : [];
 			for (const t of tms) {
 				const name = (t?.displayName ?? t?.shortName ?? t?.name ?? '').toString().trim();
 				if (name) teams.add(name);
@@ -73,11 +91,11 @@
 		teamSuggestions = Array.from(teams);
 	};
 
-	const toTeamSide = (name: string): TeamSide => (name === 'Red Side' ? 'red' : 'blue');
+const toTeamSide = (name: string): TeamSide => (name === 'Red Side' ? 'red' : 'blue');
 
-	const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjectives => ({
-		towers: String(obj?.towers ?? ''),
-		inhibitors: String(obj?.inhibitors ?? ''),
+const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjectives => ({
+	towers: String(obj?.towers ?? ''),
+	inhibitors: String(obj?.inhibitors ?? ''),
 		barons: String(obj?.barons ?? ''),
 		dragons: String(obj?.dragons ?? ''),
 		heralds: String(obj?.heralds ?? ''),
@@ -234,6 +252,10 @@
 				}))
 			];
 			players = normalizeSlots(next);
+			teamObjectives = {
+				blue: toTeamObjectivesStrings(match.blue.objectives as any),
+				red: toTeamObjectivesStrings(match.red.objectives as any)
+			};
 			baselineStatsById = Object.fromEntries(
 				players.map((p) => [p.id, cloneStats(p.stats ?? {})])
 			);
@@ -331,6 +353,27 @@
 		};
 		players = normalizeSlots(next);
 		pendingStatsSwap = null;
+	};
+
+	const objectiveSlots: Array<{ key: keyof TeamObjectives; label: string }> = [
+		{ key: 'towers', label: 'Towers' },
+		{ key: 'inhibitors', label: 'Inhibitors' },
+		{ key: 'barons', label: 'Barons' },
+		{ key: 'dragons', label: 'Dragons' },
+		{ key: 'heralds', label: 'Heralds' },
+		{ key: 'elders_or_grubs', label: 'Voidgrubs' }
+	];
+	const objectiveSides: TeamSide[] = ['blue', 'red'];
+
+	const handleObjectiveChange = (side: TeamSide, key: keyof TeamObjectives, value: string) => {
+		const sanitized = value.replace(/[^\d.-]/g, '').slice(0, 6);
+		teamObjectives = {
+			...teamObjectives,
+			[side]: {
+				...teamObjectives[side],
+				[key]: sanitized
+			}
+		};
 	};
 
 	const handleChange = (playerId: string, field: string, value: string | number | boolean) => {
@@ -505,8 +548,8 @@
 				red: rawRed?.displayName ?? currentMatch.red.displayName ?? currentMatch.red.name
 			},
 			teamObjectives: {
-				blue: toTeamObjectivesStrings(currentMatch.blue.objectives as any),
-				red: toTeamObjectivesStrings(currentMatch.red.objectives as any)
+				blue: teamObjectives.blue,
+				red: teamObjectives.red
 			},
 			firstBloodId: null
 		});
@@ -714,6 +757,47 @@
 	</header>
 
 	{#if loadState === 'ready' && match}
+		<section class="mb-6 rounded-2xl border border-slate-800/70 bg-slate-950/70 p-4 shadow-lg shadow-slate-950/30">
+			<header class="mb-3 flex items-center justify-between gap-3">
+				<div>
+					<p class="text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase">
+						Objectives
+					</p>
+					<p class="text-xs text-slate-400">Adjust team objective totals before exporting.</p>
+				</div>
+			</header>
+			<div class="grid gap-4 md:grid-cols-2">
+				{#each objectiveSides as side}
+					<div class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-4">
+						<div
+							class={`mb-3 text-sm font-semibold ${side === 'blue' ? 'text-cyan-100' : 'text-rose-100'}`}
+						>
+							{side === 'blue' ? 'Blue Side' : 'Red Side'}
+						</div>
+						<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+							{#each objectiveSlots as obj}
+								<label class="flex flex-col gap-1 text-[10px] text-slate-300">
+									<span>{obj.label}</span>
+									<input
+										type="number"
+										min="0"
+										class="h-8 w-full rounded-md border border-slate-800/60 bg-slate-950/50 px-2 text-[12px] text-slate-100 outline-none focus:border-pink-500"
+										value={teamObjectives[side][obj.key]}
+										oninput={(event) =>
+											handleObjectiveChange(
+												side,
+												obj.key,
+												(event.currentTarget as HTMLInputElement).value
+											)}
+									/>
+								</label>
+							{/each}
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+
 		<EditableMatchStats
 			{players}
 			teams={{ blue: match.blue, red: match.red }}

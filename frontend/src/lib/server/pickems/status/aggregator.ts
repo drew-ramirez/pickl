@@ -4,6 +4,7 @@ import {
 	buildPlayerCatalogFromTournament,
 	buildTeamCatalogFromTournament
 } from '$lib/utils/pickems';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 import { buildChampionPickemsLeaderboards } from './champions';
 import { buildPlayerPickemsLeaderboards } from './players';
 import {
@@ -23,6 +24,7 @@ import {
 } from './event';
 
 type PickemsTournamentOption = { tournamentId?: string | null; teams?: Array<any> | null };
+const PICKEMS_STATUS_REDIS_TTL_SECONDS = 10 * 60;
 
 export async function loadPickemsStatus(
 	collectionId: string,
@@ -47,11 +49,30 @@ export async function loadPickemsStatus(
 				? { scope: 'tournament', tournamentId: normalizedTournamentId }
 				: scope;
 
+	const normalizedCollection = collectionId?.trim().toLowerCase() || 'default';
+	const cacheKey = redisKey(
+		'pickems',
+		'status',
+		normalizedCollection,
+		normalizedScope?.scope ?? 'all',
+		normalizedScope?.tournamentId ?? options?.tournament?.tournamentId ?? 'all',
+		normalizedScope?.tournamentStageId ?? 'all'
+	);
+
+	if (redisAvailable) {
+		const cached = await redisGet<any>(cacheKey).catch(() => null);
+		if (cached) {
+			logCache('hit', cacheKey);
+			return cached;
+		}
+		logCache('miss', cacheKey);
+	}
+
 	const games = await loadGames(collectionId, normalizedScope);
 	const teamCatalog = options?.tournament ? buildTeamCatalogFromTournament(options.tournament) : [];
 	const playerCatalog = options?.tournament ? buildPlayerCatalogFromTournament(options.tournament) : [];
 
-	return {
+	const status = {
 		champions: buildChampionPickemsLeaderboards(games),
 		players: buildPlayerPickemsLeaderboards(games, playerCatalog),
 		teams: {
@@ -70,4 +91,13 @@ export async function loadPickemsStatus(
 			...buildEventTowersLeaderboard(games)
 		}
 	};
+
+	if (redisAvailable) {
+		void redisSet(cacheKey, status, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS }).catch((err) => {
+			console.warn('[pickems-status] Failed to set redis cache', err);
+		});
+		logCache('set', cacheKey, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS });
+	}
+
+	return status;
 }

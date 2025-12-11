@@ -29,6 +29,7 @@ import type {
 	TeamAccumulator
 } from './stats/internal-types';
 import { loadGames, sortGames } from './stats/loaders';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from './redis';
 export type {
 	ChampionAnalyticsEntry,
 	ChampionDetail,
@@ -39,6 +40,7 @@ export type {
 
 const STATS_CACHE_TTL_MS = 30_000;
 const STATS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
+const STATS_REDIS_TTL_SECONDS = 10 * 60;
 
 type CacheKey = string;
 
@@ -436,6 +438,7 @@ export async function loadStats(
 	const cacheKey = createStatsCacheKey(collectionId, scope);
 	const normalizedCollectionId = normalizeCollectionId(collectionId);
 	const scopeKey = createScopeCacheKey(scope);
+	const redisCacheKey = redisKey('stats', normalizedCollectionId, scopeKey);
 
 	if (useCache) {
 		const cached = statsCache.get(cacheKey);
@@ -447,6 +450,24 @@ export async function loadStats(
 		if (pending) {
 			return pending;
 		}
+	}
+
+	// External Redis cache (shared across processes)
+	if (redisAvailable) {
+		const redisCached = await redisGet<StatsPageData>(redisCacheKey).catch(() => null);
+		if (redisCached) {
+			logCache('hit', redisCacheKey);
+			if (useCache) {
+				statsCache.set(cacheKey, {
+					data: redisCached,
+					expiresAt: Date.now() + STATS_CACHE_TTL_MS,
+					collectionId: normalizedCollectionId,
+					scopeKey
+				});
+			}
+			return redisCached;
+		}
+		logCache('miss', redisCacheKey);
 	}
 
 	// Try persistent snapshot before computing
@@ -481,6 +502,14 @@ export async function loadStats(
 		}).catch((err) => {
 			console.warn('[stats-aggregator] Failed to save stats snapshot', err);
 		});
+
+		// Store in Redis (best-effort)
+		if (redisAvailable) {
+			void redisSet(redisCacheKey, result, { ttlSeconds: STATS_REDIS_TTL_SECONDS }).catch((err) => {
+				console.warn('[stats-aggregator] Failed to set redis cache', err);
+			});
+			logCache('set', redisCacheKey, { ttlSeconds: STATS_REDIS_TTL_SECONDS });
+		}
 
 		if (useCache) {
 			statsCache.set(cacheKey, {
