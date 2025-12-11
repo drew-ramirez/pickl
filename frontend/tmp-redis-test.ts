@@ -1,4 +1,6 @@
-import 'dotenv/config'; // loads .env into process.env for this script
+import 'dotenv/config';
+// loads .env into process.env for this script
+// npx tsx tmp-redis-test.ts
 
 import { redisAvailable, redisGet, redisSet, redisKey } from './src/lib/server/redis';
 
