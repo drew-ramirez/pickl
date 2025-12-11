@@ -3,17 +3,18 @@ import { Redis } from '@upstash/redis';
 const DEFAULT_TIMEOUT_MS = 2_000;
 const DEFAULT_JITTER_SECONDS = 30;
 
-// Create a single shared client; Upstash SDK reads UPSTASH_REDIS_REST_URL/TOKEN.
-export const redis = (() => {
-	try {
-		return Redis.fromEnv();
-	} catch (error) {
-		console.warn('[redis] Client not initialized; missing env vars?', error);
-		return null;
-	}
-})();
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+// Create a single shared client if env vars are present.
+export const redis =
+	redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
 
 export const redisAvailable = Boolean(redis);
+
+if (!redisAvailable) {
+	console.warn('[redis] Disabled: UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN not set');
+}
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
 	if (!timeoutMs) return promise;
