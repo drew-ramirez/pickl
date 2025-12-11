@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { buildKnockoutBracketSnapshot } from '$lib/server/bracket/build-knockout-snapshot';
 import { redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import type { KnockoutBracketSnapshot } from '$lib/types/knockouts';
 
 const BRACKET_TTL_SECONDS = 10 * 60;
 
@@ -22,10 +23,10 @@ export const load: PageServerLoad = async ({ parent }) => {
 	}
 
 	const cacheKey = redisKey('pickems', 'bracket', collectionId, selectedTournamentId);
-	let bracket = null;
+	let bracket: KnockoutBracketSnapshot | null = null;
 
 	if (redisAvailable) {
-		bracket = (await redisGet<typeof parentData.bracket>(cacheKey)) ?? null;
+		bracket = (await redisGet<KnockoutBracketSnapshot>(cacheKey)) ?? null;
 	}
 
 	if (!bracket) {
