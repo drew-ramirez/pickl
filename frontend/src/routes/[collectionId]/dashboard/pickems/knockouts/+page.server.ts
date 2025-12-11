@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { buildKnockoutBracketSnapshot } from '$lib/server/bracket/build-knockout-snapshot';
-import { redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 import type { KnockoutBracketSnapshot } from '$lib/types/knockouts';
 
 const BRACKET_TTL_SECONDS = 10 * 60;
@@ -27,6 +27,8 @@ export const load: PageServerLoad = async ({ parent }) => {
 
 	if (redisAvailable) {
 		bracket = (await redisGet<KnockoutBracketSnapshot>(cacheKey)) ?? null;
+		if (bracket) logCache('hit', cacheKey);
+		else logCache('miss', cacheKey);
 	}
 
 	if (!bracket) {
@@ -39,6 +41,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 			void redisSet(cacheKey, bracket, { ttlSeconds: BRACKET_TTL_SECONDS }).catch((err) =>
 				console.warn('[pickems] Failed to cache bracket snapshot', err)
 			);
+			logCache('set', cacheKey, { ttlSeconds: BRACKET_TTL_SECONDS });
 		}
 	}
 

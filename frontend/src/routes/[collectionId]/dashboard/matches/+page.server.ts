@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { countGames, listGamesOffset } from '$lib/server/mongo/games-repository';
 import { buildMatchSummary } from '$lib/utils/matches';
-import { redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 
 const MATCHES_TTL_SECONDS = 5 * 60;
 
@@ -28,6 +28,8 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 	let cached: CachedMatches | null = null;
 	if (redisAvailable) {
 		cached = await redisGet<CachedMatches>(cacheKey);
+		if (cached) logCache('hit', cacheKey);
+		else logCache('miss', cacheKey);
 	}
 
 	let total: number;
@@ -50,6 +52,7 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 					ttlSeconds: MATCHES_TTL_SECONDS
 				}
 			).catch((err) => console.warn('[matches] Failed to cache matches page', err));
+			logCache('set', cacheKey, { ttlSeconds: MATCHES_TTL_SECONDS });
 		}
 	}
 

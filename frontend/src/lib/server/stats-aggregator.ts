@@ -29,7 +29,7 @@ import type {
 	TeamAccumulator
 } from './stats/internal-types';
 import { loadGames, sortGames } from './stats/loaders';
-import { redisAvailable, redisGet, redisKey, redisSet } from './redis';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from './redis';
 export type {
 	ChampionAnalyticsEntry,
 	ChampionDetail,
@@ -456,6 +456,7 @@ export async function loadStats(
 	if (redisAvailable) {
 		const redisCached = await redisGet<StatsPageData>(redisCacheKey).catch(() => null);
 		if (redisCached) {
+			logCache('hit', redisCacheKey);
 			if (useCache) {
 				statsCache.set(cacheKey, {
 					data: redisCached,
@@ -466,6 +467,7 @@ export async function loadStats(
 			}
 			return redisCached;
 		}
+		logCache('miss', redisCacheKey);
 	}
 
 	// Try persistent snapshot before computing
@@ -506,6 +508,7 @@ export async function loadStats(
 			void redisSet(redisCacheKey, result, { ttlSeconds: STATS_REDIS_TTL_SECONDS }).catch((err) => {
 				console.warn('[stats-aggregator] Failed to set redis cache', err);
 			});
+			logCache('set', redisCacheKey, { ttlSeconds: STATS_REDIS_TTL_SECONDS });
 		}
 
 		if (useCache) {

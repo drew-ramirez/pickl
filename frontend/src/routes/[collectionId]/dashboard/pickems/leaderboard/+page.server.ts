@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { listPickemStandings } from '$lib/server/mongo/users-repository';
 import type { PickemStanding } from '$lib/server/mongo/users-repository';
-import { redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 
 const STANDINGS_TTL_SECONDS = 10 * 60;
 
@@ -16,6 +16,8 @@ export const load: PageServerLoad = async ({ parent }) => {
 
 		if (redisAvailable) {
 			standings = (await redisGet<PickemStanding[]>(cacheKey)) ?? [];
+			if (standings.length) logCache('hit', cacheKey);
+			else logCache('miss', cacheKey);
 		}
 
 		if (!standings.length) {
@@ -25,6 +27,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 				void redisSet(cacheKey, standings, { ttlSeconds: STANDINGS_TTL_SECONDS }).catch((err) => {
 					console.warn('[pickems] Failed to cache standings', err);
 				});
+				logCache('set', cacheKey, { ttlSeconds: STANDINGS_TTL_SECONDS });
 			}
 		}
 	}

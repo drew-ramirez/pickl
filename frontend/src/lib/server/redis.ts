@@ -2,6 +2,7 @@ import { Redis } from '@upstash/redis';
 
 const DEFAULT_TIMEOUT_MS = 2_000;
 const DEFAULT_JITTER_SECONDS = 30;
+const CACHE_DEBUG = process.env.REDIS_CACHE_DEBUG === 'true';
 
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -14,6 +15,16 @@ export const redisAvailable = Boolean(redis);
 
 if (!redisAvailable) {
 	console.warn('[redis] Disabled: UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN not set');
+}
+
+export function logCache(
+	event: 'hit' | 'miss' | 'set' | 'skip' | 'error',
+	key: string,
+	meta?: Record<string, unknown>
+) {
+	if (!CACHE_DEBUG) return;
+	const suffix = meta ? ` ${JSON.stringify(meta)}` : '';
+	console.info(`[cache:${event}] ${key}${suffix}`);
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {

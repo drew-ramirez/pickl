@@ -3,7 +3,7 @@ import { getUserById, normalizeUserPickems } from '$lib/server/mongo/users-repos
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import type { PickEmTemplateDocument, UserTournamentPickems } from '$lib/types/pickems';
-import { redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 
 const TEMPLATE_TTL_SECONDS = 45 * 60;
 const USER_PICKS_TTL_SECONDS = 15 * 60;
@@ -26,6 +26,8 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 		const templateKey = redisKey('pickems', 'template', collectionId, selectedTournamentId);
 		if (redisAvailable) {
 			template = (await redisGet<PickEmTemplateDocument>(templateKey)) ?? null;
+			if (template) logCache('hit', templateKey);
+			else logCache('miss', templateKey);
 		}
 
 		if (!template) {
@@ -37,6 +39,7 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 				void redisSet(templateKey, template, { ttlSeconds: TEMPLATE_TTL_SECONDS }).catch((err) =>
 					console.warn('[pickems] Failed to cache template', err)
 				);
+				logCache('set', templateKey, { ttlSeconds: TEMPLATE_TTL_SECONDS });
 			}
 		}
 
@@ -46,6 +49,8 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 
 			if (redisAvailable) {
 				userTournamentPickems = (await redisGet<UserTournamentPickems>(userKey)) ?? null;
+				if (userTournamentPickems) logCache('hit', userKey);
+				else logCache('miss', userKey);
 			}
 
 			if (!userTournamentPickems) {
@@ -60,6 +65,7 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 					void redisSet(userKey, userTournamentPickems, {
 						ttlSeconds: USER_PICKS_TTL_SECONDS
 					}).catch((err) => console.warn('[pickems] Failed to cache user pickems', err));
+					logCache('set', userKey, { ttlSeconds: USER_PICKS_TTL_SECONDS });
 				}
 			}
 		}

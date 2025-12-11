@@ -4,7 +4,7 @@ import {
 	buildPlayerCatalogFromTournament,
 	buildTeamCatalogFromTournament
 } from '$lib/utils/pickems';
-import { redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 import { buildChampionPickemsLeaderboards } from './champions';
 import { buildPlayerPickemsLeaderboards } from './players';
 import {
@@ -61,7 +61,11 @@ export async function loadPickemsStatus(
 
 	if (redisAvailable) {
 		const cached = await redisGet<any>(cacheKey).catch(() => null);
-		if (cached) return cached;
+		if (cached) {
+			logCache('hit', cacheKey);
+			return cached;
+		}
+		logCache('miss', cacheKey);
 	}
 
 	const games = await loadGames(collectionId, normalizedScope);
@@ -92,6 +96,7 @@ export async function loadPickemsStatus(
 		void redisSet(cacheKey, status, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS }).catch((err) => {
 			console.warn('[pickems-status] Failed to set redis cache', err);
 		});
+		logCache('set', cacheKey, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS });
 	}
 
 	return status;
