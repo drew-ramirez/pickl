@@ -91,6 +91,14 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		}
 	}
 
+	if (selectedTournamentId) {
+		fullStandings = fullStandings.sort((a, b) => {
+			const aScore = a.liveTotalPoints ?? a.totalPoints ?? 0;
+			const bScore = b.liveTotalPoints ?? b.totalPoints ?? 0;
+			return bScore - aScore;
+		});
+	}
+
 	const total = fullStandings.length;
 	const totalPages = Math.max(1, Math.ceil(total / LEADERBOARD_PAGE_SIZE));
 	const effectivePage = Math.min(page, totalPages);
