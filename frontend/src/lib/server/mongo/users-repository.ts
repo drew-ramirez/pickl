@@ -140,6 +140,7 @@ export interface PickemStanding {
 	answersSubmitted: number;
 	stagePicksSubmitted: number;
 	lastUpdatedAt: string | null;
+	crystalBallAnswers?: UserCrystalBallAnswer[];
 }
 
 export async function getUserById(userId: string): Promise<UserDocument | null> {
@@ -654,7 +655,8 @@ function mergePickems(
 
 export async function listPickemStandings(
 	collectionId: string,
-	tournamentId: string
+	tournamentId: string,
+	options?: { includeAnswers?: boolean }
 ): Promise<PickemStanding[]> {
 	const normalizedCollection = collectionId.trim();
 	const normalizedTournament = tournamentId.trim();
@@ -721,7 +723,7 @@ export async function listPickemStandings(
 		const lastUpdatedAt =
 			timestamps.length > 0 ? new Date(Math.max(...timestamps)).toISOString() : null;
 
-		standings.push({
+		const standing: PickemStanding = {
 			userId: document.userId,
 			username: document.username,
 			displayName: document.globalName ?? document.username,
@@ -736,7 +738,13 @@ export async function listPickemStandings(
 				0
 			),
 			lastUpdatedAt
-		});
+		};
+
+		if (options?.includeAnswers) {
+			standing.crystalBallAnswers = crystalAnswers;
+		}
+
+		standings.push(standing);
 	}
 
 	return standings.sort((a, b) => {

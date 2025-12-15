@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 	const statusCacheKey = redisKey('pickems', 'status', collectionId, selectedTournamentId ?? 'none');
 
 	if (selectedTournamentId) {
-		const cacheKey = redisKey('pickems', 'standings', collectionId, selectedTournamentId);
+		const cacheKey = redisKey('pickems', 'standings', collectionId, selectedTournamentId, 'with-answers');
 
 		if (redisAvailable) {
 			fullStandings = (await redisGet<PickemStanding[]>(cacheKey)) ?? [];
@@ -29,7 +29,9 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		}
 
 		if (!fullStandings.length) {
-			fullStandings = await listPickemStandings(collectionId, selectedTournamentId);
+			fullStandings = await listPickemStandings(collectionId, selectedTournamentId, {
+				includeAnswers: true
+			});
 
 			if (redisAvailable && fullStandings.length) {
 				void redisSet(cacheKey, fullStandings, { ttlSeconds: STANDINGS_TTL_SECONDS }).catch((err) => {
@@ -64,7 +66,7 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 				.filter(Boolean);
 
 			fullStandings = fullStandings.map((entry) => {
-				const answers = parentData.userPickems?.crystalBall?.answers ?? [];
+				const answers = entry.crystalBallAnswers ?? [];
 				const liveCrystalPoints = answers.reduce((sum, answer) => {
 					const question = templateQuestions.find((q) => q.questionId === answer.questionId);
 					if (!question || !answer.answerIds || !answer.answerIds.length) return sum;
