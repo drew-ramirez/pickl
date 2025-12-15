@@ -20,6 +20,7 @@
 	const pageSize = $derived(data.pageSize ?? 10);
 	const total = $derived(data.total ?? standings.length);
 	const startRank = $derived((pageNumber - 1) * pageSize);
+	const hasLive = $derived(standings.some((entry) => entry.liveTotalPoints !== undefined));
 
 	const avatarUrl = (entry: {
 		userId: string;
@@ -101,8 +102,9 @@
 						</div>
 					</div>
 					<div class="text-right">
-						<p class="text-lg font-semibold text-white">{entry.totalPoints ?? 0}</p>
-						<p class="text-[11px] tracking-[0.2em] text-white/40 uppercase">pts</p>
+						<p class="text-lg font-semibold text-white">
+							{hasLive ? entry.liveTotalPoints ?? entry.totalPoints ?? 0 : entry.totalPoints ?? 0}
+						</p>
 					</div>
 				</div>
 			{/each}
