@@ -37,7 +37,8 @@ class StatsPageReader:
         self.page_tag = page_tag
         self.h, self.w = img.shape[:2]
         self.centers = detect_portrait_centers(img)
-        self.bands = find_row_bands(img, labels, dbg)
+        self.gutter_lines = ocr_lines_from_left_gutter(img)
+        self.bands = find_row_bands(img, labels, dbg, lines=self.gutter_lines)
         self._rects_cache: Dict[str, List[Tuple[int, int, int, int]]] = {}
         self._cells_cache: Dict[str, List[np.ndarray]] = {}
         self._texts_cache: Dict[str, List[str]] = {}
@@ -139,11 +140,13 @@ def find_row_bands(
     label_synonyms: Dict[str, List[str]],
     dbg: Optional[Debugger] = None,
     band_half_px: int = None,
+    lines: Optional[List[Tuple[str, Tuple[int, int, int, int]]]] = None,
 ) -> Dict[str, Tuple[int, int]]:
     h, w = img.shape[:2]
     if band_half_px is None:
-        band_half_px = max(12, int(0.014 * h))  # thicker bands
-    lines = ocr_lines_from_left_gutter(img)
+        band_half_px = max(14, int(0.016 * h))  # thicker bands, better tolerance
+    if lines is None:
+        lines = ocr_lines_from_left_gutter(img)
     out: Dict[str, Tuple[int, int]] = {}
     raw_midlines: Dict[str, int] = {}
 
@@ -192,9 +195,10 @@ def find_row_bands(
     items = sorted(out.items(), key=lambda kv: kv[1][0])
     fixed: Dict[str, Tuple[int, int]] = {}
     last_bottom = -1
+    min_gap = max(2, int(0.005 * h))
     for key, (topb, bott) in items:
-        if topb <= last_bottom:
-            delta = last_bottom - topb + 2
+        if topb <= last_bottom + min_gap:
+            delta = last_bottom + min_gap - topb
             topb += delta
             bott = min(h, bott + delta)
         fixed[key] = (topb, bott)
