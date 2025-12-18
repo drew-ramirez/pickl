@@ -2,8 +2,9 @@ import argparse
 import difflib
 import json
 import sys
+import time
 from pathlib import Path
-from typing import Dict
+from typing import Dict, List, Tuple
 
 from config import load_config
 from layout import Debugger
@@ -37,6 +38,12 @@ def main():
     )
     ap.add_argument(
         "--dump-crops", action="store_true", help="Save each cell crop + OCR text."
+    )
+    ap.add_argument(
+        "--max-debug-crops",
+        type=int,
+        default=120,
+        help="Max crops to save per section/row when dump-crops is on.",
     )
     ap.add_argument(
         "--ocr-boxes", action="store_true", help="Overlay Tesseract word boxes."
@@ -81,7 +88,10 @@ def main():
     # detect pages
     ocr_engine = OcrEngine()
     state = PartialState()
+    timings: List[Tuple[str, float]] = []
+    t_total_start = time.perf_counter()
     for fp in sorted(files):
+        t_start = time.perf_counter()
         img = imread(fp)
         hinted = name_hints.get(fp) if args.nameorder else None
         if hinted:
@@ -97,6 +107,7 @@ def main():
             enabled=args.debug,
             dump_crops=args.dump_crops,
             ocr_boxes=args.ocr_boxes,
+            max_crops_per_section=args.max_debug_crops,
         )
 
         if kind == "scoreboard" and state.scoreboard is None:
@@ -107,6 +118,7 @@ def main():
             state.stats2 = parse_stats2(img, dbg, ocr_engine)["stats2"]
         elif kind == "stats3" and state.stats3 is None:
             state.stats3 = parse_stats3(img, dbg, ocr_engine)["stats3"]
+        timings.append((f"parse:{Path(fp).name}", time.perf_counter() - t_start))
 
     missing = [k for k, v in vars(state).items() if v is None]
     if missing:
@@ -116,12 +128,18 @@ def main():
         )
 
     # merge & write
+    t_merge_start = time.perf_counter()
     merged = to_schema(state, cfg)
+    timings.append(("merge", time.perf_counter() - t_merge_start))
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(merged, f, ensure_ascii=False, indent=2)
-    print(f"[ok] Wrote {out_path.resolve()}")
+    total_dur = time.perf_counter() - t_total_start
+    timings.append(("total", total_dur))
+    for label, dur in timings:
+        print(f"[timing] {label}: {dur:.2f}s")
+    print(f"[ok] Wrote {out_path.resolve()} in {total_dur:.2f}s")
 
 
 if __name__ == "__main__":

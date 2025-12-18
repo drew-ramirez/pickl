@@ -20,6 +20,7 @@ class Debugger:
         enabled: bool = False,
         dump_crops: bool = False,
         ocr_boxes: bool = False,
+        max_crops_per_section: int = 120,
     ):
         self.enabled = enabled
         self.dump_crops = dump_crops
@@ -29,6 +30,8 @@ class Debugger:
         self.canvas = img.copy()
         self.root = Path(out_dir)
         self.name = name
+        self.max_crops_per_section = max_crops_per_section
+        self._crop_counts: Dict[str, int] = {}
         if self.enabled:
             (self.root / name).mkdir(parents=True, exist_ok=True)
 
@@ -115,6 +118,11 @@ class Debugger:
     ):
         if not (self.enabled and self.dump_crops):
             return
+        key = f"{section}:{row}"
+        cnt = self._crop_counts.get(key, 0)
+        if cnt >= self.max_crops_per_section:
+            return
+        self._crop_counts[key] = cnt + 1
         d = self.root / self.name / section / row
         d.mkdir(parents=True, exist_ok=True)
         p = d / f"c{col_idx:02d}.png"
