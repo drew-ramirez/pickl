@@ -17,6 +17,123 @@ from models import STATS1_LABELS, STATS2_LABELS, STATS3_LABELS
 from ocr_utils import OcrEngine, extract_int, ocr, ocr_num_best
 
 
+class StatsPageReader:
+    """Shared row parsing pipeline for all stats pages."""
+
+    def __init__(
+        self,
+        img: np.ndarray,
+        labels: Dict[str, List[str]],
+        dbg: Optional[Debugger],
+        ocr_eng: OcrEngine,
+        is_stats1: bool = False,
+        page_tag: str = "stats",
+    ):
+        self.img = img
+        self.labels = labels
+        self.dbg = dbg
+        self.ocr_eng = ocr_eng
+        self.is_stats1 = is_stats1
+        self.page_tag = page_tag
+        self.h, self.w = img.shape[:2]
+        self.centers = detect_portrait_centers(img)
+        self.bands = find_row_bands(img, labels, dbg)
+        self._rects_cache: Dict[str, List[Tuple[int, int, int, int]]] = {}
+        self._cells_cache: Dict[str, List[np.ndarray]] = {}
+        self._texts_cache: Dict[str, List[str]] = {}
+
+    def row_rects_and_cells(
+        self, key: str
+    ) -> Tuple[List[Tuple[int, int, int, int]], List[np.ndarray]]:
+        if key in self._rects_cache:
+            return self._rects_cache[key], self._cells_cache[key]
+        band = self.bands.get(key)
+        if not band:
+            return [], []
+        rects, cells = read_row_values(
+            self.img, band, self.centers, self.dbg, key
+        )
+        self._rects_cache[key] = rects
+        self._cells_cache[key] = cells
+        return rects, cells
+
+    def row_texts(
+        self, key: str, psm: int = 6, allow: Optional[str] = None
+    ) -> List[str]:
+        if key in self._texts_cache:
+            return self._texts_cache[key]
+        rects, _ = self.row_rects_and_cells(key)
+        if not rects:
+            return []
+        y1 = min(r[0] for r in rects)
+        y2 = max(r[2] for r in rects)
+        x1 = min(r[1] for r in rects)
+        x2 = max(r[3] for r in rects)
+        band_img = self.img[y1:y2, x1:x2]
+        data = self.ocr_eng.data(band_img, psm=psm, allow=allow)
+        per_rect = [""] * len(rects)
+        n = len(data.get("text", []))
+        for i in range(n):
+            raw_txt = (data.get("text", [""] * n)[i] or "").strip()
+            if not raw_txt:
+                continue
+            try:
+                conf = float(data.get("conf", [""] * n)[i])
+            except (ValueError, TypeError):
+                conf = -1.0
+            if conf < 0:
+                continue
+            lx = x1 + int(data.get("left", [0] * n)[i])
+            rx = lx + int(data.get("width", [0] * n)[i])
+            ty = y1 + int(data.get("top", [0] * n)[i])
+            by = ty + int(data.get("height", [0] * n)[i])
+            cx = (lx + rx) // 2
+            cy = (ty + by) // 2
+            for idx, (rt, rl, rb, rr) in enumerate(rects):
+                if rl <= cx <= rr and rt <= cy <= rb:
+                    per_rect[idx] = (
+                        (per_rect[idx] + " " if per_rect[idx] else "") + raw_txt
+                    )
+                    break
+        self._texts_cache[key] = per_rect
+        return per_rect
+
+    def parse_kda_row(self, key: str) -> List[Optional[str]]:
+        rects, cells = self.row_rects_and_cells(key)
+        if not rects:
+            return [None] * 10
+        texts = self.row_texts(key, psm=7, allow="0123456789/ ")
+        kdas: List[Optional[str]] = []
+        for idx, txt in enumerate(texts):
+            m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", txt.replace("O", "0"))
+            raw_used = txt
+            if not m:
+                raw2 = self.ocr_eng.text(cells[idx], psm=6, allow="0123456789/ ")
+                m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw2.replace("O", "0"))
+                raw_used = raw2
+            ok = m.group(0).replace(" ", "") if m else None
+            kdas.append(ok)
+            if self.dbg:
+                self.dbg.save_crop(cells[idx], "stats1", "kda_str", idx, text=raw_used)
+        return kdas
+
+    def parse_numeric_row(self, key: str) -> List[Optional[int]]:
+        rects, cells = self.row_rects_and_cells(key)
+        if not rects:
+            return [None] * 10
+        texts = self.row_texts(key, psm=6, allow="0123456789,")
+        vals: List[Optional[int]] = []
+        for idx, cell in enumerate(cells):
+            val = extract_int(texts[idx])
+            raw = texts[idx]
+            if val is None:
+                val, raw = self.ocr_eng.text_num(cell)
+            vals.append(val)
+            if self.dbg:
+                self.dbg.save_crop(cell, self.page_tag, key, idx, text=raw)
+        return vals
+
+
 def find_row_bands(
     img: np.ndarray,
     label_synonyms: Dict[str, List[str]],
@@ -115,87 +232,18 @@ def parse_stats_generic(
     page_tag: str = "stats",
     ocr_eng: Optional[OcrEngine] = None,
 ) -> Dict[str, Any]:
-    h, w = img.shape[:2]
     if ocr_eng is None:
         ocr_eng = OcrEngine()
-    centers = detect_portrait_centers(img)
-    bands = find_row_bands(img, labels, dbg)
+    reader = StatsPageReader(img, labels, dbg, ocr_eng, is_stats1=is_stats1, page_tag=page_tag)
     out: Dict[str, Any] = {}
-
-    def texts_for_rects(
-        rects: List[Tuple[int, int, int, int]], psm: int, allow: Optional[str] = None
-    ) -> List[str]:
-        """Single image_to_data over the band, bucket words into rects by center point."""
-        if not rects:
-            return []
-        y1 = min(r[0] for r in rects)
-        y2 = max(r[2] for r in rects)
-        x1 = min(r[1] for r in rects)
-        x2 = max(r[3] for r in rects)
-        band_img = img[y1:y2, x1:x2]
-        data = ocr_eng.data(band_img, psm=psm, allow=allow)
-        per_rect = [""] * len(rects)
-        n = len(data.get("text", []))
-        for i in range(n):
-            raw_txt = (data.get("text", [""] * n)[i] or "").strip()
-            if not raw_txt:
-                continue
-            try:
-                conf = float(data.get("conf", [""] * n)[i])
-            except (ValueError, TypeError):
-                conf = -1.0
-            if conf < 0:
-                continue
-            lx = x1 + int(data.get("left", [0] * n)[i])
-            rx = lx + int(data.get("width", [0] * n)[i])
-            ty = y1 + int(data.get("top", [0] * n)[i])
-            by = ty + int(data.get("height", [0] * n)[i])
-            cx = (lx + rx) // 2
-            cy = (ty + by) // 2
-            for idx, (rt, rl, rb, rr) in enumerate(rects):
-                if rl <= cx <= rr and rt <= cy <= rb:
-                    per_rect[idx] = (
-                        (per_rect[idx] + " " if per_rect[idx] else "") + raw_txt
-                    )
-                    break
-        return per_rect
-
     for key in labels.keys():
-        if key not in bands:
-            if key == "kda_str" and is_stats1:
-                out["kda_str_str"] = [None] * 10
-            else:
-                out[key] = [None] * 10
+        if key not in reader.bands:
+            out["kda_str_str" if (is_stats1 and key == "kda_str") else key] = [None] * 10
             continue
-        rects, cells = read_row_values(img, bands[key], centers, dbg, key)
-        vals: List[Optional[int]] = []
         if is_stats1 and key == "kda_str":
-            texts = texts_for_rects(rects, psm=7, allow="0123456789/ ")
-            kdas: List[Optional[str]] = []
-            for idx, txt in enumerate(texts):
-                m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", txt.replace("O", "0"))
-                raw_used = txt
-                if not m:
-                    # Salvage: allow secondary pass on the crop if batched text failed
-                    raw2 = ocr_eng.text(cells[idx], psm=6, allow="0123456789/ ")
-                    m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw2.replace("O", "0"))
-                    raw_used = raw2
-                ok = m.group(0).replace(" ", "") if m else None
-                kdas.append(ok)
-                if dbg:
-                    dbg.save_crop(cells[idx], "stats1", "kda_str", idx, text=raw_used)
-            out["kda_str_str"] = kdas
+            out["kda_str_str"] = reader.parse_kda_row(key)
         else:
-            texts = texts_for_rects(rects, psm=6, allow="0123456789,")
-            for idx, cell in enumerate(cells):
-                val = extract_int(texts[idx])
-                raw = texts[idx]
-                if val is None:
-                    val, raw = ocr_eng.text_num(cell)
-                vals.append(val)
-                if dbg:
-                    dbg.save_crop(cell, page_tag, key, idx, text=raw)
-            out[key] = vals
+            out[key] = reader.parse_numeric_row(key)
     if dbg and dbg.enabled and dbg.ocr_boxes:
         dbg.overlay_ocr_boxes(img, page_tag)
     if dbg and dbg.enabled:
