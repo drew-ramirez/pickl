@@ -9,7 +9,7 @@ from config import load_config
 from layout import Debugger
 from merge import to_schema
 from models import ParseConfig, PartialState
-from ocr_utils import imread
+from ocr_utils import OcrEngine, imread
 from scoreboard import classify, parse_scoreboard
 from stats import parse_stats1, parse_stats2, parse_stats3
 
@@ -79,6 +79,7 @@ def main():
             print(f"[nameorder] {Path(fp).name} -> {hint}")
 
     # detect pages
+    ocr_engine = OcrEngine()
     state = PartialState()
     for fp in sorted(files):
         img = imread(fp)
@@ -101,11 +102,11 @@ def main():
         if kind == "scoreboard" and state.scoreboard is None:
             state.scoreboard = parse_scoreboard(img, cfg.team1_side, dbg)
         elif kind == "stats1" and state.stats1 is None:
-            state.stats1 = parse_stats1(img, dbg)["stats1"]
+            state.stats1 = parse_stats1(img, dbg, ocr_engine)["stats1"]
         elif kind == "stats2" and state.stats2 is None:
-            state.stats2 = parse_stats2(img, dbg)["stats2"]
+            state.stats2 = parse_stats2(img, dbg, ocr_engine)["stats2"]
         elif kind == "stats3" and state.stats3 is None:
-            state.stats3 = parse_stats3(img, dbg)["stats3"]
+            state.stats3 = parse_stats3(img, dbg, ocr_engine)["stats3"]
 
     missing = [k for k, v in vars(state).items() if v is None]
     if missing:
