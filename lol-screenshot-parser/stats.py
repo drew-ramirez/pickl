@@ -99,7 +99,7 @@ def read_row_values(
     top = max(0, top - ypad)
     bot = min(h, bot + ypad)
     if centers and len(centers) == 10:
-        rects = rects_from_centers(top, bot, centers, w)
+        rects = rects_from_centers(top, bot, centers, w, wide_digits=True)
     else:
         rects = split_10_columns_fixed(h, w, top, bot)
     if dbg and dbg.enabled:

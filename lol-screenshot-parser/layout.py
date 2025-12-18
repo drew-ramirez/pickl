@@ -296,24 +296,36 @@ def detect_portrait_centers(
 
 
 def rects_from_centers(
-    y1_abs: int, y2_abs: int, centers: List[int], w: int, pad_px: int = None
+    y1_abs: int,
+    y2_abs: int,
+    centers: List[int],
+    w: int,
+    pad_px: int = None,
+    wide_digits: bool = False,
 ) -> List[Tuple[int, int, int, int]]:
+    """
+    Build column rects from portrait centers using local spacing.
+    Padding scales with median gap; outer cols get more padding; optional wide_digits bumps all pads.
+    """
+    if not centers:
+        return []
+    gaps = [centers[i + 1] - centers[i] for i in range(len(centers) - 1)]
+    gap_med = np.median(gaps) if gaps else max(10, int(w * 0.05))
     if pad_px is None:
-        pad_px = max(6, int(w * 0.005))
+        pad_px = max(6, int(gap_med * 0.18))
     rects = []
     for i, cx in enumerate(centers):
-        if i == 0:
-            left = int(cx - (centers[i + 1] - cx) / 2)
-        else:
-            left = int((centers[i - 1] + cx) / 2)
-        if i == len(centers) - 1:
-            right = int(cx + (cx - centers[i - 1]) / 2)
-        else:
-            right = int((cx + centers[i + 1]) / 2)
-        # widen outermost cells more to avoid clipping first/last digits
-        extra = pad_px * (2 if (i == 0 or i == len(centers) - 1) else 1)
-        left = max(0, left - extra)
-        right = min(w, right + extra)
+        gap_left = gaps[i - 1] if i > 0 and gaps else gap_med
+        gap_right = gaps[i] if i < len(centers) - 1 and gaps else gap_med
+        left_mid = cx - gap_left * 0.50 if i == 0 else (centers[i - 1] + cx) / 2.0
+        right_mid = cx + gap_right * 0.50 if i == len(centers) - 1 else (cx + centers[i + 1]) / 2.0
+        outer_boost = 1.35 if (i == 0 or i == len(centers) - 1) else 1.0
+        wide_boost = 1.25 if wide_digits else 1.0
+        extra = int(pad_px * outer_boost * wide_boost)
+        left = max(0, int(left_mid - extra))
+        right = min(w, int(right_mid + extra))
+        if right <= left:
+            right = min(w, left + max(6, int(gap_med)))
         rects.append((y1_abs, left, y2_abs, right))
     return rects
 
