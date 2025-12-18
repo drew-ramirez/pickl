@@ -87,7 +87,7 @@ def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
     stats_kda = state.stats1.get("kda_str_str", [None] * 10)
     targets = build_sb_kda_targets(state.scoreboard, cfg)
 
-    # Scoreboard team kills from anchored totals (preferred) or header tuples
+    # Scoreboard team kills from anchored totals (pref) or header tuples
     blue_team_kills = state.scoreboard.get("blue_totals", {}).get(
         "kda", (None, None, None)
     )[0]
@@ -179,7 +179,7 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
 
     meta = state.scoreboard["meta"]
 
-    # Raw column buckets (0..9 left→right)
+    # Raw column buckets (0..9 left toright)
     col_buckets: List[Dict[str, Any]] = [
         {
             "combat": {
@@ -305,7 +305,7 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             for i, val in enumerate(vec):
                 col_buckets[i]["misc"][key] = val
 
-    # Compute best side hypothesis and per-team column mapping
+    # Compute best side and per-team column mapping
     if not state.stats1:
         mapped_cols = {"Red Side": list(range(0, 5)), "Blue Side": list(range(5, 10))}
     else:
