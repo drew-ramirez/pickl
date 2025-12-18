@@ -136,53 +136,41 @@ def _best_gold_from_band(
     dbg: Optional[Debugger] = None,
     tag: str = "",
 ) -> Optional[int]:
-    """Scan several x-windows and return the largest comma-number in the band."""
+    """Single OCR over a wide band; pick the largest plausible team gold."""
     h, w = img.shape[:2]
-    x_windows = [
-        (0.32, 0.58),
-        (0.34, 0.60),
-        (0.36, 0.62),
-        (0.38, 0.64),
-        (0.40, 0.66),
-        (0.42, 0.70),
-        (0.45, 0.74),
-        (0.48, 0.78),
-    ]
-    best = None
-    best_snapshot: Optional[Tuple[np.ndarray, str]] = None
-    for idx, (x1p, x2p) in enumerate(x_windows):
-        x1, x2 = int(w * x1p), int(w * x2p)
-        roi = img[y1:y2, x1:x2]
-        raw_txt = ocr(roi, psm=6)
-        cleaned = raw_txt.replace(" ", "").replace(".", ",").replace("O", "0")
-        nums = [
-            int(x.replace(",", ""))
-            for x in re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,6}", cleaned)
-        ]
-        num_best = None
-        if not nums:
-            val, _ = ocr_num_best(roi, allow_digits="0123456789,", psm=7)
-            if val is not None:
-                nums.append(val)
-                num_best = val
-        if dbg and dbg.enabled and dbg.dump_crops:
-            info = f"raw={raw_txt}\nclean={cleaned}\nnums={nums}"
-            if num_best is not None:
-                info += f"\nnum_best={num_best}"
-            dbg.save_crop(roi, "scoreboard_totals", f"{tag}_band", idx, text=info)
-        pick = [n for n in nums if n >= 25000]
-        pool = pick or nums
-        if pool:
-            cand = max(pool)  # team gold should hit this band
-            best = cand if best is None else max(best, cand)
-            if best_snapshot is None or cand >= _snapshot_value(best_snapshot):
-                best_snapshot = (
-                    roi.copy(),
-                    f"raw={raw_txt}\nclean={cleaned}\nchosen={cand}",
-                )
-    if dbg and dbg.enabled and dbg.dump_crops and best_snapshot:
-        roi, info = best_snapshot
-        dbg.save_crop(roi, "scoreboard_totals", f"{tag}_band_best", 99, text=info)
+    x1, x2 = int(w * 0.30), int(w * 0.82)
+    roi = img[y1:y2, x1:x2]
+    data = ocr_data(roi, psm=6, allow="0123456789,")
+    nums: List[int] = []
+    n = len(data.get("text", []))
+    for i in range(n):
+        raw = (data.get("text", [""] * n)[i] or "").strip()
+        if not raw:
+            continue
+        cleaned = raw.replace(" ", "").replace(".", ",").replace("O", "0")
+        matches = re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,8}", cleaned)
+        for m in matches:
+            digits = m.replace(",", "")
+            if not digits:
+                continue
+            try:
+                val = int(digits)
+            except ValueError:
+                continue
+            nums.append(val)
+    if not nums:
+        val, raw_txt = ocr_num_best(roi, allow_digits="0123456789,", psm=7)
+        if val is not None:
+            nums.append(val)
+    best = max(nums) if nums else None
+    if dbg and dbg.enabled and dbg.dump_crops:
+        dbg.save_crop(
+            roi,
+            "scoreboard_totals",
+            f"{tag}_band",
+            0,
+            text=f"nums={nums}\nbest={best}",
+        )
     return best
 
 
@@ -396,34 +384,28 @@ def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tupl
         y_trim = int(0.10 * band_h)
         digits_y2 = max(digits_y1 + 12, digits_y2 - y_trim)
 
-        x_ranges = [
-            (base_left, base_right),
-            (max(0, base_left - int(0.02 * w)), min(w, base_right + int(0.02 * w))),
-            (int(w * 0.85), min(w, int(0.99 * w))),
-        ]
-        for attempt, (x_start, x_end) in enumerate(x_ranges):
-            if x_end - x_start < 12:
-                continue
-            vals = _extract_vertical_six(img, x_start, x_end, digits_y1, digits_y2)
+        x_start = max(0, base_left - int(0.02 * w))
+        x_end = min(w, base_right + int(0.02 * w))
+        vals = _extract_vertical_six(img, x_start, x_end, digits_y1, digits_y2)
+        if dbg and dbg.enabled and dbg.dump_crops:
+            roi = img[digits_y1:digits_y2, x_start:x_end]
+            dbg.save_crop(
+                roi,
+                "scoreboard_objectives",
+                label,
+                0,
+                text=f"vals={vals}",
+            )
+        if sum(v is not None for v in vals) >= 4 and all((v is None or v <= 20) for v in vals):
             if dbg and dbg.enabled and dbg.dump_crops:
-                roi = img[digits_y1:digits_y2, x_start:x_end]
                 dbg.save_crop(
-                    roi,
+                    img[digits_y1:digits_y2, x_start:x_end],
                     "scoreboard_objectives",
-                    label,
-                    attempt,
+                    f"{label}_selected",
+                    99,
                     text=f"vals={vals}",
                 )
-            if sum(v is not None for v in vals) >= 4 and all((v is None or v <= 20) for v in vals):
-                if dbg and dbg.enabled and dbg.dump_crops:
-                    dbg.save_crop(
-                        img[digits_y1:digits_y2, x_start:x_end],
-                        "scoreboard_objectives",
-                        f"{label}_selected",
-                        99,
-                        text=f"vals={vals}",
-                    )
-                return vals
+            return vals
         return [None] * 6
 
     if len(labels) >= 2:
@@ -591,7 +573,7 @@ def parse_scoreboard(
             if not txt:
                 continue
             cleaned = txt.replace(" ", "").replace(".", ",").replace("O", "0")
-            if not re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{4,6}", cleaned):
+            if not re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{4,8}", cleaned):
                 continue
             val = int(cleaned.replace(",", ""))
             abs_y = base_y + int(gold_data["top"][i])
@@ -623,7 +605,7 @@ def parse_scoreboard(
             gold_text = ocr(gold_strip, psm=6)
             nums = [
                 int(n.replace(",", ""))
-                for n in re.findall(r"\d{2,3},?\d{0,3}", gold_text.replace(".", ","))
+                for n in re.findall(r"\d{2,3},?\d{0,5}", gold_text.replace(".", ","))
             ]
             if team1_gold is None and nums:
                 team1_gold = nums[0]
