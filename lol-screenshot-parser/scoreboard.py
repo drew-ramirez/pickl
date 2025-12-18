@@ -1,5 +1,6 @@
 import difflib
 import re
+from collections import defaultdict
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import cv2
@@ -436,25 +437,70 @@ def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tupl
 def find_best_kda_window(
     img: np.ndarray, row_bands: List[Tuple[int, int]]
 ) -> Tuple[int, int]:
-    """Scan horizontally to find an x-window where most rows produce a K/D/A pattern."""
+    """
+    Derive KDA x-window using one image_to_data pass:
+    - OCR a wide strip over all rows
+    - Gather line boxes containing K/D/A patterns
+    - Take median left/right to define the window
+    """
     h, w = img.shape[:2]
-    best = None
-    best_hits = -1
-    for x1p in np.linspace(0.34, 0.72, 17):
-        x2p = x1p + 0.14
-        x1, x2 = int(w * x1p), int(w * x2p)
-        hits = 0
-        for y1, y2 in row_bands:
-            cell = img[y1:y2, x1:x2]
-            raw = ocr(cell, psm=7, allow="0123456789/ ")
-            if re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw.replace("O", "0")):
-                hits += 1
-        if hits > best_hits:
-            best_hits = hits
-            best = (x1, x2)
-    if best is None:
-        best = (int(w * 0.46), int(w * 0.60))
-    return best
+    if not row_bands:
+        return (int(w * 0.46), int(w * 0.60))
+
+    y1_band = max(0, min(y1 for y1, _ in row_bands) - int(0.01 * h))
+    y2_band = min(h, max(y2 for _, y2 in row_bands) + int(0.01 * h))
+    x1_band = int(w * 0.30)
+    x2_band = int(w * 0.82)
+    roi = img[y1_band:y2_band, x1_band:x2_band]
+
+    data = ocr_data(roi, psm=6, allow="0123456789/ ")
+    key_fields = ["page_num", "block_num", "par_num", "line_num"]
+    grouped = defaultdict(list)
+    n = len(data.get("level", []))
+    for i in range(n):
+        try:
+            conf = float(data.get("conf", [""] * n)[i])
+        except (ValueError, TypeError):
+            conf = -1.0
+        if conf < 0:
+            continue
+        key = tuple(int(data[k][i]) for k in key_fields)
+        grouped[key].append(i)
+
+    hits: List[Tuple[int, int]] = []  # (left, right)
+    for _, idxs in grouped.items():
+        words = [data.get("text", [""] * n)[i].strip() for i in idxs if (data.get("text", [""] * n)[i] or "").strip()]
+        if not words:
+            continue
+        text = " ".join(words)
+        if not re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", text.replace("O", "0")):
+            continue
+        xs = [int(data.get("left", [0] * n)[i]) for i in idxs]
+        ys = [int(data.get("top", [0] * n)[i]) for i in idxs]
+        ws = [int(data.get("width", [0] * n)[i]) for i in idxs]
+        hs = [int(data.get("height", [0] * n)[i]) for i in idxs]
+        left = min(xs) + x1_band
+        right = max(xs[i] + ws[i] for i in range(len(xs))) + x1_band
+        ymid = (min(ys) + max(ys[i] + hs[i] for i in range(len(ys)))) // 2 + y1_band
+        if any(y1 <= ymid <= y2 for y1, y2 in row_bands):
+            hits.append((left, right))
+
+    if not hits:
+        return (int(w * 0.46), int(w * 0.60))
+
+    lefts = [lr[0] for lr in hits]
+    rights = [lr[1] for lr in hits]
+    L = int(np.median(lefts))
+    R = int(np.median(rights))
+    pad = max(6, int(0.01 * w))
+    L = max(0, L - pad)
+    R = min(w, R + pad)
+    min_width = int(0.12 * w)
+    if R - L < min_width:
+        delta = (min_width - (R - L)) // 2
+        L = max(0, L - delta)
+        R = min(w, R + delta)
+    return (L, R)
 
 
 def read_scoreboard_kdas(
