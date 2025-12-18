@@ -186,7 +186,7 @@ def parse_stats_generic(
                     dbg.save_crop(cells[idx], "stats1", "kda_str", idx, text=raw_used)
             out["kda_str_str"] = kdas
         else:
-            texts = texts_for_rects(rects, psm=6, allow="0123456789")
+            texts = texts_for_rects(rects, psm=6, allow="0123456789,")
             for idx, cell in enumerate(cells):
                 val = extract_int(texts[idx])
                 raw = texts[idx]

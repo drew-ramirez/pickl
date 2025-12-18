@@ -163,14 +163,21 @@ class OcrEngine:
         inv = cv2.bitwise_not(thr_bgr)
         trials.append((inv, _text(inv)))
         best_val, best_txt = None, ""
+        candidates: List[Tuple[int, str, int]] = []
         for _, txt in trials:
-            m = re.search(r"[\d,]+", txt.replace("O", "0"))
-            if m:
-                cleaned = m.group(0).replace(",", "")
-                if not cleaned:
+            cleaned_txt = txt.replace("O", "0")
+            nums = re.findall(r"\d{1,3}(?:,\d{3})+|\d{2,6}|\d+", cleaned_txt)
+            for n in nums:
+                digits = n.replace(",", "")
+                if not digits:
                     continue
-                val = int(cleaned)
-                best_val, best_txt = val, txt
-                break
+                try:
+                    val = int(digits)
+                except ValueError:
+                    continue
+                candidates.append((val, txt, len(digits)))
+        if candidates:
+            candidates.sort(key=lambda t: (t[2], t[0]), reverse=True)
+            best_val, best_txt, _ = candidates[0]
         self._num_cache[key] = (best_val, best_txt)
         return best_val, best_txt
