@@ -1,30 +1,8 @@
 import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
-
-@dataclass
-class PlayerMap:
-    team: str  # "Blue Side" | "Red Side"
-    summoner: str
-    champion: str
-
-
-@dataclass
-class ParseConfig:
-    team1_side: str
-    blue_bans: List[str]
-    red_bans: List[str]
-    roster: List[PlayerMap]
-
-
-@dataclass
-class PartialState:
-    scoreboard: Optional[dict] = None
-    stats1: Optional[dict] = None
-    stats2: Optional[dict] = None
-    stats3: Optional[dict] = None
+from models import ParseConfig, PlayerMap
 
 
 def load_config(path: Optional[str], args) -> ParseConfig:

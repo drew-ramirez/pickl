@@ -1,16 +1,17 @@
 import argparse
+import difflib
 import json
 import sys
-import difflib
 from pathlib import Path
 from typing import Dict
 
-from config import ParseConfig, PartialState, load_config
+from config import load_config
 from layout import Debugger
+from merge import to_schema
+from models import ParseConfig, PartialState
 from ocr_utils import imread
 from scoreboard import classify, parse_scoreboard
 from stats import parse_stats1, parse_stats2, parse_stats3
-from merge import to_schema
 
 
 def main():

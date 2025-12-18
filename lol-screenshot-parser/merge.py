@@ -3,8 +3,8 @@ import itertools
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from config import ParseConfig, PartialState, PlayerMap
 from layout import norm_text
+from models import ParseConfig, PartialState, PlayerMap
 
 
 def levenshtein(a: Optional[str], b: Optional[str]) -> int:
