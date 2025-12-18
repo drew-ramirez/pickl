@@ -74,7 +74,14 @@ def assignment_cost(
     return best_cost, best_perm
 
 
-def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
+from typing import Callable
+
+
+def choose_hypothesis(
+    state: PartialState,
+    cfg: ParseConfig,
+    debug_hook: Optional[Callable[[Dict[str, Any]], None]] = None,
+) -> Dict[str, Any]:
     """
     Try both hypotheses:
       H1: left=Red, right=Blue
@@ -166,14 +173,22 @@ def choose_hypothesis(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
         )
 
     results.sort(key=lambda r: (r["total_cost"], r["kill_mismatch"]))
+    if debug_hook:
+        debug_hook({"candidates": results})
     best = results[0]
     if len(results) > 1 and results[0]["total_cost"] == results[1]["total_cost"]:
         if results[1]["kill_mismatch"] < results[0]["kill_mismatch"]:
             best = results[1]
+    if debug_hook:
+        debug_hook({"chosen": best})
     return best
 
 
-def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
+def to_schema(
+    state: PartialState,
+    cfg: ParseConfig,
+    assignment_debug: Optional[Callable[[Dict[str, Any]], None]] = None,
+) -> Dict[str, Any]:
     if not state.scoreboard:
         raise RuntimeError("Scoreboard page missing; cannot merge.")
 
@@ -309,7 +324,7 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
     if not state.stats1:
         mapped_cols = {"Red Side": list(range(0, 5)), "Blue Side": list(range(5, 10))}
     else:
-        best = choose_hypothesis(state, cfg)
+        best = choose_hypothesis(state, cfg, debug_hook=assignment_debug)
         mapped_cols = best["mapped_cols"]
 
     # Build teams using roster order + mapped columns
@@ -338,9 +353,11 @@ def to_schema(state: PartialState, cfg: ParseConfig) -> Dict[str, Any]:
             base = col_buckets[col_idx]
             # Backfill KDA if null/invalid with scoreboard per-player KDA (targets[i])
             kda_val = base["combat"]["kda"]
-            if not (kda_val and re.match(r"^\d+/\d+/\d+$", kda_val)):
-                if targets and i < len(targets) and targets[i]:
-                    base["combat"]["kda"] = targets[i].replace(" ", "")
+            valid_stats = bool(kda_val and re.match(r"^\d+/\d+/\d+$", kda_val))
+            target = targets[i] if targets and i < len(targets) else None
+            valid_target = bool(target and re.match(r"^\d+/\d+/\d+$", target.replace(" ", "")))
+            if not valid_stats and valid_target:
+                base["combat"]["kda"] = target.replace(" ", "")
             out_players.append(
                 {
                     "team": name,
