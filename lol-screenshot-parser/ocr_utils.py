@@ -1,0 +1,82 @@
+import os
+import re
+from typing import Dict, List, Optional, Tuple
+
+import cv2
+import numpy as np
+import pytesseract
+
+# Configure tesseract binary path via env (defaults to Linux path; override for Windows if needed)
+_tess_cmd = os.environ.get("TESSERACT_CMD") or "/usr/bin/tesseract"
+pytesseract.pytesseract.tesseract_cmd = _tess_cmd
+
+
+def imread(fp: str) -> np.ndarray:
+    img = cv2.imdecode(np.fromfile(fp, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise RuntimeError(f"Failed to read image: {fp}")
+    return img
+
+
+def ocr(img: np.ndarray, psm=6, allow: Optional[str] = None) -> str:
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    cfg = f"--oem 3 --psm {psm}"
+    if allow:
+        cfg += f" -c tessedit_char_whitelist={allow}"
+    return pytesseract.image_to_string(rgb, config=cfg)
+
+
+def ocr_data(img: np.ndarray, psm=6, allow: Optional[str] = None) -> Dict[str, List]:
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    cfg = f"--oem 3 --psm {psm}"
+    if allow:
+        cfg += f" -c tessedit_char_whitelist={allow}"
+    return pytesseract.image_to_data(
+        rgb, output_type=pytesseract.Output.DICT, config=cfg
+    )
+
+
+def ocr_num_best(
+    cell: np.ndarray, allow_digits="0123456789", psm=7
+) -> Tuple[Optional[int], str]:
+    trials = []
+
+    def _text(nimg):
+        return pytesseract.image_to_string(
+            cv2.cvtColor(nimg, cv2.COLOR_BGR2RGB),
+            config=f"--oem 3 --psm {psm} -c tessedit_char_whitelist={allow_digits}",
+        )
+
+    trials.append((cell, _text(cell)))
+    up = cv2.resize(cell, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    trials.append((up, _text(up)))
+    gray = cv2.cvtColor(up, cv2.COLOR_BGR2GRAY)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+    _, thr = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    thr_bgr = cv2.cvtColor(thr, cv2.COLOR_GRAY2BGR)
+    trials.append((thr_bgr, _text(thr_bgr)))
+    inv = cv2.bitwise_not(thr_bgr)
+    trials.append((inv, _text(inv)))
+    best_val, best_txt = None, ""
+    for _, txt in trials:
+        m = re.search(r"[\d,]+", txt.replace("O", "0"))
+        if m:
+            cleaned = m.group(0).replace(",", "")
+            if not cleaned:
+                continue
+            val = int(cleaned)
+            best_val, best_txt = val, txt
+            break
+    return best_val, best_txt
+
+
+def extract_int(text: str) -> Optional[int]:
+    if not text:
+        return None
+    m = re.search(r"[\d,]+", text.replace("O", "0"))
+    if not m:
+        return None
+    cleaned = m.group(0).replace(",", "")
+    if not cleaned:
+        return None
+    return int(cleaned)
