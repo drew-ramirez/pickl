@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
+	import CollectionWorkspaceShell from '$lib/components/layout/CollectionWorkspaceShell.svelte';
+	import PageHeader from '$lib/components/layout/PageHeader.svelte';
+	import EmptyState from '$lib/components/system/EmptyState.svelte';
+	import Panel from '$lib/components/system/Panel.svelte';
 
 	export let data: {
 		collections: Array<{ collectionId: string; name: string }>;
@@ -22,127 +26,82 @@
 	}
 
 	const heroPrimaryHref = dashboardHref ?? loginHref();
-	const heroPrimaryLabel = isAuthenticated ? 'Enter Tournament Control' : 'Sign in with Discord';
-	const heroSecondaryHref = '#collections';
-	const heroSecondaryLabel = 'Browse collections';
+	const heroPrimaryLabel = isAuthenticated ? 'Open your dashboard' : 'Sign in with Discord';
 
 	const featureHighlights = [
 		{
-			title: 'Tounrament Pick’Ems',
-			body: 'Pick’em templates that score themselves off match results'
+			title: "Tournament Pick'Em",
+			body: 'Track community templates that auto-score from uploaded match results.'
 		},
 		{
 			title: 'Control Every Stage',
-			body: 'Draftboards, Bracket Simulators, and match logistics in one collection workspace.'
+			body: 'Draft boards, bracket flows, and match logistics in one collection workspace.'
 		},
 		{
-			title: 'Showcase Your Scene',
-			body: 'Share collections populated with stats from your community inhouses and tournaments.'
+			title: 'League-Side Analytics',
+			body: 'Surface collection stats, in-house records, and tournament snapshots together.'
 		}
 	];
 </script>
 
-<div class="relative overflow-hidden">
-	<div class="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col gap-16 px-6 py-24 text-slate-100">
-		<section class="flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
-			<div class="max-w-xl space-y-6">
-				<div class="space-y-2">
-					<span
-						class="inline-flex items-center gap-2 rounded-full border border-pink-500/50 bg-pink-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-pink-200 uppercase"
-					>
-						PickL
-					</span>
-					<h1 class="text-4xl font-bold tracking-tight sm:text-5xl">
-						Predictions, Insights, Collection Kit <span class="text-pink-300"> for League</span>
-					</h1>
-					<p class="text-sm text-slate-200/80">
-						Foster Inhouses & Community Tournaments with stats, Pick'Em templates, dashboards,
-						brackets simulators, roster generation, all in one control center.
-					</p>
-				</div>
-				<div class="flex flex-wrap items-center gap-4"></div>
-				<div class="grid gap-4 md:grid-cols-3">
-					{#each featureHighlights as feature}
-						<div
-							class="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-5 shadow-[0_18px_60px_rgba(10,12,30,0.4)] backdrop-blur"
-						>
-							<h3 class="text-sm font-semibold text-slate-100">{feature.title}</h3>
-							<p class="mt-2 text-xs leading-relaxed text-slate-300/80">{feature.body}</p>
-						</div>
-					{/each}
-				</div>
-			</div>
-			<div
-				class="hidden max-w-lg flex-1 flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.08] p-6 shadow-[0_30px_80px_rgba(10,12,28,0.55)] backdrop-blur-xl lg:flex"
-			>
-				<p class="text-xs font-semibold tracking-[0.3em] text-slate-200/60 uppercase">
-					One console for every bracket
-				</p>
-				<ul class="space-y-3 text-sm text-slate-100/80">
-					<li class="flex items-start gap-3">
-						<span class="mt-1 h-2 w-2 rounded-full bg-pink-400"></span>
-						<span>Run crystal-ball Pick’Em games that auto-score once games are uploaded</span>
-					</li>
-					<li class="flex items-start gap-3">
-						<span class="mt-1 h-2 w-2 rounded-full bg-pink-400"></span>
-						<span>Draft teams and adjust first-round matchups in Brackets</span>
-					</li>
-					<li class="flex items-start gap-3">
-						<span class="mt-1 h-2 w-2 rounded-full bg-pink-400"></span>
-						<span>Create a Collection to house your Community, and Collect aggregated stats</span>
-					</li>
-				</ul>
-				<div
-					class="mt-auto rounded-2xl border border-pink-500/30 bg-pink-500/10 p-4 text-xs text-pink-200"
-				>
-					<span class="font-semibold tracking-[0.35em] text-pink-300 uppercase">new</span>
-					<p class="mt-2 text-sm font-semibold text-pink-100">
-						GEN.G Esports LOST TO KT ROLSTER HAHA CHOKEY 6 7
-					</p>
-				</div>
-			</div>
-		</section>
+<CollectionWorkspaceShell contentClass="space-y-8">
+	<PageHeader
+		title="League Tournament Workspace"
+		description="Open a collection to manage dashboards, Pick'Ems, brackets, draft boards, and match imports from the same workspace."
+	>
+		{#snippet actions()}
+			<a class="ui-button" href={heroPrimaryHref}>{heroPrimaryLabel}</a>
+			<a class="ui-button ui-button--ghost" href="#collections">Browse collections</a>
+		{/snippet}
+	</PageHeader>
 
+	<section class="grid gap-4 md:grid-cols-3">
+		{#each featureHighlights as feature}
+			<Panel title={feature.title} bodyClass="p-4">
+				<p class="text-sm leading-6 text-[var(--text-muted)]">{feature.body}</p>
+			</Panel>
+		{/each}
+	</section>
+
+	<Panel
+		title="Public Collections"
+		description="Collections are the top-level workspaces for stats, drafts, brackets, uploads, and Pick'Ems."
+	>
 		{#if collections.length}
-			<section id="collections" class="space-y-6">
-				<div class="flex flex-col gap-2">
-					<h2 class="text-sm font-semibold tracking-[0.35em] text-slate-300 uppercase">
-						Public Collections
-					</h2>
-					<p class="text-xs text-slate-300/80">
-						Browse Match Collections. Click a collection to explore.
-					</p>
-				</div>
-				<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-					{#each collections as collection}
-						<a
-							class="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-6 text-left shadow-[0_22px_70px_rgba(10,12,28,0.55)] backdrop-blur transition hover:-translate-y-1 hover:border-pink-400/60 hover:shadow-[0_30px_90px_rgba(236,72,153,0.25)]"
-							href={`/${collection.collectionId}/dashboard`}
-						>
-							<div
-								class="absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-transparent opacity-0 transition group-hover:opacity-100"
-							></div>
-							<div class="relative z-10 space-y-3">
-								<div class="flex items-center justify-between gap-2">
-									<span
-										class="rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-[10px] font-semibold tracking-[0.3em] text-pink-200 uppercase"
+			<div id="collections" class="overflow-x-auto">
+				<table class="ui-table">
+					<thead>
+						<tr>
+							<th>Collection</th>
+							<th>ID</th>
+							<th class="w-40">Action</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each collections as collection}
+							<tr>
+								<td class="font-semibold text-[var(--text-default)]">{collection.name}</td>
+								<td class="font-mono text-xs text-[var(--text-muted)]">
+									{collection.collectionId}
+								</td>
+								<td>
+									<a
+										class="ui-button min-h-8 px-2.5 py-1.5"
+										href={`/${collection.collectionId}/dashboard`}
 									>
-										Collection
-									</span>
-									<span class="text-[10px] text-slate-400">ID: {collection.collectionId}</span>
-								</div>
-								<p class="text-lg font-semibold text-slate-100">{collection.name}</p>
-								<p class="text-xs text-slate-300/80">
-								</p>
-								<span class="inline-flex items-center gap-2 text-xs font-semibold text-pink-200">
-									View dashboard
-									<span aria-hidden="true" class="transition group-hover:translate-x-1">➜</span>
-								</span>
-							</div>
-						</a>
-					{/each}
-				</div>
-			</section>
+										Open dashboard
+									</a>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<EmptyState
+				title="No public collections yet"
+				description="Create or publish a collection to make it visible here."
+			/>
 		{/if}
-	</div>
-</div>
+	</Panel>
+</CollectionWorkspaceShell>
