@@ -1,23 +1,25 @@
 <script lang="ts">
-import { page } from '$app/stores';
+	import { page } from '$app/stores';
 	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
 	import PlayerAvatar from '$lib/components/icons/PlayerAvatar.svelte';
+	import EmptyState from '$lib/components/system/EmptyState.svelte';
+	import Panel from '$lib/components/system/Panel.svelte';
+	import StatCard from '$lib/components/system/StatCard.svelte';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
 
-const { data } = $props<{
-	data: {
-		collection: { collectionId: string; name: string };
-		tournaments: Array<{
-			tournamentId: string;
-			name: string;
-			stages: Array<{ stageId: string; name: string; format?: string }>;
-		}>;
-		stats: StatsPageData;
-	};
-}>();
+	const { data } = $props<{
+		data: {
+			collection: { collectionId: string; name: string };
+			tournaments: Array<{
+				tournamentId: string;
+				name: string;
+				stages: Array<{ stageId: string; name: string; format?: string }>;
+			}>;
+			stats: StatsPageData;
+		};
+	}>();
 
 	const collectionName = $derived(data.collection.name ?? data.collection.collectionId);
-	const tournaments = $derived(data.tournaments ?? []);
 	const stats: StatsPageData = $derived(data.stats);
 	const overviewMetrics = $derived(stats.overviewMetrics);
 	const teamSummaries = $derived(stats.teamSummaries);
@@ -26,281 +28,279 @@ const { data } = $props<{
 	const totalGames = $derived(stats.totalGames);
 	const lastUpdated = $derived(stats.lastUpdated);
 	const sourceSummary = $derived(stats.sourceSummary);
+	const sourceLabel = $derived(formatSourceSummary(sourceSummary));
 
 	const currentScope = $derived($page.url.searchParams.get('scope') ?? 'all');
 	const showTournamentLabels = $derived(
 		typeof currentScope === 'string' && currentScope.startsWith('tournament:')
 	);
+
 	const teamLabel = (team: { displayName?: string; shortName?: string; name: string }) =>
-		showTournamentLabels ? team.displayName ?? team.shortName ?? team.name : team.name;
+		showTournamentLabels ? (team.displayName ?? team.shortName ?? team.name) : team.name;
+
 	const shouldShowPlayerTeam = (team?: string | null) =>
-		Boolean(
-			showTournamentLabels &&
-				team &&
-				team !== 'BS' &&
-				team !== 'RS' &&
-				team !== 'Unknown'
-		);
+		Boolean(showTournamentLabels && team && team !== 'BS' && team !== 'RS' && team !== 'Unknown');
+
+	const metricDeltaKind = (change?: string | null) =>
+		!change
+			? 'neutral'
+			: change.trim().startsWith('-')
+				? 'down'
+				: change.trim().startsWith('+')
+					? 'up'
+					: 'neutral';
+
+	type StatTone = 'neutral' | 'purple' | 'blue' | 'green' | 'red' | 'gold';
+
+	const metricTone = (label: string): StatTone => {
+		const lower = label.toLowerCase();
+		if (lower.includes('win') || lower.includes('pick')) return 'blue';
+		if (lower.includes('kda') || lower.includes('kill')) return 'green';
+		if (lower.includes('gold') || lower.includes('damage')) return 'gold';
+		if (lower.includes('ban') || lower.includes('death')) return 'red';
+		return 'purple';
+	};
+
+	function formatSourceSummary(summary: StatsPageData['sourceSummary']): string {
+		if (!summary) return '';
+
+		const parts: string[] = [];
+		if (summary.total > 0) parts.push(`${summary.total} total`);
+		if (summary.pickupGames > 0) parts.push(`${summary.pickupGames} customs`);
+		if (summary.tournamentGames > 0) parts.push(`${summary.tournamentGames} tournament`);
+
+		return parts.length ? parts.join(' | ') : summary.collectionId;
+	}
 </script>
 
-<div class="space-y-16">
-	<section id="overview" class="scroll-mt-40 space-y-8">
-		<header class="space-y-1">
-			<h1 class="text-2xl font-semibold text-slate-100">
-				{collectionName} Overview
-			</h1>
-			<p class="text-sm text-slate-400">
-				{#if lastUpdated}
-					<span class="ml-2 text-slate-500">Latest match: {lastUpdated}</span>
-				{/if}
-			</p>
-		</header>
-
-		{#if overviewMetrics.length}
-			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-				{#each overviewMetrics as metric}
-					<div
-						class="group relative overflow-hidden rounded-2xl border border-slate-900/70 bg-slate-900/40 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.35)]"
-					>
-						<div
-							class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.12),_transparent_55%)] opacity-80 transition group-hover:opacity-100"
-						></div>
-						<div class="relative flex flex-col gap-4">
-							<div class="flex items-center gap-3">
-								<span
-									class="h-2 w-2 rounded-full bg-pink-400/80 shadow-[0_0_12px_rgba(236,72,153,0.45)]"
-								></span>
-								<p class="text-xs font-semibold tracking-[0.25em] text-slate-400 uppercase">
-									{metric.label}
-								</p>
-							</div>
-							<p class="text-3xl font-semibold tracking-tight text-slate-100">{metric.value}</p>
-							{#if metric.change}
-								<span
-									class={`inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-[11px] ${metric.accent}`}
-								>
-									{metric.change}
-								</span>
-							{/if}
-							{#if metric.description}
-								<p class="text-xs text-slate-500">{metric.description}</p>
-							{/if}
-						</div>
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<p class="rounded-xl border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				Overview metrics will populate after the first match is imported for this collection.
-			</p>
-		{/if}
-
-		<div class="rounded-xl border border-slate-900/70 bg-slate-900/30 p-6">
-			<header
-				class="flex flex-col gap-2 border-b border-slate-900/60 pb-4 md:flex-row md:items-center md:justify-between"
-			>
-				<div>
-					<h2 class="text-lg font-semibold text-slate-100">Team Performance Snapshot</h2>
-					<p class="text-sm text-slate-500">
-						Wins, gold, objective pressure, and top contributors aggregated across all matches.
-					</p>
-				</div>
-			</header>
-
-			{#if teamSummaries.length}
-				<div class="mt-4 grid gap-4 md:grid-cols-2">
-					{#each teamSummaries as team}
-						<div
-							class="flex flex-col gap-4 rounded-lg border border-slate-900/60 bg-slate-950/50 p-4"
-						>
-							<div class="flex items-start justify-between">
-								<div>
-									<p class="text-xs tracking-widest text-slate-500 uppercase">
-										{team.winRate} win rate
-									</p>
-									<h3 class="text-xl font-semibold text-slate-100">{teamLabel(team)}</h3>
-									<p class="text-sm text-slate-400">Record {team.record}</p>
-								</div>
-								<div class="text-right text-xs text-slate-400">
-									<p>Team KDA {team.kda}</p>
-									<p>{team.avgGold}</p>
-									<p>{team.damagePerGame}</p>
-								</div>
-							</div>
-
-							<div class="flex flex-wrap gap-2 text-xs text-slate-400">
-								<span class="rounded-full border border-slate-800 px-2 py-1"
-									>{team.towersPerGame}</span
-								>
-							</div>
-
-							{#if team.topPerformers.length}
-								<ul class="space-y-2 text-sm text-slate-300">
-									{#each team.topPerformers as performer}
-										<li
-											class="flex items-center gap-3 rounded-lg border border-slate-900/70 bg-slate-900/35 px-3 py-2"
-										>
-											<PlayerAvatar
-												player={performer.name}
-												class="h-8 w-8 shrink-0 border-slate-800/70 bg-slate-900/70"
-												placeholderClass="text-[0.65rem]"
-												imageClass="object-cover"
-											/>
-											<div>
-												<p class="font-medium text-slate-100">{performer.name}</p>
-												<p class="text-xs text-slate-400">{performer.note}</p>
-											</div>
-										</li>
-									{/each}
-								</ul>
-							{:else}
-								<p class="text-sm text-slate-500">
-									Player contributions will appear after more games.
-								</p>
-							{/if}
-						</div>
-					{/each}
-				</div>
-			{:else}
-				<p class="mt-4 text-sm text-slate-400">
-					Add more match to show team summaries and top contributors.
-				</p>
+<section class="space-y-8">
+	<Panel
+		title={`${collectionName} Overview`}
+		description={sourceLabel ? `Source: ${sourceLabel}` : 'Current collection summary'}
+		accent="purple"
+	>
+		<div class="flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
+			{#if totalGames}
+				<span class="status-chip">{totalGames} matches in scope</span>
+			{/if}
+			{#if lastUpdated}
+				<span class="status-chip">Latest match: {lastUpdated}</span>
+			{/if}
+			{#if !totalGames && !lastUpdated}
+				<span>Import matches to populate the overview.</span>
 			{/if}
 		</div>
-	</section>
 
-	<section id="champions" class="mt-12 scroll-mt-40 space-y-8">
-		<header class="flex flex-col gap-2">
-			<h2 class="text-2xl font-semibold text-slate-100">Pick & Ban Champion Analytics</h2>
-			<p class="max-w-3xl text-sm text-slate-400">Top pick, ban, and winrate trends.</p>
-		</header>
-
-		{#if championAnalytics.length}
-			<div class="rounded-xl border border-slate-900/70 bg-slate-900/30">
-				<div class="overflow-x-auto">
-					<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-						<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
-							<tr>
-								<th class="px-4 py-3 text-left">Champion</th>
-								<th class="px-4 py-3 text-left">Pick Rate</th>
-								<th class="px-4 py-3 text-left">Ban Rate</th>
-								<th class="px-4 py-3 text-left">Presence %</th>
-								<th class="px-4 py-3 text-left">Win Rate</th>
-								<th class="px-4 py-3 text-left">Games</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-900/50 bg-slate-950/30">
-							{#each championAnalytics as entry}
-								<tr>
-									<th class="px-4 py-3 text-left font-medium text-slate-200">
-										<div class="flex items-center gap-3">
-											<div
-												class={`h-2.5 w-2.5 rounded-full ${entry.hot ? 'bg-pink-400 shadow-[0_0_12px_rgba(236,72,153,0.6)]' : 'bg-slate-600'}`}
-											></div>
-											<ChampionIcon
-												champion={entry.champion}
-												class="h-9 w-9 shrink-0 border-slate-800/70 bg-slate-900/70"
-												imageClass="object-cover"
-											/>
-											<span>{entry.champion}</span>
-										</div>
-									</th>
-									<td class="px-4 py-3 text-slate-300">{entry.pickRate}</td>
-									<td class="px-4 py-3 text-slate-300">{entry.banRate}</td>
-									<td class="px-4 py-3 text-slate-300">{entry.presence}</td>
-									<td class="px-4 py-3 text-slate-300">{entry.winRate}</td>
-									<td class="px-4 py-3 text-slate-300">{entry.games}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			</div>
-		{:else}
-			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				No champion data yet.
-			</p>
-		{/if}
-	</section>
-
-	<section id="players" class="mt-12 scroll-mt-40 space-y-6">
-		<header>
-			<h2 class="text-2xl font-semibold text-slate-100">Player Highlights</h2>
-			<p class="text-sm text-slate-400">
-				Top Performers | KDA, DMG, CS, Vision, Best Champ | calculated across all games.
-			</p>
-		</header>
-
-		{#if playerHighlights.length}
-			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-				{#each playerHighlights as player}
-					<article class="rounded-xl border border-slate-900/60 bg-slate-900/30 p-5">
-						<header class="flex items-start gap-3">
-							<PlayerAvatar
-								player={player.name}
-								class="h-14 w-14 shrink-0 border-slate-800/70 bg-slate-900/70"
-								imageClass="object-cover"
-								placeholderClass="text-sm"
-							/>
-							<div class="flex flex-1 flex-col gap-2">
-								<div class="flex flex-wrap items-start justify-between gap-3">
-									<div class="space-y-1">
-										<h3 class="text-lg font-semibold text-slate-100">{player.name}</h3>
-										{#if shouldShowPlayerTeam(player.team)}
-											<p class="text-xs tracking-wide text-slate-500 uppercase">
-												{player.team}
-											</p>
-										{/if}
-										<p class="text-sm text-slate-400">
-											Games {player.games} - Win rate {player.winRate}
-										</p>
-									</div>
-									<div class="flex flex-col items-end gap-2 text-xs text-slate-400">
-										<div
-											class="flex items-center gap-1.5 rounded-full border border-slate-700/60 bg-slate-900/50 px-2.5 py-1 text-[11px] tracking-[0.25em] text-slate-400 uppercase"
-										>
-											<ChampionIcon
-												champion={player.signature}
-												class="h-7 w-7 shrink-0 overflow-hidden rounded-full border-slate-800/60 bg-slate-900/70"
-												imageClass="object-cover"
-												variant="square"
-												framed={false}
-											/>
-											<span class="tracking-normal text-slate-200">{player.signature}</span>
-										</div>
-									</div>
-								</div>
-							</div>
-						</header>
-						<dl class="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-300">
-							<div>
-								<dt class="text-xs tracking-wide text-slate-500 uppercase">KDA</dt>
-								<dd class="text-slate-100">{player.kda}</dd>
-							</div>
-							<div>
-								<dt class="text-xs tracking-wide text-slate-500 uppercase">Damage Share</dt>
-								<dd>{player.damageShare}</dd>
-							</div>
-							<div>
-								<dt class="text-xs tracking-wide text-slate-500 uppercase">Damage / Game</dt>
-								<dd>{player.damagePerGame}</dd>
-							</div>
-							<div>
-								<dt class="text-xs tracking-wide text-slate-500 uppercase">CS / Min</dt>
-								<dd>{player.csPerMin}</dd>
-							</div>
-							<div>
-								<dt class="text-xs tracking-wide text-slate-500 uppercase">Wards / Game</dt>
-								<dd>{player.wardsPlaced}</dd>
-							</div>
-						</dl>
-					</article>
+		{#if overviewMetrics.length}
+			<div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+				{#each overviewMetrics as metric}
+					<StatCard
+						label={metric.label}
+						value={metric.value}
+						deltaText={metric.change}
+						deltaKind={metricDeltaKind(metric.change)}
+						tone={metricTone(metric.label)}
+						description={metric.description}
+					/>
 				{/each}
 			</div>
 		{:else}
-			<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
-				No matches for highlights
-			</p>
+			<EmptyState
+				class="mt-5"
+				title="No overview metrics yet"
+				description="Metrics will populate after match data is imported."
+			/>
 		{/if}
-	</section>
-</div>
+	</Panel>
+
+	<Panel
+		title="Team Performance"
+		description="Record, economy, KDA, and top performers by team."
+		accent="blue"
+		bodyClass="p-0"
+	>
+		{#if teamSummaries.length}
+			<div class="divide-y divide-[var(--border-default)]">
+				{#each teamSummaries as team}
+					<section
+						class="grid gap-4 px-5 py-4 lg:grid-cols-[180px_minmax(0,1fr)_minmax(260px,340px)] lg:items-center"
+					>
+						<div class="min-w-0">
+							<h3 class="truncate text-lg font-semibold text-white">{teamLabel(team)}</h3>
+							<div class="mt-2 flex flex-wrap items-center gap-2">
+								<span class="status-chip league-side-blue">{team.winRate} win rate</span>
+								<span class="status-chip">Record {team.record}</span>
+							</div>
+						</div>
+
+						<div class="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+							<div class="rounded-[6px] bg-black/28 px-3 py-2">
+								<p class="text-[11px] font-semibold text-white/38">Team KDA</p>
+								<p class="mt-1 font-semibold text-white">{team.kda}</p>
+							</div>
+							<div class="rounded-[6px] bg-[rgba(255,224,146,0.07)] px-3 py-2">
+								<p class="text-[11px] font-semibold text-white/38">Economy</p>
+								<p class="mt-1 font-semibold text-[var(--color-warning)]">{team.avgGold}</p>
+							</div>
+							<div class="rounded-[6px] bg-[rgba(255,0,72,0.07)] px-3 py-2">
+								<p class="text-[11px] font-semibold text-white/38">Damage</p>
+								<p class="mt-1 font-semibold text-white/85">{team.damagePerGame}</p>
+							</div>
+							<div class="rounded-[6px] bg-black/28 px-3 py-2">
+								<p class="text-[11px] font-semibold text-white/38">Objectives</p>
+								<p class="mt-1 font-semibold text-white">{team.towersPerGame}</p>
+							</div>
+						</div>
+
+						<div class="min-w-0">
+							{#if team.topPerformers.length}
+								<p class="mb-2 text-xs font-semibold text-white/42">Top performers</p>
+								{#each team.topPerformers.slice(0, 4) as performer}
+									<div
+										class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-[5px] px-1 py-1 transition hover:bg-white/[0.035]"
+									>
+										<PlayerAvatar
+											player={performer.name}
+											class="h-7 w-7 shrink-0 border-[rgba(156,106,255,0.32)] bg-[var(--surface-panel-strong)]"
+											placeholderClass="text-[0.65rem]"
+											imageClass="object-cover"
+										/>
+										<div class="min-w-0">
+											<p class="truncate text-sm font-medium text-white">
+												{performer.name}
+											</p>
+											<p class="truncate text-xs text-white/55">
+												{performer.note}
+											</p>
+										</div>
+									</div>
+								{/each}
+							{:else}
+								<p class="text-sm text-[var(--text-muted)]">
+									Player contributions will appear after more matches.
+								</p>
+							{/if}
+						</div>
+					</section>
+				{/each}
+			</div>
+		{:else}
+			<EmptyState
+				title="No team summaries yet"
+				description="Add more matches to show team summaries and top contributors."
+			/>
+		{/if}
+	</Panel>
+
+	<Panel
+		title="Pick and Ban Champion Analytics"
+		description="Top pick, ban, presence, and win-rate trends."
+		accent="gold"
+	>
+		{#if championAnalytics.length}
+			<div class="overflow-x-auto">
+				<table class="ui-table">
+					<thead>
+						<tr>
+							<th>Champion</th>
+							<th>Pick Rate</th>
+							<th>Ban Rate</th>
+							<th>Presence</th>
+							<th>Win Rate</th>
+							<th>Games</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each championAnalytics as entry}
+							<tr>
+								<th class="font-medium text-[var(--text-default)]">
+									<div class="flex items-center gap-3">
+										<span
+											class={`h-2.5 w-2.5 rounded-full ${entry.hot ? 'bg-[var(--color-info)]' : 'bg-[var(--surface-panel-strong)]'}`}
+										></span>
+										<ChampionIcon
+											champion={entry.champion}
+											class="h-9 w-9 shrink-0 border-[var(--border-default)] bg-[var(--surface-panel-strong)]"
+											imageClass="object-cover"
+										/>
+										<span>{entry.champion}</span>
+									</div>
+								</th>
+								<td>{entry.pickRate}</td>
+								<td>{entry.banRate}</td>
+								<td>{entry.presence}</td>
+								<td>{entry.winRate}</td>
+								<td>{entry.games}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<EmptyState
+				title="No champion data yet"
+				description="Champion analytics appear after match data is available."
+			/>
+		{/if}
+	</Panel>
+
+	<Panel
+		title="Player Highlights"
+		description="Top performers across KDA, damage, CS, vision, and champion selection."
+		accent="green"
+	>
+		{#if playerHighlights.length}
+			<div class="overflow-x-auto">
+				<table class="ui-table">
+					<thead>
+						<tr>
+							<th>Player</th>
+							<th>KDA</th>
+							<th>Damage Share</th>
+							<th>Damage / Game</th>
+							<th>CS / Min</th>
+							<th>Wards / Game</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each playerHighlights as player}
+							<tr>
+								<th class="font-medium text-[var(--text-default)]">
+									<div class="flex items-center gap-3">
+										<PlayerAvatar
+											player={player.name}
+											class="h-10 w-10 shrink-0 border-[var(--border-default)] bg-[var(--surface-panel-strong)]"
+											imageClass="object-cover"
+											placeholderClass="text-xs"
+										/>
+										<div class="min-w-0">
+											<p class="truncate">{player.name}</p>
+											{#if shouldShowPlayerTeam(player.team)}
+												<p class="truncate text-xs font-normal text-[var(--text-muted)]">
+													{player.team}
+												</p>
+											{/if}
+											<p class="truncate text-xs font-normal text-[var(--text-muted)]">
+												Games {player.games} | Win rate {player.winRate}
+											</p>
+										</div>
+									</div>
+								</th>
+								<td>{player.kda}</td>
+								<td>{player.damageShare}</td>
+								<td>{player.damagePerGame}</td>
+								<td>{player.csPerMin}</td>
+								<td>{player.wardsPlaced}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<EmptyState
+				title="No player highlights yet"
+				description="Player data appears after your first scoped match imports."
+			/>
+		{/if}
+	</Panel>
+</section>

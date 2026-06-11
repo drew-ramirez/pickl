@@ -117,8 +117,8 @@ export function invalidateStatsCache(
 		const [keyCollection, keyScope] = key.split('::');
 		const matchesCollection = normalizedCollection ? keyCollection === normalizedCollection : true;
 		const matchesScope = scopeKey ? keyScope === scopeKey : true;
-	return matchesCollection && matchesScope;
-});
+		return matchesCollection && matchesScope;
+	});
 }
 
 function buildOverview(
@@ -626,19 +626,15 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			);
 			const baseName = team.name ?? `Team ${index + 1}`;
 			const displayName =
-				allowCustomLabels &&
-				typeof team.displayName === 'string' &&
-				team.displayName.trim().length
+				allowCustomLabels && typeof team.displayName === 'string' && team.displayName.trim().length
 					? team.displayName.trim()
 					: undefined;
 			const shortName =
-				allowCustomLabels &&
-				typeof team.shortName === 'string' &&
-				team.shortName.trim().length
+				allowCustomLabels && typeof team.shortName === 'string' && team.shortName.trim().length
 					? team.shortName.trim()
 					: undefined;
 			// Only group by display/short name when the current view is tournament-only
-			const teamName = allowCustomLabels ? displayName ?? shortName ?? baseName : baseName;
+			const teamName = allowCustomLabels ? (displayName ?? shortName ?? baseName) : baseName;
 
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
@@ -801,7 +797,12 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		});
 	}
 
-	const overviewMetrics = buildOverview(totalGames, totalDurationSeconds, teamKdaValues, killDifferentials);
+	const overviewMetrics = buildOverview(
+		totalGames,
+		totalDurationSeconds,
+		teamKdaValues,
+		killDifferentials
+	);
 	const playerHighlights = buildPlayerHighlights(playerAccumulators, scope);
 	const playerDetails = buildPlayerDetails(playerAccumulators);
 	const { championAnalytics, championDetails } = buildChampionStats(

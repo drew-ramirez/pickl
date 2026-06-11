@@ -11,7 +11,7 @@ export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 	const pickupSeasons =
 		stats.pickupSeasons && stats.pickupSeasons.length
 			? stats.pickupSeasons
-			: (await loadStats(params.collectionId, undefined)).pickupSeasons ?? [];
+			: ((await loadStats(params.collectionId, undefined)).pickupSeasons ?? []);
 
 	return {
 		collection: parentData.collection,
