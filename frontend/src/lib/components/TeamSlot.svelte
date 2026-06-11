@@ -24,20 +24,20 @@
 </script>
 
 <div
-	class="group relative rounded-xl border border-slate-900/60 bg-slate-950/40 p-3 transition hover:border-pink-500/50"
+	class="group surface-card relative p-3 transition hover:border-[var(--color-accent)]"
 	role="gridcell"
 	tabindex="0"
 	aria-label={`Drop zone for ${role}`}
-	on:dragover={handleDragOver}
-	on:drop={handleDrop}
+	ondragover={handleDragOver}
+	ondrop={handleDrop}
 >
 	<div class="flex items-center justify-between">
-		<span class="text-xs font-semibold tracking-[0.2em] text-slate-500 uppercase">{role}</span>
+		<span class="text-xs font-semibold text-[var(--color-accent)]">{role}</span>
 		{#if player}
 			<button
-				class="rounded-md border border-slate-700/70 px-2 py-0.5 text-[11px] text-slate-300 transition hover:border-red-500 hover:text-red-300 disabled:opacity-50 disabled:hover:border-slate-700 disabled:hover:text-slate-300"
+				class="rounded-md border border-black/50 bg-black/40 px-2 py-0.5 text-[11px] text-white/60 transition hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-text)] disabled:opacity-50"
 				disabled={readOnly}
-				on:click={onClear}
+				onclick={onClear}
 			>
 				Clear
 			</button>
@@ -45,29 +45,31 @@
 	</div>
 
 	{#if player}
-		<div
-			class="mt-2 rounded-lg border border-slate-800/60 bg-slate-900/60 p-3 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
-		>
-			<p class="text-sm font-semibold text-slate-100">{player.twitchUsername}</p>
-			<p class="text-[11px] text-slate-400">{player.riotId}</p>
-			<div class="mt-2 flex flex-wrap gap-1.5 text-[10px] text-slate-300">
-				<span class="rounded-full border border-slate-700/70 px-2 py-0.5"
-					>Peak {player.peakRank}</span
+		<div class="mt-2 rounded-lg border border-[rgba(185,185,185,0.2)] bg-black/30 p-3 text-sm">
+			<p class="text-sm font-semibold text-white">{player.twitchUsername}</p>
+			<p class="text-[11px] text-white/55">{player.riotId}</p>
+			<div class="mt-2 flex flex-wrap gap-1.5 text-[10px] text-white/62">
+				<span
+					class="rounded-md border border-[rgba(255,224,146,0.35)] bg-[rgba(255,224,146,0.08)] px-2 py-0.5 text-[var(--color-warning)]"
 				>
-				<span class="rounded-full border border-slate-700/70 px-2 py-0.5"
-					>Last {player.lastRank}</span
+					Peak {player.peakRank}
+				</span>
+				<span
+					class="rounded-md border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] px-2 py-0.5 text-white"
 				>
+					Last {player.lastRank}
+				</span>
 				{#if player.secondaryRole && player.secondaryRole !== 'N/A'}
-					<span class="rounded-full border border-slate-700/70 px-2 py-0.5">
-						Secondary · {player.secondaryRole}
+					<span class="rounded-md border border-[var(--border-default)] bg-black/30 px-2 py-0.5">
+						Secondary / {player.secondaryRole}
 					</span>
 				{/if}
 			</div>
 		</div>
 	{:else}
 		<div
-			class={`mt-3 flex h-14 items-center justify-center rounded-lg border border-dashed border-slate-700/80 text-[11px] text-slate-500 transition ${
-				readOnly ? 'opacity-70' : 'group-hover:border-pink-500/60 group-hover:text-pink-200'
+			class={`mt-3 flex h-14 items-center justify-center rounded-lg border border-dashed border-[rgba(205,211,248,0.22)] bg-black/30 text-[11px] text-white/55 transition ${
+				readOnly ? 'opacity-70' : 'group-hover:border-[var(--color-accent)] group-hover:text-white'
 			}`}
 		>
 			Drop player here
