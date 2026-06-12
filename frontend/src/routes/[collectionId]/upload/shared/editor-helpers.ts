@@ -154,7 +154,8 @@ export function applyOverridesToPayload(params: {
 				const summonerKey =
 					typeof override?.summoner === 'string' ? override.summoner.trim().toLowerCase() : '';
 				const fromSummoner = summonerKey ? assignmentBySummoner.get(summonerKey) : null;
-				const fromId = assignmentById.get(override.id) ?? assignmentById.get(override.summoner ?? '');
+				const fromId =
+					assignmentById.get(override.id) ?? assignmentById.get(override.summoner ?? '');
 				const assigned = fromSummoner ?? fromId ?? {};
 				const base = clonePayload(assigned);
 				const assignedFirst =
