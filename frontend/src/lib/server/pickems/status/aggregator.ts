@@ -33,7 +33,7 @@ export async function loadPickemsStatus(
 		typeof options?.tournament?.tournamentId === 'string' &&
 		options.tournament.tournamentId.trim().length
 			? options.tournament.tournamentId.trim()
-			: scope?.tournamentId ?? undefined;
+			: (scope?.tournamentId ?? undefined);
 
 	const normalizedScope: StatsScopeFilter | undefined =
 		scope?.scope === 'tournament'
@@ -49,7 +49,9 @@ export async function loadPickemsStatus(
 
 	const games = await loadGames(collectionId, normalizedScope);
 	const teamCatalog = options?.tournament ? buildTeamCatalogFromTournament(options.tournament) : [];
-	const playerCatalog = options?.tournament ? buildPlayerCatalogFromTournament(options.tournament) : [];
+	const playerCatalog = options?.tournament
+		? buildPlayerCatalogFromTournament(options.tournament)
+		: [];
 
 	return {
 		champions: buildChampionPickemsLeaderboards(games),
