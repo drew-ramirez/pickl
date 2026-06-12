@@ -173,7 +173,7 @@
 				<button
 					type="button"
 					class="inline-flex rounded-md bg-slate-800/50 p-1 hover:bg-slate-700"
-					on:click={prevMonth}
+					onclick={prevMonth}
 					aria-label="previous month"
 				>
 					<svg viewBox="0 0 20 20" class="h-4 w-4" fill="currentColor" aria-hidden="true">
@@ -187,7 +187,7 @@
 				<button
 					type="button"
 					class="inline-flex rounded-md bg-slate-800/50 p-1 hover:bg-slate-700"
-					on:click={nextMonth}
+					onclick={nextMonth}
 					aria-label="next month"
 				>
 					<svg viewBox="0 0 20 20" class="h-4 w-4" fill="currentColor" aria-hidden="true">
@@ -218,10 +218,10 @@
 						cell.inMonth ? 'text-slate-100 hover:bg-slate-700/50' : 'text-slate-500/60'
 					} ${
 						cell.inMonth && cell.day === selectedDay
-							? 'bg-pink-500/90 text-slate-950 hover:bg-pink-500'
+							? 'bg-[var(--color-accent)] text-black hover:brightness-110'
 							: ''
 					}`}
-					on:click={() => selectDay(cell.day, cell.inMonth)}
+					onclick={() => selectDay(cell.day, cell.inMonth)}
 				>
 					{cell.day}
 				</button>
@@ -232,14 +232,14 @@
 			<button
 				type="button"
 				class="rounded-md px-2 py-1 hover:bg-slate-800/70"
-				on:click={handleToday}
+				onclick={handleToday}
 			>
 				Set Today
 			</button>
 			<button
 				type="button"
 				class="rounded-md px-2 py-1 hover:bg-slate-800/70"
-				on:click={() => onClose?.()}
+				onclick={() => onClose?.()}
 			>
 				Close
 			</button>
@@ -255,10 +255,10 @@
 					type="button"
 					class={`mb-1 flex h-8 w-full items-center justify-center rounded-md text-sm ${
 						selectedHour === hour
-							? 'bg-sky-400 text-slate-950'
+							? 'bg-[var(--color-accent)] text-black'
 							: 'text-slate-100 hover:bg-slate-700/50'
 					}`}
-					on:click={() => selectHour(hour)}
+					onclick={() => selectHour(hour)}
 				>
 					{hour.toString().padStart(2, '0')}
 				</button>
@@ -271,10 +271,10 @@
 					type="button"
 					class={`mb-1 flex h-8 w-full items-center justify-center rounded-md text-sm ${
 						selectedMinute === minute
-							? 'bg-sky-400 text-slate-950'
+							? 'bg-[var(--color-accent)] text-black'
 							: 'text-slate-100 hover:bg-slate-700/50'
 					}`}
-					on:click={() => selectMinute(minute)}
+					onclick={() => selectMinute(minute)}
 				>
 					{minute.toString().padStart(2, '0')}
 				</button>
@@ -287,10 +287,10 @@
 					type="button"
 					class={`mb-2 flex h-8 w-full items-center justify-center rounded-md text-sm ${
 						selectedMeridiem === label
-							? 'bg-sky-400 text-slate-950'
+							? 'bg-[var(--color-accent)] text-black'
 							: 'text-slate-100 hover:bg-slate-700/50'
 					}`}
-					on:click={() => selectMeridiem(label as 'AM' | 'PM')}
+					onclick={() => selectMeridiem(label as 'AM' | 'PM')}
 				>
 					{label}
 				</button>
