@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
-import TeamCard from '$lib/components/TeamCard.svelte';
-import PageHero from '$lib/components/layout/PageHero.svelte';
-import PillNav from '$lib/components/system/PillNav.svelte';
+	import TeamCard from '$lib/components/TeamCard.svelte';
+	import PageHeader from '$lib/components/layout/PageHeader.svelte';
+	import TabNav from '$lib/components/system/TabNav.svelte';
+	import ModalShell from '$lib/components/system/ModalShell.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
@@ -362,35 +363,17 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 	}
 </script>
 
-<div class="dashboard-shell relative flex min-h-screen flex-col">
-	<div
-		class="radial-bg absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top,_rgba(236,72,153,0.06),_transparent_55%)]"
-	></div>
-
-	<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
-	<!-- HEADER -->
-	<PageHero
-		eyebrow="Tournament Draft Board"
+<section class="space-y-8">
+	<PageHeader
 		title={`${data.collection.name} Draft Board`}
-		subtitle="Drag players into roster slots and refine via filters"
+		description="Drag players into roster slots and refine via filters."
+		status={isCollectionAdmin
+			? { label: $mode === 'admin' ? 'Admin Mode' : 'Viewer Mode', tone: 'neutral' }
+			: null}
 	>
 		{#if isCollectionAdmin}
-			{#snippet rightActions()}
-				<span
-					class={`rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.3em] uppercase ${
-						$mode === 'admin'
-							? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
-							: 'border-slate-700/80 bg-slate-900/50 text-slate-300'
-					}`}
-				>
-					{$mode === 'admin' ? 'Admin' : 'Viewer'} Mode
-				</span>
-			{/snippet}
-		{/if}
-
-		{#if isCollectionAdmin}
-			{#snippet leftActions()}
-				<PillNav
+			{#snippet toolbar()}
+				<TabNav
 					items={[
 						{
 							label: 'Add Team',
@@ -399,7 +382,7 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 						},
 						{
 							label: 'Remove Last Team',
-							disabled: $mode !== 'admin' || $teams.length === 0,
+							disabled: $mode !== 'admin' || $teams.length <= 1,
 							value: 'remove'
 						},
 						{
@@ -439,7 +422,7 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 				/>
 			{/snippet}
 		{/if}
-	</PageHero>
+	</PageHeader>
 
 	<!-- TEAM ROSTERS -->
 	<div class="grid grid-cols-7 gap-3">
@@ -671,126 +654,95 @@ import PillNav from '$lib/components/system/PillNav.svelte';
 	</section>
 	</section>
 
-	{#if showSaveDraftModal}
-		<div
-			class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
-			role="dialog"
-			aria-modal="true"
+{#if showSaveDraftModal}
+	{#snippet draftModalActions()}
+		<button type="button" class="ui-button ui-button--ghost" onclick={closeSaveDraftModal}
+			>Cancel</button
 		>
-			<div
-				class="w-full max-w-lg rounded-2xl border border-slate-800/70 bg-slate-950/95 p-6 shadow-lg"
-			>
-				<header class="flex items-start justify-between">
-					<div>
-						<h2 class="text-lg font-semibold text-slate-100">Save Draft as Tournament</h2>
-						<p class="mt-1 text-sm text-slate-400">
-							All {draftedTeamCount} teams are filled. Name the tournament and choose a bracket format
-							to publish it.
-						</p>
-					</div>
-					<button
-						type="button"
-						class="rounded-full border border-slate-700/70 p-1 text-slate-300 hover:text-slate-100"
-						on:click={closeSaveDraftModal}
-						aria-label="Close"
-					>
-						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-							<path
-								d="M6 6L18 18M18 6L6 18"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-							/>
-						</svg>
-					</button>
-				</header>
+		<button
+			type="submit"
+			form="save-draft-form"
+			class="ui-button ui-button--success"
+			disabled={savingTournament || saveSuccess}
+		>
+			{#if savingTournament}
+				Saving...
+			{:else if saveSuccess}
+				Saved
+			{:else}
+				Save Tournament
+			{/if}
+		</button>
+	{/snippet}
 
-				<form class="mt-5 space-y-4" on:submit|preventDefault={saveDraftAsTournament}>
-					<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
-						Tournament Name
-						<input
-							class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-							type="text"
-							placeholder="e.g. Tiewhy TCS Winter 2025"
-							bind:value={tournamentName}
-							required
-							maxlength={120}
-						/>
-					</label>
+	<ModalShell
+		open={showSaveDraftModal}
+		title="Save Draft as Tournament"
+		description={`All ${draftedTeamCount} teams are filled. Name the tournament and choose a bracket format to publish it.`}
+		onClose={closeSaveDraftModal}
+		class="max-w-lg"
+		actions={draftModalActions}
+	>
+		<form
+			id="save-draft-form"
+			class="space-y-4"
+			onsubmit={(event) => {
+				event.preventDefault();
+				saveDraftAsTournament();
+			}}
+		>
+			<label class="ui-label">
+				Tournament Name
+				<input
+					class="ui-input"
+					type="text"
+					placeholder="e.g. Tiewhy TCS Winter 2025"
+					bind:value={tournamentName}
+					required
+					maxlength={120}
+				/>
+			</label>
 
-					<div class="grid gap-4 md:grid-cols-2">
-						<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
-							Stage Name
-							<input
-								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-								type="text"
-								placeholder="Main Stage"
-								bind:value={stageName}
-								required
-								maxlength={80}
-							/>
-						</label>
-
-						<label class="block text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">
-							Bracket Format
-							<select
-								class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-								bind:value={stageFormat}
-							>
-								{#each stageFormatOptions as option}
-									<option value={option.value}>{option.label}</option>
-								{/each}
-							</select>
-						</label>
-					</div>
-
-					{#if saveError}
-						<p
-							class="rounded-md border border-rose-600/70 bg-rose-600/10 px-3 py-2 text-sm text-rose-200"
-						>
-							{saveError}
-						</p>
-					{/if}
-
-					{#if saveSuccess}
-						<div
-							class="space-y-3 rounded-md border border-emerald-600/50 bg-emerald-500/10 p-4 text-sm text-emerald-200"
-						>
-							<p>Tournament saved! You can continue drafting or head over to set up the bracket.</p>
-							<a
-								class="inline-flex items-center gap-2 rounded-md border border-emerald-400/60 bg-emerald-500/10 px-3 py-1.5 text-emerald-100 hover:border-emerald-300"
-								href={`/${collectionId}/bracket/live${createdTournamentId ? `?tournamentId=${createdTournamentId}` : ''}`}
-							>
-								Go generate a Bracket
-								<span aria-hidden="true">→</span>
-							</a>
-						</div>
-					{/if}
-
-					<div class="flex items-center justify-end gap-2 pt-2">
-						<button
-							type="button"
-							class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500"
-							on:click={closeSaveDraftModal}
-						>
-							Cancel
-						</button>
-						<button
-							type="submit"
-							class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
-							disabled={savingTournament || saveSuccess}
-						>
-							{#if savingTournament}
-								Saving...
-							{:else if saveSuccess}
-								Saved
-							{:else}
-								Save Tournament
-							{/if}
-						</button>
-					</div>
-				</form>
+			<div class="grid gap-4 md:grid-cols-2">
+				<label class="ui-label">
+					Stage Name
+					<input
+						class="ui-input"
+						type="text"
+						placeholder="Main Stage"
+						bind:value={stageName}
+						required
+						maxlength={80}
+					/>
+				</label>
+				<label class="ui-label">
+					Bracket Format
+					<select class="ui-input" bind:value={stageFormat}>
+						{#each stageFormatOptions as option}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</select>
+				</label>
 			</div>
-		</div>
-	{/if}
-</div>
+
+			{#if saveError}
+				<p class="status-chip status-chip--danger text-sm">{saveError}</p>
+			{/if}
+
+			{#if saveSuccess}
+				<div
+					class="space-y-3 rounded-md border border-[rgba(0,255,89,0.34)] bg-[rgba(0,255,89,0.08)] p-4 text-sm text-white"
+				>
+					<p>Tournament saved! You can continue drafting or head over to set up the bracket.</p>
+					<a
+						class="inline-flex items-center gap-2 text-sm text-[var(--text-default)] underline decoration-[var(--border-strong)] hover:text-[var(--color-accent)]"
+						href={`/${collectionId}/bracket/live${createdTournamentId ? `?tournamentId=${createdTournamentId}` : ''}`}
+					>
+						Go generate a Bracket
+						<span aria-hidden="true">-&gt;</span>
+					</a>
+				</div>
+			{/if}
+		</form>
+	</ModalShell>
+{/if}

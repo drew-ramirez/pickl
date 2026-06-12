@@ -370,12 +370,28 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		teams.set(buildInitialTeams(options));
 	};
 
+	const nextAvailableTeamNumber = (arr: Team[]) => {
+		const taken = new Set<number>();
+
+		for (const team of arr) {
+			const match = /^Team\s+(\d+)$/i.exec(team.name ?? '');
+			if (!match) continue;
+			const number = Number(match[1]);
+			if (Number.isFinite(number) && number > 0) taken.add(number);
+		}
+
+		let next = 1;
+		while (taken.has(next)) next += 1;
+		return next;
+	};
+
 	// ---- new team management -------------------------------------------------
 	const addTeam = (name?: string) => {
 		if (!canAdmin || get(mode) !== 'admin') return;
 		teams.update((arr) => {
-			const nextName = name ?? `Team ${arr.length + 1}`;
-			const nextId = `team-${arr.length + 1}-${Date.now()}`;
+			const nextNumber = nextAvailableTeamNumber(arr);
+			const nextName = name ?? `Team ${nextNumber}`;
+			const nextId = `team-${nextNumber}-${Date.now()}`;
 			const t = createEmptyTeam(nextName, nextId); // guarantees all Role keys present (incl. "N/A")
 			return [...arr, t];
 		});
@@ -383,7 +399,10 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const removeTeam = (index: number) => {
 		if (!canAdmin || get(mode) !== 'admin') return;
-		teams.update((arr) => arr.filter((_, i) => i !== index));
+		teams.update((arr) => {
+			if (arr.length <= 1) return arr;
+			return arr.filter((_, i) => i !== index);
+		});
 	};
 
 	const renameTeam = (index: number, nextName: string) => {
