@@ -177,7 +177,9 @@ export async function saveFirstRoundConfig(
 	return document ? withoutMongoId(document) : null;
 }
 
-export function buildMatchIdTeamMap(config: BracketConfigSummary | null): Record<string, { teamAId: string | null; teamBId: string | null }> {
+export function buildMatchIdTeamMap(
+	config: BracketConfigSummary | null
+): Record<string, { teamAId: string | null; teamBId: string | null }> {
 	if (!config || !Array.isArray(config.firstRound)) return {};
 	const map: Record<string, { teamAId: string | null; teamBId: string | null }> = {};
 	for (const entry of config.firstRound) {

@@ -258,22 +258,22 @@
 		<div class="flex w-full justify-end">
 			<div class="flex items-center gap-3">
 				{#if saveStatus === 'success'}
-					<span class="text-sm text-emerald-300">Live results saved.</span>
+					<span class="status-chip status-chip--success">Live results saved.</span>
 				{:else if saveStatus === 'error'}
-					<span class="text-sm text-rose-300">Failed to save results.</span>
+					<span class="status-chip status-chip--danger">Failed to save results.</span>
 				{:else if $resultsError}
-					<span class="text-sm text-rose-300">{$resultsError}</span>
+					<span class="status-chip status-chip--danger">{$resultsError}</span>
 				{/if}
 				<button
 					type="button"
-					class="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+					class="ui-button ui-button--success"
 					onclick={handleSaveResults}
 					disabled={(!$hasUnsavedResults && !$hasUnsavedRoundRules) ||
 						$savingResults ||
 						!activeTournament}
 				>
 					{#if $savingResults}
-						Saving…
+						Saving...
 					{:else}
 						Save Live Results
 					{/if}
