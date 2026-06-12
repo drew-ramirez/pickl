@@ -305,10 +305,12 @@
 
 <div class="surface-card space-y-4">
 	<div
-		class={`scrollbar-theme max-h-[560px] overflow-y-auto ${scrollable ? 'overflow-visible' : ''}`}
+		class={`relative rounded-xl border border-[var(--border-default)] bg-[var(--surface-panel)] ${
+			scrollable ? 'scrollbar-theme max-h-[75vh] min-h-[420px] overflow-y-auto' : 'overflow-visible'
+		}`}
 	>
 		<div
-			class="section-header grid items-center border-b border-[var(--border-default)] px-4 py-3"
+			class="sticky top-0 z-20 grid items-center border-b border-[var(--border-default)] bg-[var(--surface-panel)] px-4 py-3 shadow-sm shadow-slate-950/40 backdrop-blur-sm"
 			style={`grid-template-columns:${gridTemplate}`}
 		>
 			<div class="text-xs font-semibold tracking-wide text-[var(--color-accent)]">Players</div>

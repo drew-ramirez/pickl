@@ -1,8 +1,19 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
+	import Pagination from '$lib/components/system/Pagination.svelte';
 	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { PageData } from './$types';
+
+	type LeaderboardEntry = {
+		userId: string;
+		displayName: string;
+		username: string;
+		avatar?: string | null;
+		discriminator?: string | null;
+		totalPoints?: number;
+		liveTotalPoints?: number;
+	};
 
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
@@ -13,7 +24,13 @@
 
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
-	const standings = $derived(data.standings ?? []);
+	const standings = $derived<LeaderboardEntry[]>((data.standings ?? []) as LeaderboardEntry[]);
+	const pageNumber = $derived(data.page ?? 1);
+	const totalPages = $derived(data.totalPages ?? 1);
+	const pageSize = $derived(data.pageSize ?? 10);
+	const total = $derived(data.total ?? standings.length);
+	const startRank = $derived((pageNumber - 1) * pageSize);
+	const hasLive = $derived(standings.some((entry) => entry.liveTotalPoints !== undefined));
 
 	const avatarUrl = (entry: {
 		userId: string;
@@ -29,6 +46,12 @@
 				: 0;
 		return `https://cdn.discordapp.com/embed/avatars/${fallbackIndex}.png`;
 	};
+
+	function hrefFor(p: number): string {
+		const searchParams = new URLSearchParams($page.url.search);
+		searchParams.set('page', String(p));
+		return `${$page.url.pathname}?${searchParams.toString()}`;
+	}
 </script>
 
 <PickemsHeader
@@ -52,7 +75,13 @@
 	<section class="ui-panel px-5 py-5">
 		<header class="mb-4 flex items-center justify-between text-sm font-semibold text-zinc-400">
 			<span>Rankings</span>
-			<span>Points</span>
+			<div class="flex items-center gap-4 text-[11px]">
+				<span>
+					Showing {standings.length ? `${startRank + 1}-${startRank + standings.length}` : '0'} of
+					{total}
+				</span>
+				<span>Points</span>
+			</div>
 		</header>
 		<div class="space-y-3">
 			{#each standings as entry, index}
@@ -60,7 +89,9 @@
 					class="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3"
 				>
 					<div class="flex items-center gap-3">
-						<span class="w-6 text-right text-sm font-semibold text-white/70">{index + 1}.</span>
+						<span class="w-8 text-right text-sm font-semibold text-white/70"
+							>{startRank + index + 1}.</span
+						>
 						<img
 							src={avatarUrl(entry)}
 							alt={`${entry.displayName}'s avatar`}
@@ -73,11 +104,19 @@
 						</div>
 					</div>
 					<div class="text-right">
-						<p class="text-lg font-semibold text-white">{entry.totalPoints ?? 0}</p>
+						<p class="text-lg font-semibold text-white">
+							{hasLive
+								? (entry.liveTotalPoints ?? entry.totalPoints ?? 0)
+								: (entry.totalPoints ?? 0)}
+						</p>
 						<p class="text-xs text-white/40">pts</p>
 					</div>
 				</div>
 			{/each}
 		</div>
+
+		{#if totalPages > 1}
+			<Pagination page={pageNumber} {totalPages} {hrefFor} class="mt-6" />
+		{/if}
 	</section>
 {/if}

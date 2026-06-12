@@ -1,5 +1,9 @@
 import type { PageServerLoad } from './$types';
 import { buildKnockoutBracketSnapshot } from '$lib/server/bracket/build-knockout-snapshot';
+import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import type { KnockoutBracketSnapshot } from '$lib/types/knockouts';
+
+const BRACKET_TTL_SECONDS = 10 * 60;
 
 export const load: PageServerLoad = async ({ parent }) => {
 	const parentData = await parent();
@@ -18,10 +22,28 @@ export const load: PageServerLoad = async ({ parent }) => {
 		};
 	}
 
-	const bracket = await buildKnockoutBracketSnapshot({
-		collectionId,
-		tournamentId: selectedTournamentId
-	});
+	const cacheKey = redisKey('pickems', 'bracket', collectionId, selectedTournamentId);
+	let bracket: KnockoutBracketSnapshot | null = null;
+
+	if (redisAvailable) {
+		bracket = (await redisGet<KnockoutBracketSnapshot>(cacheKey)) ?? null;
+		if (bracket) logCache('hit', cacheKey);
+		else logCache('miss', cacheKey);
+	}
+
+	if (!bracket) {
+		bracket = await buildKnockoutBracketSnapshot({
+			collectionId,
+			tournamentId: selectedTournamentId
+		});
+
+		if (redisAvailable && bracket) {
+			void redisSet(cacheKey, bracket, { ttlSeconds: BRACKET_TTL_SECONDS }).catch((err) =>
+				console.warn('[pickems] Failed to cache bracket snapshot', err)
+			);
+			logCache('set', cacheKey, { ttlSeconds: BRACKET_TTL_SECONDS });
+		}
+	}
 
 	const autoCloseAt = parentData.template?.autoCloseAt ?? null;
 	const locked =
