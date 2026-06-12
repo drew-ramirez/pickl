@@ -4,6 +4,7 @@
 	import TeamCard from '$lib/components/TeamCard.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import TabNav from '$lib/components/system/TabNav.svelte';
+	import Panel from '$lib/components/system/Panel.svelte';
 	import ModalShell from '$lib/components/system/ModalShell.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
@@ -99,6 +100,7 @@
 		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
 
 	$: draftedTeamCount = $teams.length;
+	$: canEditDraft = isCollectionAdmin && $mode === 'admin';
 
 	function resetModalState() {
 		saveError = null;
@@ -290,7 +292,7 @@
 		if (r.includes('gold')) return 'border-yellow-600 bg-yellow-700/30 text-yellow-200';
 		if (r.includes('silver')) return 'border-stone-500 bg-stone-700/40 text-stone-200';
 		if (r.includes('bronze')) return 'border-orange-800 bg-orange-900/40 text-orange-200';
-		return 'border-slate-700/70 bg-slate-800/50 text-slate-300';
+		return 'border-[var(--border-default)] bg-black/40 text-white/60';
 	}
 
 	// drag payload for roster drops
@@ -320,6 +322,37 @@
 		const encoded = ids.map((id) => encodeURIComponent(sanitize(id)).replace(/%20/g, '+'));
 		const query = encoded.join('%2C%2C'); // ",," encoded
 		return `https://op.gg/lol/multisearch/${region}?summoners=${query}`;
+	}
+
+	const assignedCount = (team: Team) =>
+		coreRoles.reduce((count, role) => count + (team.slots[role] ? 1 : 0), 0);
+
+	function addDraftTeam() {
+		if (!canEditDraft) return;
+		addTeam();
+		broadcastTeams();
+	}
+
+	function removeDraftTeam(index: number) {
+		if (!canEditDraft || $teams.length <= 1) return;
+		removeTeam(index);
+		broadcastTeams();
+	}
+
+	function removeLastDraftTeam() {
+		removeDraftTeam(Math.max(0, $teams.length - 1));
+	}
+
+	function resetDraftBoard() {
+		if (!canEditDraft) return;
+		resetTeams();
+		broadcastTeams();
+	}
+
+	function autoBalanceDraftBoard() {
+		if (!canEditDraft || $teams.length === 0) return;
+		autoBalance();
+		broadcastTeams();
 	}
 
 	let eventSource: EventSource | null = null;
@@ -382,7 +415,7 @@
 						},
 						{
 							label: 'Remove Last Team',
-							disabled: $mode !== 'admin' || $teams.length <= 1,
+							disabled: $mode !== 'admin' || $teams.length === 0,
 							value: 'remove'
 						},
 						{
@@ -404,17 +437,13 @@
 					on:select={({ detail }: CustomEvent<{ item: { value?: string } }>) => {
 						const action = detail.item.value;
 						if (action === 'add') {
-							addTeam();
-							broadcastTeams();
+							addDraftTeam();
 						} else if (action === 'remove') {
-							removeTeam(Math.max(0, $teams.length - 1));
-							broadcastTeams();
+							removeLastDraftTeam();
 						} else if (action === 'auto') {
-							autoBalance();
-							broadcastTeams();
+							autoBalanceDraftBoard();
 						} else if (action === 'reset') {
-							resetTeams();
-							broadcastTeams();
+							resetDraftBoard();
 						} else if (action === 'save') {
 							openSaveDraftModal();
 						}
@@ -424,235 +453,288 @@
 		{/if}
 	</PageHeader>
 
-	<!-- TEAM ROSTERS -->
-	<div class="grid grid-cols-7 gap-3">
-		{#each $teams as team, index}
-			<div class="flex flex-col rounded-xl border border-slate-900/60 bg-slate-900/30 p-3">
-				<!-- Captain at top -->
-				<div class="mb-2 text-[11px] tracking-wider text-slate-400">
-					<span class="uppercase">Captain:</span>
-					<span class="ml-1 font-medium text-slate-200">
-						{#if captainOf(team)}
-							{captainOf(team)!.twitchUsername || captainOf(team)!.riotId}
-						{:else}
-							Unassigned
-						{/if}
-					</span>
+	<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+		<section class="min-w-0 space-y-4">
+			<div class="flex flex-wrap items-end justify-between gap-3">
+				<div>
+					<p class="text-xs font-semibold text-[var(--color-accent)]">Draft board</p>
+					<p class="mt-1 text-sm text-[var(--text-muted)]">
+						{$teams.length} teams / {displayPlayers.length} available players
+					</p>
 				</div>
 
-				<!-- Slots -->
-				<TeamCard
-					{team}
-					compact
-					readOnly={$mode !== 'admin'}
-					assign={(role, player) => {
-						// first update locally
-						assignToSlot(index, role, player);
-						// then broadcast to others
-						broadcastTeams();
-					}}
-				/>
+				<div class="flex flex-wrap items-center gap-2 rounded-[8px] bg-black/20 p-1">
+					<button
+						type="button"
+						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(156,106,255,0.34)] bg-[var(--color-accent)] px-3 text-xs font-bold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+						onclick={addDraftTeam}
+						disabled={!canEditDraft}
+						title={canEditDraft ? 'Add team' : 'Sign in as collection admin to edit teams'}
+					>
+						Add Team
+					</button>
+					<button
+						type="button"
+						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+						onclick={removeLastDraftTeam}
+						disabled={!canEditDraft || $teams.length <= 1}
+						title={canEditDraft ? 'Remove last team' : 'Sign in as collection admin to edit teams'}
+					>
+						Remove Last
+					</button>
+					<button
+						type="button"
+						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+						onclick={autoBalanceDraftBoard}
+						disabled={!canEditDraft || $teams.length === 0}
+					>
+						Auto-Balance
+					</button>
+					<button
+						type="button"
+						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(255,0,72,0.28)] bg-black/30 px-3 text-xs font-semibold text-white/58 transition hover:border-[var(--color-danger)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+						onclick={resetDraftBoard}
+						disabled={!canEditDraft}
+					>
+						Reset
+					</button>
+				</div>
+			</div>
 
-				<!-- Team name + op.gg -->
-				<div
-					class="mt-3 flex items-center justify-between rounded-md border border-slate-800 bg-slate-900/60 px-2 py-1"
-				>
-					<div class="min-w-0 truncate text-xs font-semibold text-slate-200">
-						{team.name}
-					</div>
-
-					{#if toOpggMultiUrl(team)}
-						<a
-							class="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
-							href={toOpggMultiUrl(team)}
-							target="_blank"
-							rel="noopener noreferrer"
-							aria-label="Open OP.GG multi-search for {team.name}"
-							draggable="false"
-							on:mousedown|stopPropagation
-							on:click|stopPropagation
-							on:dragstart|stopPropagation
-						>
-							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-								<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-								<path
-									d="M20 20L16.65 16.65"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-								/>
-							</svg>
-						</a>
-					{:else}
-						<span
-							class="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-800/40 text-slate-600 opacity-50"
-							aria-hidden="true"
-							title="Add players to enable multi-search"
-						>
-							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-								<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-								<path
-									d="M20 20L16.65 16.65"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-								/>
-							</svg>
-						</span>
-					{/if}
-</div>
-</div>
-		{/each}
-	</div>
-
-	<!-- FILTERS -->
-	<form
-		class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-900/60 bg-slate-950/35 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
-	>
-		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
-		>
-			Search
-			<input
-				class="mt-1 w-56 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-				type="search"
-				placeholder="Twitch or Riot ID"
-				value={$settings.searchTerm}
-				on:input={onSearch}
-			/>
-		</label>
-
-		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
-		>
-			Primary Role
-			<select
-				class="mt-1 w-44 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-				value={$settings.roleFilter}
-				on:change={onRole}
-			>
-				<option value="All">All Roles</option>
-				<option value="Top">Top</option>
-				<option value="Jungle">Jungle</option>
-				<option value="Middle">Middle</option>
-				<option value="Bot">Bot</option>
-				<option value="Support">Support</option>
-			</select>
-		</label>
-
-		<label
-			class="flex flex-col gap-1 text-[10px] font-semibold tracking-[0.25em] text-slate-500 uppercase"
-		>
-			Rank
-			<select
-				class="mt-1 w-48 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none"
-				bind:value={rankSelected}
-			>
-				<option value="All">All Ranks</option>
-				<option value="Bronze">Bronze</option>
-				<option value="Silver">Silver</option>
-				<option value="Gold">Gold</option>
-				<option value="Platinum">Platinum</option>
-				<option value="Emerald">Emerald</option>
-				<option value="Diamond">Diamond</option>
-				<option value="Master">Master</option>
-				<option value="Grandmaster">Grandmaster</option>
-				<option value="Challenger">Challenger</option>
-			</select>
-		</label>
-
-		<div class="ml-auto flex items-center gap-2">
-			<span
-				class="rounded-full border border-slate-800/70 bg-slate-900/60 px-3 py-1 text-xs font-semibold text-slate-200"
-			>
-				{$teams.length} Teams
-			</span>
-			<span
-				class="rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-200"
-			>
-				{displayPlayers.length} Players
-			</span>
-		</div>
-	</form>
-
-	<!-- DRAFT POOL -->
-	<section class="rounded-3xl border border-slate-900/50 bg-slate-900/25 p-6">
-		<h3 class="mb-4 text-sm font-semibold tracking-[0.3em] text-slate-500 uppercase">Draft Pool</h3>
-
-		{#if displayPlayers.length === 0}
-			<p
-				class="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 px-4 py-8 text-center text-sm text-slate-400"
-			>
-				No players match the current filters.
-			</p>
-		{:else}
-			<ul
-				class="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-			>
-				{#each displayPlayers as p}
-					<li>
-						<!-- Card is the drag handle -->
-						<div
-							role="button"
-							tabindex="0"
-							class="relative rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2.5 hover:border-slate-600 focus:border-pink-500/60 focus:outline-none"
-							aria-label="Drag {p.twitchUsername || p.riotId}"
-							draggable="true"
-							on:dragstart={(e) => dragStart(p, e)}
-						>
-							{#if p.peakRank}
-								<span
-									class="absolute top-2 right-2 rounded-sm border px-1.5 py-[1px] text-[10px] {rankBadgeClasses(
-										p.peakRank
-									)}"
-								>
-									{p.peakRank}
-								</span>
-							{/if}
-
-							<div class="min-w-0 truncate pr-14 text-[13px] font-medium text-slate-100">
-								{p.twitchUsername || p.riotId}
+			<section class="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+				{#each $teams as team, index}
+					<article
+						class="surface-card flex min-h-[14rem] flex-col p-3 transition hover:border-[rgba(156,106,255,0.42)]"
+					>
+						<header class="mb-3 flex items-start justify-between gap-3">
+							<div class="min-w-0">
+								<div class="flex items-center gap-2">
+									<h2 class="truncate text-sm font-semibold text-white">{team.name}</h2>
+									<span class="text-[11px] font-semibold text-white/38">
+										{assignedCount(team)}/{coreRoles.length}
+									</span>
+								</div>
+								<p class="mt-1 truncate text-xs text-[var(--text-muted)]">
+									Captain:
+									<span class="font-semibold text-[var(--color-accent-soft)]">
+										{#if captainOf(team)}
+											{captainOf(team)!.twitchUsername || captainOf(team)!.riotId}
+										{:else}
+											Unassigned
+										{/if}
+									</span>
+								</p>
 							</div>
-							<div class="min-w-0 truncate text-[12px] text-slate-400">
-								{p.riotId}
-							</div>
-							<div class="text-[12px] text-slate-400">
-								{p.primaryRole}
-								{#if p.secondaryRole && p.secondaryRole !== 'N/A'}
-									• {p.secondaryRole}
+
+							<div class="flex shrink-0 items-center gap-1">
+								{#if toOpggMultiUrl(team)}
+									<a
+										class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
+										href={toOpggMultiUrl(team)}
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-label="Open OP.GG multi-search for {team.name}"
+										draggable="false"
+										onmousedown={(event) => event.stopPropagation()}
+										onclick={(event) => event.stopPropagation()}
+										ondragstart={(event) => event.stopPropagation()}
+									>
+										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+											<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+											<path
+												d="M20 20L16.65 16.65"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+											/>
+										</svg>
+									</a>
+								{:else}
+									<span
+										class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[var(--border-default)] bg-black/35 text-white/25"
+									>
+										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+											<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+											<path
+												d="M20 20L16.65 16.65"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+											/>
+										</svg>
+									</span>
 								{/if}
-							</div>
 
-							{#if toOpggUrl(p.riotId)}
-								<a
-									class="absolute right-1.5 bottom-1.5 inline-flex h-5 w-5 items-center justify-center rounded-sm border border-slate-700/70 bg-slate-800/60 hover:border-pink-500/60"
-									href={toOpggUrl(p.riotId)}
-									target="_blank"
-									rel="noopener noreferrer"
-									aria-label="Open OP.GG for {p.riotId}"
-									draggable="false"
-									on:mousedown|stopPropagation
-									on:click|stopPropagation
-									on:dragstart|stopPropagation
+								<button
+									type="button"
+									class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[rgba(255,0,72,0.22)] bg-black/30 text-white/42 transition hover:border-[var(--color-danger)] hover:text-[var(--color-danger)] disabled:cursor-not-allowed disabled:opacity-35"
+									onclick={() => removeDraftTeam(index)}
+									disabled={!canEditDraft || $teams.length <= 1}
+									aria-label="Remove {team.name}"
+									title="Remove team"
 								>
 									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-										<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
 										<path
-											d="M20 20L16.65 16.65"
+											d="M5 12H19"
 											stroke="currentColor"
 											stroke-width="2"
 											stroke-linecap="round"
 										/>
 									</svg>
-								</a>
-							{/if}
-						</div>
-					</li>
+								</button>
+							</div>
+						</header>
+
+						<TeamCard
+							{team}
+							compact
+							shell={false}
+							readOnly={$mode !== 'admin'}
+							assign={(role, player) => {
+								assignToSlot(index, role, player);
+								broadcastTeams();
+							}}
+						/>
+					</article>
 				{/each}
-			</ul>
-		{/if}
-	</section>
-	</section>
+			</section>
+		</section>
+
+		<aside class="min-w-0 xl:sticky xl:top-24 xl:self-start">
+			<Panel
+				title="Player Pool"
+				description="Filter, drag, and assign players without leaving the board."
+				accent="purple"
+				bodyClass="p-4"
+			>
+				<form class="grid gap-3">
+					<label class="ui-label">
+						Search
+						<input
+							class="ui-input w-full"
+							type="search"
+							placeholder="Twitch or Riot ID"
+							value={$settings.searchTerm}
+							oninput={onSearch}
+						/>
+					</label>
+
+					<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+						<label class="ui-label">
+							Primary Role
+							<select class="ui-input w-full" value={$settings.roleFilter} onchange={onRole}>
+								<option value="All">All Roles</option>
+								<option value="Top">Top</option>
+								<option value="Jungle">Jungle</option>
+								<option value="Middle">Middle</option>
+								<option value="Bot">Bot</option>
+								<option value="Support">Support</option>
+							</select>
+						</label>
+						<label class="ui-label">
+							Rank
+							<select class="ui-input w-full" bind:value={rankSelected}>
+								<option value="All">All Ranks</option>
+								<option value="Bronze">Bronze</option>
+								<option value="Silver">Silver</option>
+								<option value="Gold">Gold</option>
+								<option value="Platinum">Platinum</option>
+								<option value="Emerald">Emerald</option>
+								<option value="Diamond">Diamond</option>
+								<option value="Master">Master</option>
+								<option value="Grandmaster">Grandmaster</option>
+								<option value="Challenger">Challenger</option>
+							</select>
+						</label>
+					</div>
+				</form>
+
+				<div
+					class="mt-4 flex items-center justify-between gap-3 border-t border-[var(--border-default)] pt-3"
+				>
+					<span class="text-xs font-semibold text-[var(--text-muted)]">
+						{displayPlayers.length} players visible
+					</span>
+					<span class="text-xs font-semibold text-[var(--color-accent-soft)]">
+						Drag to a role slot
+					</span>
+				</div>
+
+				{#if displayPlayers.length === 0}
+					<p class="ui-empty-state mt-4 px-4 py-6">No players match the current filters.</p>
+				{:else}
+					<ul class="scrollbar-theme mt-4 max-h-[46rem] space-y-2 overflow-y-auto pr-1">
+						{#each displayPlayers as p}
+							<li>
+								<button
+									type="button"
+									class="group relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] border border-[rgba(185,185,185,0.16)] bg-black/28 px-3 py-2 text-left transition hover:border-[var(--color-accent)] hover:bg-[rgba(156,106,255,0.08)] focus:outline-none"
+									aria-label="Drag {p.twitchUsername || p.riotId}"
+									draggable="true"
+									ondragstart={(e) => dragStart(p, e)}
+								>
+									<div class="min-w-0">
+										<p class="truncate text-sm font-semibold text-white">
+											{p.twitchUsername || p.riotId}
+										</p>
+										<p class="truncate text-xs text-white/45">{p.riotId}</p>
+										<p class="mt-1 truncate text-xs text-[var(--color-accent-soft)]">
+											{p.primaryRole}
+											{#if p.secondaryRole && p.secondaryRole !== 'N/A'}
+												- {p.secondaryRole}
+											{/if}
+										</p>
+									</div>
+
+									<div class="flex shrink-0 flex-col items-end gap-2">
+										{#if p.peakRank}
+											<span
+												class={`rounded-[4px] border bg-black/65 px-1.5 py-[1px] text-[10px] ${rankBadgeClasses(
+													p.peakRank
+												)}`}
+											>
+												{p.peakRank}
+											</span>
+										{/if}
+										{#if toOpggUrl(p.riotId)}
+											<a
+												class="inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
+												href={toOpggUrl(p.riotId)}
+												target="_blank"
+												rel="noopener noreferrer"
+												aria-label="Open OP.GG for {p.riotId}"
+												draggable="false"
+												onmousedown={(event) => event.stopPropagation()}
+												onclick={(event) => event.stopPropagation()}
+												ondragstart={(event) => event.stopPropagation()}
+											>
+												<svg
+													width="12"
+													height="12"
+													viewBox="0 0 24 24"
+													fill="none"
+													aria-hidden="true"
+												>
+													<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+													<path
+														d="M20 20L16.65 16.65"
+														stroke="currentColor"
+														stroke-width="2"
+														stroke-linecap="round"
+													/>
+												</svg>
+											</a>
+										{/if}
+									</div>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</Panel>
+		</aside>
+	</div>
+</section>
 
 {#if showSaveDraftModal}
 	{#snippet draftModalActions()}
