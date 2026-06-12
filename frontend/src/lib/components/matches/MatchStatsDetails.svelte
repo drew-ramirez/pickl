@@ -29,15 +29,27 @@
 		{
 			key: 'combat',
 			label: 'Combat',
-				rows: [
-					{ label: 'KDA', get: (p) => p.stats.combat.kda },
-				{ label: 'Largest Killing Spree', get: (p) => p.stats.combat.largestKillingSpree, highlightLeader: true },
-				{ label: 'Largest Multi Kill', get: (p) => p.stats.combat.largestMultiKill, highlightLeader: true },
-				{ label: 'Crowd Control Score', get: (p) => p.stats.combat.crowdControlScore, highlightLeader: true },
+			rows: [
+				{ label: 'KDA', get: (p) => p.stats.combat.kda },
+				{
+					label: 'Largest Killing Spree',
+					get: (p) => p.stats.combat.largestKillingSpree,
+					highlightLeader: true
+				},
+				{
+					label: 'Largest Multi Kill',
+					get: (p) => p.stats.combat.largestMultiKill,
+					highlightLeader: true
+				},
+				{
+					label: 'Crowd Control Score',
+					get: (p) => p.stats.combat.crowdControlScore,
+					highlightLeader: true
+				},
 				{
 					label: 'First Blood',
 					get: (p) => Boolean(p.stats.combat.firstblood),
-					format: (v) => (v ? '●' : '○')
+					format: (v) => (v ? 'Yes' : 'No')
 				}
 			]
 		},
@@ -45,20 +57,56 @@
 			key: 'damage_dealt',
 			label: 'Damage Dealt',
 			rows: [
-				{ label: 'Total Damage to Champions', get: (p) => p.stats.damageDealt.totalToChampions, highlightLeader: true },
-				{ label: 'Physical Damage to Champions', get: (p) => p.stats.damageDealt.physicalToChampions, highlightLeader: true },
-				{ label: 'Magic Damage to Champions', get: (p) => p.stats.damageDealt.magicToChampions, highlightLeader: true },
-				{ label: 'True Damage to Champions', get: (p) => p.stats.damageDealt.trueToChampions, highlightLeader: true },
-				{ label: 'Total Damage Dealt', get: (p) => p.stats.damageDealt.totalDealt, highlightLeader: true },
-				{ label: 'Physical Damage Dealt', get: (p) => p.stats.damageDealt.physicalDealt, highlightLeader: true },
-				{ label: 'Magic Damage Dealt', get: (p) => p.stats.damageDealt.magicDealt, highlightLeader: true },
-				{ label: 'True Damage Dealt', get: (p) => p.stats.damageDealt.trueDealt, highlightLeader: true },
+				{
+					label: 'Total Damage to Champions',
+					get: (p) => p.stats.damageDealt.totalToChampions,
+					highlightLeader: true
+				},
+				{
+					label: 'Physical Damage to Champions',
+					get: (p) => p.stats.damageDealt.physicalToChampions,
+					highlightLeader: true
+				},
+				{
+					label: 'Magic Damage to Champions',
+					get: (p) => p.stats.damageDealt.magicToChampions,
+					highlightLeader: true
+				},
+				{
+					label: 'True Damage to Champions',
+					get: (p) => p.stats.damageDealt.trueToChampions,
+					highlightLeader: true
+				},
+				{
+					label: 'Total Damage Dealt',
+					get: (p) => p.stats.damageDealt.totalDealt,
+					highlightLeader: true
+				},
+				{
+					label: 'Physical Damage Dealt',
+					get: (p) => p.stats.damageDealt.physicalDealt,
+					highlightLeader: true
+				},
+				{
+					label: 'Magic Damage Dealt',
+					get: (p) => p.stats.damageDealt.magicDealt,
+					highlightLeader: true
+				},
+				{
+					label: 'True Damage Dealt',
+					get: (p) => p.stats.damageDealt.trueDealt,
+					highlightLeader: true
+				},
 				{
 					label: 'Largest Critical Strike',
 					get: (p) => p.stats.damageDealt.largestCriticalStrike,
 					highlightLeader: true
 				},
-				{ label: 'Damage to Turrets', get: (p) => p.stats.damageDealt.totalDamageToTurrets, highlightLeader: true },
+				{
+					label: 'Damage to Turrets',
+					get: (p) => p.stats.damageDealt.totalDamageToTurrets,
+					highlightLeader: true
+				},
 				{
 					label: 'Damage to Objectives',
 					get: (p) => p.stats.damageDealt.totalDamageToObjectives,
@@ -70,7 +118,11 @@
 			key: 'damage_taken',
 			label: 'Damage Taken & Healed',
 			rows: [
-				{ label: 'Damage Taken', get: (p) => p.stats.damageTakenAndHealed.damageTaken, highlightLeader: true },
+				{
+					label: 'Damage Taken',
+					get: (p) => p.stats.damageTakenAndHealed.damageTaken,
+					highlightLeader: true
+				},
 				{
 					label: 'Physical Damage Taken',
 					get: (p) => p.stats.damageTakenAndHealed.physicalDamageTaken,
@@ -91,7 +143,11 @@
 					get: (p) => p.stats.damageTakenAndHealed.selfMitigatedDamage,
 					highlightLeader: true
 				},
-				{ label: 'Damage Healed', get: (p) => p.stats.damageTakenAndHealed.damageHealed, highlightLeader: true }
+				{
+					label: 'Damage Healed',
+					get: (p) => p.stats.damageTakenAndHealed.damageHealed,
+					highlightLeader: true
+				}
 			]
 		},
 		{
@@ -100,7 +156,11 @@
 			rows: [
 				{ label: 'Vision Score', get: (p) => p.stats.vision.visionScore, highlightLeader: true },
 				{ label: 'Wards Placed', get: (p) => p.stats.vision.wardsPlaced, highlightLeader: true },
-				{ label: 'Wards Destroyed', get: (p) => p.stats.vision.wardsDestroyed, highlightLeader: true },
+				{
+					label: 'Wards Destroyed',
+					get: (p) => p.stats.vision.wardsDestroyed,
+					highlightLeader: true
+				},
 				{
 					label: 'Control Wards Purchased',
 					get: (p) => p.stats.vision.controlWardsPurchased,
@@ -112,10 +172,22 @@
 			key: 'income',
 			label: 'Income & Minions',
 			rows: [
-				{ label: 'Gold Earned', get: (p) => p.stats.incomeAndMinions.goldEarned, highlightLeader: true },
-				{ label: 'Gold Spent', get: (p) => p.stats.incomeAndMinions.goldSpent, highlightLeader: true },
+				{
+					label: 'Gold Earned',
+					get: (p) => p.stats.incomeAndMinions.goldEarned,
+					highlightLeader: true
+				},
+				{
+					label: 'Gold Spent',
+					get: (p) => p.stats.incomeAndMinions.goldSpent,
+					highlightLeader: true
+				},
 				{ label: 'CS', get: (p) => p.stats.incomeAndMinions.minionsKilled, highlightLeader: true },
-				{ label: 'Neutral Minions', get: (p) => p.stats.incomeAndMinions.neutralMinionsKilled, highlightLeader: true },
+				{
+					label: 'Neutral Minions',
+					get: (p) => p.stats.incomeAndMinions.neutralMinionsKilled,
+					highlightLeader: true
+				},
 				{
 					label: 'Jungle (Team)',
 					get: (p) => p.stats.incomeAndMinions.neutralMinionsKilledInTeamJungle,
@@ -132,8 +204,16 @@
 			key: 'misc',
 			label: 'Misc',
 			rows: [
-				{ label: 'Towers Destroyed', get: (p) => p.stats.misc.towersDestroyed, highlightLeader: true },
-				{ label: 'Inhibitors Destroyed', get: (p) => p.stats.misc.inhibitorsDestroyed, highlightLeader: true }
+				{
+					label: 'Towers Destroyed',
+					get: (p) => p.stats.misc.towersDestroyed,
+					highlightLeader: true
+				},
+				{
+					label: 'Inhibitors Destroyed',
+					get: (p) => p.stats.misc.inhibitorsDestroyed,
+					highlightLeader: true
+				}
 			]
 		}
 	];
@@ -146,8 +226,8 @@
 		const raw = row.get(player);
 		if (row.format) return row.format(raw);
 		if (typeof raw === 'number') return toDisplayNumber(raw);
-		if (typeof raw === 'boolean') return raw ? '●' : '○';
-		if (raw === null || raw === undefined) return '—';
+		if (typeof raw === 'boolean') return raw ? 'Yes' : 'No';
+		if (raw === null || raw === undefined || raw === '') return '—';
 		return String(raw);
 	}
 
@@ -174,20 +254,18 @@
 
 	function teamAccent(player: PlayerLine): string {
 		return player.team === 'Blue Side'
-			? 'bg-blue-500/20 text-blue-200 ring-blue-400/40'
-			: 'bg-rose-500/20 text-rose-200 ring-rose-400/40';
+			? 'bg-[rgba(19,165,255,0.16)] text-[var(--color-info)] ring-[rgba(19,165,255,0.42)]'
+			: 'bg-[rgba(255,0,72,0.16)] text-[var(--color-danger)] ring-[rgba(255,0,72,0.42)]';
 	}
 </script>
 
-<div class="space-y-4">
-	<div
-		class="rounded-xl border border-slate-900/60 bg-slate-900/40 max-h-[560px] overflow-y-auto scrollbar-theme"
-	>
+<div class="surface-card space-y-4">
+	<div class="scrollbar-theme max-h-[560px] overflow-y-auto">
 		<div
-			class="grid items-center border-b border-slate-800/60 px-4 py-3 sticky top-0 z-10 bg-slate-900"
+			class="section-header sticky top-0 z-10 grid items-center border-b border-[var(--border-default)] px-4 py-3"
 			style={`grid-template-columns:${gridTemplate}`}
 		>
-			<div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Players</div>
+			<div class="text-xs font-semibold tracking-wide text-[var(--color-accent)]">Players</div>
 			{#each players as p}
 				<div class="flex flex-col items-center gap-1">
 					<ChampionIcon
@@ -199,7 +277,7 @@
 						placeholderClass="text-[10px]"
 					/>
 					<div
-						class="w-full truncate text-center text-[11px] font-semibold leading-tight text-slate-100"
+						class="w-full truncate text-center text-[11px] leading-tight font-semibold text-white"
 						title={`${p.summoner} • ${p.champion}`}
 					>
 						{p.summoner}
@@ -209,22 +287,24 @@
 		</div>
 
 		{#each sections as section}
-			<section class="border-b border-slate-800/60 last:border-b-0">
-				<div class="bg-slate-800/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">
+			<section class="border-b border-[var(--border-default)] last:border-b-0">
+				<div
+					class="bg-black/35 px-4 py-2 text-[11px] font-semibold tracking-wide text-[var(--color-accent-soft)]"
+				>
 					{section.label}
 				</div>
 
 				<div class="grid" style={`grid-template-columns:${gridTemplate}`}>
 					{#each section.rows as row}
 						<div class="contents">
-							<div class="border-t border-slate-800/60 px-4 py-2 text-sm text-slate-200">
+							<div class="border-t border-[var(--border-default)] px-4 py-2 text-sm text-white/78">
 								{row.label}
 							</div>
 							{#each players as p}
 								<div
-									class="border-t border-slate-800/60 px-4 py-2 text-center text-sm font-medium"
-									class:text-amber-300={isLeader(row, p)}
-									class:font-semibold={isLeader(row, p)}
+									class={`border-t border-[var(--border-default)] px-4 py-2 text-center text-sm font-medium ${
+										isLeader(row, p) ? 'font-semibold text-[var(--color-warning)]' : 'text-white/70'
+									}`}
 								>
 									{formatValue(row, p)}
 								</div>

@@ -21,25 +21,21 @@
 	]);
 </script>
 
-<div class="rounded-md border border-slate-800/60 bg-slate-900/40 p-3">
-	<div
-		class="mb-3 flex items-center justify-between text-xs font-semibold tracking-wide text-slate-400 uppercase"
-	>
-		<span>blue totals</span>
-		<span>red totals</span>
+<div class="surface-card p-3">
+	<div class="mb-3 flex items-center justify-between text-xs font-semibold">
+		<span class="text-[var(--color-info)]">Blue totals</span>
+		<span class="text-[var(--color-danger)]">Red totals</span>
 	</div>
 
 	<div class="space-y-3">
 		{#each rows as r}
 			<div>
-				<div
-					class="mb-1 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
-				>
+				<div class="mb-1 text-center text-[11px] font-semibold text-white/70">
 					{r.key}
 				</div>
 
 				<div class="flex items-center gap-3">
-					<div class="w-24 text-right text-[12px] font-semibold text-slate-200">
+					<div class="w-24 text-right text-[12px] font-semibold text-white">
 						{fmt(r.left)}
 					</div>
 
@@ -47,7 +43,7 @@
 						<BalancedBar left={r.left} right={r.right} />
 					</div>
 
-					<div class="w-24 text-[12px] font-semibold text-slate-200">
+					<div class="w-24 text-[12px] font-semibold text-white">
 						{fmt(r.right)}
 					</div>
 				</div>

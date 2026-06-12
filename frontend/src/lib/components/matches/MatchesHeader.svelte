@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PageHeader from '$lib/components/layout/PageHeader.svelte';
+
 	const props = $props<{
 		lastUpdated: number;
 		total: number;
@@ -9,15 +11,11 @@
 	const last = $derived(new Date(props.lastUpdated ?? Date.now()));
 	const title = $derived(props.title ?? 'Matches');
 	const subtitle = $derived(props.subtitle ?? 'Chronological match summaries');
+	const description = $derived(`${subtitle} - ${props.total ?? 0} total - Updated ${fmt(last)}`);
 
 	function fmt(d: Date): string {
 		return `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
 	}
 </script>
 
-<header class="flex items-start justify-between">
-	<div class="space-y-1">
-		<h1 class="text-2xl font-semibold text-slate-100">{title}</h1>
-		<p class="text-sm text-slate-400">{subtitle}</p>
-	</div>
-</header>
+<PageHeader {title} {description} />
