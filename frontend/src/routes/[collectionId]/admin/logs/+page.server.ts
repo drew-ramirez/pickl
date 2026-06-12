@@ -5,7 +5,8 @@ import { hasMongoConfiguration } from '$lib/server/mongo/client';
 const WHITELIST_USER_IDS = new Set<string>(['138128674359738368']);
 
 const isSessionAdmin = (session: any, collectionId: string): boolean => {
-	if (!session?.collectionPermissions || typeof session.collectionPermissions !== 'object') return false;
+	if (!session?.collectionPermissions || typeof session.collectionPermissions !== 'object')
+		return false;
 	const entry = session.collectionPermissions[collectionId];
 	return Boolean(entry?.isAdmin);
 };

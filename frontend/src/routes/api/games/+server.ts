@@ -44,7 +44,6 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
 	return sanitized;
 }
 
-
 export const GET: RequestHandler = async (event) => {
 	ensureMongo();
 	requireAdmin(event);
@@ -202,11 +201,19 @@ export const POST: RequestHandler = async (event) => {
 				for (const scope of scopes) {
 					invalidateStatsCache({ collectionId, scope });
 					void loadStats(collectionId, scope).catch((err) => {
-						console.warn('[stats] recompute after game upsert failed', { collectionId, scope }, err);
+						console.warn(
+							'[stats] recompute after game upsert failed',
+							{ collectionId, scope },
+							err
+						);
 					});
 				}
 			} catch (err) {
-				console.warn('[stats] failed to schedule recompute after game upsert', { collectionId }, err);
+				console.warn(
+					'[stats] failed to schedule recompute after game upsert',
+					{ collectionId },
+					err
+				);
 			}
 		})();
 	}

@@ -33,9 +33,10 @@ export const POST: RequestHandler = async (event) => {
 
 	const allowedScopes: GameScope[] = ['pickup', 'tournament'];
 	const scopeFilter: GameScopeFilter = {
-		scope: scopeCandidate && allowedScopes.includes(scopeCandidate as GameScope)
-			? (scopeCandidate as GameScope)
-			: undefined,
+		scope:
+			scopeCandidate && allowedScopes.includes(scopeCandidate as GameScope)
+				? (scopeCandidate as GameScope)
+				: undefined,
 		tournamentId,
 		tournamentStageId
 	};
