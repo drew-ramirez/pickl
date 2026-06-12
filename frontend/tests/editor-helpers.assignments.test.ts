@@ -1,13 +1,30 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, expect, it } from 'vitest';
 import { applyOverridesToPayload } from '../src/routes/[collectionId]/upload/shared/editor-helpers';
-import type { PlayerRow, TeamObjectives, TeamSide } from '../src/routes/[collectionId]/upload/screenshot-import/types';
+import type {
+	PlayerRow,
+	TeamObjectives,
+	TeamSide
+} from '../src/routes/[collectionId]/upload/screenshot-import/types';
 
 const teamNames: Record<TeamSide, string> = { blue: 'Blue Side', red: 'Red Side' };
 const teamDisplayNames: Record<TeamSide, string> = { blue: 'Blue', red: 'Red' };
 const teamObjectives: Record<TeamSide, TeamObjectives> = {
-	blue: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', elders_or_grubs: '0' },
-	red: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', elders_or_grubs: '0' }
+	blue: {
+		towers: '0',
+		inhibitors: '0',
+		barons: '0',
+		dragons: '0',
+		heralds: '0',
+		elders_or_grubs: '0'
+	},
+	red: {
+		towers: '0',
+		inhibitors: '0',
+		barons: '0',
+		dragons: '0',
+		heralds: '0',
+		elders_or_grubs: '0'
+	}
 };
 
 describe('applyOverridesToPayload assignments', () => {
@@ -76,18 +93,18 @@ describe('applyOverridesToPayload assignments', () => {
 		});
 
 		const updated = (result.teams?.[0]?.players ?? [])[0];
-		assert.equal(updated.income_and_minions.gold_earned, 100);
-		assert.equal(updated.income_and_minions.gold_spent, 200);
-		assert.equal(updated.income_and_minions.minions_killed, 300);
-		assert.equal(updated.income_and_minions.neutral_minions_killed, 1);
-		assert.equal(updated.income_and_minions.neutral_minions_killed_in_team_jungle, 2);
-		assert.equal(updated.income_and_minions.neutral_minions_killed_in_enemy_jungle, 3);
+		expect(updated.income_and_minions.gold_earned).toBe(100);
+		expect(updated.income_and_minions.gold_spent).toBe(200);
+		expect(updated.income_and_minions.minions_killed).toBe(300);
+		expect(updated.income_and_minions.neutral_minions_killed).toBe(1);
+		expect(updated.income_and_minions.neutral_minions_killed_in_team_jungle).toBe(2);
+		expect(updated.income_and_minions.neutral_minions_killed_in_enemy_jungle).toBe(3);
 
-		assert.equal(updated.damage_taken_and_healed.damage_healed, 50);
-		assert.equal(updated.damage_taken_and_healed.damage_taken, 60);
-		assert.equal(updated.damage_taken_and_healed.physical_damage_taken, 70);
-		assert.equal(updated.damage_taken_and_healed.magic_damage_taken, 80);
-		assert.equal(updated.damage_taken_and_healed.true_damage_taken, 90);
-		assert.equal(updated.damage_taken_and_healed.self_mitigated_damage, 100);
+		expect(updated.damage_taken_and_healed.damage_healed).toBe(50);
+		expect(updated.damage_taken_and_healed.damage_taken).toBe(60);
+		expect(updated.damage_taken_and_healed.physical_damage_taken).toBe(70);
+		expect(updated.damage_taken_and_healed.magic_damage_taken).toBe(80);
+		expect(updated.damage_taken_and_healed.true_damage_taken).toBe(90);
+		expect(updated.damage_taken_and_healed.self_mitigated_damage).toBe(100);
 	});
 });
