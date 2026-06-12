@@ -418,9 +418,7 @@ export function getPendingResultsSnapshot(): Array<{
 	const matchesById = new Map(state.matches.map((m) => [m.id, m]));
 
 	const slotName = (slot: SlotRef): string =>
-		'teamId' in slot
-			? idx.get(slot.teamId) ?? slot.teamId
-			: resolveSlot(slot, matchesById, idx);
+		'teamId' in slot ? (idx.get(slot.teamId) ?? slot.teamId) : resolveSlot(slot, matchesById, idx);
 
 	return Array.from(pendingResults.entries()).map(([matchId, score]) => {
 		const match = matchesById.get(matchId);

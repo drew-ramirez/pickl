@@ -224,7 +224,7 @@
 	}
 </script>
 
-<section class="mx-auto w-full max-w-[1400px] flex-1 space-y-10 px-6 py-10">
+<section class="w-full space-y-8">
 	<LiveBracketHero
 		tabs={bracketTabs()}
 		{activeTab}
