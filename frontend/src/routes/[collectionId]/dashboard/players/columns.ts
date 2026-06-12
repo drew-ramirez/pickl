@@ -46,9 +46,19 @@ export const buildPlayerColumns = (showTeamsColumn: boolean): PlayerColumn[] => 
 		{ key: 'losses', label: 'LOSS', tooltip: 'Total losses', align: 'right' },
 		{ key: 'winRate', label: 'WR%', tooltip: 'Win rate percentage', align: 'right' },
 		{ key: 'kda', label: 'KDA', tooltip: 'Average kills/deaths/assists ratio', align: 'right' },
-		{ key: 'averageGameTime', label: 'AVG GT', tooltip: 'Average game length played', align: 'right' },
+		{
+			key: 'averageGameTime',
+			label: 'AVG GT',
+			tooltip: 'Average game length played',
+			align: 'right'
+		},
 		{ key: 'csPerMin', label: 'CS/M', tooltip: 'Creep score per minute', align: 'right' },
-		{ key: 'damagePerMin', label: 'DMG/M', tooltip: 'Damage to champions per minute', align: 'right' },
+		{
+			key: 'damagePerMin',
+			label: 'DMG/M',
+			tooltip: 'Damage to champions per minute',
+			align: 'right'
+		},
 		{ key: 'goldPerMin', label: 'GP/M', tooltip: 'Gold earned per minute', align: 'right' },
 		{ key: 'damageShare', label: 'DMG%', tooltip: 'Share of team damage dealt', align: 'right' },
 		{ key: 'visionScorePerGame', label: 'VSN/G', tooltip: 'Vision score per game', align: 'right' },
@@ -65,7 +75,13 @@ export const buildPlayerColumns = (showTeamsColumn: boolean): PlayerColumn[] => 
 
 	const withWidths = base.map((col, idx) => ({
 		...col,
-		width: col.width ?? (idx === 0 ? '200px' : col.key === 'signatureChampion' ? 'minmax(150px,1fr)' : 'minmax(84px,1fr)'),
+		width:
+			col.width ??
+			(idx === 0
+				? '200px'
+				: col.key === 'signatureChampion'
+					? 'minmax(150px,1fr)'
+					: 'minmax(84px,1fr)'),
 		sticky: idx === 0
 	}));
 

@@ -182,42 +182,43 @@
 	};
 </script>
 
-<section class="space-y-8">
-	<header class="flex flex-col gap-3">
-		<h2 class="text-2xl font-semibold text-slate-100">Sortable Stat Grids</h2>
+<section class="space-y-6">
+	<header class="flex flex-col gap-1">
+		<h2 class="text-2xl font-semibold text-zinc-100">Sortable Stat Grids</h2>
+		<p class="text-sm text-zinc-400">Reference view for scoped player and team metrics.</p>
 	</header>
 
-	<div
-		class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-900/70 bg-slate-900/40 px-4 py-4 text-xs"
-	>
-		<div class="flex items-center gap-2">
-			<span class="tracking-wide text-slate-500 uppercase">Role Filter</span>
-			<select
-				class="rounded-md border border-slate-800 bg-slate-950 px-3 py-1 text-slate-200"
-				bind:value={roleSelection}
-			>
-				{#each roleOptions as role}
-					<option value={role}>{role}</option>
-				{/each}
-			</select>
-		</div>
+	<div class="rounded-lg border border-zinc-800 bg-zinc-950 p-4">
+		<div class="flex flex-wrap items-center gap-3">
+			<label class="text-sm font-medium text-zinc-400">
+				Role filter
+				<select
+					class="ml-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-1 text-zinc-100"
+					bind:value={roleSelection}
+				>
+					{#each roleOptions as role}
+						<option value={role}>{role}</option>
+					{/each}
+				</select>
+			</label>
 
-		<div class="flex items-center gap-2">
-			<span class="tracking-wide text-slate-500 uppercase">Default Sort</span>
-			<select
-				class="rounded-md border border-slate-800 bg-slate-950 px-3 py-1 text-slate-200"
-				bind:value={currentSort}
-			>
-				{#each sortOptions as option}
-					<option value={option.key}>{option.label}</option>
-				{/each}
-			</select>
+			<label class="text-sm font-medium text-zinc-400">
+				Default sort
+				<select
+					class="ml-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-1 text-zinc-100"
+					bind:value={currentSort}
+				>
+					{#each sortOptions as option}
+						<option value={option.key}>{option.label}</option>
+					{/each}
+				</select>
+			</label>
 		</div>
 	</div>
 
-	<div class="overflow-x-auto rounded-xl border border-slate-900/70 bg-slate-900/30">
-		<table class="min-w-full divide-y divide-slate-900/60 text-sm">
-			<thead class="bg-slate-950/60 text-xs tracking-wide text-slate-500 uppercase">
+	<div class="overflow-x-auto rounded-lg border border-zinc-800">
+		<table class="ui-table">
+			<thead>
 				<tr>
 					<th class="px-4 py-3 text-left">Player</th>
 					<th class="px-4 py-3 text-left">Team</th>
@@ -229,13 +230,13 @@
 						<th class="px-4 py-3 text-left">
 							<button
 								type="button"
-								class="inline-flex items-center gap-1 text-slate-400 transition hover:text-slate-100"
+								class="inline-flex items-center gap-1 text-zinc-300 transition hover:text-zinc-100"
 								on:click={() => toggleSort(option.key)}
 							>
 								{option.label}
-								<span class="text-[10px] text-slate-500">
+								<span class="text-[10px] text-zinc-500">
 									{#if currentSort === option.key}
-										{sortDirection === 'desc' ? '?' : '?'}
+										{sortDirection === 'desc' ? '▼' : '▲'}
 									{/if}
 								</span>
 							</button>
@@ -243,31 +244,31 @@
 					{/each}
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-slate-900/50 bg-slate-950/30 text-slate-300">
+			<tbody class="divide-y divide-zinc-800 bg-zinc-950/30">
 				{#each sortedPlayers as entry}
-					<tr class="hover:bg-slate-900/60">
-						<td class="px-4 py-3 font-semibold text-slate-100">{entry.player}</td>
-						<td class="px-4 py-3">{entry.team}</td>
-						<td class="px-4 py-3 text-slate-400">{entry.role}</td>
-						<td class="px-4 py-3">{entry.champion}</td>
-						<td class="px-4 py-3">{entry.games}</td>
-						<td class="px-4 py-3">{entry.wins}</td>
-						<td class="px-4 py-3">{entry.kda.toFixed(1)}</td>
-						<td class="px-4 py-3">{entry.damageShare}%</td>
-						<td class="px-4 py-3">{entry.csPerMin.toFixed(1)}</td>
-						<td class="px-4 py-3">{entry.goldPerMin}</td>
-						<td class="px-4 py-3">{entry.objDmgPerMin}</td>
-						<td class="px-4 py-3">{entry.visionPer10.toFixed(1)}</td>
-						<td class="px-4 py-3">{entry.wardsClearedPer10.toFixed(1)}</td>
-						<td class="px-4 py-3">{entry.controlWardsPerGame.toFixed(1)}</td>
+					<tr class="hover:bg-zinc-900/60">
+						<td class="px-4 py-3 font-semibold text-zinc-100">{entry.player}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.team}</td>
+						<td class="px-4 py-3 text-zinc-400">{entry.role}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.champion}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.games}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.wins}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.kda.toFixed(1)}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.damageShare}%</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.csPerMin.toFixed(1)}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.goldPerMin}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.objDmgPerMin}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.visionPer10.toFixed(1)}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.wardsClearedPer10.toFixed(1)}</td>
+						<td class="px-4 py-3 text-zinc-200">{entry.controlWardsPerGame.toFixed(1)}</td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
 	</div>
 
-	<p class="text-xs text-slate-500">
-		All values are mock data to illustrate layout. Real numbers will come from parsed post-game
-		scoreboards scoped to the active collection.
+	<p class="text-sm text-zinc-400">
+		Values on this page are driven by scoped sample statistics for quick inspection of the table
+		behavior. Data source wiring can replace these samples as needed.
 	</p>
 </section>

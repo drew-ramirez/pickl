@@ -19,19 +19,19 @@
 		<a
 			href={hrefFor(Math.max(1, page - 1))}
 			aria-disabled={page === 1}
-			class="rounded-md border border-slate-800/60 bg-slate-900/50 px-2 py-1 text-xs font-semibold tracking-wide text-slate-200 hover:bg-slate-800/40 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+			class="rounded-[5px] border border-[var(--border-default)] bg-[var(--surface-card)] px-2 py-1 text-xs font-semibold text-white/70 hover:border-[var(--color-accent)] hover:text-white aria-disabled:pointer-events-none aria-disabled:opacity-50"
 		>
 			&laquo;
 		</a>
 
-		{#each pages as p}
+		{#each pages as p (p)}
 			<a
 				href={hrefFor(p)}
 				aria-current={p === page ? 'page' : undefined}
-				class={`rounded-md px-2 py-1 text-xs font-semibold tracking-wide ${
+				class={`rounded-md px-2 py-1 text-xs font-semibold ${
 					p === page
-						? 'bg-slate-700 text-slate-100'
-						: 'border border-slate-800/60 bg-slate-900/50 text-slate-200 hover:bg-slate-800/40'
+						? 'border border-[var(--color-accent)] bg-[var(--color-accent)] text-black shadow-[0_0_12px_rgba(97,1,255,0.32)]'
+						: 'border border-[var(--border-default)] bg-[var(--surface-card)] text-white/70 hover:border-[var(--color-accent)] hover:text-white'
 				}`}
 			>
 				{p}
@@ -41,7 +41,7 @@
 		<a
 			href={hrefFor(Math.min(totalPages, page + 1))}
 			aria-disabled={page >= totalPages}
-			class="rounded-md border border-slate-800/60 bg-slate-900/50 px-2 py-1 text-xs font-semibold tracking-wide text-slate-200 hover:bg-slate-800/40 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+			class="rounded-[5px] border border-[var(--border-default)] bg-[var(--surface-card)] px-2 py-1 text-xs font-semibold text-white/70 hover:border-[var(--color-accent)] hover:text-white aria-disabled:pointer-events-none aria-disabled:opacity-50"
 		>
 			&raquo;
 		</a>

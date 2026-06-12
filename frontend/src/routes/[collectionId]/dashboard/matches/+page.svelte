@@ -46,7 +46,7 @@
 			{/each}
 		</div>
 
-		<Pagination page={page} {totalPages} hrefFor={hrefFor} class="pt-3" />
+		<Pagination {page} {totalPages} {hrefFor} class="pt-3" />
 	{:else}
 		<p class="rounded-lg border border-slate-900/60 bg-slate-900/30 p-4 text-sm text-slate-400">
 			NO MATCHES HAVE BEEN ADDED YET
