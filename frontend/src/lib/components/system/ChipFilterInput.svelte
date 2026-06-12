@@ -111,7 +111,7 @@
 				.map((k: TokenKey) => `${k}:`);
 		}
 
-		// now we're in "key:partial" state – suggest values
+		// now we're in "key:partial" state - suggest values
 		const { activeKey: matchKey, value } = resolveContext(raw);
 
 		if (!matchKey) return [];
@@ -178,30 +178,30 @@
 	}}
 >
 	<div
-		class="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2"
+		class="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-[8px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] bg-gradient-to-b from-white/[0.035] to-[rgba(20,20,20,0.04)] px-3 py-2 focus-within:border-[var(--color-accent)]"
 		role="list"
 	>
-		{#each tokens as token, idx}
+		{#each tokens as token, idx (`${token.key}:${token.value}:${idx}`)}
 			<span
-				class="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-200"
+				class="inline-flex items-center gap-1 rounded-md border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] px-2 py-1 text-xs font-semibold text-white"
 				role="listitem"
 			>
-				<span class="text-slate-400">{token.key}:</span>
+				<span class="text-[var(--color-accent-soft)]">{token.key}:</span>
 				<span>{token.value}</span>
 				<button
 					type="button"
-					class="text-slate-500 hover:text-slate-200"
+					class="text-[var(--text-subtle)] hover:text-[var(--text-default)]"
 					aria-label="Remove filter"
 					onclick={() => removeToken(idx)}
 				>
-					×
+					&times;
 				</button>
 			</span>
 		{/each}
 
 		<input
 			type="text"
-			class="w-full min-w-0 flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
+			class="w-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40"
 			placeholder={props.placeholder ?? 'Add filter (player:, champion:, team:, scope:)'}
 			bind:value={inputValue}
 			onkeydown={handleKeydown}
@@ -212,13 +212,13 @@
 
 	{#if showDropdown && activeSuggestions.length}
 		<ul
-			class="scrollbar-theme absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-800/70 bg-slate-950/90 p-1 text-sm text-slate-100 shadow-xl backdrop-blur"
+			class="scrollbar-theme absolute top-full right-0 left-0 z-[3000] mt-1 max-h-60 overflow-y-auto rounded-[8px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] p-1 text-sm text-white shadow-xl"
 		>
-			{#each activeSuggestions as s}
+			{#each activeSuggestions as s (s)}
 				<li>
 					<button
 						type="button"
-						class="w-full rounded-md px-3 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800/70"
+						class="w-full rounded-md px-3 py-1.5 text-left text-xs text-white/80 hover:bg-[var(--surface-accent-muted)] hover:text-white"
 						onclick={() => applySuggestion(s)}
 					>
 						{s}

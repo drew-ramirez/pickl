@@ -2,6 +2,8 @@
 	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
+	import Panel from '$lib/components/system/Panel.svelte';
+	import EmptyState from '$lib/components/system/EmptyState.svelte';
 	import { applyOverridesToPayload } from '../shared/editor-helpers';
 	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
 	import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
@@ -234,9 +236,7 @@
 				}))
 			];
 			players = normalizeSlots(next);
-			baselineStatsById = Object.fromEntries(
-				players.map((p) => [p.id, cloneStats(p.stats ?? {})])
-			);
+			baselineStatsById = Object.fromEntries(players.map((p) => [p.id, cloneStats(p.stats ?? {})]));
 			editedFieldsById = {};
 			loadState = 'ready';
 		} catch (err) {
@@ -354,7 +354,9 @@
 		// Track diffs for logging
 		const baseline = baselineStatsById[playerId] ?? {};
 		const getNested = (obj: any) =>
-			field.split('.').reduce((acc, key) => (acc && typeof acc === 'object' ? acc[key] : undefined), obj);
+			field
+				.split('.')
+				.reduce((acc, key) => (acc && typeof acc === 'object' ? acc[key] : undefined), obj);
 		const before = getNested(baseline);
 		const afterCandidate = players.find((p) => p.id === playerId)?.stats ?? {};
 		const after = getNested(afterCandidate);
@@ -403,28 +405,28 @@
 
 		const playerStatAssignments = Object.fromEntries(
 			players.flatMap((p) => {
-			const combat = p.stats.combat;
-			const dmg = p.stats.damageDealt;
-			const taken = p.stats.damageTakenAndHealed;
-			const vision = p.stats.vision;
-			const income = p.stats.incomeAndMinions;
-			const misc = p.stats.misc;
-			const firstBloodFlag =
-				typeof (combat as any).firstblood === 'string'
-					? (combat as any).firstblood === 'true'
-					: Boolean((combat as any).firstblood);
-			const payload = {
-				team: p.team,
-				summoner: p.summoner,
-				champion: p.champion,
-				combat: {
-					kda: combat.kda,
-					largest_killing_spree: toNumber(combat.largestKillingSpree),
-					largest_multi_kill: toNumber(combat.largestMultiKill),
-					crowd_control_score: toNumber(combat.crowdControlScore),
-					first_blood: firstBloodFlag,
-					first_blood_kill: firstBloodFlag
-				},
+				const combat = p.stats.combat;
+				const dmg = p.stats.damageDealt;
+				const taken = p.stats.damageTakenAndHealed;
+				const vision = p.stats.vision;
+				const income = p.stats.incomeAndMinions;
+				const misc = p.stats.misc;
+				const firstBloodFlag =
+					typeof (combat as any).firstblood === 'string'
+						? (combat as any).firstblood === 'true'
+						: Boolean((combat as any).firstblood);
+				const payload = {
+					team: p.team,
+					summoner: p.summoner,
+					champion: p.champion,
+					combat: {
+						kda: combat.kda,
+						largest_killing_spree: toNumber(combat.largestKillingSpree),
+						largest_multi_kill: toNumber(combat.largestMultiKill),
+						crowd_control_score: toNumber(combat.crowdControlScore),
+						first_blood: firstBloodFlag,
+						first_blood_kill: firstBloodFlag
+					},
 					damage_dealt: {
 						total_to_champions: toNumber(dmg.totalToChampions),
 						physical_to_champions: toNumber(dmg.physicalToChampions),
@@ -452,29 +454,29 @@
 						wards_destroyed: toNumber(vision.wardsDestroyed),
 						control_wards_purchased: toNumber(vision.controlWardsPurchased)
 					},
-				income_and_minions: {
-					gold_earned: toNumber(income.goldEarned),
-					gold_spent: toNumber(income.goldSpent),
-					minions_killed: toNumber(income.minionsKilled),
-					neutral_minions_killed: toNumber(income.neutralMinionsKilled),
+					income_and_minions: {
+						gold_earned: toNumber(income.goldEarned),
+						gold_spent: toNumber(income.goldSpent),
+						minions_killed: toNumber(income.minionsKilled),
+						neutral_minions_killed: toNumber(income.neutralMinionsKilled),
 						neutral_minions_killed_in_team_jungle: toNumber(
 							income.neutralMinionsKilledInTeamJungle
 						),
 						neutral_minions_killed_in_enemy_jungle: toNumber(
 							income.neutralMinionsKilledInEnemyJungle
 						)
-				},
-				misc: {
-					towers_destroyed: toNumber(misc.towersDestroyed),
-					inhibitors_destroyed: toNumber(misc.inhibitorsDestroyed),
-					firstblood: firstBloodFlag
-				}
-			};
+					},
+					misc: {
+						towers_destroyed: toNumber(misc.towersDestroyed),
+						inhibitors_destroyed: toNumber(misc.inhibitorsDestroyed),
+						firstblood: firstBloodFlag
+					}
+				};
 
-			// simplified: only key by id, not also by summoner
-			return [[p.id, payload]];
-		})
-	);
+				// simplified: only key by id, not also by summoner
+				return [[p.id, payload]];
+			})
+		);
 
 		const playerRows: PlayerRow[] = players.map((p) => ({
 			id: p.id,
@@ -573,7 +575,7 @@
 			const name = player?.summoner ?? player?.champion ?? pid;
 			for (const [field, { before, after }] of Object.entries(fields)) {
 				const label = friendlyLabels[field] ?? field;
-				const entry = `${name} ${label} ${before ?? 0}→${after ?? 0}`;
+				const entry = `${name} ${label} ${before ?? 0} -> ${after ?? 0}`;
 				if (!changesByPlayer[name]) changesByPlayer[name] = [];
 				changesByPlayer[name].push({ field: label, before: before ?? 0, after: after ?? 0 });
 				if (changeSnippets.length < 6) {
@@ -581,8 +583,7 @@
 				}
 			}
 		}
-		const logSummary =
-			changeSnippets.length > 0 ? changeSnippets.join(', ') : 'Updated match';
+		const logSummary = changeSnippets.length > 0 ? changeSnippets.join(', ') : 'Updated match';
 
 		saving = true;
 		try {
@@ -606,112 +607,98 @@
 </script>
 
 <section class="space-y-6">
-	<header
-		class="rounded-2xl border border-slate-800/70 bg-slate-950/70 px-6 py-4 shadow-lg shadow-slate-950/50"
+	<Panel
+		title="Edit Matches"
+		description="Search and load an existing game, then update its stats and save your edits."
 	>
-		<div class="flex flex-col gap-3">
-			<div class="flex flex-col">
-				<p class="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">Upload</p>
-				<h1 class="text-xl font-semibold text-slate-50">Edit</h1>
-				<p class="text-sm text-slate-400">Load an existing game, adjust stats, and save updates.</p>
-			</div>
+		<div class="space-y-4">
+			<label class="ui-label">
+				Search filters
+				<ChipFilterInput
+					tokens={filters}
+					keySuggestions={['player', 'champion', 'team', 'scope']}
+					valueSuggestionsByKey={{
+						player: playerSuggestions,
+						team: teamSuggestions,
+						champion: championSuggestions,
+						scope: scopeSuggestions
+					}}
+					on:inputChange={({ detail }) => handleFilterInput(detail)}
+					on:change={({ detail }) => {
+						filters = detail.tokens;
+						void fetchRecent();
+						if (selectedId) void fetchSuggestions();
+					}}
+				/>
+			</label>
 
-		<div class="flex flex-wrap items-center gap-2">
-				<div class="flex min-w-0 flex-1">
-					<ChipFilterInput
-						tokens={filters}
-						keySuggestions={['player', 'champion', 'team', 'scope']}
-						valueSuggestionsByKey={{
-							player: playerSuggestions,
-							team: teamSuggestions,
-							champion: championSuggestions,
-							scope: scopeSuggestions
-						}}
-						on:inputChange={({ detail }) => handleFilterInput(detail)}
-						on:change={({ detail }) => {
-							filters = detail.tokens;
-							void fetchRecent();
-							if (selectedId) void fetchSuggestions();
-						}}
-					/>
-				</div>
-				<label class="flex items-center gap-2 text-xs text-slate-400" for="from-date">
+			<div class="grid gap-2 md:grid-cols-[1fr_auto_auto_auto] md:items-end">
+				<label class="ui-label" for="from-date">
 					From
-					<input
-						id="from-date"
-						type="date"
-						class="h-10 rounded-lg border border-slate-800 bg-slate-950/70 px-2 text-xs text-slate-100 outline-none focus:border-pink-500"
-						style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238da2c6%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2218%22 rx=%222%22 ry=%222%22/%3E%3Cline x1=%2216%22 y1=%222%22 x2=%2216%22 y2=%226%22/%3E%3Cline x1=%228%22 y1=%222%22 x2=%228%22 y2=%226%22/%3E%3Cline x1=%223%22 y1=%2210%22 x2=%2221%22 y2=%2210%22/%3E%3C/svg%3E'); background-position: right 8px center; background-repeat: no-repeat;"
-						bind:value={fromDate}
-					/>
+					<input id="from-date" type="date" class="ui-input" bind:value={fromDate} />
 				</label>
-				<label class="flex items-center gap-2 text-xs text-slate-400" for="to-date">
+				<label class="ui-label" for="to-date">
 					To
-					<input
-						id="to-date"
-						type="date"
-						class="h-10 rounded-lg border border-slate-800 bg-slate-950/70 px-2 text-xs text-slate-100 outline-none focus:border-pink-500"
-						style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238da2c6%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2218%22 rx=%222%22 ry=%222%22/%3E%3Cline x1=%2216%22 y1=%222%22 x2=%2216%22 y2=%226%22/%3E%3Cline x1=%228%22 y1=%222%22 x2=%228%22 y2=%226%22/%3E%3Cline x1=%223%22 y1=%2210%22 x2=%2221%22 y2=%2210%22/%3E%3C/svg%3E'); background-position: right 8px center; background-repeat: no-repeat;"
-						bind:value={toDate}
-					/>
+					<input id="to-date" type="date" class="ui-input" bind:value={toDate} />
 				</label>
 				<button
 					type="button"
-					class="h-10 rounded-lg border border-slate-700 bg-slate-900/70 px-3 text-sm font-semibold text-slate-200 transition hover:border-pink-500/60 hover:text-pink-100"
+					class="ui-button"
 					onclick={() => {
 						void fetchRecent();
 						void fetchSuggestions();
 					}}
 				>
-					Apply Dates
+					Apply dates
 				</button>
 			</div>
 
 			{#if suggestions.length}
-				<div class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-3">
-					<p class="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">
-						Matches
-					</p>
+				<div class="space-y-2">
+					<h2 class="text-sm font-semibold text-zinc-100">Suggested matches</h2>
 					<ul class="grid gap-2 sm:grid-cols-2">
 						{#each suggestions as s}
 							<li>
 								<button
 									type="button"
-									class="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-left text-sm text-slate-100 hover:border-pink-500/60 hover:text-pink-100"
+									class="ui-button ui-button--ghost w-full justify-between"
 									onclick={() => fetchGame(s.id)}
 								>
 									<span class="truncate">{s.label}</span>
-									<span class="text-[11px] text-slate-400">Load</span>
+									<span class="text-xs text-zinc-400">Load</span>
 								</button>
 							</li>
 						{/each}
 					</ul>
 				</div>
 			{:else}
-				<div class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-3">
-					<p class="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">Recent</p>
+				<div class="space-y-2">
+					<h2 class="text-sm font-semibold text-zinc-100">Recent matches</h2>
 					{#if recent.length}
 						<ul class="grid gap-2 sm:grid-cols-2">
 							{#each recent as r}
 								<li>
 									<button
 										type="button"
-										class="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-left text-sm text-slate-100 hover:border-pink-500/60 hover:text-pink-100"
+										class="ui-button ui-button--ghost w-full justify-between"
 										onclick={() => fetchGame(r.id)}
 									>
 										<span class="truncate">{r.label}</span>
-										<span class="text-[11px] text-slate-400">Load</span>
+										<span class="text-xs text-zinc-400">Load</span>
 									</button>
 								</li>
 							{/each}
 						</ul>
 					{:else}
-						<p class="text-sm text-slate-500">No recent games found.</p>
+						<EmptyState
+							title="No recent matches"
+							description="Apply filters or upload one of these match payloads to start."
+						/>
 					{/if}
 				</div>
 			{/if}
 		</div>
-	</header>
+	</Panel>
 
 	{#if loadState === 'ready' && match}
 		<EditableMatchStats
@@ -728,17 +715,24 @@
 		<div class="flex gap-2">
 			<button
 				type="button"
-				class="rounded-lg border border-pink-500/70 bg-pink-600/80 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed"
+				class="ui-button"
 				onclick={save}
 				disabled={!Object.keys(editedFieldsById).length || saving}
 			>
-				{saving ? 'Saving…' : Object.keys(editedFieldsById).length ? 'Save Updates' : 'Save Updates'}
+				{saving
+					? 'Saving...'
+					: Object.keys(editedFieldsById).length
+						? 'Save Updates'
+						: 'Save Updates'}
 			</button>
 		</div>
 	{:else if loadState === 'idle'}
-		<p class="text-sm text-slate-500">Add filters to fetch games</p>
+		<EmptyState
+			title="No game selected"
+			description="Apply filters and choose a match to begin editing."
+		/>
 	{:else if loadState === 'loading'}
-		<p class="text-sm text-slate-400">Loading…</p>
+		<p class="text-sm text-zinc-400">Loading...</p>
 	{:else if loadState === 'error'}
 		<p class="text-sm text-rose-300">{loadError}</p>
 	{/if}
