@@ -57,11 +57,22 @@
 	});
 
 	const isRight = (col: Column) => (col.align ?? 'left') === 'right';
-	const columnTemplate = $derived(
-		columns
-			.map((col: Column, i: number) => col.width ?? (i === 0 ? '200px' : 'minmax(84px,1fr)'))
-			.join(' ')
+	const concreteColumnWidth = (width: string) => {
+		const minmaxMatch = width.trim().match(/^minmax\(\s*([^,]+)\s*,/i);
+		return minmaxMatch?.[1]?.trim() ?? width;
+	};
+	const columnWidth = (col: Column, index: number) =>
+		concreteColumnWidth(col.width ?? (index === 0 ? '200px' : '96px'));
+	const columnWidthPx = (width: string) => {
+		const match = width.trim().match(/^(-?\d+(?:\.\d+)?)px$/i);
+		return match ? Math.max(0, Number.parseFloat(match[1])) : 96;
+	};
+	const tableColumnWidths = $derived(columns.map(columnWidth));
+	const tableMinWidth = $derived(
+		tableColumnWidths.reduce((total: number, width: string) => total + columnWidthPx(width), 0)
 	);
+	const ariaSort = (key: string) =>
+		sortKey === key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none';
 
 	const valueFor = (row: any, key: string) => {
 		const accessor = accessors[key];
@@ -98,82 +109,160 @@
 </script>
 
 <div
-	class="overflow-x-auto rounded-[8px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] bg-gradient-to-b from-white/[0.035] to-[rgba(20,20,20,0.04)]"
+	class="relative isolate overflow-hidden rounded-[8px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)]"
 >
-	<div class="scrollbar-theme overflow-auto" style={`max-height:${maxHeight}`}>
-		<!-- HEADER -->
-		<div
-			class="section-header sticky top-0 z-10 text-xs text-white/60"
-			style={`--cols:${columnTemplate}`}
+	<div
+		class="scrollbar-theme relative isolate overflow-auto bg-[var(--surface-card)]"
+		style={`max-height:${maxHeight}`}
+	>
+		<table
+			class="relative z-0 border-separate border-spacing-0 text-sm"
+			style={`width:max(100%, ${tableMinWidth}px); table-layout:fixed`}
 		>
-			<div class="grid [grid-template-columns:var(--cols)]">
-				{#each columns as column (column.key)}
-					{@const sticky = column.sticky ?? (stickyFirstColumn && column.key === firstColumnKey)}
-					<div
-						class={`px-4 py-3 ${isRight(column) ? 'text-right' : 'text-left'} ${column.key !== firstColumnKey ? 'tabular-nums' : ''} ${
-							sticky ? 'section-header sticky left-0 z-5' : ''
-						}`}
-					>
-						<button
-							type="button"
-							class={`group inline-flex w-full items-center gap-1 text-xs font-semibold tracking-tight transition ${
-								isRight(column) ? 'justify-end' : 'justify-start'
-							} ${sortKey === column.key ? 'text-[var(--color-accent)]' : 'hover:text-white'}`}
-							onclick={() => toggleSort(column.key)}
-							title={column.tooltip}
-							aria-label={column.tooltip ? `Sort by ${column.tooltip}` : `Sort by ${column.label}`}
-						>
-							<span class="whitespace-nowrap">{column.label}</span>
-							<span class="inline-flex h-2.5 w-2.5 items-center justify-center">
-								<svg
-									class={`h-full w-full transition-all ${
-										sortDirection === 'desc' ? '' : 'rotate-180'
-									} ${sortKey === column.key ? 'text-[var(--color-accent)] opacity-100' : 'text-white opacity-0 group-hover:opacity-50'}`}
-									viewBox="0 0 12 12"
-									aria-hidden="true"
-								>
-									<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
-								</svg>
-							</span>
-						</button>
-					</div>
+			<colgroup>
+				{#each tableColumnWidths as width}
+					<col style={`width:${width}`} />
 				{/each}
-			</div>
-		</div>
-
-		<!-- BODY -->
-		<div
-			class="divide-y divide-[var(--border-default)] bg-[var(--surface-card)]"
-			style={`--cols:${columnTemplate}`}
-		>
-			{#each sortedRows as row, rowIndex (rowKey ? rowKey(row, rowIndex) : rowIndex)}
-				<div
-					class="grid [grid-template-columns:var(--cols)] transition hover:bg-[rgba(156,106,255,0.08)]"
-				>
+			</colgroup>
+			<thead class="text-xs text-white/60 shadow-[0_10px_18px_rgba(0,0,0,0.4)]">
+				<tr>
 					{#each columns as column (column.key)}
 						{@const sticky = column.sticky ?? (stickyFirstColumn && column.key === firstColumnKey)}
-						{@const right = isRight(column)}
-						<div
-							class={`px-4 py-2 whitespace-nowrap ${right ? 'text-right tabular-nums' : 'text-left'} ${
+						<th
+							scope="col"
+							aria-sort={ariaSort(column.key)}
+							class={`section-header sticky top-0 z-[30] overflow-hidden border-b border-[var(--border-strong)] px-4 py-3 ${
+								isRight(column) ? 'text-right' : 'text-left'
+							} ${column.key !== firstColumnKey ? 'tabular-nums' : ''} ${
 								sticky
-									? 'sticky left-0 z-1 border-r border-[var(--border-default)] bg-[var(--surface-card)] text-white'
-									: 'text-white/68'
+									? 'sortable-grid-header-sticky relative left-0 z-[50] border-r border-[var(--border-default)]'
+									: ''
 							}`}
 						>
-							{#if cell}
-								{@render cell({
-									row,
-									column,
-									value: valueFor(row, column.key),
-									rowIndex
-								})}
-							{:else}
-								{valueFor(row, column.key)}
-							{/if}
-						</div>
+							<button
+								type="button"
+								class={`group inline-flex w-full items-center gap-1 text-xs font-semibold tracking-tight transition ${
+									isRight(column) ? 'justify-end' : 'justify-start'
+								} ${sortKey === column.key ? 'text-[var(--color-accent)]' : 'hover:text-white'}`}
+								onclick={() => toggleSort(column.key)}
+								title={column.tooltip}
+								aria-label={column.tooltip ? `Sort by ${column.tooltip}` : `Sort by ${column.label}`}
+							>
+								<span class="truncate">{column.label}</span>
+								<span class="inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+									<svg
+										class={`h-full w-full transition-all ${
+											sortDirection === 'desc' ? '' : 'rotate-180'
+										} ${sortKey === column.key ? 'text-[var(--color-accent)] opacity-100' : 'text-white opacity-0 group-hover:opacity-50'}`}
+										viewBox="0 0 12 12"
+										aria-hidden="true"
+									>
+										<path d="M6 9 2 3h8L6 9z" fill="currentColor" />
+									</svg>
+								</span>
+							</button>
+						</th>
 					{/each}
-				</div>
-			{/each}
-		</div>
+				</tr>
+			</thead>
+			<tbody>
+				{#each sortedRows as row, rowIndex (rowKey ? rowKey(row, rowIndex) : rowIndex)}
+					<tr class="sortable-grid-row group">
+						{#each columns as column (column.key)}
+							{@const sticky = column.sticky ?? (stickyFirstColumn && column.key === firstColumnKey)}
+							{@const right = isRight(column)}
+							{#if column.key === firstColumnKey}
+								<th
+									scope="row"
+									class={`sortable-grid-body-cell overflow-hidden border-b border-[var(--border-default)] px-4 py-2 whitespace-nowrap text-white transition ${
+										right ? 'text-right tabular-nums' : 'text-left'
+									} ${
+										sticky
+											? 'sortable-grid-sticky-cell sticky left-0 z-[30] border-r border-[var(--border-default)]'
+											: ''
+									}`}
+								>
+									{#if cell}
+										{@render cell({
+											row,
+											column,
+											value: valueFor(row, column.key),
+											rowIndex
+										})}
+									{:else}
+										{valueFor(row, column.key)}
+									{/if}
+								</th>
+							{:else}
+								<td
+									class={`sortable-grid-body-cell overflow-hidden border-b border-[var(--border-default)] px-4 py-2 whitespace-nowrap text-white/68 transition ${
+										right ? 'text-right tabular-nums' : 'text-left'
+									} ${
+										sticky
+											? 'sortable-grid-sticky-cell sticky left-0 z-[30] border-r border-[var(--border-default)] text-white'
+											: ''
+									}`}
+								>
+									{#if cell}
+										{@render cell({
+											row,
+											column,
+											value: valueFor(row, column.key),
+											rowIndex
+										})}
+									{:else}
+										{valueFor(row, column.key)}
+									{/if}
+								</td>
+							{/if}
+						{/each}
+					</tr>
+				{/each}
+			</tbody>
+		</table>
 	</div>
 </div>
+
+<style>
+	.sortable-grid-row {
+		--sortable-grid-row-bg: var(--surface-card);
+	}
+
+	.sortable-grid-row:hover {
+		--sortable-grid-row-bg: color-mix(
+			in srgb,
+			var(--surface-card) 92%,
+			var(--color-accent) 8%
+		);
+	}
+
+	.sortable-grid-body-cell {
+		background: var(--sortable-grid-row-bg);
+	}
+
+	.sortable-grid-sticky-cell,
+	.sortable-grid-header-sticky {
+		isolation: isolate;
+	}
+
+	.sortable-grid-sticky-cell::after,
+	.sortable-grid-header-sticky::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		right: -8px;
+		bottom: 0;
+		width: 8px;
+		pointer-events: none;
+	}
+
+	.sortable-grid-sticky-cell::after {
+		background: var(--sortable-grid-row-bg);
+		box-shadow: 6px 0 12px rgba(0, 0, 0, 0.18);
+	}
+
+	.sortable-grid-header-sticky::after {
+		background: var(--gradient-section-header), var(--surface-panel-muted);
+		box-shadow: 6px 0 12px rgba(0, 0, 0, 0.22);
+	}
+</style>

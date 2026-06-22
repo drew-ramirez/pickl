@@ -260,7 +260,7 @@ a {
 }
 
 .section-header {
-	background: var(--gradient-section-header);
+	background: var(--gradient-section-header), var(--surface-panel-muted);
 }
 
 .scrollbar-theme {
