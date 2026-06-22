@@ -57,6 +57,116 @@
 		return 'purple';
 	};
 
+	type TeamSummary = StatsPageData['teamSummaries'][number];
+	type TeamPerformer = TeamSummary['topPerformers'][number];
+
+	const parseCompactMetric = (value?: string | null) => {
+		if (!value) return Number.NEGATIVE_INFINITY;
+		if (value.toLowerCase().includes('perfect')) return Number.POSITIVE_INFINITY;
+		const match = value.match(/-?\d+(?:\.\d+)?\s*([kmb])?/i);
+		if (!match) return Number.NEGATIVE_INFINITY;
+
+		const [, suffix] = match;
+		const parsed = Number.parseFloat(match[0]);
+		if (!Number.isFinite(parsed)) return Number.NEGATIVE_INFINITY;
+
+		const multiplier =
+			suffix?.toLowerCase() === 'b'
+				? 1_000_000_000
+				: suffix?.toLowerCase() === 'm'
+					? 1_000_000
+					: suffix?.toLowerCase() === 'k'
+						? 1_000
+						: 1;
+
+		return parsed * multiplier;
+	};
+
+	const compactMetricValue = (value?: string | null) =>
+		(value ?? '--')
+			.replace(
+				/\s+(gold|dmg|damage|obj dmg|vision\/game|vision|wards\/game|wards|kills\/game|kills|deaths\/game|deaths|towers\/game|towers|obj\/game|dragons\/game|barons\/game)$/i,
+				''
+			)
+			.trim();
+
+	const impactDamageLabel = (performer?: TeamPerformer) => performer?.damageShare ?? '--';
+	const impactKdaLabel = (performer?: TeamPerformer) =>
+		performer?.kda ? `${performer.kda} KDA` : '-- KDA';
+	const impactLineLabel = (performer?: TeamPerformer, includeDamageUnit = false) => {
+		if (!performer) return 'No MVP yet';
+		const damage = includeDamageUnit
+			? `${impactDamageLabel(performer)} dmg share`
+			: impactDamageLabel(performer);
+		return `${performer.name} | ${damage} | ${impactKdaLabel(performer)}`;
+	};
+
+	const sideSortRank = (team: TeamSummary, index: number) => {
+		const label = teamLabel(team).toLowerCase();
+		if (label.includes('blue')) return 0;
+		if (label.includes('red')) return 1;
+		return index + 2;
+	};
+
+	const sideShortLabel = (team: TeamSummary) => {
+		const label = teamLabel(team);
+		const lower = label.toLowerCase();
+		if (lower.includes('blue')) return 'Blue';
+		if (lower.includes('red')) return 'Red';
+		return team.shortName ?? label;
+	};
+
+	const leadingSide = (left: number, right: number) => {
+		if (!Number.isFinite(left) || !Number.isFinite(right)) return 'Even';
+		const tolerance = Math.max(0.0001, Math.max(Math.abs(left), Math.abs(right)) * 0.001);
+		if (Math.abs(left - right) <= tolerance) return 'Even';
+		return left > right ? 'left' : 'right';
+	};
+
+	const headToHeadTeams = $derived.by(() =>
+		teamSummaries.length === 2
+			? teamSummaries
+					.map((team, index) => ({ team, index }))
+					.sort((a, b) => sideSortRank(a.team, a.index) - sideSortRank(b.team, b.index))
+					.map(({ team }) => team)
+			: []
+	);
+
+	const makeComparisonCard = (label: string, left?: string | null, right?: string | null) => {
+		const leftScore = parseCompactMetric(left);
+		const rightScore = parseCompactMetric(right);
+
+		return {
+			label,
+			left: compactMetricValue(left),
+			right: compactMetricValue(right),
+			leader: leadingSide(leftScore, rightScore)
+		};
+	};
+
+	const sideComparisonCards = $derived.by(() => {
+		const [left, right] = headToHeadTeams;
+		if (!left || !right) return [];
+
+		return [
+			makeComparisonCard('KDA', left.kda, right.kda),
+			makeComparisonCard('Economy', left.avgGold, right.avgGold),
+			makeComparisonCard('Damage', left.damagePerGame, right.damagePerGame),
+			makeComparisonCard('Towers', left.towersPerGame, right.towersPerGame),
+			makeComparisonCard('First Blood', left.firstBloodRate, right.firstBloodRate),
+			makeComparisonCard(
+				'Objective Control',
+				left.objectiveControlPerGame,
+				right.objectiveControlPerGame
+			)
+		];
+	});
+
+	const teamPerformanceDescription = $derived(
+		teamSummaries.length === 2
+			? 'How Blue and Red side perform in the current inhouse scope.'
+			: 'Record, economy, KDA, and top performers by team.'
+	);
 </script>
 
 <section class="space-y-8">
@@ -89,75 +199,173 @@
 
 	<Panel
 		title="Team Performance"
-		description="Record, economy, KDA, and top performers by team."
+		description={teamPerformanceDescription}
 		accent="blue"
-		bodyClass="p-0"
+		bodyClass="p-5"
 	>
 		{#if teamSummaries.length}
-			<div class="divide-y divide-[var(--border-default)]">
-				{#each teamSummaries as team}
-					<section
-						class="grid gap-4 px-5 py-4 lg:grid-cols-[180px_minmax(0,1fr)_minmax(260px,340px)] lg:items-center"
-					>
-						<div class="min-w-0">
-							<h3 class="truncate text-lg font-semibold text-white">{teamLabel(team)}</h3>
-							<div class="mt-2 flex flex-wrap items-center gap-2">
-								<span class="status-chip league-side-blue">{team.winRate} win rate</span>
-								<span class="status-chip">Record {team.record}</span>
+			{#if teamSummaries.length === 2}
+				{@const leftTeam = headToHeadTeams[0]}
+				{@const rightTeam = headToHeadTeams[1]}
+				{#if leftTeam && rightTeam}
+					<div class="space-y-4">
+						<div class="grid gap-3 md:grid-cols-2">
+							<div class="rounded-[8px] bg-[rgba(19,165,255,0.055)] p-4">
+								<p class="text-xs font-semibold text-[var(--color-info)]">{teamLabel(leftTeam)}</p>
+								<p class="mt-2 text-2xl font-semibold tracking-tight text-white">
+									{leftTeam.winRate}
+								</p>
+								<p class="mt-1 text-sm font-semibold text-[var(--text-muted)]">
+									Record {leftTeam.record}
+								</p>
+							</div>
+							<div class="rounded-[8px] bg-[rgba(255,0,72,0.045)] p-4 lg:text-right">
+								<p class="text-xs font-semibold text-[var(--color-danger)]">
+									{teamLabel(rightTeam)}
+								</p>
+								<p class="mt-2 text-2xl font-semibold tracking-tight text-white">
+									{rightTeam.winRate}
+								</p>
+								<p class="mt-1 text-sm font-semibold text-[var(--text-muted)]">
+									Record {rightTeam.record}
+								</p>
 							</div>
 						</div>
 
-						<div class="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
-							<div class="rounded-[6px] bg-black/28 px-3 py-2">
-								<p class="text-[11px] font-semibold text-white/38">Team KDA</p>
-								<p class="mt-1 font-semibold text-white">{team.kda}</p>
-							</div>
-							<div class="rounded-[6px] bg-[rgba(255,224,146,0.07)] px-3 py-2">
-								<p class="text-[11px] font-semibold text-white/38">Economy</p>
-								<p class="mt-1 font-semibold text-[var(--color-warning)]">{team.avgGold}</p>
-							</div>
-							<div class="rounded-[6px] bg-[rgba(255,0,72,0.07)] px-3 py-2">
-								<p class="text-[11px] font-semibold text-white/38">Damage</p>
-								<p class="mt-1 font-semibold text-white/85">{team.damagePerGame}</p>
-							</div>
-							<div class="rounded-[6px] bg-black/28 px-3 py-2">
-								<p class="text-[11px] font-semibold text-white/38">Objectives</p>
-								<p class="mt-1 font-semibold text-white">{team.towersPerGame}</p>
-							</div>
-						</div>
-
-						<div class="min-w-0">
-							{#if team.topPerformers.length}
-								<p class="mb-2 text-xs font-semibold text-white/42">Top performers</p>
-								{#each team.topPerformers.slice(0, 4) as performer}
+						<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+							{#each sideComparisonCards as card}
+								<article class="rounded-[8px] bg-black/18 p-3">
+									<p class="text-[11px] font-semibold text-[var(--text-subtle)]">{card.label}</p>
 									<div
-										class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-[5px] px-1 py-1 transition hover:bg-white/[0.035]"
+										class="mt-3 grid grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-stretch gap-3"
 									>
-										<PlayerAvatar
-											player={performer.name}
-											class="h-7 w-7 shrink-0 border-[rgba(156,106,255,0.32)] bg-[var(--surface-panel-strong)]"
-											placeholderClass="text-[0.65rem]"
-											imageClass="object-cover"
-										/>
-										<div class="min-w-0">
-											<p class="truncate text-sm font-medium text-white">
-												{performer.name}
+										<div
+											class={`min-w-0 rounded-[6px] border-l-2 px-3 py-2 ${
+												card.leader === 'left'
+													? 'border-[var(--color-info)] bg-[rgba(19,165,255,0.06)]'
+													: 'border-transparent bg-black/12'
+											}`}
+										>
+											<p class="truncate text-[11px] font-semibold text-[var(--color-info)]">
+												{sideShortLabel(leftTeam)}
 											</p>
-											<p class="truncate text-xs text-white/55">
-												{performer.note}
+											<p class="mt-1 truncate text-base font-semibold text-white">{card.left}</p>
+										</div>
+										<div class="bg-[var(--border-default)]" aria-hidden="true"></div>
+										<div
+											class={`min-w-0 rounded-[6px] border-r-2 px-3 py-2 text-right ${
+												card.leader === 'right'
+													? 'border-[var(--color-danger)] bg-[rgba(255,0,72,0.055)]'
+													: 'border-transparent bg-black/12'
+											}`}
+										>
+											<p class="truncate text-[11px] font-semibold text-[var(--color-danger)]">
+												{sideShortLabel(rightTeam)}
 											</p>
+											<p class="mt-1 truncate text-base font-semibold text-white">{card.right}</p>
 										</div>
 									</div>
-								{/each}
-							{:else}
-								<p class="text-sm text-[var(--text-muted)]">
-									Player contributions will appear after more matches.
-								</p>
-							{/if}
+								</article>
+							{/each}
 						</div>
-					</section>
-				{/each}
-			</div>
+
+						<div class="grid gap-3 md:grid-cols-2">
+							{#each [leftTeam, rightTeam] as team, sideIndex}
+								{@const impact = team.topPerformers[0]}
+								<div class="rounded-[8px] bg-black/18 p-3">
+									<p
+										class={`text-[11px] font-semibold ${
+											sideIndex === 0 ? 'text-[var(--color-info)]' : 'text-[var(--color-danger)]'
+										}`}
+									>
+										{sideShortLabel(team)} MVP
+									</p>
+									{#if impact}
+										<div class="mt-2 flex min-w-0 items-center gap-2">
+											<PlayerAvatar
+												player={impact.name}
+												class="h-7 w-7 shrink-0 border-[rgba(19,165,255,0.28)] bg-[var(--surface-panel-strong)]"
+												placeholderClass="text-[0.6rem]"
+												imageClass="object-cover"
+											/>
+											<p class="min-w-0 truncate text-sm font-semibold text-white">
+												{impactLineLabel(impact, true)}
+											</p>
+										</div>
+									{:else}
+										<p class="mt-2 text-sm text-[var(--text-muted)]">No MVP yet</p>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					</div>
+				{/if}
+			{:else}
+				<div class="divide-y divide-[var(--border-default)]">
+					{#each teamSummaries as team}
+						<section
+							class="grid gap-4 px-5 py-4 lg:grid-cols-[180px_minmax(0,1fr)_minmax(260px,340px)] lg:items-center"
+						>
+							<div class="min-w-0">
+								<h3 class="truncate text-lg font-semibold text-white">{teamLabel(team)}</h3>
+								<div class="mt-2 flex flex-wrap items-center gap-2">
+									<span class="status-chip league-side-blue">{team.winRate} win rate</span>
+									<span class="status-chip">Record {team.record}</span>
+								</div>
+							</div>
+
+							<div class="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+								<div class="rounded-[6px] bg-black/28 px-3 py-2">
+									<p class="text-[11px] font-semibold text-white/38">Team KDA</p>
+									<p class="mt-1 font-semibold text-white">{team.kda}</p>
+								</div>
+								<div class="rounded-[6px] bg-[rgba(255,224,146,0.07)] px-3 py-2">
+									<p class="text-[11px] font-semibold text-white/38">Economy</p>
+									<p class="mt-1 font-semibold text-[var(--color-warning)]">{team.avgGold}</p>
+								</div>
+								<div class="rounded-[6px] bg-[rgba(255,0,72,0.07)] px-3 py-2">
+									<p class="text-[11px] font-semibold text-white/38">Damage</p>
+									<p class="mt-1 font-semibold text-white/85">{team.damagePerGame}</p>
+								</div>
+								<div class="rounded-[6px] bg-black/28 px-3 py-2">
+									<p class="text-[11px] font-semibold text-white/38">Objectives</p>
+									<p class="mt-1 font-semibold text-white">{team.towersPerGame}</p>
+								</div>
+							</div>
+
+							<div class="min-w-0">
+								{#if team.topPerformers.length}
+									<p class="mb-2 text-xs font-semibold text-white/42">Top performers</p>
+									{#each team.topPerformers.slice(0, 4) as performer}
+										<div
+											class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-[5px] px-1 py-1 transition hover:bg-white/[0.035]"
+										>
+											<PlayerAvatar
+												player={performer.name}
+												class="h-7 w-7 shrink-0 border-[rgba(156,106,255,0.32)] bg-[var(--surface-panel-strong)]"
+												placeholderClass="text-[0.65rem]"
+												imageClass="object-cover"
+											/>
+											<div class="min-w-0">
+												<p class="truncate text-sm font-medium text-white">
+													{performer.name}
+												</p>
+												<p class="truncate text-xs text-white/55">
+													{performer.note}
+												</p>
+											</div>
+										</div>
+									{/each}
+								{:else}
+									<p class="text-sm text-[var(--text-muted)]">
+										Player contributions will appear after more matches.
+									</p>
+								{/if}
+							</div>
+						</section>
+					{/each}
+				</div>
+			{/if}
 		{:else}
 			<EmptyState
 				title="No team summaries yet"
