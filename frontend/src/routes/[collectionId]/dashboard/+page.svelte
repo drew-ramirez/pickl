@@ -25,10 +25,6 @@
 	const teamSummaries = $derived(stats.teamSummaries);
 	const playerHighlights = $derived(stats.playerHighlights);
 	const championAnalytics = $derived(stats.championAnalytics);
-	const totalGames = $derived(stats.totalGames);
-	const lastUpdated = $derived(stats.lastUpdated);
-	const sourceSummary = $derived(stats.sourceSummary);
-	const sourceLabel = $derived(formatSourceSummary(sourceSummary));
 
 	const currentScope = $derived($page.url.searchParams.get('scope') ?? 'all');
 	const showTournamentLabels = $derived(
@@ -61,38 +57,16 @@
 		return 'purple';
 	};
 
-	function formatSourceSummary(summary: StatsPageData['sourceSummary']): string {
-		if (!summary) return '';
-
-		const parts: string[] = [];
-		if (summary.total > 0) parts.push(`${summary.total} total`);
-		if (summary.pickupGames > 0) parts.push(`${summary.pickupGames} customs`);
-		if (summary.tournamentGames > 0) parts.push(`${summary.tournamentGames} tournament`);
-
-		return parts.length ? parts.join(' | ') : summary.collectionId;
-	}
 </script>
 
 <section class="space-y-8">
 	<Panel
 		title={`${collectionName} Overview`}
-		description={sourceLabel ? `Source: ${sourceLabel}` : 'Current collection summary'}
+		description="Current collection summary"
 		accent="purple"
 	>
-		<div class="flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
-			{#if totalGames}
-				<span class="status-chip">{totalGames} matches in scope</span>
-			{/if}
-			{#if lastUpdated}
-				<span class="status-chip">Latest match: {lastUpdated}</span>
-			{/if}
-			{#if !totalGames && !lastUpdated}
-				<span>Import matches to populate the overview.</span>
-			{/if}
-		</div>
-
 		{#if overviewMetrics.length}
-			<div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+			<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 				{#each overviewMetrics as metric}
 					<StatCard
 						label={metric.label}
