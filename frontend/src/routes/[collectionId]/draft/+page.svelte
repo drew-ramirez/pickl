@@ -398,18 +398,13 @@
 
 <section class="space-y-8">
 	<PageHeader
-		title={`${data.collection.name} Draft Board`}
+		title="Draft Board"
 		description="Drag players into roster slots and refine via filters."
-		status={isCollectionAdmin
-			? {
-					label: $mode === 'admin' ? 'Admin Mode' : 'Viewer Mode',
-					tone: $mode === 'admin' ? 'success' : 'neutral'
-				}
-			: null}
 	>
 		{#if isCollectionAdmin}
 			{#snippet toolbar()}
 				<TabNav
+					variant="pills"
 					items={[
 						{
 							label: 'Add Team',

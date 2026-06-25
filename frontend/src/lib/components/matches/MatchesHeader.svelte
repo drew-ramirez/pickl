@@ -9,9 +9,8 @@
 	}>();
 
 	const last = $derived(new Date(props.lastUpdated ?? Date.now()));
-	const title = $derived(props.title ?? 'Matches');
-	const subtitle = $derived(props.subtitle ?? 'Chronological match summaries');
-	const description = $derived(`${subtitle} - ${props.total ?? 0} total - Updated ${fmt(last)}`);
+	const title = $derived((props.title ?? 'Matches'));
+	const description = $derived(`Last Updated: ${fmt(last)}`);
 
 	function fmt(d: Date): string {
 		return `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;

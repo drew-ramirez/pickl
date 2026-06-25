@@ -17,7 +17,6 @@
 	export let tabs: Tab[];
 	export let activeTab: Tab['id'];
 	export let onSetTab: (tab: Tab['id']) => void;
-	export let collectionName: string;
 	export let isCollectionAdmin = false;
 	export let showTournamentSelect = false;
 	export let tournaments: Array<{ tournamentId: string; name: string }> = [];
@@ -46,11 +45,10 @@
 </script>
 
 <PageHeader
-	title={`${collectionName} Brackets`}
+	title="Brackets"
 	description="Manage live tournament brackets and bracket setup from the collection workspace."
 	{featuredIconUrl}
 	featuredIconAlt="Tournament logo"
-	status={isCollectionAdmin ? { label: 'Admin Mode', tone: 'success' } : null}
 >
 	{#snippet toolbar()}
 		<div class="flex w-full flex-col gap-3 md:flex-row md:items-center md:justify-between">

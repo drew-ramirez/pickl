@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/stores';
-	import CollectionWorkspaceShell from '$lib/components/layout/CollectionWorkspaceShell.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import TabNav from '$lib/components/system/TabNav.svelte';
 
@@ -8,7 +7,6 @@
 
 	const currentPath = $derived($page.url.pathname);
 	const collectionId = $derived($page.params.collectionId ?? '');
-	const isCollectionAdmin = $derived(($page.data as any)?.viewer?.isCollectionAdmin ?? false);
 
 	const links = $derived([
 		{
@@ -31,11 +29,10 @@
 	}
 </script>
 
-<CollectionWorkspaceShell contentClass="space-y-8">
+<section class="space-y-8">
 	<PageHeader
 		title="Upload"
 		description="Screenshot import and match editing tools for this collection."
-		status={isCollectionAdmin ? { label: 'Admin mode', tone: 'success' } : null}
 	>
 		{#snippet toolbar()}
 			<TabNav
@@ -50,4 +47,4 @@
 	</PageHeader>
 
 	{@render children?.()}
-</CollectionWorkspaceShell>
+</section>

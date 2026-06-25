@@ -16,62 +16,18 @@
 	let koFiScriptLoaded = $state(false);
 	let showAccountMenu = $state(false);
 
-	const navLinks = () => {
-		const activePath = $page.url.pathname;
-		const collectionId = $page.params.collectionId;
-		const user = data.user;
-		const permissions = user?.collectionPermissions ?? null;
-
-		if (!collectionId) {
-			return [];
-		}
-
-		const prefix = `/${collectionId}`;
-		const nav = [
-			{
-				href: `${prefix}/dashboard`,
-				label: 'Dashboard',
-				active: activePath.startsWith(`${prefix}/dashboard`)
-			},
-			{
-				href: `${prefix}/draft`,
-				label: 'Draft Board',
-				active: activePath === `${prefix}/draft`
-			},
-			{
-				href: `${prefix}/bracket`,
-				label: 'Bracket',
-				active: activePath.startsWith(`${prefix}/bracket`)
-			}
-		];
-
-		const canViewImporter =
-			!!collectionId && !!permissions && Boolean(permissions[collectionId]?.isAdmin);
-		if (canViewImporter) {
-			nav.push({
-				href: `${prefix}/upload/screenshot-import`,
-				label: 'Upload',
-				active: activePath.startsWith(`${prefix}/upload`)
-			});
-		}
-
-		const isGlobalAdmin = Boolean(
-			data.user && permissions && Object.values(permissions).some((entry) => entry?.isAdmin)
-		);
-		const isWhitelisted = data.user?.id === '138128674359738368';
-		if (isGlobalAdmin && isWhitelisted) {
-			nav.push({
-				href: `${prefix}/admin/logs`,
-				label: 'Admin Logs',
-				active: activePath.startsWith(`${prefix}/admin/logs`)
-			});
-		}
-
-		return nav;
-	};
-
 	const baseHref = () => '/';
+	const currentCollectionName = () => {
+		const collectionId = $page.params.collectionId;
+		if (!collectionId) return '';
 
+		const collection = ($page.data as any)?.collection;
+		return collection?.name ?? collectionId;
+	};
+	const currentCollectionHref = () => {
+		const collectionId = $page.params.collectionId;
+		return collectionId ? `/${collectionId}/dashboard` : '/';
+	};
 	const currentUser = () => data.user;
 	const currentPath = () => {
 		const pathname = $page.url.pathname;
@@ -164,9 +120,9 @@
 		class="sticky top-0 z-[1000] border-b border-[var(--border-default)] bg-[var(--surface-shell)] backdrop-blur"
 	>
 		<div
-			class="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6"
+			class="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-3 md:px-6"
 		>
-			<div class="flex w-full items-center justify-between gap-6 md:w-auto">
+			<div class="flex min-w-0 items-center gap-3">
 				<a href={baseHref() || '/'} class="flex items-center gap-2 text-white">
 					<span
 						class="inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--color-accent)] text-sm font-black text-black shadow-[0_0_14px_rgba(97,1,255,0.34)]"
@@ -175,26 +131,20 @@
 					</span>
 					<span class="text-base font-semibold tracking-tight">PickL</span>
 				</a>
+
+				{#if currentCollectionName()}
+					<a
+						href={currentCollectionHref()}
+						class="flex min-w-0 items-center gap-2 border-l border-[var(--border-default)] pl-3 text-sm font-semibold text-[var(--text-muted)] transition hover:text-white"
+						aria-label="Open {currentCollectionName()} dashboard"
+					>
+						<span class="max-w-[12rem] truncate sm:max-w-[18rem]">{currentCollectionName()}</span>
+						<span class="text-[10px] text-[var(--text-subtle)]" aria-hidden="true">v</span>
+					</a>
+				{/if}
 			</div>
 
-			<nav
-				class="order-3 flex w-full items-center gap-1 overflow-x-auto text-sm font-medium md:order-none md:w-auto md:overflow-visible"
-			>
-				{#each navLinks() as link}
-					<a
-						href={link.href}
-						class={`inline-flex min-h-9 shrink-0 items-center rounded-md border px-3 py-2 transition ${
-							link.active
-								? 'border-[var(--color-accent)] bg-[var(--color-accent)] font-bold text-black shadow-[0_0_14px_rgba(97,1,255,0.32)]'
-								: 'border-transparent bg-[var(--surface-card)] text-white/60 hover:border-[rgba(205,211,248,0.18)] hover:text-white/85 hover:brightness-110'
-						}`}
-					>
-						{link.label}
-					</a>
-				{/each}
-			</nav>
-
-			<div class="flex items-center">
+			<div class="flex shrink-0 items-center gap-3">
 				{#if currentUser()}
 					<div class="relative">
 						<button

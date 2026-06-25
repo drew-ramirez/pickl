@@ -72,22 +72,6 @@
 
 	let selectedTeamKey = $state<string | null>(null);
 
-	const parsePercentValue = (value?: string | null) => {
-		if (!value) return Number.NEGATIVE_INFINITY;
-		const percent = Number.parseFloat(value.replace('%', ''));
-		return Number.isFinite(percent) ? percent : Number.NEGATIVE_INFINITY;
-	};
-
-	const parseRecordValue = (value: string) => {
-		const [winsRaw, lossesRaw] = value.split('-');
-		const wins = Number.parseInt(winsRaw ?? '', 10);
-		const losses = Number.parseInt(lossesRaw ?? '', 10);
-		return {
-			wins: Number.isFinite(wins) ? wins : 0,
-			losses: Number.isFinite(losses) ? losses : 0
-		};
-	};
-
 	const parseCompactMetric = (value?: string | null) => {
 		if (!value) return Number.NEGATIVE_INFINITY;
 		if (value.toLowerCase().includes('perfect')) return Number.POSITIVE_INFINITY;
@@ -109,12 +93,6 @@
 
 		return parsed * multiplier;
 	};
-
-	const bestTeamBy = (teams: TeamSummary[], score: (team: TeamSummary) => number) =>
-		teams.reduce<TeamSummary | null>((best, team) => {
-			if (!best) return team;
-			return score(team) > score(best) ? team : best;
-		}, null);
 
 	const teamSelectionKey = (team: TeamSummary) =>
 		`${team.name}|${team.displayName ?? ''}|${team.shortName ?? ''}`;
@@ -209,49 +187,6 @@
 				left.objectiveControlPerGame,
 				right.objectiveControlPerGame
 			)
-		];
-	});
-
-	const teamPerformanceHighlights = $derived.by(() => {
-		const bestRecord = bestTeamBy(teamSummaries, (team) => {
-			const { wins, losses } = parseRecordValue(team.record);
-			return parsePercentValue(team.winRate) * 1000 + wins - losses / 10;
-		});
-		const bestKda = bestTeamBy(teamSummaries, (team) => parseCompactMetric(team.kda));
-		const bestEconomy = bestTeamBy(teamSummaries, (team) => parseCompactMetric(team.avgGold));
-		const bestObjectives = bestTeamBy(teamSummaries, (team) =>
-			parseCompactMetric(team.objectiveControlPerGame ?? team.towersPerGame)
-		);
-
-		return [
-			{
-				label: 'Best Record',
-				team: bestRecord ? teamLabel(bestRecord) : '--',
-				value: bestRecord?.record ?? '--',
-				detail: bestRecord ? `${bestRecord.winRate} win rate` : 'No teams'
-			},
-			{
-				label: 'Best KDA',
-				team: bestKda ? teamLabel(bestKda) : '--',
-				value: bestKda?.kda ?? '--',
-				detail: 'Team KDA'
-			},
-			{
-				label: 'Best Economy',
-				team: bestEconomy ? teamLabel(bestEconomy) : '--',
-				value: bestEconomy ? compactMetricValue(bestEconomy.avgGold) : '--',
-				detail: 'Average gold'
-			},
-			{
-				label: 'Best Objectives',
-				team: bestObjectives ? teamLabel(bestObjectives) : '--',
-				value: bestObjectives
-					? compactMetricValue(
-							bestObjectives.objectiveControlPerGame ?? bestObjectives.towersPerGame
-						)
-					: '--',
-				detail: bestObjectives?.objectiveControlPerGame ? 'Objective control' : 'Towers per game'
-			}
 		];
 	});
 
@@ -414,23 +349,6 @@
 				{/if}
 			{:else}
 				<div class="space-y-4">
-					<div
-						class="grid gap-px overflow-hidden rounded-[8px] border border-[var(--border-default)] bg-[var(--border-default)] sm:grid-cols-2 xl:grid-cols-4"
-					>
-						{#each teamPerformanceHighlights as highlight}
-							<div class="bg-black/24 p-3">
-								<p class="text-[11px] font-semibold text-[var(--text-subtle)]">{highlight.label}</p>
-								<div class="mt-1 flex min-w-0 items-baseline justify-between gap-3">
-									<p class="truncate text-sm font-semibold text-white">{highlight.team}</p>
-									<p class="shrink-0 text-sm font-semibold text-[var(--color-info)]">
-										{highlight.value}
-									</p>
-								</div>
-								<p class="mt-1 truncate text-xs text-[var(--text-muted)]">{highlight.detail}</p>
-							</div>
-						{/each}
-					</div>
-
 					<div
 						class="hidden overflow-x-auto rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-card)] md:block"
 					>

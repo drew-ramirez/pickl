@@ -37,7 +37,7 @@
 </script>
 
 <section id="top" class="space-y-6">
-	<MatchesHeader title="MATCHES" lastUpdated={props.data.fetchedAt} {total} />
+	<MatchesHeader lastUpdated={props.data.fetchedAt} {total} />
 
 	{#if items.length}
 		<div class="space-y-4">

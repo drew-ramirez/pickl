@@ -229,7 +229,6 @@
 		tabs={bracketTabs()}
 		{activeTab}
 		onSetTab={setTab}
-		collectionName={data.collection.name}
 		{isCollectionAdmin}
 		{currentTournamentId}
 		tournaments={$tournaments}
