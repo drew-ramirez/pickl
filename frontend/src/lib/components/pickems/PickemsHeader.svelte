@@ -11,7 +11,6 @@
 	};
 
 	const {
-		selectedTournamentName,
 		isSaving,
 		saveError,
 		closeAt = null,
@@ -60,10 +59,6 @@
 <header class="space-y-3">
 	<div class="space-y-1">
 		<h2 class="text-2xl font-semibold text-[var(--text-default)]">Pick'Ems</h2>
-		<p class="text-sm text-[var(--text-muted)]">Manage predictions for this collection.</p>
-		{#if selectedTournamentName}
-			<p class="text-sm text-[var(--text-muted)]">{selectedTournamentName}</p>
-		{/if}
 	</div>
 
 	{#if navLinks?.length}

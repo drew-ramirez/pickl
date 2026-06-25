@@ -2,6 +2,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
+	import SettingsCog from '$lib/components/icons/SettingsCog.svelte';
 	import TabNav from '$lib/components/system/TabNav.svelte';
 
 	type Tab = {
@@ -80,20 +81,10 @@
 							type="button"
 							class="ui-button ui-button--ghost h-8 px-2 text-xs"
 							onclick={emitConfigure}
-							aria-label="Configure first round"
+							aria-label="Bracket settings"
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								viewBox="0 0 100 100"
-								fill="currentColor"
-								class="h-3.5 w-3.5"
-								aria-hidden="true"
-							>
-								<path
-									d="M90,55L90,45L79.63,43.139L75.803,33.9L81.82,25.251L74.749,18.18L66.1,24.197L56.861,20.37L55,10L45,10L43.139,20.37L33.9,24.197L25.251,18.18L18.18,25.251L24.197,33.9L20.37,43.139L10,45L10,55L20.37,56.861L24.197,66.1L18.18,74.749L25.251,81.82L33.9,75.803L43.139,79.63L45,90L55,90L56.861,79.63L66.1,75.803L74.749,81.82L81.82,74.749L75.803,66.1L79.63,56.861L90,55ZM50,70C38.954,70,30,61.046,30,50C30,38.954,38.954,30,50,30S70,38.954,70,50C70,61.046,61.046,70,50,70Z"
-								/>
-							</svg>
-							<span class="whitespace-nowrap">Configure first round</span>
+							<SettingsCog class="h-3.5 w-3.5" />
+							<span class="whitespace-nowrap">Settings</span>
 						</button>
 					{/if}
 				</div>

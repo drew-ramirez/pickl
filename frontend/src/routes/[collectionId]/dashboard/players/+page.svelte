@@ -76,7 +76,7 @@
 	{:else}
 		<EmptyState
 			title="No player data yet"
-			description="Import scoped matches to populate this table."
+			description="Import season-filtered matches to populate this table."
 		/>
 	{/if}
 </section>

@@ -7,7 +7,7 @@ import { loadCollectionAssets } from '$lib/server/collection-assets';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 
-const FALLBACK_NAME = 'Demo';
+const FALLBACK_NAME = 'Demo Collection';
 const COLLECTION_TTL_SECONDS = 30 * 60;
 const TOURNAMENTS_TTL_SECONDS = 15 * 60;
 

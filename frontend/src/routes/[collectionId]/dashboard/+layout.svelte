@@ -4,6 +4,7 @@
 	import CollectionWorkspaceShell from '$lib/components/layout/CollectionWorkspaceShell.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import ScopeDropdown, { type ScopeItem } from '$lib/components/layout/ScopeDropdown.svelte';
+	import SettingsCog from '$lib/components/icons/SettingsCog.svelte';
 	import TabNav from '$lib/components/system/TabNav.svelte';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
 	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
@@ -242,9 +243,9 @@
 					/>
 
 					<div class="flex flex-wrap items-center gap-2">
-						<span class="text-sm font-medium text-[var(--text-muted)]">Scope</span>
+						<span class="text-sm font-medium text-[var(--text-muted)]">Season</span>
 						<ScopeDropdown
-							label="Scope"
+							label="Season"
 							items={buildScopeItems()}
 							value={currentScope()}
 							buttonClass="border-[var(--border-strong)] text-[var(--text-default)]"
@@ -255,8 +256,8 @@
 						{#if pickemsMeta && isCollectionAdmin}
 							<button
 								type="button"
-								class="ui-button"
-								aria-label="Configure Pick'Ems lock time"
+								class="ui-button gap-2"
+								aria-label="Pick'Ems settings"
 								onclick={() => {
 									if (pickemsMeta?.tournamentId) {
 										showPickemsSettings = true;
@@ -264,7 +265,8 @@
 								}}
 								disabled={!pickemsMeta?.tournamentId}
 							>
-								Lock settings
+								<SettingsCog class="h-3.5 w-3.5" />
+								Settings
 							</button>
 						{/if}
 					</div>

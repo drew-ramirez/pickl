@@ -235,7 +235,7 @@
 		>
 			<div class="space-y-3">
 				<div class="space-y-1">
-					<p class="text-[10px] font-semibold text-zinc-500">Scope</p>
+					<p class="text-[10px] font-semibold text-zinc-500">Season</p>
 					<select
 						class="ui-input w-full"
 						value={saveScope}

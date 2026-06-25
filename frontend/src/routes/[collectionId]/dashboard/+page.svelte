@@ -276,7 +276,7 @@
 
 	const teamPerformanceDescription = $derived(
 		teamSummaries.length === 2
-			? 'How Blue and Red side perform in the current inhouse scope.'
+			? 'How Blue and Red side perform in the current inhouse season.'
 			: 'Compact leaderboard with selected-team roster detail.'
 	);
 </script>
@@ -851,7 +851,7 @@
 		{:else}
 			<EmptyState
 				title="No player highlights yet"
-				description="Player data appears after your first scoped match imports."
+				description="Player data appears after your first season match imports."
 			/>
 		{/if}
 	</Panel>

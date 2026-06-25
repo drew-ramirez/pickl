@@ -185,7 +185,7 @@
 <section class="space-y-6">
 	<header class="flex flex-col gap-1">
 		<h2 class="text-2xl font-semibold text-zinc-100">Sortable Stat Grids</h2>
-		<p class="text-sm text-zinc-400">Reference view for scoped player and team metrics.</p>
+		<p class="text-sm text-zinc-400">Reference view for season-filtered player and team metrics.</p>
 	</header>
 
 	<div class="rounded-lg border border-zinc-800 bg-zinc-950 p-4">
@@ -268,7 +268,7 @@
 	</div>
 
 	<p class="text-sm text-zinc-400">
-		Values on this page are driven by scoped sample statistics for quick inspection of the table
-		behavior. Data source wiring can replace these samples as needed.
+		Values on this page are driven by season-filtered sample statistics for quick inspection of
+		the table behavior. Data source wiring can replace these samples as needed.
 	</p>
 </section>

@@ -10,18 +10,18 @@
 
 	const features = [
 		{
-			title: "Pick'Em rounds",
-			description: 'Publish prediction rounds and score them from uploaded match results.',
+			title: "Tournament Pick'Ems",
+			description: "Pick'Em templates that score themselves off match results.",
 			tone: 'info'
 		},
 		{
-			title: 'Stats review',
-			description: 'Compare player form, team trends, drafts, and objectives from one workspace.',
+			title: 'Control Every Stage',
+			description: 'Draftboards, bracket simulators, and match logistics in one collection workspace.',
 			tone: 'success'
 		},
 		{
-			title: 'Event flow',
-			description: 'Keep imports, brackets, draft boards, and dashboards tied together.',
+			title: 'Showcase Your Community',
+			description: 'Share collections populated with stats from your community inhouses and tournaments.',
 			tone: 'warning'
 		}
 	];
@@ -112,9 +112,7 @@
 
 			<div class="feature-grid">
 				{#each features as feature}
-					<article class="feature-card">
-						<span class={`feature-marker feature-marker--${feature.tone}`} aria-hidden="true"
-						></span>
+					<article class={`feature-card feature-card--${feature.tone}`}>
 						<div>
 							<h3>{feature.title}</h3>
 							<p>{feature.description}</p>
@@ -514,36 +512,35 @@
 	}
 
 	.feature-card {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: 0.75rem;
+		position: relative;
 		padding: 0.85rem 0;
+	}
+
+	.feature-card::before {
+		display: block;
+		height: 2px;
+		width: 2.75rem;
+		margin-bottom: 0.7rem;
+		border-radius: 999px;
+		background: var(--feature-accent, var(--color-accent));
+		box-shadow: 0 0 14px color-mix(in srgb, var(--feature-accent, var(--color-accent)) 28%, transparent);
+		content: '';
 	}
 
 	.feature-card + .feature-card {
 		border-top: 1px solid var(--border-default);
 	}
 
-	.feature-marker {
-		margin-top: 0.25rem;
-		height: 0.65rem;
-		width: 0.65rem;
-		border-radius: 999px;
+	.feature-card--info {
+		--feature-accent: var(--color-info);
 	}
 
-	.feature-marker--info {
-		background: var(--color-info);
-		box-shadow: 0 0 12px color-mix(in srgb, var(--color-info) 34%, transparent);
+	.feature-card--success {
+		--feature-accent: var(--color-success);
 	}
 
-	.feature-marker--success {
-		background: var(--color-success);
-		box-shadow: 0 0 12px color-mix(in srgb, var(--color-success) 28%, transparent);
-	}
-
-	.feature-marker--warning {
-		background: var(--color-warning);
-		box-shadow: 0 0 12px color-mix(in srgb, var(--color-warning) 28%, transparent);
+	.feature-card--warning {
+		--feature-accent: var(--color-warning);
 	}
 
 	.feature-card h3 {

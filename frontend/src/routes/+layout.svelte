@@ -4,6 +4,7 @@
 	import { page } from '$app/stores';
 	import { browser } from '$app/environment';
 	import amumusquare from '$lib/assets/amumusquare.webp';
+	import AppFooter from '$lib/components/layout/AppFooter.svelte';
 
 	const { children, data } = $props();
 
@@ -158,7 +159,7 @@
 	<link rel="icon" href={amumusquare} />
 </svelte:head>
 
-<div class="relative min-h-screen bg-[var(--surface-page)] text-[var(--text-default)]">
+<div class="relative flex min-h-screen flex-col bg-[var(--surface-page)] text-[var(--text-default)]">
 	<header
 		class="sticky top-0 z-[1000] border-b border-[var(--border-default)] bg-[var(--surface-shell)] backdrop-blur"
 	>
@@ -260,5 +261,6 @@
 		</div>
 	</header>
 
-	<main>{@render children?.()}</main>
+	<main class="flex-1">{@render children?.()}</main>
+	<AppFooter />
 </div>

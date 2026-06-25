@@ -50,7 +50,6 @@
 </script>
 
 <PickemsHeader
-	selectedTournamentName={selectedTournament?.name ?? null}
 	closeAt={autoCloseAt}
 	{locked}
 	isSaving={false}

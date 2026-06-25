@@ -25,6 +25,12 @@
 	//CRUCIAL
 	const keySuggestions: TokenKey[] = $derived(props.keySuggestions ?? availableKeys);
 	const valueSuggestionsByKey = $derived(props.valueSuggestionsByKey ?? {});
+	const tokenKeyLabel = (key: TokenKey) => (key === 'scope' ? 'season' : key);
+	const resolveKeyAlias = (prefix: string): TokenKey | null => {
+		const normalized = prefix.toLowerCase();
+		if (normalized === 'season') return 'scope';
+		return availableKeys.includes(normalized as TokenKey) ? (normalized as TokenKey) : null;
+	};
 
 	// global value suggestions (players / champs / teams etc.) from parent
 	const valueSuggestions: string[] = $derived(
@@ -38,9 +44,10 @@
 		if (!raw) return;
 
 		// if they typed a full key prefix, treat it as that; otherwise text token
-		const matched = availableKeys.find((k) => raw.toLowerCase().startsWith(`${k}:`));
+		const prefix = raw.split(':')[0] ?? '';
+		const matched = raw.includes(':') ? resolveKeyAlias(prefix) : null;
 		if (matched) {
-			const v = raw.slice(matched.length + 1).trim();
+			const v = raw.slice(prefix.length + 1).trim();
 			if (v.length) addToken({ key: matched, value: v });
 		} else {
 			addToken({ key: 'text', value: raw });
@@ -91,7 +98,7 @@
 		const trimmed = raw.trim();
 		if (!trimmed.includes(':')) return { raw: trimmed, activeKey: null, value: '' };
 		const [prefix, ...rest] = trimmed.split(':');
-		const key = availableKeys.includes(prefix as TokenKey) ? (prefix as TokenKey) : null;
+		const key = resolveKeyAlias(prefix);
 		return { raw: trimmed, activeKey: key, value: rest.join(':').trimStart() };
 	};
 
@@ -100,15 +107,15 @@
 
 		// nothing typed yet: show all keys
 		if (!raw) {
-			return keySuggestions.map((k: TokenKey) => `${k}:`);
+			return keySuggestions.map((k: TokenKey) => `${tokenKeyLabel(k)}:`);
 		}
 
 		// typing a key prefix (no colon yet): filter keys
 		if (!raw.includes(':')) {
 			const lower = raw.toLowerCase();
 			return keySuggestions
-				.filter((k: TokenKey) => k.startsWith(lower))
-				.map((k: TokenKey) => `${k}:`);
+				.filter((k: TokenKey) => tokenKeyLabel(k).startsWith(lower))
+				.map((k: TokenKey) => `${tokenKeyLabel(k)}:`);
 		}
 
 		// now we're in "key:partial" state - suggest values
@@ -142,7 +149,8 @@
 
 		// clicked or confirmed a value suggestion, turn into a token
 		const raw = inputValue.trim();
-		const matched = availableKeys.find((k: TokenKey) => raw.toLowerCase().startsWith(`${k}:`));
+		const prefix = raw.split(':')[0] ?? '';
+		const matched = raw.includes(':') ? resolveKeyAlias(prefix) : null;
 
 		if (matched) {
 			addToken({ key: matched, value });
@@ -186,7 +194,7 @@
 				class="inline-flex items-center gap-1 rounded-md border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] px-2 py-1 text-xs font-semibold text-white"
 				role="listitem"
 			>
-				<span class="text-[var(--color-accent-soft)]">{token.key}:</span>
+				<span class="text-[var(--color-accent-soft)]">{tokenKeyLabel(token.key)}:</span>
 				<span>{token.value}</span>
 				<button
 					type="button"
@@ -202,7 +210,7 @@
 		<input
 			type="text"
 			class="w-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40"
-			placeholder={props.placeholder ?? 'Add filter (player:, champion:, team:, scope:)'}
+			placeholder={props.placeholder ?? 'Add filter (player:, champion:, team:, season:)'}
 			bind:value={inputValue}
 			onkeydown={handleKeydown}
 			onfocus={() => (showDropdown = true)}
