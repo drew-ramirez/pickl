@@ -39,36 +39,28 @@ export type PlayerColumn = {
 
 export const buildPlayerColumns = (showTeamsColumn: boolean): PlayerColumn[] => {
 	const base: PlayerColumn[] = [
-		{ key: 'name', label: 'PLAYER', tooltip: 'Player name', width: '200px', render: 'name' },
-		{ key: 'teams', label: 'TM', tooltip: 'Teams played for' },
-		{ key: 'games', label: 'GAMES', tooltip: 'Total games played', align: 'right' },
-		{ key: 'wins', label: 'WIN', tooltip: 'Total wins', align: 'right' },
-		{ key: 'losses', label: 'LOSS', tooltip: 'Total losses', align: 'right' },
+		{ key: 'name', label: 'PLAYER', tooltip: 'Player name', width: '176px', render: 'name' },
+		{ key: 'teams', label: 'TM', tooltip: 'Teams played for', width: '56px' },
+		{ key: 'games', label: 'G', tooltip: 'Total games played', align: 'right', width: '52px' },
 		{ key: 'winRate', label: 'WR%', tooltip: 'Win rate percentage', align: 'right' },
 		{ key: 'kda', label: 'KDA', tooltip: 'Average kills/deaths/assists ratio', align: 'right' },
-		{
-			key: 'averageGameTime',
-			label: 'AVG GT',
-			tooltip: 'Average game length played',
-			align: 'right'
-		},
 		{ key: 'csPerMin', label: 'CS/M', tooltip: 'Creep score per minute', align: 'right' },
 		{
 			key: 'damagePerMin',
-			label: 'DMG/M',
+			label: 'DPM',
 			tooltip: 'Damage to champions per minute',
 			align: 'right'
 		},
-		{ key: 'goldPerMin', label: 'GP/M', tooltip: 'Gold earned per minute', align: 'right' },
+		{ key: 'goldPerMin', label: 'GPM', tooltip: 'Gold earned per minute', align: 'right' },
 		{ key: 'damageShare', label: 'DMG%', tooltip: 'Share of team damage dealt', align: 'right' },
-		{ key: 'visionScorePerGame', label: 'VSN/G', tooltip: 'Vision score per game', align: 'right' },
-		{ key: 'wardsPerGame', label: 'WRD/G', tooltip: 'Wards placed per game', align: 'right' },
+		{ key: 'visionScorePerGame', label: 'VSN', tooltip: 'Vision score per game', align: 'right' },
+		{ key: 'wardsPerGame', label: 'WRD', tooltip: 'Wards placed per game', align: 'right' },
 		{
 			key: 'signatureChampion',
-			label: 'SIGNATURE',
+			label: 'MAIN',
 			tooltip: 'Signature champion pick',
 			align: 'left',
-			width: 'minmax(150px,1fr)',
+			width: '116px',
 			render: 'signature'
 		}
 	];
@@ -78,10 +70,10 @@ export const buildPlayerColumns = (showTeamsColumn: boolean): PlayerColumn[] => 
 		width:
 			col.width ??
 			(idx === 0
-				? '200px'
+				? '176px'
 				: col.key === 'signatureChampion'
-					? 'minmax(150px,1fr)'
-					: 'minmax(84px,1fr)'),
+					? '116px'
+					: '64px'),
 		sticky: idx === 0
 	}));
 

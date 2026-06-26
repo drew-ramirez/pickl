@@ -40,32 +40,32 @@ const baseChampionColumns: ChampionColumn[] = [
 		key: 'champion',
 		label: 'CHAMPION',
 		tooltip: 'Champion name',
-		width: '160px',
+		width: '156px',
 		render: 'champion'
 	},
-	{ key: 'picks', label: 'PICKS', tooltip: 'Total games picked', align: 'right' },
+	{ key: 'picks', label: 'P', tooltip: 'Total games picked', align: 'right', width: '52px' },
 	{ key: 'bans', label: 'BANS', tooltip: 'Total games banned', align: 'right' },
-	{ key: 'presence', label: 'PRESENCE', tooltip: 'Pick + ban rate', align: 'right' },
+	{ key: 'presence', label: 'PRES', tooltip: 'Pick + ban rate', align: 'right' },
 	{ key: 'banRate', label: 'BAN%', tooltip: 'Ban rate', align: 'right' },
 	{ key: 'wins', label: 'WIN', tooltip: 'Wins', align: 'right' },
 	{ key: 'losses', label: 'LOSS', tooltip: 'Losses', align: 'right' },
-	{ key: 'winRate', label: 'WIN RATE', tooltip: 'Win rate', align: 'right' },
+	{ key: 'winRate', label: 'WR%', tooltip: 'Win rate', align: 'right' },
 	{ key: 'kda', label: 'KDA', tooltip: 'K/D/A ratio', align: 'right' },
 	{
 		key: 'averageGameTime',
-		label: 'AVG GAME TIME',
+		label: 'AVG',
 		tooltip: 'Average game length',
 		align: 'right'
 	},
-	{ key: 'csPerMin', label: 'CS / MIN', tooltip: 'CS per minute', align: 'right' },
-	{ key: 'damagePerMin', label: 'DAMAGE / MIN', tooltip: 'Damage per minute', align: 'right' },
-	{ key: 'goldPerMin', label: 'GOLD / MIN', tooltip: 'Gold per minute', align: 'right' }
+	{ key: 'csPerMin', label: 'CS/M', tooltip: 'CS per minute', align: 'right' },
+	{ key: 'damagePerMin', label: 'DPM', tooltip: 'Damage per minute', align: 'right' },
+	{ key: 'goldPerMin', label: 'GPM', tooltip: 'Gold per minute', align: 'right' }
 ];
 
 export const championColumns: ChampionColumn[] = baseChampionColumns.map(
 	(col, idx): ChampionColumn => ({
 		...col,
-		width: col.width ?? (idx === 0 ? '160px' : 'minmax(84px,1fr)'),
+		width: col.width ?? (idx === 0 ? '156px' : '64px'),
 		sticky: idx === 0
 	})
 );
