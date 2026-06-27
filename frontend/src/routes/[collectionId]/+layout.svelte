@@ -295,7 +295,9 @@
 		status={isCollectionAdmin ? { label: 'Manager', tone: 'success' } : null}
 	>
 		{#snippet toolbar()}
-			<div class="flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-[var(--border-default)]">
+			<div
+				class="flex min-h-12 flex-wrap items-end gap-x-6 gap-y-3 border-b border-[var(--border-default)]"
+			>
 				<TabNav
 					items={workspaceNavItems().map((tab) => ({
 						label: tab.label,

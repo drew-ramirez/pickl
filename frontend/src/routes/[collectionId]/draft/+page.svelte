@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import TeamCard from '$lib/components/TeamCard.svelte';
+import DraftModeToggle from '$lib/components/draft/DraftModeToggle.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import TabNav from '$lib/components/system/TabNav.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
@@ -9,6 +10,7 @@
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
+import type { DraftMode } from '$lib/utils/inhouse-draft';
 
 	export let data: {
 		collection: { collectionId: string; name: string };
@@ -41,6 +43,7 @@
 		teams,
 		filteredPlayers,
 		settings,
+		draftMode,
 		mode,
 
 		// team actions
@@ -53,6 +56,7 @@
 		// controller filters (rank handled locally below)
 		setSearchTerm,
 		setRoleFilter,
+		setDraftMode,
 
 		start
 	} = share;
@@ -80,6 +84,7 @@
 	let saveError: string | null = null;
 	let saveSuccess = false;
 	let createdTournamentId: string | null = null;
+	let localDraftModeOverride: DraftMode | null = null;
 
 	const sanitizeName = (value: string) =>
 		value
@@ -94,13 +99,18 @@
 			.replace(/[^a-z0-9]+/g, '-')
 			.replace(/^-+|-+$/g, '') || 'stage-1';
 
-	$: allTeamsFilled =
-		isCollectionAdmin &&
-		$teams.length > 0 &&
-		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
-
 	$: draftedTeamCount = $teams.length;
 	$: canEditDraft = isCollectionAdmin && $mode === 'admin';
+	$: activeDraftMode = canEditDraft ? $draftMode : (localDraftModeOverride ?? $draftMode);
+	$: if (canEditDraft && localDraftModeOverride) {
+		localDraftModeOverride = null;
+	}
+	$: canManageTournamentTeams = canEditDraft && activeDraftMode === 'tournament';
+	$: allTeamsFilled =
+		isCollectionAdmin &&
+		activeDraftMode === 'tournament' &&
+		$teams.length > 0 &&
+		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
 
 	function resetModalState() {
 		saveError = null;
@@ -327,14 +337,23 @@
 	const assignedCount = (team: Team) =>
 		coreRoles.reduce((count, role) => count + (team.slots[role] ? 1 : 0), 0);
 
+	function changeDraftMode(nextMode: DraftMode) {
+		if (!canEditDraft) {
+			localDraftModeOverride = nextMode;
+			return;
+		}
+
+		setDraftMode(nextMode);
+	}
+
 	function addDraftTeam() {
-		if (!canEditDraft) return;
+		if (!canManageTournamentTeams) return;
 		addTeam();
 		broadcastTeams();
 	}
 
 	function removeDraftTeam(index: number) {
-		if (!canEditDraft || $teams.length <= 1) return;
+		if (!canManageTournamentTeams || $teams.length <= 1) return;
 		removeTeam(index);
 		broadcastTeams();
 	}
@@ -396,39 +415,47 @@
 	}
 </script>
 
-<section class="space-y-8">
+{#snippet draftHeaderActions()}
+	<DraftModeToggle activeMode={activeDraftMode} onChange={changeDraftMode} />
+{/snippet}
+
+<section class="draft-page-shell" class:inhouse-shell={activeDraftMode === 'inhouse'}>
 	<PageHeader
 		title="Draft Board"
-		description="Drag players into roster slots and refine via filters."
+		description={activeDraftMode === 'inhouse'
+			? 'Tune an inhouse lobby and generate a balanced match.'
+			: 'Drag players into roster slots and refine via filters.'}
+		actionsAlign="end"
+		actions={draftHeaderActions}
 	>
-		{#if isCollectionAdmin}
+		{#if isCollectionAdmin && activeDraftMode === 'tournament'}
 			{#snippet toolbar()}
 				<TabNav
 					variant="pills"
 					items={[
 						{
 							label: 'Add Team',
-							disabled: $mode !== 'admin',
+							disabled: !canManageTournamentTeams,
 							value: 'add'
 						},
 						{
 							label: 'Remove Last Team',
-							disabled: $mode !== 'admin' || $teams.length === 0,
+							disabled: !canManageTournamentTeams || $teams.length === 0,
 							value: 'remove'
 						},
 						{
 							label: 'Auto-Balance',
-							disabled: $mode !== 'admin' || $teams.length === 0,
+							disabled: !canManageTournamentTeams || $teams.length === 0,
 							value: 'auto'
 						},
 						{
 							label: 'Reset Draft',
-							disabled: $mode !== 'admin',
+							disabled: !canManageTournamentTeams,
 							value: 'reset'
 						},
 						{
 							label: 'Save Draft',
-							disabled: $mode !== 'admin' || !allTeamsFilled,
+							disabled: !canManageTournamentTeams || !allTeamsFilled,
 							value: 'save'
 						}
 					]}
@@ -451,6 +478,7 @@
 		{/if}
 	</PageHeader>
 
+	{#if activeDraftMode === 'tournament'}
 	<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
 		<section class="min-w-0 space-y-4">
 			<div class="flex flex-wrap items-end justify-between gap-3">
@@ -732,6 +760,7 @@
 			</Panel>
 		</aside>
 	</div>
+	{/if}
 </section>
 
 {#if showSaveDraftModal}
@@ -826,3 +855,18 @@
 		</form>
 	</ModalShell>
 {/if}
+
+<style>
+	.draft-page-shell {
+		display: grid;
+		gap: 1.25rem;
+		margin-inline: auto;
+		width: 100%;
+		max-width: 1480px;
+		color: var(--text-default);
+	}
+
+	.draft-page-shell.inhouse-shell {
+		max-width: 1480px;
+	}
+</style>

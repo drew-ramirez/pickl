@@ -14,6 +14,7 @@
 		status?: HeaderStatus | null;
 		featuredIconUrl?: string | null;
 		featuredIconAlt?: string;
+		actionsAlign?: 'start' | 'end';
 		actions?: Snippet;
 		toolbar?: Snippet;
 		children?: Snippet;
@@ -25,6 +26,7 @@
 	const status = $derived(props.status ?? null);
 	const featuredIconUrl = $derived(props.featuredIconUrl ?? null);
 	const featuredIconAlt = $derived(props.featuredIconAlt ?? `${title} icon`);
+	const actionsAlign = $derived(props.actionsAlign ?? 'start');
 	const actions = $derived(props.actions);
 	const toolbar = $derived(props.toolbar);
 	const children = $derived(props.children);
@@ -42,7 +44,9 @@
 </script>
 
 <header class={`ui-page-header ${className}`}>
-	<div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+	<div
+		class={`flex flex-col gap-4 md:flex-row md:justify-between ${actionsAlign === 'end' ? 'md:items-end' : 'md:items-start'}`}
+	>
 		<div class="flex min-w-0 items-start gap-4">
 			{#if featuredIconUrl}
 				<img
@@ -70,7 +74,7 @@
 		</div>
 
 		{#if actions}
-			<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<div class="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">
 				{@render actions()}
 			</div>
 		{/if}
