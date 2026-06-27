@@ -2,6 +2,7 @@
 	import type { Role } from '$lib/types/player';
 	import { coreRoles } from '$lib/utils/teams';
 	import type { DraftLobbyPlayer, RankBucket } from '$lib/utils/inhouse-draft';
+	import { toOpggUrl } from '$lib/utils/riot-links';
 
 	type RankOption = {
 		value: RankBucket;
@@ -39,28 +40,6 @@
 		Support: 'S',
 		'N/A': 'N/A'
 	};
-
-	function sanitize(value: string) {
-		return String(value ?? '')
-			.replace(/[\u200B-\u200D\uFEFF\u2066-\u2069]/g, '')
-			.replace(/\s+/g, ' ')
-			.trim();
-	}
-
-	function splitRiotId(riotId: string): { name: string; tag: string | null } {
-		const normalized = sanitize(riotId);
-		const divider = normalized.indexOf('#');
-		if (divider === -1) return { name: normalized, tag: null };
-		const name = sanitize(normalized.slice(0, divider));
-		const tag = sanitize(normalized.slice(divider + 1));
-		return { name, tag: tag || null };
-	}
-
-	function toOpggUrl(riotId: string, region = 'na') {
-		const { name, tag } = splitRiotId(riotId);
-		if (!name || !tag) return null;
-		return `https://op.gg/lol/summoners/${region}/${encodeURIComponent(name)}-${encodeURIComponent(tag)}`;
-	}
 
 	function playerName(candidate: DraftLobbyPlayer) {
 		return candidate.displayName || candidate.twitchUsername || candidate.riotId;
@@ -137,7 +116,11 @@
 			{player.source === 'known' ? 'Matched' : 'Manual'}
 		</span>
 
-		<div class="inhouse-role-tiles" role="group" aria-label={`Primary position for ${playerName(player)}`}>
+		<div
+			class="inhouse-role-tiles"
+			role="group"
+			aria-label={`Primary position for ${playerName(player)}`}
+		>
 			{#each coreRoles as role}
 				<button
 					type="button"
@@ -153,7 +136,11 @@
 			{/each}
 		</div>
 
-		<div class="inhouse-rank-tiles" role="group" aria-label={`Rank bucket for ${playerName(player)}`}>
+		<div
+			class="inhouse-rank-tiles"
+			role="group"
+			aria-label={`Rank bucket for ${playerName(player)}`}
+		>
 			{#each rankOptions as option}
 				<button
 					type="button"

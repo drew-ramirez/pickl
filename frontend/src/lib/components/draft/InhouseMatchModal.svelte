@@ -2,6 +2,7 @@
 	import type { Player, Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
 	import { rankBucketOptions, type RankBucket } from '$lib/utils/inhouse-draft';
+	import { toOpggMultiUrl } from '$lib/utils/riot-links';
 
 	type ModalPlayer = Player &
 		Partial<{
@@ -39,35 +40,6 @@
 		'N/A': 'N/A'
 	};
 
-	function sanitize(value: string) {
-		return String(value ?? '')
-			.replace(/[\u200B-\u200D\uFEFF\u2066-\u2069]/g, '')
-			.replace(/\s+/g, ' ')
-			.trim();
-	}
-
-	function splitRiotId(riotId: string): { name: string; tag: string | null } {
-		const normalized = sanitize(riotId);
-		const divider = normalized.indexOf('#');
-		if (divider === -1) return { name: normalized, tag: null };
-		const name = sanitize(normalized.slice(0, divider));
-		const tag = sanitize(normalized.slice(divider + 1));
-		return { name, tag: tag || null };
-	}
-
-	function toOpggMultiUrl(team: Team, region = 'na') {
-		const ids = coreRoles
-			.map((role) => team.slots[role]?.riotId)
-			.filter((id): id is string => {
-				if (!id) return false;
-				const { name, tag } = splitRiotId(id);
-				return Boolean(name && tag);
-			});
-		if (!ids.length) return null;
-		const encoded = ids.map((id) => encodeURIComponent(sanitize(id)).replace(/%20/g, '+'));
-		return `https://op.gg/lol/multisearch/${region}?summoners=${encoded.join('%2C%2C')}`;
-	}
-
 	function asModalPlayer(player: unknown): ModalPlayer | null {
 		if (!player || typeof player !== 'object') return null;
 		return player as ModalPlayer;
@@ -93,7 +65,10 @@
 
 	function teamPointTotal(team?: Team) {
 		if (!team) return 0;
-		return coreRoles.reduce((sum, role) => sum + playerDraftPoints(asModalPlayer(team.slots[role])), 0);
+		return coreRoles.reduce(
+			(sum, role) => sum + playerDraftPoints(asModalPlayer(team.slots[role])),
+			0
+		);
 	}
 
 	function visibleRoleTiles(player: ModalPlayer | null, assignedRole: Role) {
