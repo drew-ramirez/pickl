@@ -65,6 +65,12 @@ type PersistedTeam = {
 	slots: Record<string, string | null>;
 };
 
+type DraftSnapshot = {
+	teams?: unknown[] | null;
+	settings?: DraftSettings | null;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
+};
 
 const validRoles: Array<Role | 'All'> = ['All', ...coreRoles];
 const validTypes: Array<PlayerType | 'All'> = ['All', 'Primary Player', 'Substitute Player'];
@@ -312,7 +318,34 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		});
 	};
 
+	const hydrateIncomingTeams = (payload: unknown[]): Team[] => {
+		const persistedTeams: PersistedTeam[] = [];
 
+		for (const item of payload) {
+			if (!item || typeof item !== 'object') continue;
+			const candidate = item as Record<string, unknown>;
+			const id =
+				typeof candidate.id === 'string' ? candidate.id : `team-${persistedTeams.length + 1}`;
+			const name =
+				typeof candidate.name === 'string' ? candidate.name : `Team ${persistedTeams.length + 1}`;
+			const slots: Record<string, string | null> = {};
+			const rawSlots =
+				candidate.slots && typeof candidate.slots === 'object' ? candidate.slots : {};
+
+			for (const [role, slotValue] of Object.entries(rawSlots)) {
+				if (slotValue === null || typeof slotValue === 'string') {
+					slots[role] = slotValue;
+				} else if (slotValue && typeof slotValue === 'object') {
+					const player = slotValue as Record<string, unknown>;
+					slots[role] = typeof player.riotId === 'string' ? player.riotId : null;
+				}
+			}
+
+			persistedTeams.push({ id, name, slots });
+		}
+
+		return hydratePersistedTeams(persistedTeams);
+	};
 
 	const serializeTeamsForPersistence = ($teams: Team[]): PersistedTeam[] =>
 		$teams.map((t, index) => {
@@ -329,6 +362,12 @@ export const createShareController = (options?: ShareControllerOptions) => {
 			};
 		});
 
+	const serializeDraftBoardForPersistence = () => ({
+		teams: serializeTeamsForPersistence(get(teams)),
+		settings: sanitizeSettings(get(settings)),
+		tournamentId: get(tournamentId),
+		tournamentStageId: get(tournamentStageId)
+	});
 
 	const schedulePersist = () => {
 		if (isHydrating || !hasLoaded) return;
@@ -339,21 +378,22 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		}, 400);
 	};
 
-	const persistDraftBoard = async () => {
+	const persistDraftBoard = async (broadcast = false) => {
 		if (typeof fetch === 'undefined') return;
 		if (get(mode) !== 'admin') return;
+		if (get(draftMode) === 'inhouse') return;
 
 		const payload = {
-			teams: serializeTeamsForPersistence(get(teams)),
-			settings: sanitizeSettings(get(settings)),
-			tournamentId: get(tournamentId),
-			tournamentStageId: get(tournamentStageId)
+			...serializeDraftBoardForPersistence(),
+			broadcast
 		};
+		const headers: Record<string, string> = { 'content-type': 'application/json' };
+		if (broadcast) headers['x-draft-broadcast'] = '1';
 
 		try {
 			await fetch(`/api/collections/${collectionId}/draft`, {
 				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
+				headers,
 				body: JSON.stringify(payload)
 			});
 		} catch (error) {
@@ -387,7 +427,9 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				isHydrating = true;
 
 				if (result.data.teams) {
-					teams.set(hydratePersistedTeams(result.data.teams));
+					const hydratedTeams = hydratePersistedTeams(result.data.teams);
+					teams.set(hydratedTeams);
+					tournamentTeamsCache = hydratedTeams;
 				}
 
 				if (result.data.settings) {
@@ -789,6 +831,38 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		tournamentStageId.set(value?.trim().length ? value : null);
 	};
 
+	const applyDraftSnapshot = (snapshot: DraftSnapshot) => {
+		if (!snapshot || typeof snapshot !== 'object') return;
+		isHydrating = true;
+		try {
+			if (Array.isArray(snapshot.teams)) {
+				const hydratedTeams = hydrateIncomingTeams(snapshot.teams);
+				tournamentTeamsCache = hydratedTeams;
+				if (get(draftMode) === 'tournament') {
+					teams.set(hydratedTeams);
+				}
+			}
+
+			if (snapshot.settings) {
+				settings.set(sanitizeSettings(snapshot.settings));
+			}
+
+			if ('tournamentId' in snapshot) {
+				tournamentId.set(snapshot.tournamentId ?? null);
+			}
+
+			if ('tournamentStageId' in snapshot) {
+				tournamentStageId.set(snapshot.tournamentStageId ?? null);
+			}
+		} finally {
+			isHydrating = false;
+		}
+	};
+
+	const broadcastDraftBoard = async () => {
+		if (get(draftMode) === 'inhouse') return;
+		await persistDraftBoard(true);
+	};
 
 	const api = {
 		teams,
@@ -908,27 +982,22 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		addTeam,
 		removeTeam,
 		renameTeam,
+		applyDraftSnapshot,
+		broadcastDraftBoard,
+		serializeDraftBoardForPersistence,
 
 		getState: () => getState(api)
 	};
 
 	teams.subscribe(() => {
 		if (isHydrating) return;
+		if (get(draftMode) === 'inhouse') return;
 		schedulePersist();
 	});
 
 	settings.subscribe(() => {
 		if (isHydrating) return;
-		schedulePersist();
-	});
-
-	draftMode.subscribe(() => {
-		if (isHydrating) return;
-		schedulePersist();
-	});
-
-	lobby.subscribe(() => {
-		if (isHydrating) return;
+		if (get(draftMode) === 'inhouse') return;
 		schedulePersist();
 	});
 
