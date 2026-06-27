@@ -2,15 +2,14 @@
 	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import Panel from '$lib/components/system/Panel.svelte';
 	import EmptyState from '$lib/components/system/EmptyState.svelte';
 	import type { MatchSummary } from '$lib/types/matches';
 	import type { TeamObjectives, TeamSide } from '../screenshot-import/types';
-	import ChipFilterInput, {
-		type Token as FilterToken
-	} from '$lib/components/system/ChipFilterInput.svelte';
+	import type { Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
 	import { champions } from '$lib/data/champions';
 	import { buildMatchSummary } from '$lib/utils/matches';
+	import ObjectivesEditor from './ObjectivesEditor.svelte';
+	import SearchRecentMatchPanel from './SearchRecentMatchPanel.svelte';
 	import {
 		buildMatchEditLog,
 		buildMatchEditPayload,
@@ -315,16 +314,6 @@
 		pendingStatsSwap = null;
 	};
 
-	const objectiveSlots: Array<{ key: keyof TeamObjectives; label: string }> = [
-		{ key: 'towers', label: 'Towers' },
-		{ key: 'inhibitors', label: 'Inhibitors' },
-		{ key: 'barons', label: 'Barons' },
-		{ key: 'dragons', label: 'Dragons' },
-		{ key: 'heralds', label: 'Heralds' },
-		{ key: 'elders_or_grubs', label: 'Voidgrubs' }
-	];
-	const objectiveSides: TeamSide[] = ['blue', 'red'];
-
 	const handleObjectiveChange = (side: TeamSide, key: keyof TeamObjectives, value: string) => {
 		const sanitized = value.replace(/[^\d.-]/g, '').slice(0, 6);
 		teamObjectives = {
@@ -425,142 +414,37 @@
 </script>
 
 <section class="space-y-6">
-	<Panel
-		title="Edit Matches"
-		description="Search and load an existing game, then update its stats and save your edits."
-	>
-		<div class="space-y-4">
-			<label class="ui-label">
-				Search filters
-				<ChipFilterInput
-					tokens={filters}
-					keySuggestions={['player', 'champion', 'team', 'scope']}
-					valueSuggestionsByKey={{
-						player: playerSuggestions,
-						team: teamSuggestions,
-						champion: championSuggestions,
-						scope: scopeSuggestions
-					}}
-					on:inputChange={({ detail }) => handleFilterInput(detail)}
-					on:change={({ detail }) => {
-						filters = detail.tokens;
-						void fetchRecent();
-						if (selectedId) void fetchSuggestions();
-					}}
-				/>
-			</label>
-
-			<div class="grid gap-2 md:grid-cols-[1fr_auto_auto_auto] md:items-end">
-				<label class="ui-label" for="from-date">
-					From
-					<input id="from-date" type="date" class="ui-input" bind:value={fromDate} />
-				</label>
-				<label class="ui-label" for="to-date">
-					To
-					<input id="to-date" type="date" class="ui-input" bind:value={toDate} />
-				</label>
-				<button
-					type="button"
-					class="ui-button"
-					onclick={() => {
-						void fetchRecent();
-						void fetchSuggestions();
-					}}
-				>
-					Apply dates
-				</button>
-			</div>
-
-			{#if suggestions.length}
-				<div class="space-y-2">
-					<h2 class="text-sm font-semibold text-zinc-100">Suggested matches</h2>
-					<ul class="grid gap-2 sm:grid-cols-2">
-						{#each suggestions as s}
-							<li>
-								<button
-									type="button"
-									class="ui-button ui-button--ghost w-full justify-between"
-									onclick={() => fetchGame(s.id)}
-								>
-									<span class="truncate">{s.label}</span>
-									<span class="text-xs text-zinc-400">Load</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{:else}
-				<div class="space-y-2">
-					<h2 class="text-sm font-semibold text-zinc-100">Recent matches</h2>
-					{#if recent.length}
-						<ul class="grid gap-2 sm:grid-cols-2">
-							{#each recent as r}
-								<li>
-									<button
-										type="button"
-										class="ui-button ui-button--ghost w-full justify-between"
-										onclick={() => fetchGame(r.id)}
-									>
-										<span class="truncate">{r.label}</span>
-										<span class="text-xs text-zinc-400">Load</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
-					{:else}
-						<EmptyState
-							title="No recent matches"
-							description="Apply filters or upload one of these match payloads to start."
-						/>
-					{/if}
-				</div>
-			{/if}
-		</div>
-	</Panel>
+	<SearchRecentMatchPanel
+		{filters}
+		{playerSuggestions}
+		{teamSuggestions}
+		{championSuggestions}
+		{scopeSuggestions}
+		{fromDate}
+		{toDate}
+		{suggestions}
+		{recent}
+		onFilterInput={handleFilterInput}
+		onFiltersChange={(tokens) => {
+			filters = tokens;
+			void fetchRecent();
+			if (selectedId) void fetchSuggestions();
+		}}
+		onFromDateChange={(value) => {
+			fromDate = value;
+		}}
+		onToDateChange={(value) => {
+			toDate = value;
+		}}
+		onApplyDates={() => {
+			void fetchRecent();
+			void fetchSuggestions();
+		}}
+		onLoad={fetchGame}
+	/>
 
 	{#if loadState === 'ready' && match}
-		<section
-			class="mb-6 rounded-2xl border border-slate-800/70 bg-slate-950/70 p-4 shadow-lg shadow-slate-950/30"
-		>
-			<header class="mb-3 flex items-center justify-between gap-3">
-				<div>
-					<p class="text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase">
-						Objectives
-					</p>
-					<p class="text-xs text-slate-400">Adjust team objective totals before exporting.</p>
-				</div>
-			</header>
-			<div class="grid gap-4 md:grid-cols-2">
-				{#each objectiveSides as side}
-					<div class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-4">
-						<div
-							class={`mb-3 text-sm font-semibold ${side === 'blue' ? 'text-cyan-100' : 'text-rose-100'}`}
-						>
-							{side === 'blue' ? 'Blue Side' : 'Red Side'}
-						</div>
-						<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-							{#each objectiveSlots as obj}
-								<label class="flex flex-col gap-1 text-[10px] text-slate-300">
-									<span>{obj.label}</span>
-									<input
-										type="number"
-										min="0"
-										class="h-8 w-full rounded-md border border-slate-800/60 bg-slate-950/50 px-2 text-[12px] text-slate-100 outline-none focus:border-pink-500"
-										value={teamObjectives[side][obj.key]}
-										oninput={(event) =>
-											handleObjectiveChange(
-												side,
-												obj.key,
-												(event.currentTarget as HTMLInputElement).value
-											)}
-									/>
-								</label>
-							{/each}
-						</div>
-					</div>
-				{/each}
-			</div>
-		</section>
+		<ObjectivesEditor objectives={teamObjectives} onChange={handleObjectiveChange} />
 
 		<EditableMatchStats
 			{players}
