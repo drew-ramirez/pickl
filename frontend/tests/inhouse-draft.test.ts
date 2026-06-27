@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { get } from 'svelte/store';
+import { createShareController } from '../src/lib/controllers/share-controller';
 import { samplePlayers } from '../src/lib/testing/fixtures/esports';
 import type { Player, Role } from '../src/lib/types/player';
 import {
@@ -242,5 +244,44 @@ describe('balanceInhouseTeams', () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.warnings[0]).toBe('Auto-Balance needs exactly 10 unique lobby players.');
+	});
+});
+
+describe('inhouse draft controller mode switching', () => {
+	it('preserves tournament teams while editing the inhouse board', () => {
+		const controller = createShareController({ isAdmin: true });
+		controller.addTeam('Stream Team');
+
+		const tournamentTeamNames = get(controller.teams).map((team) => team.name);
+
+		controller.setDraftMode('inhouse');
+		expect(get(controller.draftMode)).toBe('inhouse');
+		expect(get(controller.teams).map((team) => team.name)).toEqual(['Blue Side', 'Red Side']);
+
+		controller.setDraftMode('tournament');
+		expect(get(controller.draftMode)).toBe('tournament');
+		expect(get(controller.teams).map((team) => team.name)).toEqual(tournamentTeamNames);
+	});
+
+	it('defaults the inhouse lobby to 10 participants and trims when lowered', () => {
+		const controller = createShareController({ isAdmin: true });
+
+		expect(get(controller.lobby).participantCount).toBe(10);
+
+		controller.setLobbyPlayerNameAt(0, 'PlayerA');
+		controller.setLobbyPlayerNameAt(1, 'PlayerB');
+		controller.setLobbyPlayerNameAt(2, 'PlayerC');
+		controller.setLobbyPlayerNameAt(3, 'PlayerD');
+		controller.setLobbyPlayerNameAt(4, 'PlayerE');
+		controller.setLobbyPlayerNameAt(5, 'PlayerF');
+		controller.setLobbyPlayerNameAt(6, 'PlayerG');
+
+		controller.setLobbyParticipantCount(6);
+
+		expect(get(controller.lobby).participantCount).toBe(6);
+		expect(get(controller.lobby).players).toHaveLength(6);
+
+		controller.setLobbyPlayerNameAt(6, 'Ignored');
+		expect(get(controller.lobby).players).toHaveLength(6);
 	});
 });
