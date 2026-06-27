@@ -1,5 +1,5 @@
-import type { Player } from '../types/player';
-import type { Team } from './teams';
+import type { Player, Role } from '../types/player';
+import { coreRoles, createEmptyTeam, type Team } from './teams';
 
 export type DraftMode = 'tournament' | 'inhouse';
 export type InhouseParticipantCount = 6 | 8 | 10;
@@ -268,4 +268,249 @@ export function createManualLobbyPlayer(
 	const normalizedEntry = normalizeRiotId(entry);
 	if (!normalizedEntry) return null;
 	return createLobbyPlayer(normalizedEntry, null, rankPoints);
+}
+
+function pointTotal(players: DraftLobbyPlayer[]): number {
+	return players.reduce((sum, player) => {
+		const points = Number.isFinite(player.draftPoints) ? player.draftPoints : 0;
+		return sum + points;
+	}, 0);
+}
+
+function rolePenalty(player: DraftLobbyPlayer, role: Role): number {
+	if (player.primaryRole === role) return 0;
+	if (player.secondaryRole === role) return 1;
+	if (player.primaryRole === 'N/A' && player.secondaryRole === 'N/A') return 3;
+	return 4;
+}
+
+function permutePlayers(players: DraftLobbyPlayer[]): DraftLobbyPlayer[][] {
+	if (players.length <= 1) return [players];
+	const result: DraftLobbyPlayer[][] = [];
+
+	for (let index = 0; index < players.length; index += 1) {
+		const current = players[index];
+		const rest = [...players.slice(0, index), ...players.slice(index + 1)];
+		for (const tail of permutePlayers(rest)) {
+			result.push([current, ...tail]);
+		}
+	}
+
+	return result;
+}
+
+function roleCombinations(size: number): Role[][] {
+	const result: Role[][] = [];
+
+	function walk(start: number, combo: Role[]) {
+		if (combo.length === size) {
+			result.push(combo);
+			return;
+		}
+
+		for (let index = start; index < coreRoles.length; index += 1) {
+			walk(index + 1, [...combo, coreRoles[index]]);
+		}
+	}
+
+	walk(0, []);
+	return result;
+}
+
+function bestRoleAssignment(players: DraftLobbyPlayer[]) {
+	let best: {
+		slots: Record<Role, DraftLobbyPlayer | null>;
+		penalty: number;
+		offRoleCount: number;
+	} | null = null;
+	const roleSets = roleCombinations(players.length);
+
+	for (const roles of roleSets) {
+		for (const permutation of permutePlayers(players)) {
+			const slots = createEmptyTeam('assignment', 'assignment').slots as Record<
+				Role,
+				DraftLobbyPlayer | null
+			>;
+			let penalty = 0;
+			let offRoleCount = 0;
+
+			for (let index = 0; index < roles.length; index += 1) {
+				const role = roles[index];
+				const player = permutation[index];
+				const currentPenalty = rolePenalty(player, role);
+				penalty += currentPenalty;
+				if (currentPenalty > 0) offRoleCount += 1;
+				slots[role] = player;
+			}
+
+			if (
+				!best ||
+				penalty < best.penalty ||
+				(penalty === best.penalty && offRoleCount < best.offRoleCount)
+			) {
+				best = { slots, penalty, offRoleCount };
+			}
+		}
+	}
+
+	return best;
+}
+
+function bitCount(value: number): number {
+	let count = 0;
+	let current = value;
+	while (current) {
+		count += current & 1;
+		current >>= 1;
+	}
+	return count;
+}
+
+function createTeamFromAssignment(
+	name: string,
+	id: string,
+	slots: Record<Role, DraftLobbyPlayer | null>
+): Team {
+	const team = createEmptyTeam(name, id);
+	for (const role of coreRoles) {
+		team.slots[role] = slots[role];
+	}
+	return team;
+}
+
+type InhouseBalanceCandidate = {
+	aAssignment: NonNullable<ReturnType<typeof bestRoleAssignment>>;
+	bAssignment: NonNullable<ReturnType<typeof bestRoleAssignment>>;
+	totals: [number, number];
+	pointGap: number;
+	rolePenalty: number;
+	offRoleCount: number;
+	signature: string;
+};
+
+function assignmentSignature(slots: Record<Role, DraftLobbyPlayer | null>): string {
+	return coreRoles.map((role) => slots[role]?.riotId ?? '').join('|');
+}
+
+function candidateSignature(candidate: Omit<InhouseBalanceCandidate, 'signature'>): string {
+	return `${assignmentSignature(candidate.aAssignment.slots)}::${assignmentSignature(
+		candidate.bAssignment.slots
+	)}`;
+}
+
+function normalizeVariation(value: unknown): number {
+	const variation = typeof value === 'number' ? value : Number(value);
+	return Number.isFinite(variation) ? Math.max(0, Math.floor(variation)) : 0;
+}
+
+export function balanceInhouseTeams(
+	players: DraftLobbyPlayer[],
+	options: InhouseBalanceOptions = {}
+): InhouseBalanceResult {
+	const warnings: string[] = [];
+	const participantCount = sanitizeInhouseParticipantCount(options.participantCount);
+	const teamSize = participantCount / 2;
+	const validPlayers = players.filter((player) => Number.isFinite(player.draftPoints));
+	const uniqueKeys = new Set(validPlayers.map((player) => lobbyIdentityKey(player.riotId)));
+
+	if (players.length !== participantCount) {
+		return {
+			ok: false,
+			teams: [],
+			totals: [0, 0],
+			pointGap: 0,
+			warnings: [`Auto-Balance needs exactly ${participantCount} unique lobby players.`]
+		};
+	}
+
+	if (validPlayers.length !== participantCount || uniqueKeys.size !== participantCount) {
+		return {
+			ok: false,
+			teams: [],
+			totals: [0, 0],
+			pointGap: 0,
+			warnings: ['Every lobby player needs a unique Riot ID/name and a finite point value.']
+		};
+	}
+
+	const candidates: InhouseBalanceCandidate[] = [];
+
+	const totalMasks = 1 << validPlayers.length;
+	for (let mask = 0; mask < totalMasks; mask += 1) {
+		if ((mask & 1) === 0 || bitCount(mask) !== teamSize) continue;
+
+		const aPlayers: DraftLobbyPlayer[] = [];
+		const bPlayers: DraftLobbyPlayer[] = [];
+		for (let index = 0; index < validPlayers.length; index += 1) {
+			if (mask & (1 << index)) aPlayers.push(validPlayers[index]);
+			else bPlayers.push(validPlayers[index]);
+		}
+
+		const aAssignment = bestRoleAssignment(aPlayers);
+		const bAssignment = bestRoleAssignment(bPlayers);
+		if (!aAssignment || !bAssignment) continue;
+
+		const totals: [number, number] = [pointTotal(aPlayers), pointTotal(bPlayers)];
+		const pointGap = Math.abs(totals[0] - totals[1]);
+		const rolePenaltyTotal = aAssignment.penalty + bAssignment.penalty;
+		const offRoleCount = aAssignment.offRoleCount + bAssignment.offRoleCount;
+		const candidate = {
+			aAssignment,
+			bAssignment,
+			totals,
+			pointGap,
+			rolePenalty: rolePenaltyTotal,
+			offRoleCount
+		};
+
+		candidates.push({
+			...candidate,
+			signature: candidateSignature(candidate)
+		});
+	}
+
+	if (!candidates.length) {
+		return {
+			ok: false,
+			teams: [],
+			totals: [0, 0],
+			pointGap: 0,
+			warnings: [`No valid ${teamSize}v${teamSize} split could be generated from this lobby.`]
+		};
+	}
+
+	candidates.sort(
+		(a, b) =>
+			a.pointGap - b.pointGap ||
+			a.rolePenalty - b.rolePenalty ||
+			a.offRoleCount - b.offRoleCount ||
+			a.signature.localeCompare(b.signature)
+	);
+
+	const bestGap = candidates[0].pointGap;
+	const tolerance =
+		typeof options.pointGapTolerance === 'number' && Number.isFinite(options.pointGapTolerance)
+			? Math.max(0, Math.round(options.pointGapTolerance))
+			: 3;
+	const variationPool = candidates.filter((candidate) => candidate.pointGap <= bestGap + tolerance);
+	const variation = normalizeVariation(options.variation);
+	const variationIndex = variationPool.length ? variation % variationPool.length : 0;
+	const selected = variationPool[variationIndex] ?? candidates[0];
+
+	if (selected.rolePenalty > 0) {
+		warnings.push('Some players were assigned off-role to keep the teams close on points.');
+	}
+
+	return {
+		ok: true,
+		teams: [
+			createTeamFromAssignment('Blue Side', 'inhouse-blue', selected.aAssignment.slots),
+			createTeamFromAssignment('Red Side', 'inhouse-red', selected.bAssignment.slots)
+		],
+		totals: selected.totals,
+		pointGap: selected.pointGap,
+		warnings,
+		variationIndex,
+		variationCount: variationPool.length
+	};
 }
