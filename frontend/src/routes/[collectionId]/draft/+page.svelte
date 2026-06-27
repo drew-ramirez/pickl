@@ -2,15 +2,22 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import TeamCard from '$lib/components/TeamCard.svelte';
-import DraftModeToggle from '$lib/components/draft/DraftModeToggle.svelte';
+	import DraftModeToggle from '$lib/components/draft/DraftModeToggle.svelte';
+	import InhouseDraftBoard from '$lib/components/draft/InhouseDraftBoard.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
-	import TabNav from '$lib/components/system/TabNav.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
 	import ModalShell from '$lib/components/system/ModalShell.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
-import type { DraftMode } from '$lib/utils/inhouse-draft';
+	import {
+		balanceInhouseTeams,
+		lobbyIdentityKey,
+		rankBucketOptions,
+		type DraftMode,
+		type InhouseParticipantCount,
+		type RankBucket as InhouseRankBucket
+	} from '$lib/utils/inhouse-draft';
 
 	export let data: {
 		collection: { collectionId: string; name: string };
@@ -44,6 +51,8 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 		filteredPlayers,
 		settings,
 		draftMode,
+		lobby,
+		balanceSummary,
 		mode,
 
 		// team actions
@@ -57,15 +66,33 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 		setSearchTerm,
 		setRoleFilter,
 		setDraftMode,
+		importLobbyText,
+		setLobbyPlayerPrimaryRole,
+		setLobbyPlayerRank,
+		setLobbyPlayerNameAt,
+		setLobbyParticipantCount,
+		removeLobbyPlayer,
+		clearLobbyPlayers,
+		resetLobbyPlayerRoles,
+		resetLobbyPlayerLevels,
+		setRankPoint,
+		setOpggRegion,
+		applyDraftSnapshot,
+		broadcastDraftBoard,
 
 		start
 	} = share;
+
+	const visibleRankBucketOptions = rankBucketOptions.filter(
+		(option) => option.value !== 'Unranked'
+	);
 
 	onMount(() => {
 		start();
 		connectToDraftStream();
 		return () => {
 			eventSource?.close();
+			if (inhouseCopyTimer) clearTimeout(inhouseCopyTimer);
 		};
 	});
 
@@ -84,7 +111,18 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 	let saveError: string | null = null;
 	let saveSuccess = false;
 	let createdTournamentId: string | null = null;
+	let lobbyImportText = '';
+	let showLobbyImport = false;
+	let showInhouseMatchModal = false;
+	let inhouseCopyStatus = '';
+	let inhouseCopyTimer: ReturnType<typeof setTimeout> | null = null;
 	let localDraftModeOverride: DraftMode | null = null;
+	let inhouseBalanceVariation = 0;
+
+	type InhouseSwapTarget = {
+		teamIndex: number;
+		role: Role;
+	};
 
 	const sanitizeName = (value: string) =>
 		value
@@ -99,18 +137,36 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 			.replace(/[^a-z0-9]+/g, '-')
 			.replace(/^-+|-+$/g, '') || 'stage-1';
 
+	$: allTeamsFilled =
+		isCollectionAdmin &&
+		$draftMode === 'tournament' &&
+		$teams.length > 0 &&
+		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
+
 	$: draftedTeamCount = $teams.length;
 	$: canEditDraft = isCollectionAdmin && $mode === 'admin';
 	$: activeDraftMode = canEditDraft ? $draftMode : (localDraftModeOverride ?? $draftMode);
 	$: if (canEditDraft && localDraftModeOverride) {
 		localDraftModeOverride = null;
 	}
-	$: canManageTournamentTeams = canEditDraft && activeDraftMode === 'tournament';
-	$: allTeamsFilled =
-		isCollectionAdmin &&
-		activeDraftMode === 'tournament' &&
-		$teams.length > 0 &&
-		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
+	$: canManageTournamentTeams = canEditDraft && $draftMode === 'tournament';
+	$: lobbyUniqueCount = new Set($lobby.players.map((player) => lobbyIdentityKey(player.riotId)))
+		.size;
+	$: canAutoBalanceInhouse =
+		activeDraftMode === 'inhouse' &&
+		$lobby.players.length === $lobby.participantCount &&
+		lobbyUniqueCount === $lobby.participantCount &&
+		$lobby.players.every(
+			(player) => player.rankBucket !== 'Unranked' && Number.isFinite(player.draftPoints)
+		);
+	$: inhouseTeamsForDisplay = $teams.length >= 2 ? $teams.slice(0, 2) : $teams;
+	$: inhouseBalancedReady =
+		activeDraftMode === 'inhouse' &&
+		inhouseTeamsForDisplay.length === 2 &&
+		inhouseTeamsForDisplay.every((team) => assignedCount(team) === $lobby.participantCount / 2);
+	$: if (showInhouseMatchModal && !inhouseBalancedReady) {
+		showInhouseMatchModal = false;
+	}
 
 	function resetModalState() {
 		saveError = null;
@@ -211,7 +267,6 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 	// ---------- filter handlers ----------
 	const onSearch = (e: Event) => setSearchTerm((e.target as HTMLInputElement).value);
 	const onRole = (e: Event) => setRoleFilter((e.target as HTMLSelectElement).value as Role | 'All');
-
 	type RankFilter =
 		| 'All'
 		| 'Bronze'
@@ -312,13 +367,23 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 		dt.setData(
 			'application/x-player',
 			JSON.stringify({
+				timestamp: player.timestamp ?? '',
 				riotId: player.riotId,
 				twitchUsername: player.twitchUsername,
 				peakRank: player.peakRank,
+				lastRank: player.lastRank,
 				primaryRole: player.primaryRole,
 				secondaryRole: player.secondaryRole,
+				playerType: player.playerType ?? 'Primary Player',
+				availableDuringSchedule: player.availableDuringSchedule ?? true,
 				// include wantsCaptain so the drop target can read it if needed
-				wantsCaptain: player.wantsCaptain
+				wantsCaptain: player.wantsCaptain,
+				lobbyId: player.lobbyId,
+				displayName: player.displayName,
+				source: player.source,
+				rankBucket: player.rankBucket,
+				draftPoints: player.draftPoints,
+				matchedRiotId: player.matchedRiotId
 			})
 		);
 		dt.setData('text/plain', player.riotId);
@@ -327,7 +392,13 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 	// Build OP.GG multisearch for a team (default NA)
 	function toOpggMultiUrl(team: Team, region = 'na') {
 		const roles: Role[] = ['Top', 'Jungle', 'Middle', 'Bot', 'Support'];
-		const ids = roles.map((r) => team.slots[r]?.riotId).filter(Boolean) as string[];
+		const ids = roles
+			.map((r) => team.slots[r]?.riotId)
+			.filter((id): id is string => {
+				if (!id) return false;
+				const { name, tag } = splitRiotId(id);
+				return Boolean(name && tag);
+			});
 		if (!ids.length) return null;
 		const encoded = ids.map((id) => encodeURIComponent(sanitize(id)).replace(/%20/g, '+'));
 		const query = encoded.join('%2C%2C'); // ",," encoded
@@ -337,6 +408,205 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 	const assignedCount = (team: Team) =>
 		coreRoles.reduce((count, role) => count + (team.slots[role] ? 1 : 0), 0);
 
+	const teamPointTotal = (team: Team) =>
+		coreRoles.reduce((sum, role) => {
+			const points = Number((team.slots[role] as any)?.draftPoints ?? 0);
+			return sum + (Number.isFinite(points) ? points : 0);
+		}, 0);
+
+	const inhousePlayerName = (player: {
+		displayName?: string;
+		twitchUsername?: string;
+		riotId: string;
+	}) => player.displayName || player.twitchUsername || player.riotId;
+
+	function setInhousePlayerRole(lobbyId: string, role: Role) {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		setLobbyPlayerPrimaryRole(lobbyId, role);
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function setInhousePlayerRank(lobbyId: string, rankBucket: InhouseRankBucket) {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		setLobbyPlayerRank(lobbyId, rankBucket);
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function updateInhouseRankPoint(rankBucket: InhouseRankBucket, points: number) {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		setRankPoint(rankBucket, points);
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function updateInhouseParticipantCount(count: InhouseParticipantCount) {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		setLobbyParticipantCount(count);
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function updateInhouseRegion(region: string) {
+		if (!canEditDraft) return;
+		setOpggRegion(region);
+		void broadcastDraftBoard();
+	}
+
+	function resetInhousePositions() {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		resetLobbyPlayerRoles();
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function resetInhouseLevels() {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		resetLobbyPlayerLevels();
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function removeInhousePlayer(lobbyId: string) {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		removeLobbyPlayer(lobbyId);
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function updateInhousePlayerName(index: number, value: string) {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		const trimmed = sanitize(value);
+		const nextValue = trimmed === `Player ${index + 1}` ? '' : trimmed;
+		setLobbyPlayerNameAt(index, nextValue);
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
+	}
+
+	function applyLocalInhouseBalance(variation: number) {
+		const result = balanceInhouseTeams($lobby.players, {
+			participantCount: $lobby.participantCount,
+			variation
+		});
+		balanceSummary.set(result);
+		if (result.ok) {
+			teams.set(result.teams);
+			inhouseBalanceVariation = result.variationIndex ?? variation;
+		}
+		return result;
+	}
+
+	function swapInhousePlayers(source: InhouseSwapTarget, target: InhouseSwapTarget) {
+		if (!inhouseBalancedReady) return;
+		if (source.teamIndex === target.teamIndex && source.role === target.role) return;
+
+		teams.update((current) => {
+			if (current.length < 2) return current;
+			const next = current.map((team) => ({
+				...team,
+				slots: { ...team.slots }
+			}));
+			const sourceTeam = next[source.teamIndex];
+			const targetTeam = next[target.teamIndex];
+			if (!sourceTeam || !targetTeam) return current;
+
+			const sourcePlayer = sourceTeam.slots[source.role] ?? null;
+			const targetPlayer = targetTeam.slots[target.role] ?? null;
+
+			if (!sourcePlayer || !targetPlayer) return current;
+			sourceTeam.slots[source.role] = targetPlayer;
+			targetTeam.slots[target.role] = sourcePlayer;
+			return next;
+		});
+
+		const nextTeams = get(teams).slice(0, 2);
+		if (nextTeams.length === 2) {
+			balanceSummary.set({
+				ok: true,
+				teams: nextTeams,
+				totals: [teamPointTotal(nextTeams[0]), teamPointTotal(nextTeams[1])],
+				pointGap: Math.abs(teamPointTotal(nextTeams[0]) - teamPointTotal(nextTeams[1])),
+				warnings: [],
+				variationIndex: get(balanceSummary)?.variationIndex ?? inhouseBalanceVariation,
+				variationCount: get(balanceSummary)?.variationCount ?? 1
+			});
+		}
+
+		if (canEditDraft) void broadcastDraftBoard();
+	}
+
+	function buildInhouseMatchSummary() {
+		const [blueTeam, redTeam] = inhouseTeamsForDisplay;
+		if (!blueTeam || !redTeam) return '';
+
+		const lines = [
+			`${blueTeam.name} vs ${redTeam.name}`,
+			`${blueTeam.name}: ${teamPointTotal(blueTeam)} pts`,
+			`${redTeam.name}: ${teamPointTotal(redTeam)} pts`,
+			`Gap: ${Math.abs(teamPointTotal(blueTeam) - teamPointTotal(redTeam))}`,
+			'',
+			blueTeam.name
+		];
+
+		for (const role of coreRoles) {
+			const player = blueTeam.slots[role] as any;
+			lines.push(`${role}: ${player ? inhousePlayerName(player) : 'Open'}`);
+		}
+
+		lines.push('', redTeam.name);
+		for (const role of coreRoles) {
+			const player = redTeam.slots[role] as any;
+			lines.push(`${role}: ${player ? inhousePlayerName(player) : 'Open'}`);
+		}
+
+		return lines.join('\n');
+	}
+
+	function copyTextFallback(text: string) {
+		if (typeof document === 'undefined') return false;
+		const textarea = document.createElement('textarea');
+		textarea.value = text;
+		textarea.setAttribute('readonly', '');
+		textarea.style.position = 'fixed';
+		textarea.style.left = '-9999px';
+		document.body.appendChild(textarea);
+		textarea.select();
+		const copied = document.execCommand('copy');
+		document.body.removeChild(textarea);
+		return copied;
+	}
+
+	async function copyInhouseMatchSummary() {
+		const text = buildInhouseMatchSummary();
+		if (!text) return;
+
+		try {
+			if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+				await navigator.clipboard.writeText(text);
+			} else if (!copyTextFallback(text)) {
+				throw new Error('Clipboard unavailable');
+			}
+			inhouseCopyStatus = 'Copied';
+		} catch (error) {
+			console.error('[draft-board] Failed to copy inhouse match', error);
+			inhouseCopyStatus = 'Copy failed';
+		}
+
+		if (inhouseCopyTimer) clearTimeout(inhouseCopyTimer);
+		inhouseCopyTimer = setTimeout(() => {
+			inhouseCopyStatus = '';
+		}, 1800);
+	}
+
 	function changeDraftMode(nextMode: DraftMode) {
 		if (!canEditDraft) {
 			localDraftModeOverride = nextMode;
@@ -344,18 +614,35 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 		}
 
 		setDraftMode(nextMode);
+		void broadcastDraftBoard();
+	}
+
+	function importLobbyPlayers() {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		importLobbyText(lobbyImportText);
+		void broadcastDraftBoard();
+	}
+
+	function clearInhouseLobby() {
+		if (!canEditDraft) return;
+		inhouseBalanceVariation = 0;
+		clearLobbyPlayers();
+		lobbyImportText = '';
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
 	}
 
 	function addDraftTeam() {
 		if (!canManageTournamentTeams) return;
 		addTeam();
-		broadcastTeams();
+		void broadcastDraftBoard();
 	}
 
 	function removeDraftTeam(index: number) {
 		if (!canManageTournamentTeams || $teams.length <= 1) return;
 		removeTeam(index);
-		broadcastTeams();
+		void broadcastDraftBoard();
 	}
 
 	function removeLastDraftTeam() {
@@ -365,28 +652,41 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 	function resetDraftBoard() {
 		if (!canEditDraft) return;
 		resetTeams();
-		broadcastTeams();
+		showInhouseMatchModal = false;
+		void broadcastDraftBoard();
 	}
 
 	function autoBalanceDraftBoard() {
+		if (activeDraftMode === 'inhouse') {
+			if (!canAutoBalanceInhouse) return;
+			const variation = showInhouseMatchModal ? inhouseBalanceVariation + 1 : inhouseBalanceVariation;
+
+			if (canEditDraft) {
+				const result = balanceInhouseTeams($lobby.players, {
+					participantCount: $lobby.participantCount,
+					variation
+				});
+				balanceSummary.set(result);
+				if (result.ok) {
+					teams.set(result.teams);
+					inhouseBalanceVariation = result.variationIndex ?? variation;
+				}
+				showInhouseMatchModal = Boolean(get(balanceSummary)?.ok);
+				void broadcastDraftBoard();
+				return;
+			}
+
+			const result = applyLocalInhouseBalance(variation);
+			showInhouseMatchModal = result.ok;
+			return;
+		}
+
 		if (!canEditDraft || $teams.length === 0) return;
 		autoBalance();
-		broadcastTeams();
+		void broadcastDraftBoard();
 	}
 
 	let eventSource: EventSource | null = null;
-
-	function broadcastTeams() {
-		// send current teams to server to fan out
-		const current = get(teams);
-		fetch(`/api/collections/${collectionId}/draft`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ teams: current })
-		}).catch((err) => {
-			console.error('[draft-board] failed to broadcast teams', err);
-		});
-	}
 
 	function connectToDraftStream() {
 		const url = `/api/collections/${collectionId}/draft/stream`;
@@ -397,9 +697,8 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 			if (!event.data) return;
 			try {
 				const msg = JSON.parse(event.data);
-				if (msg?.type === 'draft-updated' && Array.isArray(msg.teams)) {
-					// push new teams into the store
-					teams.set(msg.teams);
+				if (msg?.type === 'draft-updated') {
+					applyDraftSnapshot(msg);
 				}
 			} catch (err) {
 				console.error('[draft-board] failed to parse event', err);
@@ -427,339 +726,333 @@ import type { DraftMode } from '$lib/utils/inhouse-draft';
 			: 'Drag players into roster slots and refine via filters.'}
 		actionsAlign="end"
 		actions={draftHeaderActions}
-	>
-		{#if isCollectionAdmin && activeDraftMode === 'tournament'}
-			{#snippet toolbar()}
-				<TabNav
-					variant="pills"
-					items={[
-						{
-							label: 'Add Team',
-							disabled: !canManageTournamentTeams,
-							value: 'add'
-						},
-						{
-							label: 'Remove Last Team',
-							disabled: !canManageTournamentTeams || $teams.length === 0,
-							value: 'remove'
-						},
-						{
-							label: 'Auto-Balance',
-							disabled: !canManageTournamentTeams || $teams.length === 0,
-							value: 'auto'
-						},
-						{
-							label: 'Reset Draft',
-							disabled: !canManageTournamentTeams,
-							value: 'reset'
-						},
-						{
-							label: 'Save Draft',
-							disabled: !canManageTournamentTeams || !allTeamsFilled,
-							value: 'save'
-						}
-					]}
-					on:select={({ detail }: CustomEvent<{ item: { value?: string } }>) => {
-						const action = detail.item.value;
-						if (action === 'add') {
-							addDraftTeam();
-						} else if (action === 'remove') {
-							removeLastDraftTeam();
-						} else if (action === 'auto') {
-							autoBalanceDraftBoard();
-						} else if (action === 'reset') {
-							resetDraftBoard();
-						} else if (action === 'save') {
-							openSaveDraftModal();
-						}
-					}}
-				/>
-			{/snippet}
-		{/if}
-	</PageHeader>
+	/>
 
 	{#if activeDraftMode === 'tournament'}
-	<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-		<section class="min-w-0 space-y-4">
-			<div class="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<p class="text-xs font-semibold text-[var(--color-accent)]">Draft board</p>
-					<p class="mt-1 text-sm text-[var(--text-muted)]">
-						{$teams.length} teams / {displayPlayers.length} available players
-					</p>
-				</div>
-
-				<div class="flex flex-wrap items-center gap-2 rounded-[8px] bg-black/20 p-1">
-					<button
-						type="button"
-						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(156,106,255,0.34)] bg-[var(--color-accent)] px-3 text-xs font-bold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-						onclick={addDraftTeam}
-						disabled={!canEditDraft}
-						title={canEditDraft ? 'Add team' : 'Sign in as collection admin to edit teams'}
-					>
-						Add Team
-					</button>
-					<button
-						type="button"
-						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-						onclick={removeLastDraftTeam}
-						disabled={!canEditDraft || $teams.length <= 1}
-						title={canEditDraft ? 'Remove last team' : 'Sign in as collection admin to edit teams'}
-					>
-						Remove Last
-					</button>
-					<button
-						type="button"
-						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-						onclick={autoBalanceDraftBoard}
-						disabled={!canEditDraft || $teams.length === 0}
-					>
-						Auto-Balance
-					</button>
-					<button
-						type="button"
-						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(255,0,72,0.28)] bg-black/30 px-3 text-xs font-semibold text-white/58 transition hover:border-[var(--color-danger)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-						onclick={resetDraftBoard}
-						disabled={!canEditDraft}
-					>
-						Reset
-					</button>
-				</div>
-			</div>
-
-			<section class="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-				{#each $teams as team, index}
-					<article
-						class="surface-card flex min-h-[14rem] flex-col p-3 transition hover:border-[rgba(156,106,255,0.42)]"
-					>
-						<header class="mb-3 flex items-start justify-between gap-3">
-							<div class="min-w-0">
-								<div class="flex items-center gap-2">
-									<h2 class="truncate text-sm font-semibold text-white">{team.name}</h2>
-									<span class="text-[11px] font-semibold text-white/38">
-										{assignedCount(team)}/{coreRoles.length}
-									</span>
-								</div>
-								<p class="mt-1 truncate text-xs text-[var(--text-muted)]">
-									Captain:
-									<span class="font-semibold text-[var(--color-accent-soft)]">
-										{#if captainOf(team)}
-											{captainOf(team)!.twitchUsername || captainOf(team)!.riotId}
-										{:else}
-											Unassigned
-										{/if}
-									</span>
-								</p>
-							</div>
-
-							<div class="flex shrink-0 items-center gap-1">
-								{#if toOpggMultiUrl(team)}
-									<a
-										class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
-										href={toOpggMultiUrl(team)}
-										target="_blank"
-										rel="noopener noreferrer"
-										aria-label="Open OP.GG multi-search for {team.name}"
-										draggable="false"
-										onmousedown={(event) => event.stopPropagation()}
-										onclick={(event) => event.stopPropagation()}
-										ondragstart={(event) => event.stopPropagation()}
-									>
-										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-											<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-											<path
-												d="M20 20L16.65 16.65"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-											/>
-										</svg>
-									</a>
-								{:else}
-									<span
-										class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[var(--border-default)] bg-black/35 text-white/25"
-									>
-										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-											<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-											<path
-												d="M20 20L16.65 16.65"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-											/>
-										</svg>
-									</span>
-								{/if}
-
-								<button
-									type="button"
-									class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[rgba(255,0,72,0.22)] bg-black/30 text-white/42 transition hover:border-[var(--color-danger)] hover:text-[var(--color-danger)] disabled:cursor-not-allowed disabled:opacity-35"
-									onclick={() => removeDraftTeam(index)}
-									disabled={!canEditDraft || $teams.length <= 1}
-									aria-label="Remove {team.name}"
-									title="Remove team"
-								>
-									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-										<path
-											d="M5 12H19"
-											stroke="currentColor"
-											stroke-width="2"
-											stroke-linecap="round"
-										/>
-									</svg>
-								</button>
-							</div>
-						</header>
-
-						<TeamCard
-							{team}
-							compact
-							shell={false}
-							readOnly={$mode !== 'admin'}
-							assign={(role, player) => {
-								assignToSlot(index, role, player);
-								broadcastTeams();
-							}}
-						/>
-					</article>
-				{/each}
-			</section>
-		</section>
-
-		<aside class="min-w-0 xl:sticky xl:top-24 xl:self-start">
-			<Panel
-				title="Player Pool"
-				description="Filter, drag, and assign players without leaving the board."
-				accent="purple"
-				bodyClass="p-4"
-			>
-				<form class="grid gap-3">
-					<label class="ui-label">
-						Search
-						<input
-							class="ui-input w-full"
-							type="search"
-							placeholder="Twitch or Riot ID"
-							value={$settings.searchTerm}
-							oninput={onSearch}
-						/>
-					</label>
-
-					<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-						<label class="ui-label">
-							Primary Role
-							<select class="ui-input w-full" value={$settings.roleFilter} onchange={onRole}>
-								<option value="All">All Roles</option>
-								<option value="Top">Top</option>
-								<option value="Jungle">Jungle</option>
-								<option value="Middle">Middle</option>
-								<option value="Bot">Bot</option>
-								<option value="Support">Support</option>
-							</select>
-						</label>
-						<label class="ui-label">
-							Rank
-							<select class="ui-input w-full" bind:value={rankSelected}>
-								<option value="All">All Ranks</option>
-								<option value="Bronze">Bronze</option>
-								<option value="Silver">Silver</option>
-								<option value="Gold">Gold</option>
-								<option value="Platinum">Platinum</option>
-								<option value="Emerald">Emerald</option>
-								<option value="Diamond">Diamond</option>
-								<option value="Master">Master</option>
-								<option value="Grandmaster">Grandmaster</option>
-								<option value="Challenger">Challenger</option>
-							</select>
-						</label>
+		<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+			<section class="min-w-0 space-y-4">
+				<div class="flex flex-wrap items-end justify-between gap-3">
+					<div>
+						<p class="text-xs font-semibold text-[var(--color-accent)]">Draft board</p>
 					</div>
-				</form>
 
-				<div
-					class="mt-4 flex items-center justify-between gap-3 border-t border-[var(--border-default)] pt-3"
-				>
-					<span class="text-xs font-semibold text-[var(--text-muted)]">
-						{displayPlayers.length} players visible
-					</span>
-					<span class="text-xs font-semibold text-[var(--color-accent-soft)]">
-						Drag to a role slot
-					</span>
+					<div class="flex flex-wrap items-center justify-end gap-2">
+						<div class="flex flex-wrap items-center gap-2 rounded-[8px] bg-black/20 p-1">
+							<button
+								type="button"
+								class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(156,106,255,0.34)] bg-[var(--color-accent)] px-3 text-xs font-bold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+								onclick={addDraftTeam}
+								disabled={!canEditDraft}
+								title={canEditDraft ? 'Add team' : 'Sign in as collection admin to edit teams'}
+							>
+								Add Team
+							</button>
+							<button
+								type="button"
+								class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+								onclick={removeLastDraftTeam}
+								disabled={!canEditDraft || $teams.length <= 1}
+								title={canEditDraft
+									? 'Remove last team'
+									: 'Sign in as collection admin to edit teams'}
+							>
+								Remove Last
+							</button>
+							<button
+								type="button"
+								class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+								onclick={autoBalanceDraftBoard}
+								disabled={!canEditDraft || $teams.length === 0}
+							>
+								Auto-Balance
+							</button>
+							<button
+								type="button"
+								class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(255,0,72,0.28)] bg-black/30 px-3 text-xs font-semibold text-white/58 transition hover:border-[var(--color-danger)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+								onclick={resetDraftBoard}
+								disabled={!canEditDraft}
+							>
+								Reset
+							</button>
+						</div>
+					</div>
 				</div>
 
-				{#if displayPlayers.length === 0}
-					<p class="ui-empty-state mt-4 px-4 py-6">No players match the current filters.</p>
-				{:else}
-					<ul class="scrollbar-theme mt-4 max-h-[46rem] space-y-2 overflow-y-auto pr-1">
-						{#each displayPlayers as p}
-							<li>
-								<button
-									type="button"
-									class="group relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] border border-[rgba(185,185,185,0.16)] bg-black/28 px-3 py-2 text-left transition hover:border-[var(--color-accent)] hover:bg-[rgba(156,106,255,0.08)] focus:outline-none"
-									aria-label="Drag {p.twitchUsername || p.riotId}"
-									draggable="true"
-									ondragstart={(e) => dragStart(p, e)}
-								>
-									<div class="min-w-0">
-										<p class="truncate text-sm font-semibold text-white">
-											{p.twitchUsername || p.riotId}
-										</p>
-										<p class="truncate text-xs text-white/45">{p.riotId}</p>
-										<p class="mt-1 truncate text-xs text-[var(--color-accent-soft)]">
-											{p.primaryRole}
-											{#if p.secondaryRole && p.secondaryRole !== 'N/A'}
-												- {p.secondaryRole}
+				<section class="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+					{#each $teams as team, index}
+						<article
+							class="surface-card flex min-h-[14rem] flex-col p-3 transition hover:border-[rgba(156,106,255,0.42)]"
+						>
+							<header class="mb-3 flex items-start justify-between gap-3">
+								<div class="min-w-0">
+									<div class="flex items-center gap-2">
+										<h2 class="truncate text-sm font-semibold text-white">{team.name}</h2>
+										<span class="text-[11px] font-semibold text-white/38">
+											{assignedCount(team)}/{coreRoles.length}
+										</span>
+									</div>
+									<p class="mt-1 truncate text-xs text-[var(--text-muted)]">
+										Captain:
+										<span class="font-semibold text-[var(--color-accent-soft)]">
+											{#if captainOf(team)}
+												{captainOf(team)!.twitchUsername || captainOf(team)!.riotId}
+											{:else}
+												Unassigned
 											{/if}
-										</p>
-									</div>
+										</span>
+									</p>
+								</div>
 
-									<div class="flex shrink-0 flex-col items-end gap-2">
-										{#if p.peakRank}
-											<span
-												class={`rounded-[4px] border bg-black/65 px-1.5 py-[1px] text-[10px] ${rankBadgeClasses(
-													p.peakRank
-												)}`}
+								<div class="flex shrink-0 items-center gap-1">
+									{#if toOpggMultiUrl(team)}
+										<a
+											class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
+											href={toOpggMultiUrl(team)}
+											target="_blank"
+											rel="noopener noreferrer"
+											aria-label="Open OP.GG multi-search for {team.name}"
+											draggable="false"
+											onmousedown={(event) => event.stopPropagation()}
+											onclick={(event) => event.stopPropagation()}
+											ondragstart={(event) => event.stopPropagation()}
+										>
+											<svg
+												width="12"
+												height="12"
+												viewBox="0 0 24 24"
+												fill="none"
+												aria-hidden="true"
 											>
-												{p.peakRank}
-											</span>
-										{/if}
-										{#if toOpggUrl(p.riotId)}
-											<a
-												class="inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
-												href={toOpggUrl(p.riotId)}
-												target="_blank"
-												rel="noopener noreferrer"
-												aria-label="Open OP.GG for {p.riotId}"
-												draggable="false"
-												onmousedown={(event) => event.stopPropagation()}
-												onclick={(event) => event.stopPropagation()}
-												ondragstart={(event) => event.stopPropagation()}
+												<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+												<path
+													d="M20 20L16.65 16.65"
+													stroke="currentColor"
+													stroke-width="2"
+													stroke-linecap="round"
+												/>
+											</svg>
+										</a>
+									{:else}
+										<span
+											class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[var(--border-default)] bg-black/35 text-white/25"
+										>
+											<svg
+												width="12"
+												height="12"
+												viewBox="0 0 24 24"
+												fill="none"
+												aria-hidden="true"
 											>
-												<svg
-													width="12"
-													height="12"
-													viewBox="0 0 24 24"
-													fill="none"
-													aria-hidden="true"
+												<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+												<path
+													d="M20 20L16.65 16.65"
+													stroke="currentColor"
+													stroke-width="2"
+													stroke-linecap="round"
+												/>
+											</svg>
+										</span>
+									{/if}
+
+									<button
+										type="button"
+										class="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[rgba(255,0,72,0.22)] bg-black/30 text-white/42 transition hover:border-[var(--color-danger)] hover:text-[var(--color-danger)] disabled:cursor-not-allowed disabled:opacity-35"
+										onclick={() => removeDraftTeam(index)}
+										disabled={!canEditDraft || $teams.length <= 1}
+										aria-label="Remove {team.name}"
+										title="Remove team"
+									>
+										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+											<path
+												d="M5 12H19"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+											/>
+										</svg>
+									</button>
+								</div>
+							</header>
+
+							<TeamCard
+								{team}
+								compact
+								shell={false}
+								readOnly={$mode !== 'admin'}
+								assign={(role, player) => {
+									assignToSlot(index, role, player);
+									void broadcastDraftBoard();
+								}}
+							/>
+						</article>
+					{/each}
+				</section>
+			</section>
+
+			<aside class="min-w-0 xl:sticky xl:top-24 xl:self-start">
+				<Panel
+					title="Player Pool"
+					description="Filter, drag, and assign players without leaving the board."
+					accent="purple"
+					bodyClass="p-4"
+				>
+					<form class="grid gap-3">
+						<label class="ui-label">
+							Search
+							<input
+								class="ui-input w-full"
+								type="search"
+								placeholder="Twitch or Riot ID"
+								value={$settings.searchTerm}
+								oninput={onSearch}
+							/>
+						</label>
+
+						<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+							<label class="ui-label">
+								Primary Role
+								<select class="ui-input w-full" value={$settings.roleFilter} onchange={onRole}>
+									<option value="All">All Roles</option>
+									<option value="Top">Top</option>
+									<option value="Jungle">Jungle</option>
+									<option value="Middle">Middle</option>
+									<option value="Bot">Bot</option>
+									<option value="Support">Support</option>
+								</select>
+							</label>
+							<label class="ui-label">
+								Rank
+								<select class="ui-input w-full" bind:value={rankSelected}>
+									<option value="All">All Ranks</option>
+									<option value="Bronze">Bronze</option>
+									<option value="Silver">Silver</option>
+									<option value="Gold">Gold</option>
+									<option value="Platinum">Platinum</option>
+									<option value="Emerald">Emerald</option>
+									<option value="Diamond">Diamond</option>
+									<option value="Master">Master</option>
+									<option value="Grandmaster">Grandmaster</option>
+									<option value="Challenger">Challenger</option>
+								</select>
+							</label>
+						</div>
+					</form>
+
+					<div
+						class="mt-4 flex items-center justify-between gap-3 border-t border-[var(--border-default)] pt-3"
+					>
+						<span class="text-xs font-semibold text-[var(--text-muted)]">
+							{displayPlayers.length} players visible
+						</span>
+						<span class="text-xs font-semibold text-[var(--color-accent-soft)]">
+							Drag to a role slot
+						</span>
+					</div>
+
+					{#if displayPlayers.length === 0}
+						<p class="ui-empty-state mt-4 px-4 py-6">No players match the current filters.</p>
+					{:else}
+						<ul class="scrollbar-theme mt-4 max-h-[46rem] space-y-2 overflow-y-auto pr-1">
+							{#each displayPlayers as p}
+								<li>
+									<button
+										type="button"
+										class="group relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] border border-[rgba(185,185,185,0.16)] bg-black/28 px-3 py-2 text-left transition hover:border-[var(--color-accent)] hover:bg-[rgba(156,106,255,0.08)] focus:outline-none"
+										aria-label="Drag {p.twitchUsername || p.riotId}"
+										draggable="true"
+										ondragstart={(e) => dragStart(p, e)}
+									>
+										<div class="min-w-0">
+											<p class="truncate text-sm font-semibold text-white">
+												{p.twitchUsername || p.riotId}
+											</p>
+											<p class="truncate text-xs text-white/45">{p.riotId}</p>
+											<p class="mt-1 truncate text-xs text-[var(--color-accent-soft)]">
+												{p.primaryRole}
+												{#if p.secondaryRole && p.secondaryRole !== 'N/A'}
+													- {p.secondaryRole}
+												{/if}
+											</p>
+										</div>
+
+										<div class="flex shrink-0 flex-col items-end gap-2">
+											{#if p.peakRank}
+												<span
+													class={`rounded-[4px] border bg-black/65 px-1.5 py-[1px] text-[10px] ${rankBadgeClasses(
+														p.peakRank
+													)}`}
 												>
-													<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-													<path
-														d="M20 20L16.65 16.65"
-														stroke="currentColor"
-														stroke-width="2"
-														stroke-linecap="round"
-													/>
-												</svg>
-											</a>
-										{/if}
-									</div>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</Panel>
-		</aside>
-	</div>
+													{p.peakRank}
+												</span>
+											{/if}
+											{#if toOpggUrl(p.riotId)}
+												<a
+													class="inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
+													href={toOpggUrl(p.riotId)}
+													target="_blank"
+													rel="noopener noreferrer"
+													aria-label="Open OP.GG for {p.riotId}"
+													draggable="false"
+													onmousedown={(event) => event.stopPropagation()}
+													onclick={(event) => event.stopPropagation()}
+													ondragstart={(event) => event.stopPropagation()}
+												>
+													<svg
+														width="12"
+														height="12"
+														viewBox="0 0 24 24"
+														fill="none"
+														aria-hidden="true"
+													>
+														<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+														<path
+															d="M20 20L16.65 16.65"
+															stroke="currentColor"
+															stroke-width="2"
+															stroke-linecap="round"
+														/>
+													</svg>
+												</a>
+											{/if}
+										</div>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</Panel>
+			</aside>
+		</div>
+	{:else}
+		<InhouseDraftBoard
+			lobby={$lobby}
+			canEdit={canEditDraft}
+			showImport={showLobbyImport}
+			importText={lobbyImportText}
+			rankOptions={visibleRankBucketOptions}
+			canFindMatch={canAutoBalanceInhouse}
+			findTitle={canAutoBalanceInhouse
+				? 'Make teams'
+				: `Load ${$lobby.participantCount} unique players and choose a visible rank for each player`}
+			onClearAll={clearInhouseLobby}
+			onResetPositions={resetInhousePositions}
+			onResetLevels={resetInhouseLevels}
+			onRegionChange={updateInhouseRegion}
+			onParticipantCountChange={updateInhouseParticipantCount}
+			onToggleImport={() => {
+				showLobbyImport = !showLobbyImport;
+			}}
+			onImportTextChange={(value) => {
+				lobbyImportText = value;
+			}}
+			onImportSubmit={importLobbyPlayers}
+			onRankPointChange={updateInhouseRankPoint}
+			onNameCommit={updateInhousePlayerName}
+			onRemovePlayer={removeInhousePlayer}
+			onRoleChange={setInhousePlayerRole}
+			onRankChange={setInhousePlayerRank}
+			onFindMatch={autoBalanceDraftBoard}
+		/>
 	{/if}
 </section>
 
