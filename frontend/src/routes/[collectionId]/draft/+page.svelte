@@ -4,6 +4,7 @@
 	import TeamCard from '$lib/components/TeamCard.svelte';
 	import DraftModeToggle from '$lib/components/draft/DraftModeToggle.svelte';
 	import InhouseDraftBoard from '$lib/components/draft/InhouseDraftBoard.svelte';
+	import InhouseMatchModal from '$lib/components/draft/InhouseMatchModal.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
 	import ModalShell from '$lib/components/system/ModalShell.svelte';
@@ -1055,6 +1056,20 @@
 		/>
 	{/if}
 </section>
+
+{#if showInhouseMatchModal && inhouseBalancedReady}
+	<InhouseMatchModal
+		teams={inhouseTeamsForDisplay}
+		opggRegion={$lobby.opggRegion}
+		copyStatus={inhouseCopyStatus}
+		onClose={() => {
+			showInhouseMatchModal = false;
+		}}
+		onCopy={copyInhouseMatchSummary}
+		onRebalance={autoBalanceDraftBoard}
+		onSwap={swapInhousePlayers}
+	/>
+{/if}
 
 {#if showSaveDraftModal}
 	{#snippet draftModalActions()}
