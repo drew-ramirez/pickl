@@ -11,6 +11,10 @@ export default defineConfig({
 		browser: {
 			enabled: true,
 			headless: true,
+			api: {
+				host: '127.0.0.1',
+				port: 5179
+			},
 			provider: playwright(),
 			instances: [{ browser: 'chromium' }]
 		}
