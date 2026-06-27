@@ -9,7 +9,7 @@
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Player, Role } from '$lib/types/player';
-	import { coreRoles, type Team } from '$lib/utils/teams';
+	import { coreRoles } from '$lib/utils/teams';
 	import {
 		balanceInhouseTeams,
 		lobbyIdentityKey,
@@ -24,9 +24,14 @@
 		buildTournamentTeamsPayload,
 		normalizeStageId,
 		sanitizeName,
-		teamPointTotal,
 		type RankFilter
 	} from '$lib/utils/draft-page';
+	import {
+		buildInhouseBalanceSummaryForTeams,
+		buildInhouseMatchSummary,
+		swapInhousePlayersInTeams,
+		type InhouseSwapTarget
+	} from '$lib/utils/inhouse-match';
 
 	export let data: {
 		collection: { collectionId: string; name: string };
@@ -127,11 +132,6 @@
 	let inhouseCopyTimer: ReturnType<typeof setTimeout> | null = null;
 	let localDraftModeOverride: DraftMode | null = null;
 	let inhouseBalanceVariation = 0;
-
-	type InhouseSwapTarget = {
-		teamIndex: number;
-		role: Role;
-	};
 
 	$: allTeamsFilled =
 		isCollectionAdmin &&
@@ -284,12 +284,6 @@
 		dt.setData('text/plain', player.riotId);
 	}
 
-	const inhousePlayerName = (player: {
-		displayName?: string;
-		twitchUsername?: string;
-		riotId: string;
-	}) => player.displayName || player.twitchUsername || player.riotId;
-
 	function setInhousePlayerRole(lobbyId: string, role: Role) {
 		if (!canEditDraft) return;
 		inhouseBalanceVariation = 0;
@@ -379,66 +373,20 @@
 		if (!inhouseBalancedReady) return;
 		if (source.teamIndex === target.teamIndex && source.role === target.role) return;
 
-		teams.update((current) => {
-			if (current.length < 2) return current;
-			const next = current.map((team) => ({
-				...team,
-				slots: { ...team.slots }
-			}));
-			const sourceTeam = next[source.teamIndex];
-			const targetTeam = next[target.teamIndex];
-			if (!sourceTeam || !targetTeam) return current;
-
-			const sourcePlayer = sourceTeam.slots[source.role] ?? null;
-			const targetPlayer = targetTeam.slots[target.role] ?? null;
-
-			if (!sourcePlayer || !targetPlayer) return current;
-			sourceTeam.slots[source.role] = targetPlayer;
-			targetTeam.slots[target.role] = sourcePlayer;
-			return next;
-		});
+		teams.update((current) => swapInhousePlayersInTeams(current, source, target));
 
 		const nextTeams = get(teams).slice(0, 2);
 		if (nextTeams.length === 2) {
-			balanceSummary.set({
-				ok: true,
-				teams: nextTeams,
-				totals: [teamPointTotal(nextTeams[0]), teamPointTotal(nextTeams[1])],
-				pointGap: Math.abs(teamPointTotal(nextTeams[0]) - teamPointTotal(nextTeams[1])),
-				warnings: [],
-				variationIndex: get(balanceSummary)?.variationIndex ?? inhouseBalanceVariation,
-				variationCount: get(balanceSummary)?.variationCount ?? 1
-			});
+			balanceSummary.set(
+				buildInhouseBalanceSummaryForTeams(
+					nextTeams,
+					get(balanceSummary)?.variationIndex ?? inhouseBalanceVariation,
+					get(balanceSummary)?.variationCount ?? 1
+				)
+			);
 		}
 
 		if (canEditDraft) void broadcastDraftBoard();
-	}
-
-	function buildInhouseMatchSummary() {
-		const [blueTeam, redTeam] = inhouseTeamsForDisplay;
-		if (!blueTeam || !redTeam) return '';
-
-		const lines = [
-			`${blueTeam.name} vs ${redTeam.name}`,
-			`${blueTeam.name}: ${teamPointTotal(blueTeam)} pts`,
-			`${redTeam.name}: ${teamPointTotal(redTeam)} pts`,
-			`Gap: ${Math.abs(teamPointTotal(blueTeam) - teamPointTotal(redTeam))}`,
-			'',
-			blueTeam.name
-		];
-
-		for (const role of coreRoles) {
-			const player = blueTeam.slots[role] as any;
-			lines.push(`${role}: ${player ? inhousePlayerName(player) : 'Open'}`);
-		}
-
-		lines.push('', redTeam.name);
-		for (const role of coreRoles) {
-			const player = redTeam.slots[role] as any;
-			lines.push(`${role}: ${player ? inhousePlayerName(player) : 'Open'}`);
-		}
-
-		return lines.join('\n');
 	}
 
 	function copyTextFallback(text: string) {
@@ -456,7 +404,7 @@
 	}
 
 	async function copyInhouseMatchSummary() {
-		const text = buildInhouseMatchSummary();
+		const text = buildInhouseMatchSummary(inhouseTeamsForDisplay);
 		if (!text) return;
 
 		try {
