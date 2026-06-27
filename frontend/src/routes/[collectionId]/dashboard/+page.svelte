@@ -4,8 +4,10 @@
 	import PlayerAvatar from '$lib/components/icons/PlayerAvatar.svelte';
 	import EmptyState from '$lib/components/system/EmptyState.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
-	import StatCard from '$lib/components/system/StatCard.svelte';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
+	import ChampionAnalyticsPanel from './ChampionAnalyticsPanel.svelte';
+	import OverviewPanel from './OverviewPanel.svelte';
+	import PlayerHighlightsPanel from './PlayerHighlightsPanel.svelte';
 
 	const { data } = $props<{
 		data: {
@@ -34,37 +36,8 @@
 	const teamLabel = (team: { displayName?: string; shortName?: string; name: string }) =>
 		showTournamentLabels ? (team.displayName ?? team.shortName ?? team.name) : team.name;
 
-	const shouldShowPlayerTeam = (team?: string | null) =>
-		Boolean(showTournamentLabels && team && team !== 'BS' && team !== 'RS' && team !== 'Unknown');
-
-	const metricDeltaKind = (change?: string | null) =>
-		!change
-			? 'neutral'
-			: change.trim().startsWith('-')
-				? 'down'
-				: change.trim().startsWith('+')
-					? 'up'
-					: 'neutral';
-
-	type StatTone = 'neutral' | 'purple' | 'blue' | 'green' | 'red' | 'gold';
-
-	const metricTone = (label: string): StatTone => {
-		const lower = label.toLowerCase();
-		if (lower.includes('win') || lower.includes('pick')) return 'blue';
-		if (lower.includes('kda') || lower.includes('kill')) return 'green';
-		if (lower.includes('gold') || lower.includes('damage')) return 'gold';
-		if (lower.includes('ban') || lower.includes('death')) return 'red';
-		return 'purple';
-	};
-
 	const hasSignature = (signature?: string | null) =>
 		Boolean(signature && signature !== '--' && signature !== 'Unknown Champion');
-
-	const percentWidth = (value: string) => {
-		const percent = Number.parseFloat(value.replace('%', ''));
-		if (!Number.isFinite(percent)) return '0%';
-		return `${Math.min(100, Math.max(0, percent))}%`;
-	};
 
 	type TeamSummary = StatsPageData['teamSummaries'][number];
 	type TeamPerformer = TeamSummary['topPerformers'][number];
@@ -217,32 +190,7 @@
 </script>
 
 <section class="space-y-8">
-	<Panel
-		title={`${collectionName} Overview`}
-		description="Current collection summary"
-		accent="purple"
-	>
-		{#if overviewMetrics.length}
-			<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-				{#each overviewMetrics as metric}
-					<StatCard
-						label={metric.label}
-						value={metric.value}
-						deltaText={metric.change}
-						deltaKind={metricDeltaKind(metric.change)}
-						tone={metricTone(metric.label)}
-						description={metric.description}
-					/>
-				{/each}
-			</div>
-		{:else}
-			<EmptyState
-				class="mt-5"
-				title="No overview metrics yet"
-				description="Metrics will populate after match data is imported."
-			/>
-		{/if}
-	</Panel>
+	<OverviewPanel {collectionName} {overviewMetrics} />
 
 	<Panel
 		title="Team Performance"
@@ -605,172 +553,7 @@
 		{/if}
 	</Panel>
 
-	<Panel
-		title="Pick and Ban Champion Analytics"
-		description="Top pick, ban, presence, and win-rate trends."
-		accent="gold"
-	>
-		{#if championAnalytics.length}
-			<div class="overflow-x-auto">
-				<table class="ui-table">
-					<thead>
-						<tr>
-							<th>Champion</th>
-							<th>Pick Rate</th>
-							<th>Ban Rate</th>
-							<th>Presence</th>
-							<th>Win Rate</th>
-							<th>Games</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each championAnalytics as entry}
-							<tr>
-								<th class="font-medium text-[var(--text-default)]">
-									<div class="flex items-center gap-3">
-										<span
-											class={`h-2.5 w-2.5 rounded-full ${entry.hot ? 'bg-[var(--color-info)]' : 'bg-[var(--surface-panel-strong)]'}`}
-										></span>
-										<ChampionIcon
-											champion={entry.champion}
-											class="h-9 w-9 shrink-0 border-[var(--border-default)] bg-[var(--surface-panel-strong)]"
-											imageClass="object-cover"
-										/>
-										<span>{entry.champion}</span>
-									</div>
-								</th>
-								<td>{entry.pickRate}</td>
-								<td>{entry.banRate}</td>
-								<td>{entry.presence}</td>
-								<td>{entry.winRate}</td>
-								<td>{entry.games}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else}
-			<EmptyState
-				title="No champion data yet"
-				description="Champion analytics appear after match data is available."
-			/>
-		{/if}
-	</Panel>
+	<ChampionAnalyticsPanel {championAnalytics} />
 
-	<Panel
-		title="Player Highlights"
-		description="Leading players across KDA, damage, CS, vision, and champion selection."
-		accent="green"
-	>
-		{#if playerHighlights.length}
-			<div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-				{#each playerHighlights as player}
-					<article
-						class="group overflow-hidden rounded-[8px] border border-[var(--border-default)] bg-[linear-gradient(145deg,rgba(0,255,89,0.065),rgba(20,20,20,0.78)_36%,rgba(0,0,0,0.28))] p-4 shadow-[0_14px_34px_rgba(0,0,0,0.2)] transition hover:border-[rgba(0,255,89,0.34)]"
-					>
-						<div
-							class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_max-content]"
-						>
-							<PlayerAvatar
-								player={player.name}
-								class="row-span-2 h-14 w-14 shrink-0 border-[rgba(0,255,89,0.24)] bg-[var(--surface-panel-strong)]"
-								imageClass="object-cover"
-								placeholderClass="text-sm"
-							/>
-							<h3 class="min-w-0 self-end truncate text-xl font-semibold text-white">
-								{player.name}
-							</h3>
-							<div class="hidden self-start justify-self-end sm:block">
-								{#if hasSignature(player.signature)}
-									<div
-										class="flex min-w-0 max-w-[10rem] items-center gap-2 rounded-full border border-[var(--border-strong)] bg-black/26 px-2.5 py-1.5"
-									>
-										<ChampionIcon
-											champion={player.signature}
-											class="h-7 w-7 shrink-0 border-[var(--border-default)] bg-[var(--surface-panel-strong)]"
-											imageClass="object-cover"
-											placeholderClass="text-[0.6rem]"
-											alt={`${player.signature} signature champion`}
-										/>
-										<span class="min-w-0 truncate text-xs font-semibold text-[var(--text-default)]">
-											{player.signature}
-										</span>
-									</div>
-								{/if}
-							</div>
-							<p class="min-w-0 self-center truncate text-sm text-[var(--text-muted)]">
-								{player.games} games | {player.winRate} win rate
-							</p>
-							<div class="hidden self-center justify-self-end sm:block">
-								{#if shouldShowPlayerTeam(player.team)}
-									<span class="status-chip min-w-0 max-w-[10rem]">
-										<span class="min-w-0 truncate">{player.team}</span>
-									</span>
-								{/if}
-							</div>
-						</div>
-
-						<div class="mt-4 grid grid-cols-2 gap-2">
-							<div class="rounded-[6px] border border-[var(--border-default)] bg-black/28 p-3">
-								<p class="text-[11px] font-semibold text-[var(--text-subtle)]">KDA</p>
-								<p class="mt-1 text-xl font-semibold text-white">{player.kda}</p>
-							</div>
-							<div class="rounded-[6px] border border-[var(--border-default)] bg-black/28 p-3">
-								<p class="text-[11px] font-semibold text-[var(--text-subtle)]">Damage / Game</p>
-								<p class="mt-1 text-xl font-semibold text-white">{player.damagePerGame}</p>
-							</div>
-							<div class="rounded-[6px] border border-[var(--border-default)] bg-black/28 p-3">
-								<p class="text-[11px] font-semibold text-[var(--text-subtle)]">CS / Min</p>
-								<p class="mt-1 text-xl font-semibold text-white">{player.csPerMin}</p>
-							</div>
-							<div class="rounded-[6px] border border-[var(--border-default)] bg-black/28 p-3">
-								<p class="text-[11px] font-semibold text-[var(--text-subtle)]">Wards / Game</p>
-								<p class="mt-1 text-xl font-semibold text-white">{player.wardsPlaced}</p>
-							</div>
-						</div>
-
-						<div class="mt-4">
-							<div class="flex items-center justify-between gap-3 text-xs font-semibold">
-								<span class="text-[var(--text-subtle)]">Damage Share</span>
-								<span class="text-white">{player.damageShare}</span>
-							</div>
-							<div class="mt-2 h-2 overflow-hidden rounded-full bg-black/38">
-								<div
-									class="h-full rounded-full bg-[linear-gradient(90deg,var(--color-success),var(--color-info))]"
-									style={`width: ${percentWidth(player.damageShare)}`}
-								></div>
-							</div>
-						</div>
-
-						{#if hasSignature(player.signature) || shouldShowPlayerTeam(player.team)}
-							<div
-								class="mt-4 flex min-w-0 flex-wrap items-center gap-2 rounded-[6px] border border-[var(--border-default)] bg-black/22 p-2 sm:hidden"
-							>
-								{#if hasSignature(player.signature)}
-									<ChampionIcon
-										champion={player.signature}
-										class="h-7 w-7 shrink-0 border-[var(--border-default)] bg-[var(--surface-panel-strong)]"
-										imageClass="object-cover"
-										placeholderClass="text-[0.6rem]"
-										alt={`${player.signature} signature champion`}
-									/>
-									<span class="truncate text-xs font-semibold text-[var(--text-default)]">
-										{player.signature}
-									</span>
-								{/if}
-								{#if shouldShowPlayerTeam(player.team)}
-									<span class="status-chip max-w-full truncate">{player.team}</span>
-								{/if}
-							</div>
-						{/if}
-					</article>
-				{/each}
-			</div>
-		{:else}
-			<EmptyState
-				title="No player highlights yet"
-				description="Player data appears after your first season match imports."
-			/>
-		{/if}
-	</Panel>
+	<PlayerHighlightsPanel {playerHighlights} {showTournamentLabels} />
 </section>
