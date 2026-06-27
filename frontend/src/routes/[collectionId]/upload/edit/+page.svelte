@@ -4,22 +4,27 @@
 	import { page } from '$app/stores';
 	import Panel from '$lib/components/system/Panel.svelte';
 	import EmptyState from '$lib/components/system/EmptyState.svelte';
-	import { applyOverridesToPayload } from '../shared/editor-helpers';
-	import type { PlayerLine, MatchSummary } from '$lib/types/matches';
-	import type { PlayerRow, TeamObjectives, TeamSide } from '../screenshot-import/types';
+	import type { MatchSummary } from '$lib/types/matches';
+	import type { TeamObjectives, TeamSide } from '../screenshot-import/types';
 	import ChipFilterInput, {
 		type Token as FilterToken
 	} from '$lib/components/system/ChipFilterInput.svelte';
 	import { champions } from '$lib/data/champions';
 	import { buildMatchSummary } from '$lib/utils/matches';
+	import {
+		buildMatchEditLog,
+		buildMatchEditPayload,
+		extractGameOptions,
+		normalizeEditableSlots,
+		toTeamObjectivesStrings,
+		type EditableMatchPlayer,
+		type EditedFieldsById,
+		type MatchOption
+	} from '../shared/edit-match-helpers';
 
 	type LoadState = 'idle' | 'loading' | 'error' | 'ready';
 
-	const props = $props<{
-		data: Record<string, unknown>;
-	}>();
-
-	type EditablePlayer = PlayerLine & { id: string; slot: number };
+	type EditablePlayer = EditableMatchPlayer;
 
 	let loadState = $state<LoadState>('idle');
 	let loadError = $state<string | null>(null);
@@ -47,13 +52,13 @@
 			elders_or_grubs: ''
 		}
 	});
-	let recent = $state<Array<{ id: string; label: string }>>([]);
-	let suggestions = $state<Array<{ id: string; label: string }>>([]);
+	let recent = $state<MatchOption[]>([]);
+	let suggestions = $state<MatchOption[]>([]);
 	let fromDate = $state('');
 	let toDate = $state('');
 	let filters = $state<FilterToken[]>([]);
 	let baselineStatsById = $state<Record<string, any>>({});
-	let editedFieldsById = $state<Record<string, Record<string, { before: any; after: any }>>>({});
+	let editedFieldsById = $state<EditedFieldsById>({});
 	let saving = $state(false);
 	let playerSuggestions = $state<string[]>([]);
 	let teamSuggestions = $state<string[]>([]);
@@ -93,17 +98,6 @@
 		teamSuggestions = Array.from(teams);
 	};
 
-	const toTeamSide = (name: string): TeamSide => (name === 'Red Side' ? 'red' : 'blue');
-
-	const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjectives => ({
-		towers: String(obj?.towers ?? ''),
-		inhibitors: String(obj?.inhibitors ?? ''),
-		barons: String(obj?.barons ?? ''),
-		dragons: String(obj?.dragons ?? ''),
-		heralds: String(obj?.heralds ?? ''),
-		elders_or_grubs: String(obj?.elders_or_grubs ?? obj?.elders ?? obj?.grubs ?? '')
-	});
-
 	const applyFilters = (params: URLSearchParams, skipKey?: FilterToken['key'] | null) => {
 		filters.forEach((t) => {
 			if (skipKey && t.key === skipKey) return;
@@ -127,10 +121,7 @@
 			const res = await fetch(`/api/games/search?${params.toString()}`);
 			if (!res.ok) throw new Error(`Failed to load recent (${res.status})`);
 			const { data } = await res.json();
-			recent = (data ?? []).map((g: any) => ({
-				id: g.id ?? g._id ?? '',
-				label: formatGameLabel(g)
-			}));
+			recent = extractGameOptions(data ?? []);
 			extractSuggestions(data ?? []);
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : 'Failed to load recent games';
@@ -153,10 +144,7 @@
 			const res = await fetch(`/api/games/search?${params.toString()}`);
 			if (!res.ok) return;
 			const { data } = await res.json();
-			suggestions = (data ?? []).map((g: any) => ({
-				id: g.id ?? g._id ?? '',
-				label: formatGameLabel(g)
-			}));
+			suggestions = extractGameOptions(data ?? []);
 			extractSuggestions(data ?? []);
 		} catch {
 			suggestions = [];
@@ -210,22 +198,6 @@
 		}
 	};
 
-	const normalizeSlots = (current: EditablePlayer[]): EditablePlayer[] => {
-		const bySide: Record<'Blue Side' | 'Red Side', EditablePlayer[]> = {
-			'Blue Side': [],
-			'Red Side': []
-		};
-		current.forEach((p) => bySide[p.team].push(p));
-		const resorted: EditablePlayer[] = [];
-		(['Blue Side', 'Red Side'] as const).forEach((side) => {
-			const sorted = bySide[side]
-				.sort((a, b) => a.slot - b.slot || a.summoner.localeCompare(b.summoner))
-				.map((p, idx) => ({ ...p, slot: idx + 1 }));
-			resorted.push(...sorted);
-		});
-		return resorted;
-	};
-
 	const fetchGame = async (id: string) => {
 		loadState = 'loading';
 		loadError = null;
@@ -253,7 +225,7 @@
 					slot: idx + 1
 				}))
 			];
-			players = normalizeSlots(next);
+			players = normalizeEditableSlots(next);
 			teamObjectives = {
 				blue: toTeamObjectivesStrings(match.blue.objectives as any),
 				red: toTeamObjectivesStrings(match.red.objectives as any)
@@ -300,20 +272,8 @@
 			team: cross ? A.team : B.team,
 			slot: cross ? A.slot : B.slot
 		};
-		players = normalizeSlots(next);
+		players = normalizeEditableSlots(next);
 		pendingPlayerSwap = null;
-	};
-
-	const formatGameLabel = (g: any) => {
-		const date = g?.meta?.date ?? '';
-		const teams = Array.isArray(g?.teams) ? g.teams : [];
-		const left = teams[0]?.displayName || teams[0]?.name || 'Team 1';
-		const right = teams[1]?.displayName || teams[1]?.name || 'Team 2';
-		const score =
-			teams[0]?.kills_deaths_assists?.[0] && teams[1]?.kills_deaths_assists?.[0]
-				? `${teams[0].kills_deaths_assists[0]}-${teams[1].kills_deaths_assists[0]}`
-				: '';
-		return [date, `${left} vs ${right}`, score].filter(Boolean).join(' · ');
 	};
 
 	onMount(() => {
@@ -351,7 +311,7 @@
 			team: cross ? A.team : B.team,
 			slot: cross ? A.slot : B.slot
 		};
-		players = normalizeSlots(next);
+		players = normalizeEditableSlots(next);
 		pendingStatsSwap = null;
 	};
 
@@ -437,196 +397,14 @@
 
 		const currentMatch = match;
 
-		const toNumber = (v: unknown) => {
-			if (typeof v === 'number' && Number.isFinite(v)) return v;
-			if (typeof v === 'string' && v.trim().length) {
-				const parsed = Number(v);
-				return Number.isFinite(parsed) ? parsed : 0;
-			}
-			return 0;
-		};
-
-		const playerStatAssignments = Object.fromEntries(
-			players.flatMap((p) => {
-				const combat = p.stats.combat;
-				const dmg = p.stats.damageDealt;
-				const taken = p.stats.damageTakenAndHealed;
-				const vision = p.stats.vision;
-				const income = p.stats.incomeAndMinions;
-				const misc = p.stats.misc;
-				const firstBloodFlag =
-					typeof (combat as any).firstblood === 'string'
-						? (combat as any).firstblood === 'true'
-						: Boolean((combat as any).firstblood);
-				const payload = {
-					team: p.team,
-					summoner: p.summoner,
-					champion: p.champion,
-					combat: {
-						kda: combat.kda,
-						largest_killing_spree: toNumber(combat.largestKillingSpree),
-						largest_multi_kill: toNumber(combat.largestMultiKill),
-						crowd_control_score: toNumber(combat.crowdControlScore),
-						first_blood: firstBloodFlag,
-						first_blood_kill: firstBloodFlag
-					},
-					damage_dealt: {
-						total_to_champions: toNumber(dmg.totalToChampions),
-						physical_to_champions: toNumber(dmg.physicalToChampions),
-						magic_to_champions: toNumber(dmg.magicToChampions),
-						true_to_champions: toNumber(dmg.trueToChampions),
-						total_dealt: toNumber(dmg.totalDealt),
-						physical_dealt: toNumber(dmg.physicalDealt),
-						magic_dealt: toNumber(dmg.magicDealt),
-						true_dealt: toNumber(dmg.trueDealt),
-						largest_critical_strike: toNumber(dmg.largestCriticalStrike),
-						total_damage_to_turrets: toNumber(dmg.totalDamageToTurrets),
-						total_damage_to_objectives: toNumber(dmg.totalDamageToObjectives)
-					},
-					damage_taken_and_healed: {
-						damage_healed: toNumber(taken.damageHealed),
-						damage_taken: toNumber(taken.damageTaken),
-						physical_damage_taken: toNumber(taken.physicalDamageTaken),
-						magic_damage_taken: toNumber(taken.magicDamageTaken),
-						true_damage_taken: toNumber(taken.trueDamageTaken),
-						self_mitigated_damage: toNumber(taken.selfMitigatedDamage)
-					},
-					vision: {
-						vision_score: toNumber(vision.visionScore),
-						wards_placed: toNumber(vision.wardsPlaced),
-						wards_destroyed: toNumber(vision.wardsDestroyed),
-						control_wards_purchased: toNumber(vision.controlWardsPurchased)
-					},
-					income_and_minions: {
-						gold_earned: toNumber(income.goldEarned),
-						gold_spent: toNumber(income.goldSpent),
-						minions_killed: toNumber(income.minionsKilled),
-						neutral_minions_killed: toNumber(income.neutralMinionsKilled),
-						neutral_minions_killed_in_team_jungle: toNumber(
-							income.neutralMinionsKilledInTeamJungle
-						),
-						neutral_minions_killed_in_enemy_jungle: toNumber(
-							income.neutralMinionsKilledInEnemyJungle
-						)
-					},
-					misc: {
-						towers_destroyed: toNumber(misc.towersDestroyed),
-						inhibitors_destroyed: toNumber(misc.inhibitorsDestroyed),
-						firstblood: firstBloodFlag
-					}
-				};
-
-				// simplified: only key by id, not also by summoner
-				return [[p.id, payload]];
-			})
-		);
-
-		const playerRows: PlayerRow[] = players.map((p) => ({
-			id: p.id,
-			team: toTeamSide(p.team),
-			slot: p.slot,
-			champion: p.champion,
-			summoner: p.summoner,
-			kda: p.stats.combat.kda ?? `${p.k}/${p.d}/${p.a}`,
-			cs: String(p.stats.incomeAndMinions.minionsKilled ?? ''),
-			gold: String(p.stats.incomeAndMinions.goldEarned ?? ''),
-			damage: String(p.stats.damageDealt.totalToChampions ?? '')
-		}));
-
-		const rawTeams = Array.isArray(rawGame?.teams) ? rawGame.teams : [];
-		const rawBlue = rawTeams[0] ?? null;
-		const rawRed = rawTeams[1] ?? null;
-
-		const payload = applyOverridesToPayload({
-			basePayload: rawGame,
-			players: playerRows,
-			playerStatAssignments,
-			teamNames: {
-				blue: rawBlue?.name ?? currentMatch.blue.name,
-				red: rawRed?.name ?? currentMatch.red.name
-			},
-			teamDisplayNames: {
-				blue: rawBlue?.displayName ?? currentMatch.blue.displayName ?? currentMatch.blue.name,
-				red: rawRed?.displayName ?? currentMatch.red.displayName ?? currentMatch.red.name
-			},
-			teamObjectives: {
-				blue: teamObjectives.blue,
-				red: teamObjectives.red
-			},
-			firstBloodId: null
+		const payload = buildMatchEditPayload({
+			rawGame,
+			currentMatch,
+			players,
+			teamObjectives,
+			collectionId: $page.params.collectionId ?? ''
 		});
-
-		const collectionId = $page.params.collectionId ?? '';
-		const existingCollections = Array.isArray(rawGame?.collectionIds)
-			? rawGame.collectionIds.filter((c: any) => typeof c === 'string')
-			: [];
-		const nextCollections = new Set(existingCollections);
-		if (collectionId) nextCollections.add(collectionId);
-		payload.collectionIds = Array.from(nextCollections);
-		if (typeof rawGame?.leagueId === 'string' && rawGame.leagueId.trim()) {
-			payload.leagueId = rawGame.leagueId;
-		}
-
-		// Build change summary for logging
-		const friendlyLabels: Record<string, string> = {
-			// Combat
-			'combat.kda': 'KDA',
-			'combat.largestKillingSpree': 'largestKillingSpree',
-			'combat.largestMultiKill': 'largestMultiKill',
-			'combat.crowdControlScore': 'crowdControlScore',
-			'combat.firstblood': 'firstBlood',
-			// Damage dealt
-			'damageDealt.totalToChampions': 'totalToChamps',
-			'damageDealt.physicalToChampions': 'physicalToChamps',
-			'damageDealt.magicToChampions': 'magicToChamps',
-			'damageDealt.trueToChampions': 'trueToChamps',
-			'damageDealt.totalDealt': 'totalDealt',
-			'damageDealt.physicalDealt': 'physicalDealt',
-			'damageDealt.magicDealt': 'magicDealt',
-			'damageDealt.trueDealt': 'trueDealt',
-			'damageDealt.largestCriticalStrike': 'largestCrit',
-			'damageDealt.totalDamageToTurrets': 'dmgToTurrets',
-			'damageDealt.totalDamageToObjectives': 'dmgToObjectives',
-			// Damage taken & healed
-			'damageTakenAndHealed.damageTaken': 'damageTaken',
-			'damageTakenAndHealed.physicalDamageTaken': 'physicalTaken',
-			'damageTakenAndHealed.magicDamageTaken': 'magicTaken',
-			'damageTakenAndHealed.trueDamageTaken': 'trueTaken',
-			'damageTakenAndHealed.selfMitigatedDamage': 'selfMitigated',
-			'damageTakenAndHealed.damageHealed': 'damageHealed',
-			// Vision
-			'vision.visionScore': 'visionScore',
-			'vision.wardsPlaced': 'wardsPlaced',
-			'vision.wardsDestroyed': 'wardsDestroyed',
-			'vision.controlWardsPurchased': 'controlWards',
-			// Income & minions
-			'incomeAndMinions.goldEarned': 'goldEarned',
-			'incomeAndMinions.goldSpent': 'goldSpent',
-			'incomeAndMinions.minionsKilled': 'minionsKilled',
-			'incomeAndMinions.neutralMinionsKilled': 'neutralMinions',
-			'incomeAndMinions.neutralMinionsKilledInTeamJungle': 'jungleTeam',
-			'incomeAndMinions.neutralMinionsKilledInEnemyJungle': 'jungleEnemy',
-			// Misc
-			'misc.towersDestroyed': 'towersDestroyed',
-			'misc.inhibitorsDestroyed': 'inhibitorsDestroyed'
-		};
-
-		const changeSnippets: string[] = [];
-		const changesByPlayer: Record<string, { field: string; before: any; after: any }[]> = {};
-		for (const [pid, fields] of Object.entries(editedFieldsById)) {
-			const player = players.find((p) => p.id === pid);
-			const name = player?.summoner ?? player?.champion ?? pid;
-			for (const [field, { before, after }] of Object.entries(fields)) {
-				const label = friendlyLabels[field] ?? field;
-				const entry = `${name} ${label} ${before ?? 0} -> ${after ?? 0}`;
-				if (!changesByPlayer[name]) changesByPlayer[name] = [];
-				changesByPlayer[name].push({ field: label, before: before ?? 0, after: after ?? 0 });
-				if (changeSnippets.length < 6) {
-					changeSnippets.push(entry);
-				}
-			}
-		}
-		const logSummary = changeSnippets.length > 0 ? changeSnippets.join(', ') : 'Updated match';
+		const { logSummary, logDetails } = buildMatchEditLog({ players, editedFieldsById });
 
 		saving = true;
 		try {
@@ -636,10 +414,7 @@
 				body: JSON.stringify({
 					...payload,
 					logSummary,
-					logDetails: Object.entries(changesByPlayer).map(([name, changes]) => ({
-						name,
-						changes
-					}))
+					logDetails
 				})
 			});
 			editedFieldsById = {};
