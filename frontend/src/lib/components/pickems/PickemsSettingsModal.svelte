@@ -1,30 +1,24 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import PickemsCalendarPanel from './PickemsCalendarPanel.svelte';
+	import ModalShell from '$lib/components/system/ModalShell.svelte';
 
-	// destructure from $props
 	const { open, collectionId, tournamentId, tournamentName, currentCloseAt, onClose, onComplete } =
 		$props();
 
-	// native input ref
 	let pickerEl = $state.raw<HTMLInputElement | null>(null);
-
-	// whether to use native picker (mobile) instead of custom one
 	let prefersNative = $state(false);
-
-	// controls custom calendar visibility
 	let showCalendar = $state(false);
-
-	// local state
 	let localCloseAt = $state('');
 	let saving = $state(false);
 	let errorMessage = $state<string | null>(null);
 
-	// derived
 	const hasTournament = $derived(Boolean(tournamentId));
 	const modalTitle = $derived(
 		tournamentName ? `Schedule Pick'Em lock for ${tournamentName}` : "Schedule Pick'Em lock"
 	);
+
+	let minValue = $state(toLocalInput(new Date().toISOString()));
 
 	function toLocalInput(value: string): string {
 		const date = new Date(value);
@@ -49,8 +43,6 @@
 		return Number.isNaN(date.getTime()) ? null : date;
 	}
 
-	let minValue = $state(toLocalInput(new Date().toISOString()));
-
 	function resetState() {
 		errorMessage = null;
 		saving = false;
@@ -67,17 +59,14 @@
 	let previousBodyOverflow = '';
 
 	$effect(() => {
-		// when modal opens, lock scroll
 		if (open) {
 			previousBodyOverflow = document.body.style.overflow;
 			document.body.style.overflow = 'hidden';
 		} else {
-			// when modal closes, restore
 			document.body.style.overflow = previousBodyOverflow;
 		}
 	});
 
-	// if the component ever unmounts while open, make sure we restore
 	onMount(() => {
 		return () => {
 			document.body.style.overflow = previousBodyOverflow;
@@ -96,11 +85,6 @@
 			return;
 		}
 		showCalendar = true;
-	}
-
-	function handleInputChange(event: Event) {
-		const value = (event.target as HTMLInputElement).value;
-		localCloseAt = value;
 	}
 
 	function handleWindowKey(event: KeyboardEvent) {
@@ -137,7 +121,6 @@
 			onComplete?.(result?.data?.autoCloseAt ?? null);
 			closeModal();
 		} catch (error) {
-			console.error('[pickems] failed to update close time', error);
 			errorMessage = error instanceof Error ? error.message : 'failed to save settings. try again.';
 		} finally {
 			saving = false;
@@ -167,141 +150,101 @@
 		localCloseAt = '';
 		await submit(null);
 	}
+
+	$effect(() => {
+		if (open) {
+			resetState();
+		}
+	});
 </script>
 
 <svelte:window onkeydown={handleWindowKey} />
 
-{#if open}
-	<div
-		class="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
-		role="dialog"
-		aria-modal="true"
-	>
-		<div
-			class="w-full max-w-lg rounded-2xl border border-slate-800/70 bg-slate-950/95 p-6 shadow-lg"
-		>
-			<header class="flex items-start justify-between gap-6">
-				<div class="space-y-2">
-					<h2 class="text-lg font-semibold text-slate-100">{modalTitle}</h2>
-					<p class="text-sm text-slate-400">
-						Set a deadline to lock Pick'Em submissions. After this time, predictions can no longer
-						be edited.
-					</p>
-				</div>
+<ModalShell
+	{open}
+	title={modalTitle}
+	description="Set a deadline to lock Pick'Em submissions. After this time, predictions can no longer be edited."
+	onClose={closeModal}
+	class="max-w-lg"
+>
+	<form class="space-y-5" onsubmit={handleSubmit}>
+		<label class="ui-label">
+			Lock submissions at
+			<div class="relative">
+				<input
+					type="datetime-local"
+					bind:this={pickerEl}
+					class="ui-input w-full pr-10"
+					bind:value={localCloseAt}
+					oninput={(event) => {
+						localCloseAt = (event.currentTarget as HTMLInputElement).value;
+					}}
+					disabled={!hasTournament || saving}
+					min={minValue}
+				/>
 				<button
 					type="button"
-					class="rounded-full border border-slate-700/60 p-2 text-slate-300 hover:text-slate-100"
-					onclick={closeModal}
-					aria-label="Close"
+					class="absolute top-1/2 right-2 -translate-y-1/2 text-zinc-300"
+					aria-label="open date picker"
+					onclick={openPicker}
 				>
-					<svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+					<svg viewBox="0 0 20 20" class="h-4 w-4 fill-current" aria-hidden="true">
 						<path
-							fill-rule="evenodd"
-							d="M5.22 5.22a.75.75 0 0 1 1.06 0L10 8.94l3.72-3.72a.75.75 0 1 1 1.06 1.06L11.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06L10 11.06l-3.72 3.72a.75.75 0 1 1-1.06-1.06L8.94 10 5.22 6.28a.75.75 0 0 1 0-1.06Z"
-							clip-rule="evenodd"
+							d="M6 2a1 1 0 1 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 1 1 2 0v1Zm11 6H3v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8ZM4 7h12V6a1 1 0 0 0-1-1h-1v1a1 1 0 1 1-2 0V5H7v1a1 1 0 1 1-2 0V5H4a1 1 0 0 0-1 1v1Z"
 						/>
 					</svg>
 				</button>
-			</header>
 
-			<form class="mt-5 space-y-5" onsubmit={handleSubmit}>
-				<div class="space-y-2">
-					<label
-						for="pickems-close-at"
-						class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase"
-					>
-						Lock submissions at
-					</label>
-
-					<div class="relative">
-						<input
-							id="pickems-close-at"
-							type="datetime-local"
-							bind:this={pickerEl}
-							class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 pr-10 text-sm text-slate-100 focus:border-pink-500/60 focus:ring-0 focus:outline-none disabled:opacity-60"
-							bind:value={localCloseAt}
-							oninput={handleInputChange}
-							disabled={!hasTournament || saving}
-							min={minValue}
-						/>
-
-						<button
-							type="button"
-							class="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-slate-200 hover:text-white focus-visible:ring-2 focus-visible:ring-pink-500/50 focus-visible:outline-none"
-							aria-label="open date picker"
-							onclick={openPicker}
-						>
-							<svg viewBox="0 0 20 20" class="h-4 w-4 fill-current" aria-hidden="true">
-								<path
-									d="M6 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 1 1 2 0v1Zm11 6H3v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8ZM4 7h12V6a1 1 0 0 0-1-1h-1v1a1 1 0 1 1-2 0V5H7v1a1 1 0 1 1-2 0V5H4a1 1 0 0 0-1 1v1Z"
-								/>
-							</svg>
-						</button>
-
-						{#if showCalendar}
-							<PickemsCalendarPanel
-								value={localCloseAt}
-								min={minValue}
-								onChange={(next) => (localCloseAt = next)}
-								onClose={() => (showCalendar = false)}
-							/>
-						{/if}
-					</div>
-
-					<p class="text-xs text-slate-500">
-						Time is saved in the local timezone. Pick'Em will lock automatically at this moment.
-					</p>
-				</div>
-
-				{#if errorMessage}
-					<div
-						class="rounded-lg border border-rose-600/60 bg-rose-600/10 px-3 py-2 text-sm text-rose-200"
-					>
-						{errorMessage}
-					</div>
+				{#if showCalendar}
+					<PickemsCalendarPanel
+						value={localCloseAt}
+						min={minValue}
+						onChange={(next) => (localCloseAt = next)}
+						onClose={() => (showCalendar = false)}
+					/>
 				{/if}
+			</div>
+		</label>
 
-				<div class="flex flex-wrap justify-end gap-2 pt-2">
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-50"
-						onclick={closeModal}
-						disabled={saving}
-					>
-						Cancel
-					</button>
-					<button
-						type="button"
-						class="rounded-md border border-slate-700/70 px-3 py-1.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-40"
-						onclick={clearSchedule}
-						disabled={!hasTournament || saving || !currentCloseAt}
-					>
-						Clear schedule
-					</button>
-					<button
-						type="submit"
-						class="rounded-md border border-pink-600/70 bg-pink-500/20 px-4 py-1.5 text-sm font-semibold text-pink-100 transition hover:border-pink-500 disabled:cursor-not-allowed disabled:opacity-40"
-						disabled={!hasTournament || saving}
-					>
-						{#if saving}
-							Saving...
-						{:else}
-							Save schedule
-						{/if}
-					</button>
-				</div>
-			</form>
+		<p class="text-xs text-zinc-500">
+			Time is saved in your local timezone. Pick'Em locks automatically at this moment.
+		</p>
+
+		{#if errorMessage}
+			<div class="border border-rose-600/60 bg-rose-600/10 p-3 text-sm text-rose-200">
+				{errorMessage}
+			</div>
+		{/if}
+
+		<div class="flex flex-wrap justify-end gap-2 pt-2">
+			<button
+				type="button"
+				class="ui-button ui-button--ghost"
+				onclick={closeModal}
+				disabled={saving}
+			>
+				Cancel
+			</button>
+			<button
+				type="button"
+				class="ui-button ui-button--ghost"
+				onclick={clearSchedule}
+				disabled={!hasTournament || saving || !currentCloseAt}
+			>
+				Clear schedule
+			</button>
+			<button type="submit" class="ui-button" disabled={!hasTournament || saving}>
+				{#if saving}Saving...{:else}Save schedule{/if}
+			</button>
 		</div>
-	</div>
-{/if}
+	</form>
+</ModalShell>
 
 <style>
-	/* keep native indicator hidden since we draw our own icon */
 	:global(input[type='datetime-local']::-webkit-calendar-picker-indicator) {
 		opacity: 0;
 	}
 
-	/* request dark controls for browsers that still fall back to native */
 	:global(input[type='datetime-local']) {
 		color-scheme: dark;
 		accent-color: rgb(236 72 153);

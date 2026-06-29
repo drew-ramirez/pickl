@@ -11,16 +11,16 @@
 		const split = total > 0 ? (L / total) * 100 : 50;
 		return `linear-gradient(
       to right,
-      rgba(59,130,246,.65) 0%,
-      rgba(59,130,246,.65) ${split}%,
-      rgba(244,63,94,.65) ${split}%,
-      rgba(244,63,94,.65) 100%
+      rgba(19,165,255,.85) 0%,
+      rgba(19,165,255,.85) ${split}%,
+      rgba(255,0,72,.85) ${split}%,
+      rgba(255,0,72,.85) 100%
     )`;
 	}
 </script>
 
 <div
-	class={`w-full overflow-hidden bg-slate-800/50 ${rounded ? 'rounded-full' : ''}`}
+	class={`w-full overflow-hidden bg-black/50 ${rounded ? 'rounded-full' : ''}`}
 	style={`height:${height}px`}
 >
 	<div class="h-full w-full" style={`background:${gradient(left, right)};`}></div>

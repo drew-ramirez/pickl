@@ -74,7 +74,7 @@
 		/>
 	{:else}
 		<div
-			class={`flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-black text-xs font-semibold tracking-wide text-slate-400 uppercase ${placeholderClass}`}
+			class={`flex h-full w-full items-center justify-center bg-zinc-900 text-xs font-semibold tracking-wide text-slate-400 uppercase ${placeholderClass}`}
 		>
 			{initials()}
 		</div>

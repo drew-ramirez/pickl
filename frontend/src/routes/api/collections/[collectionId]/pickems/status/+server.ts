@@ -17,7 +17,8 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	const scopeFilter: GameScopeFilter | undefined =
 		scope || tournamentId || tournamentStageId
 			? {
-					scope: scope && allowedScopes.includes(scope as GameScope) ? (scope as GameScope) : undefined,
+					scope:
+						scope && allowedScopes.includes(scope as GameScope) ? (scope as GameScope) : undefined,
 					tournamentId: tournamentId ?? undefined,
 					tournamentStageId: tournamentStageId ?? undefined
 				}

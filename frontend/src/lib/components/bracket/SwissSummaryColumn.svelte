@@ -7,14 +7,14 @@
 
 	const accentTokens = {
 		advances: {
-			heading: 'text-white',
-			chip: 'bg-[#4061ff]/15 text-white/90 border border-[#4061ff]/40',
-			empty: 'text-white/40'
+			heading: 'text-[var(--color-success)]',
+			chip: 'bg-[rgba(0,255,89,0.1)] text-[var(--color-success)] border border-[rgba(0,255,89,0.34)]',
+			empty: 'text-white/45'
 		},
 		eliminated: {
-			heading: 'text-white/85',
-			chip: 'bg-white/[0.07] text-white/75 border border-white/10',
-			empty: 'text-white/35'
+			heading: 'text-[var(--color-danger)]',
+			chip: 'bg-[rgba(255,0,72,0.1)] text-[var(--color-danger)] border border-[rgba(255,0,72,0.34)]',
+			empty: 'text-white/45'
 		}
 	};
 
@@ -30,16 +30,13 @@
 	$: label = ariaLabel ?? (subtitle ? `${title} ${subtitle}` : title);
 </script>
 
-<section
-	class="flex w-full flex-col gap-2.5 rounded-xl border border-white/10 bg-black/35 px-2.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)] backdrop-blur-sm"
-	aria-label={label}
->
+<section class="surface-card flex w-full flex-col gap-2.5 px-2.5 py-2.5" aria-label={label}>
 	<header class="space-y-0.5">
-		<h3 class={`text-[11px] font-semibold tracking-[0.32em] uppercase ${tokens.heading}`}>
+		<h3 class={`text-[11px] font-semibold ${tokens.heading}`}>
 			{title}
 		</h3>
 		{#if subtitle}
-			<p class="text-[11px] tracking-[0.24em] text-white/40 uppercase">{subtitle}</p>
+			<p class="text-[11px] text-white/50">{subtitle}</p>
 		{/if}
 	</header>
 
@@ -47,11 +44,11 @@
 		{#if teams.length}
 			{#each teams as team, i (team + i)}
 				<li
-					class={`flex h-7 items-center gap-2 rounded-full px-2.5 text-xs font-medium tracking-[0.16em] uppercase transition ${tokens.chip}`}
+					class={`flex h-7 items-center gap-2 rounded-md px-2.5 text-xs font-medium transition ${tokens.chip}`}
 					role="listitem"
 				>
 					<span
-						class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-white/20 text-[10px] font-semibold text-white/90"
+						class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-black text-[10px] font-semibold text-white/65"
 					>
 						{initialFor(team)}
 					</span>
@@ -59,10 +56,7 @@
 				</li>
 			{/each}
 		{:else}
-			<li
-				class={`h-7 rounded-full px-2.5 text-xs leading-7 tracking-[0.16em] uppercase ${tokens.empty}`}
-				role="listitem"
-			>
+			<li class={`h-7 rounded-md px-2.5 text-xs leading-7 ${tokens.empty}`} role="listitem">
 				Pending results
 			</li>
 		{/if}

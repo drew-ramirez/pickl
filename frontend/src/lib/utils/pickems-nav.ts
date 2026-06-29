@@ -3,7 +3,7 @@ export type PickemsNavLink = { label: string; href: string; active: boolean };
 
 export const pickemsNavRoutes: NavRoute[] = [
 	{ label: 'Crystal Ball', segment: 'crystalball' },
-	{ label: 'Crystal Ball Live', segment: 'status' },
+	{ label: 'Live Results', segment: 'status' },
 	{ label: 'Knockouts', segment: 'knockouts' },
 	{ label: 'Leaderboard', segment: 'leaderboard' }
 ];

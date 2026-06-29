@@ -58,8 +58,9 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 				const pickems = normalizeUserPickems(user?.pickems) ?? [];
 				const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
 				userTournamentPickems =
-					collectionEntry?.tournaments.find((entry) => entry.tournamentId === selectedTournamentId) ??
-					null;
+					collectionEntry?.tournaments.find(
+						(entry) => entry.tournamentId === selectedTournamentId
+					) ?? null;
 
 				if (redisAvailable && userTournamentPickems) {
 					void redisSet(userKey, userTournamentPickems, {

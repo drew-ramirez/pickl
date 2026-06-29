@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
-	import { page } from '$app/stores';
+	import CollectionWorkspaceShell from '$lib/components/layout/CollectionWorkspaceShell.svelte';
 
 	export let data: {
 		collections: Array<{ collectionId: string; name: string }>;
@@ -8,141 +7,642 @@
 	};
 
 	const collections = data.collections ?? [];
-	const viewer = data.viewer;
-	const isAuthenticated = Boolean(viewer);
-	const primaryCollectionId = viewer?.primaryCollection ?? null;
-	const dashboardHref = primaryCollectionId ? `/${primaryCollectionId}/dashboard` : null;
 
-	function loginHref(collectionId?: string) {
-		const params = new URLSearchParams();
-		if (collectionId) params.set('collectionId', collectionId);
-		const redirect = browser ? `${$page.url.pathname}${$page.url.search}` : $page.url.pathname;
-		params.set('redirectTo', redirect);
-		return `/auth/discord?${params.toString()}`;
-	}
-
-	const heroPrimaryHref = dashboardHref ?? loginHref();
-	const heroPrimaryLabel = isAuthenticated ? 'Enter Tournament Control' : 'Sign in with Discord';
-	const heroSecondaryHref = '#collections';
-	const heroSecondaryLabel = 'Browse collections';
-
-	const featureHighlights = [
+	const features = [
 		{
-			title: 'Tounrament Pick’Ems',
-			body: 'Pick’em templates that score themselves off match results'
+			title: "Tournament Pick'Ems",
+			description: "Pick'Em templates that score themselves off match results.",
+			tone: 'info'
 		},
 		{
 			title: 'Control Every Stage',
-			body: 'Draftboards, Bracket Simulators, and match logistics in one collection workspace.'
+			description: 'Draftboards, bracket simulators, and match logistics in one collection workspace.',
+			tone: 'success'
 		},
 		{
-			title: 'Showcase Your Scene',
-			body: 'Share collections populated with stats from your community inhouses and tournaments.'
+			title: 'Showcase Your Community',
+			description: 'Share collections populated with stats from your community inhouses and tournaments.',
+			tone: 'warning'
 		}
 	];
 </script>
 
-<div class="relative overflow-hidden">
-	<div class="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col gap-16 px-6 py-24 text-slate-100">
-		<section class="flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
-			<div class="max-w-xl space-y-6">
-				<div class="space-y-2">
-					<span
-						class="inline-flex items-center gap-2 rounded-full border border-pink-500/50 bg-pink-500/10 px-3 py-1 text-xs font-semibold tracking-[0.3em] text-pink-200 uppercase"
-					>
-						PickL
-					</span>
-					<h1 class="text-4xl font-bold tracking-tight sm:text-5xl">
-						Predictions, Insights, Collection Kit <span class="text-pink-300"> for League</span>
-					</h1>
-					<p class="text-sm text-slate-200/80">
-						Foster Inhouses & Community Tournaments with stats, Pick'Em templates, dashboards,
-						brackets simulators, roster generation, all in one control center.
-					</p>
-				</div>
-				<div class="flex flex-wrap items-center gap-4"></div>
-				<div class="grid gap-4 md:grid-cols-3">
-					{#each featureHighlights as feature}
-						<div
-							class="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-5 shadow-[0_18px_60px_rgba(10,12,30,0.4)] backdrop-blur"
-						>
-							<h3 class="text-sm font-semibold text-slate-100">{feature.title}</h3>
-							<p class="mt-2 text-xs leading-relaxed text-slate-300/80">{feature.body}</p>
-						</div>
-					{/each}
-				</div>
-			</div>
-			<div
-				class="hidden max-w-lg flex-1 flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.08] p-6 shadow-[0_30px_80px_rgba(10,12,28,0.55)] backdrop-blur-xl lg:flex"
-			>
-				<p class="text-xs font-semibold tracking-[0.3em] text-slate-200/60 uppercase">
-					One console for every bracket
+<CollectionWorkspaceShell contentClass="space-y-0">
+	<div class="landing-command-center">
+		<section class="command-stage" aria-labelledby="landing-title">
+			<div class="hero-copy">
+				<h1 id="landing-title" aria-label="Predictions Insights Collection Kit for League of Legends">
+					<span><strong>P</strong>redictions</span>
+					<span><strong>I</strong>nsights</span>
+					<span><strong>C</strong>ollection</span>
+					<span><strong>K</strong>it <em>for</em></span>
+					<span class="title-league-line"><strong>L</strong>eague <em>of Legends</em></span>
+				</h1>
+				<p class="hero-description">
+					Cultivate your community through inhouses, season-long leagues, tournament Pick'Ems,
+					curated brackets, and draft tools.
 				</p>
-				<ul class="space-y-3 text-sm text-slate-100/80">
-					<li class="flex items-start gap-3">
-						<span class="mt-1 h-2 w-2 rounded-full bg-pink-400"></span>
-						<span>Run crystal-ball Pick’Em games that auto-score once games are uploaded</span>
-					</li>
-					<li class="flex items-start gap-3">
-						<span class="mt-1 h-2 w-2 rounded-full bg-pink-400"></span>
-						<span>Draft teams and adjust first-round matchups in Brackets</span>
-					</li>
-					<li class="flex items-start gap-3">
-						<span class="mt-1 h-2 w-2 rounded-full bg-pink-400"></span>
-						<span>Create a Collection to house your Community, and Collect aggregated stats</span>
-					</li>
-				</ul>
-				<div
-					class="mt-auto rounded-2xl border border-pink-500/30 bg-pink-500/10 p-4 text-xs text-pink-200"
-				>
-					<span class="font-semibold tracking-[0.35em] text-pink-300 uppercase">new</span>
-					<p class="mt-2 text-sm font-semibold text-pink-100">
-						GEN.G Esports LOST TO KT ROLSTER HAHA CHOKEY 6 7
-					</p>
-				</div>
 			</div>
-		</section>
 
-		{#if collections.length}
-			<section id="collections" class="space-y-6">
-				<div class="flex flex-col gap-2">
-					<h2 class="text-sm font-semibold tracking-[0.35em] text-slate-300 uppercase">
-						Public Collections
-					</h2>
-					<p class="text-xs text-slate-300/80">
-						Browse Match Collections. Click a collection to explore.
-					</p>
+			<section id="collections" class="collection-dock" aria-labelledby="collections-title">
+				<div class="collection-dock__header">
+					<div>
+						<p class="section-kicker">Public Collections</p>
+						<h2 id="collections-title">Open an existing collection</h2>
+					</div>
+					{#if collections.length}
+						<span class="collection-count">{collections.length} collections</span>
+					{/if}
 				</div>
-				<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-					{#each collections as collection}
-						<a
-							class="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-6 text-left shadow-[0_22px_70px_rgba(10,12,28,0.55)] backdrop-blur transition hover:-translate-y-1 hover:border-pink-400/60 hover:shadow-[0_30px_90px_rgba(236,72,153,0.25)]"
-							href={`/${collection.collectionId}/dashboard`}
-						>
-							<div
-								class="absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-transparent opacity-0 transition group-hover:opacity-100"
-							></div>
-							<div class="relative z-10 space-y-3">
-								<div class="flex items-center justify-between gap-2">
-									<span
-										class="rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-[10px] font-semibold tracking-[0.3em] text-pink-200 uppercase"
-									>
-										Collection
+
+				<div class="collection-viewport" role="region" aria-label="Public collection list">
+					{#if collections.length}
+						<div class="collection-grid">
+							{#each collections as collection}
+								<a
+									class="collection-tile"
+									href={`/${collection.collectionId}/dashboard`}
+									aria-label={`Open dashboard for ${collection.name}`}
+								>
+									<h3>{collection.name}</h3>
+									<span class="collection-chip">{collection.collectionId}</span>
+
+									<span class="tile-action">
+										Open dashboard
+										<svg class="tile-action__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+											<path
+												d="M4 10h10.5M10.5 5.5 15 10l-4.5 4.5"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+											/>
+										</svg>
 									</span>
-									<span class="text-[10px] text-slate-400">ID: {collection.collectionId}</span>
-								</div>
-								<p class="text-lg font-semibold text-slate-100">{collection.name}</p>
-								<p class="text-xs text-slate-300/80">
+								</a>
+							{/each}
+						</div>
+					{:else}
+						<div class="empty-collection" role="status">
+							<div>
+								<p class="empty-collection__title">No public collections yet</p>
+								<p class="empty-collection__body">
+									Create or publish a collection to make it visible here.
 								</p>
-								<span class="inline-flex items-center gap-2 text-xs font-semibold text-pink-200">
-									View dashboard
-									<span aria-hidden="true" class="transition group-hover:translate-x-1">➜</span>
-								</span>
 							</div>
-						</a>
-					{/each}
+						</div>
+					{/if}
+				</div>
+
+				<div class="create-collection-placeholder" aria-label="Create a collection coming soon">
+					<div>
+						<p class="section-kicker">Create a Collection</p>
+						<h3>Start a new collection for your inhouses</h3>
+					</div>
+					<button class="placeholder-action" type="button" disabled>Coming soon</button>
 				</div>
 			</section>
-		{/if}
+		</section>
+
+		<section class="feature-band" aria-labelledby="feature-band-title">
+			<div class="feature-band__intro">
+				<p class="section-kicker">PickL kit</p>
+				<h2 id="feature-band-title">Built for inhousing communities and self-ran tournaments</h2>
+			</div>
+
+			<div class="feature-grid">
+				{#each features as feature}
+					<article class={`feature-card feature-card--${feature.tone}`}>
+						<div>
+							<h3>{feature.title}</h3>
+							<p>{feature.description}</p>
+						</div>
+					</article>
+				{/each}
+			</div>
+		</section>
 	</div>
-</div>
+</CollectionWorkspaceShell>
+
+<style>
+	.landing-command-center {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.command-stage {
+		display: grid;
+		gap: 1.25rem;
+		align-items: stretch;
+	}
+
+	.hero-copy {
+		position: relative;
+		display: flex;
+		min-height: 22rem;
+		flex-direction: column;
+		justify-content: center;
+		overflow: hidden;
+		border-radius: var(--radius-lg);
+		padding: clamp(2rem, 7vw, 4.75rem) 0;
+	}
+
+	.hero-copy::before {
+		position: absolute;
+		inset: 5% -10% 0 34%;
+		z-index: 0;
+		border-radius: 999px;
+		background:
+			radial-gradient(
+				circle at 24% 42%,
+				color-mix(in srgb, var(--color-accent) 28%, transparent),
+				transparent 34%
+			),
+			radial-gradient(
+				circle at 72% 60%,
+				color-mix(in srgb, var(--color-info) 18%, transparent),
+				transparent 36%
+			),
+			linear-gradient(135deg, transparent, color-mix(in srgb, var(--color-success) 8%, transparent));
+		content: '';
+		filter: blur(18px);
+		opacity: 0.72;
+		pointer-events: none;
+	}
+
+	.hero-copy::after {
+		position: absolute;
+		inset: auto 0 0;
+		z-index: 0;
+		height: 1px;
+		background: linear-gradient(90deg, var(--color-accent), var(--color-info), transparent);
+		content: '';
+		opacity: 0.6;
+	}
+
+	.hero-copy > * {
+		position: relative;
+		z-index: 1;
+		max-width: 43rem;
+	}
+
+	.section-kicker {
+		margin: 0;
+		color: var(--color-accent);
+		font-size: 0.78rem;
+		font-weight: 800;
+		letter-spacing: 0;
+	}
+
+	h1,
+	h2,
+	h3,
+	p {
+		margin: 0;
+	}
+
+	h1 {
+		margin-top: 0.45rem;
+		display: grid;
+		max-width: 12.8ch;
+		color: var(--text-inverse);
+		font-size: clamp(2.35rem, 6.25vw, 5.25rem);
+		font-weight: 900;
+		line-height: 0.92;
+		letter-spacing: 0;
+	}
+
+	h1 strong {
+		color: var(--color-accent);
+		font-weight: 900;
+		text-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 34%, transparent);
+	}
+
+	h1 em {
+		color: var(--text-muted);
+		font-size: 0.62em;
+		font-style: normal;
+		font-weight: 850;
+	}
+
+	.title-league-line {
+		white-space: nowrap;
+	}
+
+	.title-league-line em {
+		font-size: 0.48em;
+	}
+
+	.hero-description {
+		margin-top: 1.2rem;
+		max-width: 38rem;
+		color: var(--text-muted);
+		font-size: clamp(1rem, 2.1vw, 1.18rem);
+		line-height: 1.55;
+	}
+
+	.collection-dock {
+		display: flex;
+		align-self: stretch;
+		min-width: 0;
+		min-height: 0;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+
+	.collection-dock__header,
+	.feature-band {
+		border-block: 1px solid var(--border-default);
+	}
+
+	.collection-dock__header {
+		display: flex;
+		align-items: end;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-block: 0.85rem;
+	}
+
+	.collection-dock__header h2,
+	.feature-band__intro h2 {
+		margin-top: 0.15rem;
+		color: var(--text-inverse);
+		font-size: 1.15rem;
+		font-weight: 800;
+		line-height: 1.15;
+		letter-spacing: 0;
+	}
+
+	.collection-count,
+	.collection-chip {
+		display: inline-flex;
+		max-width: 100%;
+		align-items: center;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-md);
+		background: color-mix(in srgb, var(--surface-accent-muted) 82%, transparent);
+		color: var(--color-accent-soft);
+		font-size: 0.72rem;
+		font-weight: 800;
+		line-height: 1;
+	}
+
+	.collection-count {
+		padding: 0.38rem 0.5rem;
+		white-space: nowrap;
+	}
+
+	.collection-viewport {
+		flex: 1 1 auto;
+		min-height: 18rem;
+		max-height: 34rem;
+		overflow-x: hidden;
+		overflow-y: auto;
+		padding-right: 0.35rem;
+		scrollbar-color: color-mix(in srgb, var(--color-accent) 48%, transparent) transparent;
+		scrollbar-gutter: stable;
+	}
+
+	.collection-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+		gap: 0.9rem;
+	}
+
+	.collection-tile {
+		position: relative;
+		display: flex;
+		min-height: 10rem;
+		min-width: 0;
+		flex-direction: column;
+		overflow: hidden;
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-lg);
+		background:
+			radial-gradient(
+				circle at 12% 0,
+				color-mix(in srgb, var(--color-accent) 16%, transparent),
+				transparent 38%
+			),
+			linear-gradient(
+				180deg,
+				color-mix(in srgb, var(--surface-panel-strong) 82%, transparent),
+				var(--surface-panel)
+			);
+		padding: 1.05rem;
+		color: var(--text-default);
+		box-shadow: var(--shadow-panel);
+		transition:
+			transform 150ms ease,
+			border-color 150ms ease,
+			box-shadow 150ms ease,
+			background-color 150ms ease;
+	}
+
+	.collection-tile::before {
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(90deg, var(--color-accent), var(--color-info), var(--color-warning)) top /
+				100% 2px no-repeat,
+			linear-gradient(
+				135deg,
+				color-mix(in srgb, var(--color-accent) 10%, transparent),
+				transparent 42%
+			);
+		content: '';
+		opacity: 0.55;
+		pointer-events: none;
+	}
+
+	.collection-tile > * {
+		position: relative;
+		z-index: 1;
+	}
+
+	.collection-tile:hover {
+		transform: translateY(-3px);
+		border-color: color-mix(in srgb, var(--color-accent) 64%, transparent);
+		box-shadow:
+			0 18px 34px rgba(0, 0, 0, 0.28),
+			0 0 22px color-mix(in srgb, var(--color-accent) 18%, transparent),
+			inset 0 1px 0 rgba(255, 255, 255, 0.04);
+	}
+
+	.collection-tile h3 {
+		color: var(--text-inverse);
+		font-size: 1.2rem;
+		font-weight: 850;
+		line-height: 1.15;
+		letter-spacing: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.collection-chip {
+		align-self: flex-start;
+		margin-top: 0.65rem;
+		padding: 0.36rem 0.48rem;
+		font-family:
+			ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+			monospace;
+		overflow-wrap: anywhere;
+	}
+
+	.tile-action {
+		margin-top: auto;
+		display: inline-flex;
+		width: fit-content;
+		align-items: center;
+		gap: 0.45rem;
+		border-radius: var(--radius-md);
+		background: var(--color-accent);
+		padding: 0.58rem 0.7rem;
+		color: #000000;
+		font-size: 0.82rem;
+		font-weight: 900;
+		line-height: 1;
+		box-shadow: var(--shadow-accent);
+	}
+
+	.tile-action__icon {
+		height: 1rem;
+		width: 1rem;
+		flex: 0 0 auto;
+	}
+
+	.empty-collection {
+		display: grid;
+		min-height: 14.5rem;
+		place-items: center;
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-lg);
+		background:
+			radial-gradient(
+				circle at top,
+				color-mix(in srgb, var(--color-accent) 13%, transparent),
+				transparent 42%
+			),
+			linear-gradient(
+				180deg,
+				color-mix(in srgb, var(--surface-panel-strong) 65%, transparent),
+				var(--surface-panel)
+			);
+		padding: 1.5rem;
+		text-align: center;
+	}
+
+	.empty-collection__title {
+		color: var(--text-inverse);
+		font-size: 1rem;
+		font-weight: 850;
+	}
+
+	.empty-collection__body {
+		margin-top: 0.45rem;
+		color: var(--text-muted);
+		font-size: 0.9rem;
+		line-height: 1.45;
+	}
+
+	.create-collection-placeholder {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 1rem;
+		margin-top: auto;
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-lg);
+		background:
+			linear-gradient(
+				135deg,
+				color-mix(in srgb, var(--color-info) 12%, transparent),
+				transparent 36%
+			),
+			color-mix(in srgb, var(--surface-panel-strong) 78%, transparent);
+		padding: 1rem;
+	}
+
+	.create-collection-placeholder h3 {
+		margin-top: 0.15rem;
+		color: var(--text-inverse);
+		font-size: 1rem;
+		font-weight: 850;
+		line-height: 1.2;
+		letter-spacing: 0;
+	}
+
+	.create-collection-placeholder p:not(.section-kicker) {
+		margin-top: 0.4rem;
+		color: var(--text-muted);
+		font-size: 0.86rem;
+		line-height: 1.45;
+	}
+
+	.placeholder-action {
+		min-height: 2.25rem;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-md);
+		background: color-mix(in srgb, var(--surface-panel-muted) 78%, transparent);
+		padding: 0.55rem 0.75rem;
+		color: var(--text-muted);
+		font-size: 0.8rem;
+		font-weight: 850;
+		line-height: 1;
+		white-space: nowrap;
+		cursor: not-allowed;
+	}
+
+	.feature-band {
+		display: grid;
+		gap: 1rem;
+		background:
+			linear-gradient(
+				90deg,
+				color-mix(in srgb, var(--surface-panel-muted) 72%, transparent),
+				transparent
+			),
+			color-mix(in srgb, var(--surface-panel) 50%, transparent);
+		padding: 1rem 0;
+	}
+
+	.feature-grid {
+		display: grid;
+		gap: 0;
+	}
+
+	.feature-card {
+		position: relative;
+		padding: 0.85rem 0;
+	}
+
+	.feature-card::before {
+		display: block;
+		height: 2px;
+		width: 2.75rem;
+		margin-bottom: 0.7rem;
+		border-radius: 999px;
+		background: var(--feature-accent, var(--color-accent));
+		box-shadow: 0 0 14px color-mix(in srgb, var(--feature-accent, var(--color-accent)) 28%, transparent);
+		content: '';
+	}
+
+	.feature-card + .feature-card {
+		border-top: 1px solid var(--border-default);
+	}
+
+	.feature-card--info {
+		--feature-accent: var(--color-info);
+	}
+
+	.feature-card--success {
+		--feature-accent: var(--color-success);
+	}
+
+	.feature-card--warning {
+		--feature-accent: var(--color-warning);
+	}
+
+	.feature-card h3 {
+		color: var(--text-inverse);
+		font-size: 0.95rem;
+		font-weight: 850;
+		line-height: 1.2;
+		letter-spacing: 0;
+	}
+
+	.feature-card p {
+		margin-top: 0.35rem;
+		color: var(--text-muted);
+		font-size: 0.86rem;
+		line-height: 1.45;
+	}
+
+	@media (min-width: 768px) {
+		.landing-command-center {
+			gap: 1.5rem;
+		}
+
+		.hero-copy {
+			min-height: 26rem;
+			padding-block: 4rem;
+		}
+
+		.feature-band {
+			grid-template-columns: 0.8fr 1.8fr;
+			align-items: center;
+			padding-block: 1.15rem;
+		}
+
+		.feature-grid {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.feature-card {
+			padding: 0.25rem 1rem;
+		}
+
+		.feature-card + .feature-card {
+			border-top: 0;
+			border-left: 1px solid var(--border-default);
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.command-stage {
+			grid-template-columns: minmax(0, 0.85fr) minmax(28rem, 1.15fr);
+			min-height: min(44rem, calc(100vh - 9rem));
+		}
+
+		.hero-copy {
+			min-height: auto;
+			padding-block: 2.5rem;
+		}
+
+		.collection-dock {
+			height: 100%;
+			justify-content: flex-start;
+			padding-block: 2.5rem;
+		}
+
+		.collection-viewport {
+			min-height: 0;
+			max-height: none;
+		}
+	}
+
+	@media (max-width: 480px) {
+		h1 {
+			font-size: clamp(2.4rem, 14vw, 3.55rem);
+		}
+
+		.hero-copy {
+			min-height: 20rem;
+			padding-block: 2.25rem;
+		}
+
+		.collection-dock__header {
+			align-items: flex-start;
+			flex-direction: column;
+			gap: 0.6rem;
+		}
+
+		.create-collection-placeholder {
+			grid-template-columns: 1fr;
+		}
+
+		.collection-viewport {
+			max-height: 24rem;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.collection-tile {
+			transition: none;
+		}
+
+		.collection-tile:hover {
+			transform: none;
+		}
+	}
+</style>

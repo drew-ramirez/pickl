@@ -137,8 +137,10 @@ function getBucketForDuration(seconds: number): string {
 }
 
 function teamName(team: any, idx: number): string {
-	if (typeof team?.displayName === 'string' && team.displayName.trim().length) return team.displayName.trim();
-	if (typeof team?.shortName === 'string' && team.shortName.trim().length) return team.shortName.trim();
+	if (typeof team?.displayName === 'string' && team.displayName.trim().length)
+		return team.displayName.trim();
+	if (typeof team?.shortName === 'string' && team.shortName.trim().length)
+		return team.shortName.trim();
 	if (typeof team?.name === 'string' && team.name.trim().length) return team.name.trim();
 	return `Team ${idx + 1}`;
 }

@@ -33,41 +33,41 @@
 		</header>
 
 		<section class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-			<p class="rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-400">
+			<p
+				class="rounded-md border border-[var(--border-default)] bg-[var(--surface-panel-muted)] px-3 py-2 text-xs text-[var(--text-muted)]"
+			>
 				Draft sharing links are no longer generated. Use the roster export below when you need to
 				copy the current lineup.
 			</p>
 
 			<div class="space-y-2">
 				<div class="flex items-center justify-between">
-					<span class="font-medium text-slate-200">Roster JSON</span>
+					<span class="font-medium text-[var(--text-default)]">Roster JSON</span>
 					<button
 						type="button"
-						class="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 transition hover:border-pink-500 hover:text-pink-200"
+						class="ui-button min-h-8 px-2 py-1 text-xs"
 						on:click={() => copyToClipboard(content, 'Roster JSON')}
 					>
 						Copy
 					</button>
 				</div>
 				<textarea
-					class="h-32 w-full resize-none rounded-md border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200"
+					class="h-32 w-full resize-none rounded-md border border-[var(--border-default)] bg-[var(--surface-panel-muted)] px-3 py-2 font-mono text-xs text-[var(--text-default)]"
 					readonly>{content}</textarea
 				>
 			</div>
 		</section>
 
 		{#if message}
-			<div class="border-t border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-400">
+			<div
+				class="border-t border-[var(--border-default)] bg-[var(--surface-panel-muted)] px-4 py-2 text-xs text-[var(--text-muted)]"
+			>
 				{message}
 			</div>
 		{/if}
 
 		<footer class="flex justify-end gap-2 border-t border-slate-800 px-4 py-3">
-			<button
-				class="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-200 transition hover:border-slate-600"
-			>
-				Close
-			</button>
+			<button class="ui-button"> Close </button>
 		</footer>
 	</form>
 </dialog>

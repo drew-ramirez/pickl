@@ -208,12 +208,7 @@ export const POST: RequestHandler = async (event) => {
 			const seed = seedsById[teamId];
 
 			if (seed && typeof seed === 'object') {
-				return (
-					(seed as any).displayName ||
-					(seed as any).shortName ||
-					(seed as any).name ||
-					teamId
-				);
+				return (seed as any).displayName || (seed as any).shortName || (seed as any).name || teamId;
 			}
 
 			return teamId;
@@ -264,12 +259,12 @@ export const POST: RequestHandler = async (event) => {
 			const aName =
 				candidateA && candidateA !== 'Team A' && candidateA !== 'TBD'
 					? candidateA
-					: priorA ?? undefined;
+					: (priorA ?? undefined);
 
 			const bName =
 				candidateB && candidateB !== 'Team B' && candidateB !== 'TBD'
 					? candidateB
-					: priorB ?? undefined;
+					: (priorB ?? undefined);
 
 			return {
 				...m,
@@ -282,9 +277,7 @@ export const POST: RequestHandler = async (event) => {
 		const snippets: string[] = [];
 
 		annotated.slice(0, 3).forEach((m) => {
-			snippets.push(
-				`${m.teamAName ?? 'Team A'} vs ${m.teamBName ?? 'Team B'} ${m.a}:${m.b}`
-			);
+			snippets.push(`${m.teamAName ?? 'Team A'} vs ${m.teamBName ?? 'Team B'} ${m.a}:${m.b}`);
 		});
 
 		const baseCount = updatedOrAll.length;
@@ -331,8 +324,8 @@ export const POST: RequestHandler = async (event) => {
 
 	void logAdminAction({
 		action: 'update_bracket',
-		actorId: tokenAuthorized ? 'token' : event.locals.session?.userId ?? 'unknown',
-		actorName: tokenAuthorized ? 'admin-token' : event.locals.session?.username ?? null,
+		actorId: tokenAuthorized ? 'token' : (event.locals.session?.userId ?? 'unknown'),
+		actorName: tokenAuthorized ? 'admin-token' : (event.locals.session?.username ?? null),
 		collectionId,
 		resourceType: 'bracket',
 		resourceId: tournamentId,

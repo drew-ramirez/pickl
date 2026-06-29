@@ -1,9 +1,17 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, expect, it } from 'vitest';
 import { applyOverridesToPayload } from '../src/routes/[collectionId]/upload/shared/editor-helpers';
-import type { PlayerRow, TeamObjectives, TeamSide } from '../src/routes/[collectionId]/upload/screenshot-import/types';
+import type {
+	PlayerRow,
+	TeamObjectives,
+	TeamSide
+} from '../src/routes/[collectionId]/upload/screenshot-import/types';
 
-const basePlayer = (team: TeamSide, summoner: string, champion: string, overrides?: Partial<any>) => ({
+const basePlayer = (
+	team: TeamSide,
+	summoner: string,
+	champion: string,
+	overrides?: Partial<any>
+) => ({
 	team: team === 'blue' ? 'Blue Side' : 'Red Side',
 	summoner,
 	champion,
@@ -43,8 +51,22 @@ const basePlayer = (team: TeamSide, summoner: string, champion: string, override
 });
 
 const teamObjectives: Record<TeamSide, TeamObjectives> = {
-	blue: { towers: '1', inhibitors: '0', barons: '0', dragons: '1', heralds: '0', elders_or_grubs: '0' },
-	red: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', elders_or_grubs: '0' }
+	blue: {
+		towers: '1',
+		inhibitors: '0',
+		barons: '0',
+		dragons: '1',
+		heralds: '0',
+		elders_or_grubs: '0'
+	},
+	red: {
+		towers: '0',
+		inhibitors: '0',
+		barons: '0',
+		dragons: '0',
+		heralds: '0',
+		elders_or_grubs: '0'
+	}
 };
 
 describe('applyOverridesToPayload', () => {
@@ -80,9 +102,39 @@ describe('applyOverridesToPayload', () => {
 		};
 
 		const overrides: PlayerRow[] = [
-			{ id: 'b1', team: 'blue', slot: 4, champion: 'Anivia', summoner: 'itzKayP', kda: '', cs: '', gold: '9999', damage: '1234' },
-			{ id: 'b2', team: 'blue', slot: 2, champion: 'Morgana', summoner: 'Heimdangerous', kda: '', cs: '', gold: '1111', damage: '2222' },
-			{ id: 'r1', team: 'red', slot: 2, champion: 'Viego', summoner: 'sushi', kda: '', cs: '', gold: '7777', damage: '8888' }
+			{
+				id: 'b1',
+				team: 'blue',
+				slot: 4,
+				champion: 'Anivia',
+				summoner: 'itzKayP',
+				kda: '',
+				cs: '',
+				gold: '9999',
+				damage: '1234'
+			},
+			{
+				id: 'b2',
+				team: 'blue',
+				slot: 2,
+				champion: 'Morgana',
+				summoner: 'Heimdangerous',
+				kda: '',
+				cs: '',
+				gold: '1111',
+				damage: '2222'
+			},
+			{
+				id: 'r1',
+				team: 'red',
+				slot: 2,
+				champion: 'Viego',
+				summoner: 'sushi',
+				kda: '',
+				cs: '',
+				gold: '7777',
+				damage: '8888'
+			}
 		];
 
 		const result = applyOverridesToPayload({
@@ -96,12 +148,19 @@ describe('applyOverridesToPayload', () => {
 		});
 
 		const redHasBlue = result.teams[1].players.some((p: any) => p.summoner === 'Gregor Diamond');
-		assert.equal(redHasBlue, false, 'blue roster should not merge into red');
+		expect(redHasBlue, 'blue roster should not merge into red').toBe(false);
 	});
 
 	it('handles real-world payload shape (tcs-game6 fixture) without duplicating players', () => {
 		const fixture = {
-			meta: { result: 'Red Side', map: "Summoner's Rift", queue: 'Custom', game_time: '33:56', date: '11/23/2025', game_id: null },
+			meta: {
+				result: 'Red Side',
+				map: "Summoner's Rift",
+				queue: 'Custom',
+				game_time: '33:56',
+				date: '11/23/2025',
+				game_id: null
+			},
 			teams: [
 				{
 					name: 'Blue Side',
@@ -131,8 +190,28 @@ describe('applyOverridesToPayload', () => {
 		};
 
 		const overrides: PlayerRow[] = [
-			{ id: 'r-sushi', team: 'red', slot: 2, champion: 'Nocturne', summoner: 'sushi', kda: '', cs: '', gold: '13000', damage: '50000' },
-			{ id: 'b-neeko', team: 'blue', slot: 4, champion: 'Neeko', summoner: 'itzKayP', kda: '', cs: '', gold: '7777', damage: '22222' }
+			{
+				id: 'r-sushi',
+				team: 'red',
+				slot: 2,
+				champion: 'Nocturne',
+				summoner: 'sushi',
+				kda: '',
+				cs: '',
+				gold: '13000',
+				damage: '50000'
+			},
+			{
+				id: 'b-neeko',
+				team: 'blue',
+				slot: 4,
+				champion: 'Neeko',
+				summoner: 'itzKayP',
+				kda: '',
+				cs: '',
+				gold: '7777',
+				damage: '22222'
+			}
 		];
 
 		const result = applyOverridesToPayload({
@@ -146,8 +225,8 @@ describe('applyOverridesToPayload', () => {
 		});
 
 		const neeko = result.teams[0].players.find((p: any) => p.summoner === 'itzKayP');
-		assert.ok(neeko);
+		expect(neeko).toBeTruthy();
 		const sushi = result.teams[1].players.find((p: any) => p.summoner === 'sushi');
-		assert.ok(sushi);
+		expect(sushi).toBeTruthy();
 	});
 });

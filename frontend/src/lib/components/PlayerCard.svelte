@@ -6,16 +6,17 @@
 	export let readOnly = false;
 
 	const tierStyles: Record<string, string> = {
-		iron: 'border-slate-800 bg-slate-900/70 text-slate-300',
-		bronze: 'border-amber-700/50 bg-amber-500/10 text-amber-100',
-		silver: 'border-slate-500/60 bg-slate-400/20 text-slate-100',
-		gold: 'border-yellow-500/50 bg-yellow-500/15 text-yellow-100',
-		platinum: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-100',
-		diamond: 'border-sky-500/60 bg-sky-500/10 text-sky-100',
-		master: 'border-purple-500/60 bg-purple-500/15 text-purple-100',
-		grandmaster: 'border-rose-500/60 bg-rose-500/10 text-rose-100',
-		challenger: 'border-blue-400/80 bg-blue-400/15 text-blue-50',
-		unranked: 'border-slate-700 bg-slate-900/70 text-slate-300'
+		iron: 'border-[rgba(205,211,248,0.24)] bg-black/35 text-white/70',
+		bronze: 'border-amber-700/70 bg-amber-700/15 text-amber-200',
+		silver: 'border-[rgba(205,211,248,0.24)] bg-black/35 text-white/70',
+		gold: 'border-[var(--color-warning)] bg-[rgba(255,224,146,0.12)] text-[var(--color-warning)]',
+		platinum: 'border-emerald-500/70 bg-emerald-500/12 text-emerald-200',
+		diamond: 'border-sky-500/70 bg-sky-500/12 text-sky-200',
+		master:
+			'border-[var(--color-accent)] bg-[rgba(156,106,255,0.14)] text-[var(--color-accent-soft)]',
+		grandmaster: 'border-[var(--color-danger)] bg-[rgba(255,0,72,0.13)] text-rose-200',
+		challenger: 'border-[var(--color-info)] bg-[rgba(19,165,255,0.14)] text-sky-100',
+		unranked: 'border-[var(--border-default)] bg-black/30 text-[var(--text-muted)]'
 	};
 
 	const deriveRankTier = (rank: string) => {
@@ -25,40 +26,37 @@
 	};
 
 	const getBadgeClass = (rank: string) =>
-		`rounded-full border font-medium ${tierStyles[deriveRankTier(rank)]}`;
+		`rounded-md border font-medium ${tierStyles[deriveRankTier(rank)]}`;
 
 	const onDragStart = (e: DragEvent) => {
 		if (readOnly) {
 			e.preventDefault();
 			return;
 		}
-		// drop targets read a identifier
 		e.dataTransfer?.setData('text/plain', player.riotId);
-		// set the full player in drop zone when we add one
 		draggingPlayer.set(player);
 	};
 
 	const onDragEnd = () => {
 		if (readOnly) return;
-		// always clear dragging state when the drag gesture finishes
 		draggingPlayer.set(null);
 	};
 </script>
 
 <article
-	class={`flex flex-col gap-2 rounded-2xl border border-slate-900/60 bg-slate-900/40 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),_0_18px_45px_rgba(15,23,42,0.35)] transition ${
+	class={`surface-card flex flex-col gap-2 p-3 transition ${
 		readOnly
 			? 'cursor-default opacity-80'
-			: 'cursor-grab hover:border-pink-500/50 hover:bg-slate-900/60 active:cursor-grabbing'
+			: 'cursor-grab hover:border-[var(--color-accent)] hover:shadow-[0_0_18px_rgba(156,106,255,0.16)] active:cursor-grabbing'
 	}`}
 	draggable={!readOnly}
-	on:dragstart={onDragStart}
-	on:dragend={onDragEnd}
+	ondragstart={onDragStart}
+	ondragend={onDragEnd}
 >
 	<header class="flex items-start justify-between gap-2">
 		<div class="space-y-1">
-			<h3 class="text-sm font-semibold text-slate-100">{player.twitchUsername}</h3>
-			<p class="text-[10px] text-slate-500">{player.riotId}</p>
+			<h3 class="text-sm font-semibold text-white">{player.twitchUsername}</h3>
+			<p class="text-[10px] text-white/55">{player.riotId}</p>
 		</div>
 		<div class="flex flex-col items-end gap-2">
 			<span class={`${getBadgeClass(player.lastRank)} px-2.5 py-0.5 text-[10px]`}>
@@ -70,18 +68,20 @@
 		</div>
 	</header>
 
-	<div class="flex flex-wrap gap-1.5 text-[10px] text-slate-300">
-		<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2 py-1">
+	<div class="flex flex-wrap gap-1.5 text-[10px] text-white/65">
+		<span
+			class="rounded-md border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] px-2 py-1 text-white"
+		>
 			Primary / {player.primaryRole}
 		</span>
 		{#if player.secondaryRole !== 'N/A'}
-			<span class="rounded-full border border-slate-800/80 bg-slate-950/50 px-2 py-1">
+			<span class="rounded-md border border-[var(--border-default)] bg-black/30 px-2 py-1">
 				Secondary / {player.secondaryRole}
 			</span>
 		{/if}
 	</div>
 
 	{#if player.notes}
-		<p class="text-[11px] leading-snug text-slate-400">{player.notes}</p>
+		<p class="text-[11px] leading-snug text-[var(--text-muted)]">{player.notes}</p>
 	{/if}
 </article>

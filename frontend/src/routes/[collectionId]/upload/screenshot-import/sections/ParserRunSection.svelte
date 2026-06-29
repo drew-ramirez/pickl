@@ -1,6 +1,7 @@
 <!-- src/routes/dev/screenshot-import/sections/ParserRunSection.svelte -->
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import Panel from '$lib/components/system/Panel.svelte';
 
 	const p = $props<{
 		parserRunning: boolean;
@@ -15,49 +16,33 @@
 	const runParser = () => dispatch('run');
 </script>
 
-<section
-	class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40"
+<Panel
+	title="Run screenshot parser"
+	description="This uploads the four screenshots and the config above. Review and export the payload in Step 4."
+	bodyClass="space-y-4"
 >
-	<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
-		<div>
-			<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 3</p>
-			<h2 class="text-xl font-semibold text-slate-50">Run screenshot parser</h2>
-			<p class="text-xs text-slate-400">
-				This uploads the four screenshots and the config set above. Review and export the
-				payload in Step 4.
-			</p>
-		</div>
-		<button
-			type="button"
-			class={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${
-				parserRunning
-					? 'border-slate-700 bg-slate-800/70 text-slate-400'
-					: 'border-pink-600/60 bg-pink-600/20 text-pink-100 hover:border-pink-400 hover:bg-pink-600/30'
-			}`}
-			disabled={parserRunning}
-			onclick={runParser}
-		>
+	<div class="flex flex-wrap items-center justify-between gap-4">
+		<p class="text-sm text-zinc-400">Progress updates while parsing are shown below.</p>
+		<button type="button" class="ui-button" disabled={parserRunning} onclick={runParser}>
 			{parserRunning ? 'Running parser...' : 'Run parser'}
 		</button>
-	</header>
+	</div>
 
 	{#if parserRunning}
-		<div class="mb-4 space-y-2">
-			<div class="relative h-2 overflow-hidden rounded-full bg-slate-900/80">
+		<div class="space-y-2">
+			<div class="relative h-2 overflow-hidden rounded-full bg-zinc-900">
 				<div class="progress-bar"></div>
 			</div>
-			<p class="text-xs text-slate-500">Uploading screenshots and executing the CV pipeline...</p>
+			<p class="text-xs text-zinc-500">Uploading screenshots and executing the pipeline...</p>
 		</div>
 	{/if}
 
 	{#if parserError}
-		<p
-			class="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200"
-		>
+		<p class="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
 			{parserError}
 		</p>
 	{/if}
-</section>
+</Panel>
 
 <style>
 	@keyframes parser-progress {

@@ -31,6 +31,7 @@ export interface RawPlayer {
 	champion?: string | null;
 	combat?: {
 		kda?: string | null;
+		first_blood?: boolean | null;
 	};
 	damage_dealt?: {
 		total_to_champions?: MaybeNumber;
@@ -55,6 +56,8 @@ export interface RawPlayer {
 	misc?: {
 		towers_destroyed?: MaybeNumber;
 		inhibitors_destroyed?: MaybeNumber;
+		first_blood?: boolean | null;
+		firstblood?: boolean | null;
 	};
 }
 
@@ -159,7 +162,33 @@ export interface TeamSummary {
 	avgGold: string;
 	damagePerGame: string;
 	towersPerGame: string;
-	topPerformers: { name: string; note: string }[];
+	killsPerGame?: string;
+	deathsPerGame?: string;
+	objectiveDamagePerGame?: string;
+	visionScorePerGame?: string;
+	wardsPerGame?: string;
+	dragonsPerGame?: string;
+	baronsPerGame?: string;
+	objectiveControlPerGame?: string;
+	firstBloodRate?: string;
+	roster?: {
+		name: string;
+		games: number;
+		damageShare: string;
+		kda: string;
+		damagePerGame?: string;
+		objectiveDamagePerGame?: string;
+		visionScorePerGame?: string;
+		wardsPerGame?: string;
+		signatureChampion: string;
+	}[];
+	topPerformers: {
+		name: string;
+		note: string;
+		damageShare?: string;
+		kda?: string;
+		games?: number;
+	}[];
 }
 
 export interface MatchTimelineEntry {

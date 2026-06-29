@@ -75,14 +75,14 @@
 <!-- narrower column when compact -->
 <div class={compact ? 'w-[220px] shrink-0 snap-start' : 'w-[280px] shrink-0 snap-start'}>
 	<div
-		class="mb-2 flex h-7 items-center justify-between px-2 text-[11px] tracking-wide text-white/50 uppercase"
+		class="mb-2 flex h-7 items-center justify-between rounded-[5px] bg-[var(--surface-card)] px-2 text-[11px] font-semibold text-[var(--color-accent)]"
 	>
 		<span>{title}</span>
 		<div class="flex items-center gap-1">
 			<button
 				type="button"
-				on:click={handleCollapse}
-				class="rounded px-1.5 py-0.5 text-[10px] text-white/40 uppercase transition hover:bg-white/10 hover:text-white"
+				onclick={handleCollapse}
+				class="rounded px-1.5 py-0.5 text-[10px] text-white/45 transition hover:bg-[var(--surface-accent-muted)] hover:text-white"
 				title="Collapse column"
 			>
 				Hide

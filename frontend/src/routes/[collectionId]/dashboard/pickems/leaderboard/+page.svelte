@@ -5,6 +5,16 @@
 	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { PageData } from './$types';
 
+	type LeaderboardEntry = {
+		userId: string;
+		displayName: string;
+		username: string;
+		avatar?: string | null;
+		discriminator?: string | null;
+		totalPoints?: number;
+		liveTotalPoints?: number;
+	};
+
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
 
@@ -14,7 +24,7 @@
 
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
-	const standings = $derived(data.standings ?? []);
+	const standings = $derived<LeaderboardEntry[]>((data.standings ?? []) as LeaderboardEntry[]);
 	const pageNumber = $derived(data.page ?? 1);
 	const totalPages = $derived(data.totalPages ?? 1);
 	const pageSize = $derived(data.pageSize ?? 10);
@@ -45,7 +55,6 @@
 </script>
 
 <PickemsHeader
-	selectedTournamentName={selectedTournament?.name ?? null}
 	closeAt={autoCloseAt}
 	locked={false}
 	isSaving={false}
@@ -54,24 +63,16 @@
 />
 
 {#if !selectedTournament}
-	<div
-		class="rounded-3xl border border-slate-900/70 bg-slate-900/30 px-6 py-12 text-center text-slate-300"
-	>
+	<div class="ui-empty-state">
 		<p class="text-lg font-semibold text-slate-100">Select a tournament to view standings.</p>
 	</div>
 {:else if standings.length === 0}
-	<div
-		class="rounded-3xl border border-slate-900/70 bg-slate-900/30 px-6 py-12 text-center text-slate-300"
-	>
+	<div class="ui-empty-state">
 		<p class="text-lg font-semibold text-slate-100">No Pick'ems submissions yet.</p>
 	</div>
 {:else}
-	<section
-		class="rounded-3xl border border-white/10 bg-slate-950/40 px-6 py-6 shadow-[0_20px_60px_rgba(2,6,23,0.65)]"
-	>
-		<header
-			class="mb-4 flex items-center justify-between text-xs tracking-[0.2em] text-white/50 uppercase"
-		>
+	<section class="ui-panel px-5 py-5">
+		<header class="mb-4 flex items-center justify-between text-sm font-semibold text-zinc-400">
 			<span>Rankings</span>
 			<div class="flex items-center gap-4 text-[11px]">
 				<span>
@@ -84,7 +85,7 @@
 		<div class="space-y-3">
 			{#each standings as entry, index}
 				<div
-					class="flex items-center justify-between rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-3 shadow-[0_12px_24px_rgba(0,0,0,0.35)]"
+					class="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3"
 				>
 					<div class="flex items-center gap-3">
 						<span class="w-8 text-right text-sm font-semibold text-white/70"
@@ -103,15 +104,18 @@
 					</div>
 					<div class="text-right">
 						<p class="text-lg font-semibold text-white">
-							{hasLive ? entry.liveTotalPoints ?? entry.totalPoints ?? 0 : entry.totalPoints ?? 0}
+							{hasLive
+								? (entry.liveTotalPoints ?? entry.totalPoints ?? 0)
+								: (entry.totalPoints ?? 0)}
 						</p>
+						<p class="text-xs text-white/40">pts</p>
 					</div>
 				</div>
 			{/each}
 		</div>
 
 		{#if totalPages > 1}
-			<Pagination page={pageNumber} {totalPages} hrefFor={hrefFor} class="mt-6" />
+			<Pagination page={pageNumber} {totalPages} {hrefFor} class="mt-6" />
 		{/if}
 	</section>
 {/if}

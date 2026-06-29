@@ -35,7 +35,7 @@ export async function loadPickemsStatus(
 		typeof options?.tournament?.tournamentId === 'string' &&
 		options.tournament.tournamentId.trim().length
 			? options.tournament.tournamentId.trim()
-			: scope?.tournamentId ?? undefined;
+			: (scope?.tournamentId ?? undefined);
 
 	const normalizedScope: StatsScopeFilter | undefined =
 		scope?.scope === 'tournament'
@@ -70,7 +70,9 @@ export async function loadPickemsStatus(
 
 	const games = await loadGames(collectionId, normalizedScope);
 	const teamCatalog = options?.tournament ? buildTeamCatalogFromTournament(options.tournament) : [];
-	const playerCatalog = options?.tournament ? buildPlayerCatalogFromTournament(options.tournament) : [];
+	const playerCatalog = options?.tournament
+		? buildPlayerCatalogFromTournament(options.tournament)
+		: [];
 
 	const status = {
 		champions: buildChampionPickemsLeaderboards(games),
@@ -93,9 +95,11 @@ export async function loadPickemsStatus(
 	};
 
 	if (redisAvailable) {
-		void redisSet(cacheKey, status, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS }).catch((err) => {
-			console.warn('[pickems-status] Failed to set redis cache', err);
-		});
+		void redisSet(cacheKey, status, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS }).catch(
+			(err) => {
+				console.warn('[pickems-status] Failed to set redis cache', err);
+			}
+		);
 		logCache('set', cacheKey, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS });
 	}
 

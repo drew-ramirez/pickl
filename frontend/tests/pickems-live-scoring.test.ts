@@ -1,19 +1,22 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
-import { scoreQuestionByLeaders, scoreSingleAnswer, getDefaultWeights } from '../src/lib/utils/pickems-live-scoring';
+import { describe, expect, it } from 'vitest';
+import {
+	scoreQuestionByLeaders,
+	scoreSingleAnswer,
+	getDefaultWeights
+} from '../src/lib/utils/pickems-live-scoring';
 
 describe('scoreSingleAnswer', () => {
 	it('applies weights for top 5 and zero beyond', () => {
 		const leaders = ['a', 'b', 'c', 'd', 'e', 'f'];
 		const points = 50;
 		const result = scoreSingleAnswer('b', leaders, points);
-		assert.strictEqual(result.rank, 2);
-		assert.strictEqual(result.weight, getDefaultWeights()[1]);
-		assert.strictEqual(result.score, points * getDefaultWeights()[1]);
+		expect(result.rank).toBe(2);
+		expect(result.weight).toBe(getDefaultWeights()[1]);
+		expect(result.score).toBe(points * getDefaultWeights()[1]);
 
 		const miss = scoreSingleAnswer('z', leaders, points);
-		assert.strictEqual(miss.score, 0);
-		assert.strictEqual(miss.rank, null);
+		expect(miss.score).toBe(0);
+		expect(miss.rank).toBe(null);
 	});
 });
 
@@ -60,13 +63,13 @@ describe('scoreQuestionByLeaders mappings', () => {
 
 	it('scores champion-most-banned from mostBanned leaderboard', () => {
 		const res = scoreQuestionByLeaders('champion-most-banned', 'champions', 'zed', 50, status);
-		assert.strictEqual(res.score, 50);
-		assert.strictEqual(res.rank, 1);
+		expect(res.score).toBe(50);
+		expect(res.rank).toBe(1);
 	});
 
 	it('scores highest winrate mapping', () => {
 		const res = scoreQuestionByLeaders('champion-highest-winrate', 'champions', 'lulu', 50, status);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 
 	it('scores player-most-assists-single-game mapping', () => {
@@ -77,31 +80,31 @@ describe('scoreQuestionByLeaders mappings', () => {
 			50,
 			status
 		);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 
 	it('scores team-most-objectives mapping', () => {
 		const res = scoreQuestionByLeaders('team-most-objectives', 'teams', 'teamObj', 50, status);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 
 	it('scores event-total-pentakills bucket', () => {
 		const res = scoreQuestionByLeaders('event-total-pentakills', 'event', '3-4', 50, status);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 
 	it('scores event-total-towers bucket', () => {
 		const res = scoreQuestionByLeaders('event-total-towers', 'event', '180-189', 50, status);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 
 	it('scores event-side-more-wins with side mapping', () => {
 		const res = scoreQuestionByLeaders('event-side-more-wins', 'event', 'blue', 50, status);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 
 	it('fallbacks to mostPicked for unknown champion question', () => {
 		const res = scoreQuestionByLeaders('unknown-champ', 'champions', 'ahri', 50, status);
-		assert.strictEqual(res.score, 50);
+		expect(res.score).toBe(50);
 	});
 });

@@ -10,7 +10,7 @@ type GlobalWithMongo = typeof globalThis & {
 const globalMongo = globalThis as GlobalWithMongo;
 
 function getUri(): string {
-	const uri = env.MONGODB_URI;
+	const uri = env.MONGODB_URI?.trim();
 
 	if (!uri) {
 		throw new Error(
@@ -26,7 +26,8 @@ function getDbName(): string {
 }
 
 export function hasMongoConfiguration(): boolean {
-	return Boolean(env.MONGODB_URI);
+	if (env.DISABLE_MONGODB === '1') return false;
+	return Boolean(env.MONGODB_URI?.trim());
 }
 
 export async function getMongoClient(): Promise<MongoClient> {

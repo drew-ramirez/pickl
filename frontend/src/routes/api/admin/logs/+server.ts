@@ -7,7 +7,8 @@ import { listAdminsForCollections } from '$lib/server/mongo/users-repository';
 const WHITELIST_USER_IDS = new Set<string>(['138128674359738368']);
 
 const isSessionAdmin = (session: any): boolean => {
-	if (!session?.collectionPermissions || typeof session.collectionPermissions !== 'object') return false;
+	if (!session?.collectionPermissions || typeof session.collectionPermissions !== 'object')
+		return false;
 	return Object.values(session.collectionPermissions).some(
 		(entry: any) => entry && typeof entry === 'object' && entry.isAdmin
 	);
@@ -44,9 +45,10 @@ export const GET: RequestHandler = async (event) => {
 	const actorId = url.searchParams.get('actorId') || undefined;
 	const resourceType = url.searchParams.get('resourceType') || undefined;
 	const requestedCollection = url.searchParams.get('collectionId') || undefined;
-	const collectionId = requestedCollection && adminCollections.includes(requestedCollection)
-		? requestedCollection
-		: adminCollections[0];
+	const collectionId =
+		requestedCollection && adminCollections.includes(requestedCollection)
+			? requestedCollection
+			: adminCollections[0];
 	const cursor = url.searchParams.get('cursor') || null;
 	const limit = url.searchParams.get('limit');
 	const includeOptions = url.searchParams.get('includeOptions') === 'true';

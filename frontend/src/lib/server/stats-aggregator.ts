@@ -119,8 +119,8 @@ export function invalidateStatsCache(
 		const [keyCollection, keyScope] = key.split('::');
 		const matchesCollection = normalizedCollection ? keyCollection === normalizedCollection : true;
 		const matchesScope = scopeKey ? keyScope === scopeKey : true;
-	return matchesCollection && matchesScope;
-});
+		return matchesCollection && matchesScope;
+	});
 }
 
 function buildOverview(
@@ -366,37 +366,95 @@ function buildChampionStats(
 	return { championAnalytics, championDetails };
 }
 
+function objectiveValueAt(values: ReadonlyArray<unknown> | null, index: number): number {
+	if (!values) return 0;
+	const value = Number(values[index] ?? 0);
+	return Number.isFinite(value) ? value : 0;
+}
+
 function buildTeamSummaries(teamAccumulators: Map<string, TeamAccumulator>): TeamSummary[] {
 	return Array.from(teamAccumulators.values())
 		.map((team) => {
+			const gamesPlayed = Math.max(1, team.games);
 			const losses = Math.max(0, team.games - team.wins);
 			const kdaValue = (team.kills + team.assists) / Math.max(1, team.deaths);
-			const avgGold = team.gold / Math.max(1, team.games);
-			const avgDamage = team.totalDamageToChamps / Math.max(1, team.games);
-			const towersPerGame = team.towers / Math.max(1, team.games);
+			const avgGold = team.gold / gamesPlayed;
+			const avgDamage = team.totalDamageToChamps / gamesPlayed;
+			const towersPerGame = team.towers / gamesPlayed;
+			const objectiveGames = team.objectiveGames > 0 ? team.objectiveGames : 0;
 
-			const topPerformers = Array.from(team.playerContributions.values())
+			const rosterStats = Array.from(team.playerContributions.values())
 				.map((contribution) => {
+					const gamesPlayed = Math.max(1, contribution.games);
 					const avgShare =
 						contribution.games > 0 ? contribution.damageShareSum / contribution.games : 0;
-					const kda =
+					const kdaNumeric =
 						contribution.deaths === 0
 							? contribution.kills + contribution.assists
 							: (contribution.kills + contribution.assists) / Math.max(1, contribution.deaths);
-					const kdaLabel = contribution.deaths === 0 ? 'Perfect' : kda.toFixed(1);
+					const kdaLabel = contribution.deaths === 0 ? 'Perfect' : kdaNumeric.toFixed(1);
+					const signatureChampion =
+						Array.from(contribution.championCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ??
+						'--';
 
 					return {
 						name: contribution.name,
 						avgShare,
-						kda,
+						kdaNumeric,
+						games: contribution.games,
+						damageShare: formatPercent(avgShare),
+						kdaLabel,
+						signatureChampion,
+						damagePerGame: formatNumber(contribution.damage / gamesPlayed, {
+							decimals: 0,
+							compact: true
+						}),
+						objectiveDamagePerGame: formatNumber(contribution.objectiveDamage / gamesPlayed, {
+							decimals: 0,
+							compact: true
+						}),
+						visionScorePerGame: (contribution.visionScore / gamesPlayed).toFixed(1),
+						wardsPerGame: (contribution.wardsPlaced / gamesPlayed).toFixed(1),
 						note: `Damage share ${formatPercent(avgShare)} | ${
 							kdaLabel === 'Perfect' ? 'Perfect KDA' : `KDA ${kdaLabel}`
 						}`
 					};
 				})
-				.sort((a, b) => b.avgShare - a.avgShare || b.kda - a.kda)
+				.sort((a, b) => b.avgShare - a.avgShare || b.kdaNumeric - a.kdaNumeric);
+
+			const roster = rosterStats.map(
+				({
+					name,
+					games,
+					damageShare,
+					kdaLabel,
+					damagePerGame,
+					objectiveDamagePerGame,
+					visionScorePerGame,
+					wardsPerGame,
+					signatureChampion
+				}) => ({
+					name,
+					games,
+					damageShare,
+					kda: kdaLabel,
+					damagePerGame,
+					objectiveDamagePerGame,
+					visionScorePerGame,
+					wardsPerGame,
+					signatureChampion
+				})
+			);
+
+			const topPerformers = rosterStats
 				.slice(0, 5)
-				.map(({ name, note }) => ({ name, note }));
+				.map(({ name, note, damageShare, kdaLabel, games }) => ({
+					name,
+					note,
+					damageShare,
+					kda: kdaLabel,
+					games
+				}));
 
 			return {
 				name: team.name,
@@ -408,6 +466,31 @@ function buildTeamSummaries(teamAccumulators: Map<string, TeamAccumulator>): Tea
 				avgGold: `${formatNumber(avgGold, { decimals: 1, compact: true })} gold`,
 				damagePerGame: `${formatNumber(avgDamage, { decimals: 1, compact: true })} dmg`,
 				towersPerGame: `${towersPerGame.toFixed(1)} towers/game`,
+				killsPerGame: `${(team.kills / gamesPlayed).toFixed(1)} kills/game`,
+				deathsPerGame: `${(team.deaths / gamesPlayed).toFixed(1)} deaths/game`,
+				objectiveDamagePerGame: `${formatNumber(team.totalDamageToObjectives / gamesPlayed, {
+					decimals: 1,
+					compact: true
+				})} obj dmg`,
+				visionScorePerGame: `${(team.totalVisionScore / gamesPlayed).toFixed(1)} vision/game`,
+				wardsPerGame: `${(team.totalWardsPlaced / gamesPlayed).toFixed(1)} wards/game`,
+				dragonsPerGame:
+					objectiveGames > 0
+						? `${(team.dragons / objectiveGames).toFixed(1)} dragons/game`
+						: undefined,
+				baronsPerGame:
+					objectiveGames > 0
+						? `${(team.barons / objectiveGames).toFixed(1)} barons/game`
+						: undefined,
+				objectiveControlPerGame:
+					objectiveGames > 0
+						? `${(team.objectiveControl / objectiveGames).toFixed(1)} obj/game`
+						: undefined,
+				firstBloodRate:
+					team.firstBloodGames > 0
+						? formatPercent(team.firstBloods / team.firstBloodGames)
+						: undefined,
+				roster,
 				topPerformers
 			};
 		})
@@ -628,6 +711,15 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			game.teams.map((team) => team.team_gold_earned_display ?? 0)
 		);
 		const teamKills = game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0);
+		const firstBloodTeamIndex = game.teams.findIndex((team) =>
+			(Array.isArray(team.players) ? team.players : []).some(
+				(player) =>
+					player.combat?.first_blood === true ||
+					player.misc?.first_blood === true ||
+					player.misc?.firstblood === true
+			)
+		);
+		const hasRecordedFirstBlood = firstBloodTeamIndex >= 0;
 
 		totalDurationSeconds += game.durationSeconds;
 
@@ -653,21 +745,32 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 				(sum, player) => sum + (player.damage_dealt?.total_to_champions ?? 0),
 				0
 			);
+			const teamObjectiveDamage = teamPlayers.reduce(
+				(sum, player) => sum + (player.damage_dealt?.total_damage_to_objectives ?? 0),
+				0
+			);
+			const teamVisionScore = teamPlayers.reduce(
+				(sum, player) => sum + (player.vision?.vision_score ?? 0),
+				0
+			);
+			const teamWardsPlaced = teamPlayers.reduce(
+				(sum, player) => sum + (player.vision?.wards_placed ?? 0),
+				0
+			);
+			const objectiveCounts = Array.isArray(team.objectives_from_scoreboard_order)
+				? team.objectives_from_scoreboard_order
+				: null;
 			const baseName = team.name ?? `Team ${index + 1}`;
 			const displayName =
-				allowCustomLabels &&
-				typeof team.displayName === 'string' &&
-				team.displayName.trim().length
+				allowCustomLabels && typeof team.displayName === 'string' && team.displayName.trim().length
 					? team.displayName.trim()
 					: undefined;
 			const shortName =
-				allowCustomLabels &&
-				typeof team.shortName === 'string' &&
-				team.shortName.trim().length
+				allowCustomLabels && typeof team.shortName === 'string' && team.shortName.trim().length
 					? team.shortName.trim()
 					: undefined;
 			// Only group by display/short name when the current view is tournament-only
-			const teamName = allowCustomLabels ? displayName ?? shortName ?? baseName : baseName;
+			const teamName = allowCustomLabels ? (displayName ?? shortName ?? baseName) : baseName;
 
 			const teamAccumulator =
 				teamAccumulators.get(teamName) ??
@@ -690,11 +793,27 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			teamAccumulator.assists += Number(assists ?? 0);
 			teamAccumulator.gold += Number(team.team_gold_earned_display ?? 0);
 			teamAccumulator.totalDamageToChamps += teamDamageTotal;
-			const towersThisGame = teamPlayers.reduce(
-				(total, player) => total + (player.misc?.towers_destroyed ?? 0),
-				0
-			);
+			teamAccumulator.totalDamageToObjectives += teamObjectiveDamage;
+			teamAccumulator.totalVisionScore += teamVisionScore;
+			teamAccumulator.totalWardsPlaced += teamWardsPlaced;
+			const towersThisGame = objectiveCounts
+				? objectiveValueAt(objectiveCounts, 0)
+				: teamPlayers.reduce((total, player) => total + (player.misc?.towers_destroyed ?? 0), 0);
 			teamAccumulator.towers += towersThisGame;
+			if (objectiveCounts) {
+				const baronsThisGame = objectiveValueAt(objectiveCounts, 2);
+				const dragonsThisGame = objectiveValueAt(objectiveCounts, 3);
+				teamAccumulator.barons += baronsThisGame;
+				teamAccumulator.dragons += dragonsThisGame;
+				teamAccumulator.objectiveControl += baronsThisGame + dragonsThisGame;
+				teamAccumulator.objectiveGames += 1;
+			}
+			if (hasRecordedFirstBlood) {
+				teamAccumulator.firstBloodGames += 1;
+				if (index === firstBloodTeamIndex) {
+					teamAccumulator.firstBloods += 1;
+				}
+			}
 
 			for (const player of teamPlayers) {
 				const name = player.summoner ?? 'Unknown Summoner';
@@ -723,19 +842,31 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 							name,
 							games: 0,
 							damage: 0,
+							objectiveDamage: 0,
+							visionScore: 0,
+							wardsPlaced: 0,
 							damageShareSum: 0,
 							kills: 0,
 							deaths: 0,
-							assists: 0
+							assists: 0,
+							championCounts: new Map()
 						})
 						.get(name)!;
 
 				teamContribution.games += 1;
 				teamContribution.damage += damageToChamps;
+				teamContribution.objectiveDamage +=
+					player.damage_dealt?.total_damage_to_objectives ?? 0;
+				teamContribution.visionScore += visionScore;
+				teamContribution.wardsPlaced += wardsPlaced;
 				teamContribution.damageShareSum += damageShare;
 				teamContribution.kills += playerKills;
 				teamContribution.deaths += playerDeaths;
 				teamContribution.assists += playerAssists;
+				teamContribution.championCounts.set(
+					champion,
+					(teamContribution.championCounts.get(champion) ?? 0) + 1
+				);
 
 				const accumulator =
 					playerAccumulators.get(name) ??
@@ -830,7 +961,12 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		});
 	}
 
-	const overviewMetrics = buildOverview(totalGames, totalDurationSeconds, teamKdaValues, killDifferentials);
+	const overviewMetrics = buildOverview(
+		totalGames,
+		totalDurationSeconds,
+		teamKdaValues,
+		killDifferentials
+	);
 	const playerHighlights = buildPlayerHighlights(playerAccumulators, scope);
 	const playerDetails = buildPlayerDetails(playerAccumulators);
 	const { championAnalytics, championDetails } = buildChampionStats(

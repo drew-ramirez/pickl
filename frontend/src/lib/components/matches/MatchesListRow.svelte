@@ -15,8 +15,8 @@
 		const W = Math.max(0, Math.min(100, winPercent));
 		const FEATHER = 8; // % width of the soft edge
 
-		const blueSolid = 'rgba(59,130,246,0.24)'; // stronger alpha
-		const redSolid = 'rgba(244,63,94,0.24)';
+		const blueSolid = 'rgba(19,165,255,0.24)';
+		const redSolid = 'rgba(255,0,72,0.24)';
 		const clear = 'rgba(0,0,0,0)';
 
 		if (winner === 'Blue Side') {
@@ -54,26 +54,32 @@
 	}
 </script>
 
-<article class="rounded-xl border border-slate-900/60 bg-slate-900/30">
+<article class="surface-card overflow-hidden">
 	<!-- header -->
 	<div class="relative px-5 py-4">
 		<div
-			class="pointer-events-none absolute inset-0 z-0 rounded-t-xl"
+			class="pointer-events-none absolute inset-0 z-0"
 			style={headerTintStyle(m.winner, 66)}
+		></div>
+		<div
+			class="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/12"
+			aria-hidden="true"
 		></div>
 		<div class="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto_1fr] md:items-start">
 			<!-- left lineup -->
 			<TeamLineUp team={m.blue} label="BLUE" accent="blue" />
 
 			<!-- centered summary -->
-			<div class="text-center">
-				<div class="font-semibold text-slate-200">
+			<div class="relative z-[1] text-center">
+				<div
+					class="mx-auto mb-2 flex w-fit items-center justify-center rounded-[4px] bg-black px-3 py-1 text-sm font-bold text-white"
+				>
 					{winnerLabel} • {m.blue.kills}-{m.red.kills} • {m.gameTime}
 				</div>
-				<div class="text-xs text-slate-400">{vsLabel}</div>
-				<div class="text-xs text-slate-400">{m.map} • {m.queue} • {m.dateText}</div>
+				<div class="text-xs text-white/60">{vsLabel}</div>
+				<div class="text-xs text-white/45">{m.map} • {m.queue} • {m.dateText}</div>
 				{#if m.topDamage}
-					<div class="mt-0.5 text-xs text-slate-400">
+					<div class="mt-0.5 text-xs text-[var(--color-warning)]">
 						TOP DMG: {m.topDamage.summoner} ({Math.round(m.topDamage.amount).toLocaleString()})
 					</div>
 				{/if}
@@ -84,15 +90,17 @@
 		</div>
 	</div>
 
-	<div class="flex items-center justify-between gap-2 border-t border-slate-900/60 px-5 py-2">
-		<div class="text-[11px] tracking-wide text-slate-400">Overview</div>
+	<div
+		class="flex items-center justify-between gap-2 border-t border-[var(--border-default)] bg-black/25 px-5 py-2"
+	>
+		<div class="text-xs font-semibold text-[var(--color-accent)]">Overview</div>
 		<button
 			type="button"
-			class="rounded-md border border-slate-800/60 bg-slate-900/50 px-2 py-1 text-[11px] font-semibold tracking-wide text-slate-200 hover:bg-slate-800/40"
+			class="ui-button ui-button--ghost"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 		>
-			{open ? 'HIDE DETAILS' : 'SHOW DETAILS'}
+			{open ? 'Hide details' : 'Show details'}
 		</button>
 	</div>
 

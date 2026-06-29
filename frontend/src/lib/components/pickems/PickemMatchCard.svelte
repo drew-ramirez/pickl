@@ -44,25 +44,25 @@
 		const isPicked = isSelected(p.id);
 
 		if (disabled) {
-			return base + ' border border-white/10 bg-white/0 text-white/45 cursor-default';
+			return `${base} cursor-default border border-white/10 bg-transparent text-white/45`;
 		}
 
 		if (isPicked) {
-			const pickedBase = base + ' border border-amber-300 bg-amber-500/15 text-amber-50';
+			const pickedBase = `${base} border border-amber-300/40 bg-amber-500/12 text-amber-50`;
 			if (winnerSide && isThisSideWinner) {
-				return pickedBase + ' shadow-[0_0_18px_rgba(52,211,153,0.35)]';
+				return `${pickedBase} border-emerald-300/55 bg-emerald-500/15`;
 			}
 			if (winnerSide && !isThisSideWinner) {
-				return pickedBase + ' shadow-[0_0_14px_rgba(251,191,36,0.3)]';
+				return `${pickedBase} border-rose-300/45 bg-rose-500/15`;
 			}
-			return pickedBase + ' shadow-[0_0_12px_rgba(251,191,36,0.25)]';
+			return pickedBase;
 		}
 
 		if (winnerSide && isThisSideWinner) {
-			return base + ' border border-emerald-400/30 bg-emerald-400/5 text-slate-50';
+			return `${base} border border-emerald-400/30 bg-emerald-400/5 text-slate-50`;
 		}
 
-		return base + ' border border-white/0 bg-white/0 text-slate-100';
+		return `${base} border border-transparent bg-transparent text-slate-100`;
 	}
 
 	function rightBadge(p: Participant) {
@@ -76,12 +76,8 @@
 	}
 </script>
 
-<div
-	class="min-h-[66px] rounded-2xl border border-white/5 bg-slate-950/30 p-3 shadow-[0_18px_40px_rgba(0,0,0,0.25)]"
->
-	<div
-		class="mb-2 flex items-center justify-between text-[10px] tracking-wide text-white/35 uppercase"
-	>
+<div class="ui-panel-muted min-h-[66px] p-3">
+	<div class="mb-2 flex items-center justify-between text-xs text-zinc-400">
 		<span>{match.label ?? 'Match'}</span>
 		<span>BO{match.bo}</span>
 	</div>
@@ -96,27 +92,24 @@
 			>
 				<div class="flex min-w-0 items-center gap-2">
 					{#if isSelected(p.id)}
-						<span
-							class="h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.8)]"
-							aria-label="your pick"
-						></span>
+						<span class="h-2.5 w-2.5 rounded-full bg-amber-300" aria-label="your pick"></span>
 					{/if}
 					<span class="truncate">{p.name}</span>
 				</div>
 
 				{#if rightBadge(p) === 'winner'}
 					<span
-						class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400 text-[11px] font-bold text-slate-950"
+						class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--status-success-text)] text-[11px] font-bold text-black"
 						aria-label="correct"
 					>
 						✓
 					</span>
 				{:else if rightBadge(p) === 'loser'}
 					<span
-						class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-rose-400 text-[11px] font-bold text-slate-950"
+						class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--status-danger-text)] text-[11px] font-bold text-black"
 						aria-label="incorrect"
 					>
-						✕
+						✗
 					</span>
 				{/if}
 			</button>

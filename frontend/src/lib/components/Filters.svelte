@@ -62,13 +62,13 @@
 	};
 </script>
 
-<div class="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-	<h2 class="text-lg font-semibold text-slate-200">Filters</h2>
+<div class="ui-panel p-5">
+	<h2 class="text-lg font-semibold text-[var(--text-default)]">Filters</h2>
 	<div class="mt-4 grid gap-4 md:grid-cols-2">
 		<label class="flex flex-col gap-1 text-sm">
-			<span class="text-slate-400">Search</span>
+			<span class="text-[var(--text-muted)]">Search</span>
 			<input
-				class="rounded-md border border-slate-700 bg-slate-950/70 px-3 py-2"
+				class="ui-input"
 				type="search"
 				placeholder="Twitch or Riot ID"
 				value={localSearchTerm}
@@ -77,24 +77,16 @@
 		</label>
 
 		<label class="flex flex-col gap-1 text-sm">
-			<span class="text-slate-400">Primary Role</span>
-			<select
-				class="rounded-md border border-slate-700 bg-slate-950/70 px-3 py-2"
-				value={localRoleFilter}
-				on:change={handleRoleChange}
-			>
+			<span class="text-[var(--text-muted)]">Primary Role</span>
+			<select class="ui-input" value={localRoleFilter} on:change={handleRoleChange}>
 				<option value="All">All Roles</option>
 				{#each coreRoles as r}<option value={r}>{r}</option>{/each}
 			</select>
 		</label>
 
 		<label class="flex flex-col gap-1 text-sm">
-			<span class="text-slate-400">Player Type</span>
-			<select
-				class="rounded-md border border-slate-700 bg-slate-950/70 px-3 py-2"
-				value={localTypeFilter}
-				on:change={handleTypeChange}
-			>
+			<span class="text-[var(--text-muted)]">Player Type</span>
+			<select class="ui-input" value={localTypeFilter} on:change={handleTypeChange}>
 				<option value="All">All Players</option>
 				<option value="Primary Player">Primary Players</option>
 				<option value="Substitute Player">Substitutes</option>
@@ -103,12 +95,8 @@
 
 		{#if showAvailability}
 			<label class="flex flex-col gap-1 text-sm">
-				<span class="text-slate-400">Schedule Availability</span>
-				<select
-					class="rounded-md border border-slate-700 bg-slate-950/70 px-3 py-2"
-					value={localAvailability}
-					on:change={handleAvailabilityChange}
-				>
+				<span class="text-[var(--text-muted)]">Schedule Availability</span>
+				<select class="ui-input" value={localAvailability} on:change={handleAvailabilityChange}>
 					<option value="All">All</option>
 					<option value="Available">Available</option>
 					<option value="Unavailable">Unavailable</option>
