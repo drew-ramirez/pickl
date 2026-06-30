@@ -1,10 +1,4 @@
-"""
-LoL postgame Screenshot to --> JSON (CLI)
-
-Thin wrapper that delegates to cli.main(). Implementation in cli.py
-"""
-
-from cli import main
+from lol_screenshot_parser.cli import main
 
 
 if __name__ == "__main__":
