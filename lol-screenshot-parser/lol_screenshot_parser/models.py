@@ -55,6 +55,11 @@ STATS1_LABELS: Dict[str, List[str]] = {
     "phys_dealt": ["physical damage dealt", "physical dealt"],
     "magic_dealt": ["magic damage dealt", "magic dealt"],
     "true_dealt": ["true damage dealt", "true dealt"],
+    "largest_critical_strike": [
+        "largest critical strike",
+        "largest crit",
+        "largest critical",
+    ],
 }
 
 STATS2_LABELS: Dict[str, List[str]] = {
