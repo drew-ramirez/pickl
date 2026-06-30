@@ -13,7 +13,7 @@ export const OBJECTIVE_KEYS: ObjectiveKey[] = [
 	'barons',
 	'dragons',
 	'heralds',
-	'elders_or_grubs'
+	'grubs'
 ];
 
 export const createDefaultConfig = (): ScreenshotConfig => ({
@@ -87,7 +87,10 @@ export const buildObjectiveArray = (
 	input: Partial<TeamObjectives> | undefined,
 	fallback: number[] | undefined
 ): number[] =>
-	OBJECTIVE_KEYS.map((key, index) => numericFromString(input?.[key], fallback?.[index]) ?? 0);
+	OBJECTIVE_KEYS.map((key, index) => {
+		const legacyValue = key === 'grubs' ? (input as any)?.elders_or_grubs : undefined;
+		return numericFromString(input?.[key] ?? legacyValue, fallback?.[index]) ?? 0;
+	});
 
 export const clonePayload = <T>(input: T): T => {
 	if (input === undefined || input === null) return input;

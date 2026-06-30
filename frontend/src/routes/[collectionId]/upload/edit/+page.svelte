@@ -34,7 +34,7 @@ let teamObjectives = $state<Record<TeamSide, TeamObjectives>>({
 		barons: '',
 		dragons: '',
 		heralds: '',
-		elders_or_grubs: ''
+		grubs: ''
 	},
 	red: {
 		towers: '',
@@ -42,7 +42,7 @@ let teamObjectives = $state<Record<TeamSide, TeamObjectives>>({
 		barons: '',
 		dragons: '',
 		heralds: '',
-		elders_or_grubs: ''
+		grubs: ''
 	}
 });
 let recent = $state<Array<{ id: string; label: string }>>([]);
@@ -99,7 +99,7 @@ const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjectives =
 		barons: String(obj?.barons ?? ''),
 		dragons: String(obj?.dragons ?? ''),
 		heralds: String(obj?.heralds ?? ''),
-		elders_or_grubs: String(obj?.elders_or_grubs ?? obj?.elders ?? obj?.grubs ?? '')
+		grubs: String(obj?.grubs ?? obj?.elders_or_grubs ?? obj?.elders ?? '')
 	});
 
 	const applyFilters = (params: URLSearchParams, skipKey?: FilterToken['key'] | null) => {
@@ -361,7 +361,7 @@ const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjectives =
 		{ key: 'barons', label: 'Barons' },
 		{ key: 'dragons', label: 'Dragons' },
 		{ key: 'heralds', label: 'Heralds' },
-		{ key: 'elders_or_grubs', label: 'Voidgrubs' }
+		{ key: 'grubs', label: 'Voidgrubs' }
 	];
 	const objectiveSides: TeamSide[] = ['blue', 'red'];
 

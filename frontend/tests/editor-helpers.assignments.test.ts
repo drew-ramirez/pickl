@@ -9,8 +9,8 @@ import type { PlayerRow, TeamObjectives, TeamSide } from '../src/routes/[collect
 const teamNames: Record<TeamSide, string> = { blue: 'Blue Side', red: 'Red Side' };
 const teamDisplayNames: Record<TeamSide, string> = { blue: 'Blue', red: 'Red' };
 const teamObjectives: Record<TeamSide, TeamObjectives> = {
-	blue: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', elders_or_grubs: '0' },
-	red: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', elders_or_grubs: '0' }
+	blue: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', grubs: '0' },
+	red: { towers: '0', inhibitors: '0', barons: '0', dragons: '0', heralds: '0', grubs: '0' }
 };
 
 describe('applyOverridesToPayload assignments', () => {

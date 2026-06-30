@@ -16,7 +16,7 @@
 		'barons',
 		'dragons',
 		'heralds',
-		'elders_or_grubs'
+		'grubs'
 	];
 
 	const LABELS: Record<ObjectiveKind, string> = {
@@ -25,7 +25,7 @@
 		barons: 'BARONS',
 		dragons: 'DRAGONS',
 		heralds: 'RIFT HERALDS',
-		elders_or_grubs: 'VOIDGRUBS'
+		grubs: 'VOIDGRUBS'
 	};
 
 	const items = $derived(
