@@ -6,20 +6,17 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import cv2
 import numpy as np
 
-from layout import (
+from .layout import (
     Debugger,
     band,
     best_line_match,
     norm_text,
-    ocr_lines_from_left_gutter,
     ocr_lines_from_region,
-    split_10_columns_fixed,
 )
-from ocr_utils import ocr, ocr_data, ocr_num_best
+from .ocr_utils import numeric_candidates, ocr, ocr_data, ocr_num_best
 
 
 def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
-    h, w = img.shape[:2]
     head = band(img, 0.08, 0.22, 0.0, 1.0)
     # Try multiple preprocessing strategies because the golden header text is faint
     crops = [head]
@@ -38,10 +35,21 @@ def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
     # Look for time and date using relaxed patterns
     time_pattern = re.compile(r"\b\d{1,2}[:.]\d{2}\b")
     date_pattern = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b")
-    game_time = next((time_pattern.search(ln.replace(" ", ""))).group(0) if time_pattern.search(ln.replace(" ", "")) else None for ln in lines if time_pattern.search(ln.replace(" ", "")))
+    game_time = None
+    for ln in lines:
+        compact = ln.replace(" ", "")
+        match = time_pattern.search(compact)
+        if match:
+            game_time = match.group(0)
+            break
     if game_time and "." in game_time:
         game_time = game_time.replace(".", ":")
-    date_raw = next((date_pattern.search(ln)).group(0) for ln in lines if date_pattern.search(ln))
+    date_raw = None
+    for ln in lines:
+        match = date_pattern.search(ln)
+        if match:
+            date_raw = match.group(0)
+            break
     if date_raw and len(date_raw.split("/")[-1]) == 2:
         # Expand YY --> 20YY
         parts = date_raw.split("/")
@@ -75,9 +83,39 @@ def classify(img: np.ndarray) -> str:
     return "scoreboard"
 
 
-def scoreboard_row_bands(img: np.ndarray) -> List[Tuple[int, int]]:
-    """Heuristic body rows split into 10; still used for per-player rows."""
+def scoreboard_row_bands(
+    img: np.ndarray, labels: Optional[Dict[str, Tuple[int, int, int, int]]] = None
+) -> List[Tuple[int, int]]:
+    """Player row bands anchored under TEAM 1 / TEAM 2 labels."""
     h, w = img.shape[:2]
+    if labels and "TEAM 1" in labels and "TEAM 2" in labels:
+        team1_top, _, team1_bottom, _ = labels["TEAM 1"]
+        team2_top, _, team2_bottom, _ = labels["TEAM 2"]
+        if team2_top > team1_bottom:
+            gap = max(6, int(0.012 * h))
+
+            top1 = min(h - 1, team1_bottom + gap)
+            bot1 = max(top1 + 5, team2_top - gap)
+            row_h1 = max(1, (bot1 - top1) / 5.0)
+
+            top2 = min(h - 1, team2_bottom + gap)
+            bot2 = min(h, int(max(top2 + 5, min(h * 0.94, top2 + row_h1 * 5))))
+            row_h2 = max(1, (bot2 - top2) / 5.0)
+
+            rows = []
+            for i in range(5):
+                y1 = int(round(top1 + i * row_h1))
+                y2 = int(round(top1 + (i + 1) * row_h1))
+                pad = max(1, int((y2 - y1) * 0.08))
+                rows.append((max(0, y1 + pad), min(h, y2 - pad)))
+            for i in range(5):
+                y1 = int(round(top2 + i * row_h2))
+                y2 = int(round(top2 + (i + 1) * row_h2))
+                pad = max(1, int((y2 - y1) * 0.08))
+                rows.append((max(0, y1 + pad), min(h, y2 - pad)))
+            return rows
+
+    """Fallback heuristic body rows split into 10."""
     top = int(h * 0.32)
     bot = int(h * 0.88)
     band_h = (bot - top) // 10
@@ -92,12 +130,24 @@ def scoreboard_row_bands(img: np.ndarray) -> List[Tuple[int, int]]:
 def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
     """Find 'TEAM 1' and 'TEAM 2' label boxes."""
     h, _ = img.shape[:2]
-    search_windows = [
-        (0.0, 1.0, 0.14, 0.40, 6),
-        (0.0, 1.0, 0.33, 0.72, 6),
-        (0.0, 1.0, 0.08, 0.92, 7),
-    ]
+    body_lines = ocr_lines_from_region(img, 0.0, 0.62, 0.24, 0.78, psm=6)
     labels: Dict[str, Tuple[int, int, int, int]] = {}
+    for text, bbox in body_lines:
+        normalized = norm_text(text).replace(" ", "")
+        if bbox[0] < int(h * 0.22):
+            continue
+        if normalized.startswith("team1"):
+            labels["TEAM 1"] = bbox
+        elif normalized.startswith("team2"):
+            labels["TEAM 2"] = bbox
+    if "TEAM 1" in labels and "TEAM 2" in labels and labels["TEAM 1"] != labels["TEAM 2"]:
+        return labels
+
+    search_windows = [
+        (0.0, 0.62, 0.24, 0.45, 6),
+        (0.0, 0.62, 0.42, 0.78, 6),
+        (0.0, 0.62, 0.24, 0.88, 7),
+    ]
     candidates: List[Tuple[Tuple[int, int, int, int], str]] = []
     seen_tops: List[int] = []
     y_thresh = max(14, int(0.025 * h))
@@ -108,7 +158,8 @@ def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
                 continue
             match = best_line_match(target, lines, cutoff=0.35)
             if match:
-                labels[key] = match[1]
+                if match[1] not in labels.values():
+                    labels[key] = match[1]
         for text, bbox in lines:
             nt = norm_text(text)
             if "team" not in nt:
@@ -159,7 +210,7 @@ def _best_gold_from_band(
                 continue
             nums.append(val)
     if not nums:
-        val, raw_txt = ocr_num_best(roi, allow_digits="0123456789,", psm=7)
+        val, _ = ocr_num_best(roi, allow_digits="0123456789,", psm=7)
         if val is not None:
             nums.append(val)
     best = max(nums) if nums else None
@@ -198,11 +249,10 @@ def read_team_row_totals(
     kda = (None, None, None)
     kda_debug_roi: Optional[np.ndarray] = None
     kda_debug_text = ""
-    for attempt, (kx1p, kx2p) in enumerate([(0.12, 0.48), (0.18, 0.52)]):
+    for attempt, (kx1p, kx2p) in enumerate([(0.10, 0.45), (0.12, 0.48), (0.18, 0.52)]):
         kx1, kx2 = int(w * kx1p), int(w * kx2p)
         kroi = img[y1:y2, kx1:kx2]
-        ktxt = ocr(kroi, psm=6, allow="0123456789/ ")
-        m = re.search(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", ktxt.replace("O", "0"))
+        kda_candidate, ktxt = _read_kda_triplet(kroi, max_component=250)
         kda_debug_roi = kroi
         kda_debug_text = ktxt
         if dbg and dbg.enabled and dbg.dump_crops:
@@ -213,8 +263,8 @@ def read_team_row_totals(
                 attempt,
                 text=f"raw={ktxt}",
             )
-        if m:
-            kda = tuple(map(int, m.groups()))
+        if kda_candidate:
+            kda = kda_candidate
             break
     if dbg and dbg.enabled and dbg.dump_crops and kda_debug_roi is not None:
         dbg.save_crop(
@@ -231,90 +281,214 @@ def read_team_row_totals(
     return kda, gold
 
 
-def _extract_vertical_six(img: np.ndarray, x1: int, x2: int, y1: int, y2: int) -> List[Optional[int]]:
-    """
-    Read the six objective counters from a horizontal band [y1:y2, x1:x2].
-    The digits sit under their icons, so we upscale the band, threshold (both polarities),
-    collect digit-like contours, OCR each crop, and group detections by x-position.
-    """
+def _read_kda_triplet(
+    roi: np.ndarray, *, max_component: int = 60
+) -> Tuple[Optional[Tuple[int, int, int]], str]:
+    trials = [roi]
+    for scale in (2, 3):
+        up = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        trials.append(up)
+        gray = cv2.cvtColor(up, cv2.COLOR_BGR2GRAY)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+        _, thr = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        trials.append(cv2.cvtColor(thr, cv2.COLOR_GRAY2BGR))
+
+    last_raw = ""
+    candidates: Dict[Tuple[int, int, int], int] = {}
+    for trial in trials:
+        for psm in (7, 6):
+            raw = ocr(trial, psm=psm, allow="0123456789/ ")
+            last_raw = raw
+            for match in re.finditer(r"(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", raw.replace("O", "0")):
+                values = tuple(map(int, match.groups()))
+                if all(v <= max_component for v in values):
+                    candidates[values] = candidates.get(values, 0) + 1
+    if not candidates:
+        return None, last_raw
+    best = sorted(candidates.items(), key=lambda item: (item[1], sum(item[0])), reverse=True)[0]
+    return best[0], last_raw
+
+
+ObjectiveComponent = Tuple[int, int, int, int, float]
+ObjectiveRow = Tuple[int, int, int]
+
+
+def _objective_mask(roi: np.ndarray) -> np.ndarray:
+    if roi.size == 0:
+        return np.zeros((0, 0), dtype=np.uint8)
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    mask = ((hsv[:, :, 2] > 130) & (hsv[:, :, 1] < 135)).astype(np.uint8) * 255
+    return mask
+
+
+def _objective_row_groups(
+    img: np.ndarray, x1: int, x2: int, y1: int, y2: int
+) -> List[ObjectiveRow]:
     roi = img[y1:y2, x1:x2]
     if roi.size == 0:
-        return [None] * 6
+        return []
+    mask = _objective_mask(roi)
+    counts = (mask > 0).sum(axis=1)
+    min_count = max(2, int((x2 - x1) * 0.02))
+    groups: List[ObjectiveRow] = []
+    start: Optional[int] = None
+    for idx, count in enumerate(counts):
+        if count >= min_count and start is None:
+            start = idx
+        elif count < min_count and start is not None:
+            total = int(counts[start:idx].sum())
+            groups.append((start + y1, idx - 1 + y1, total))
+            start = None
+    if start is not None:
+        groups.append((start + y1, len(counts) - 1 + y1, int(counts[start:].sum())))
 
-    detections: List[Tuple[float, int]] = []
-    roi_width = max(1, x2 - x1)
-    for scale in (2.2, 3.0, 3.6):
-        scaled = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-        gray = cv2.cvtColor(scaled, cv2.COLOR_BGR2GRAY)
-        blur = cv2.GaussianBlur(gray, (5, 5), 0)
-        for mode in ("inv", "normal"):
-            if mode == "inv":
-                _, thr = cv2.threshold(
-                    blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
-                )
-            else:
-                _, thr = cv2.threshold(
-                    blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
-                )
-            kernel = cv2.getStructuringElement(
-                cv2.MORPH_RECT, (max(2, int(scale * 0.9)), max(2, int(scale * 0.7)))
-            )
-            thr = cv2.morphologyEx(thr, cv2.MORPH_CLOSE, kernel, iterations=1)
-            contours, _ = cv2.findContours(
-                thr, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-            )
-            for cnt in contours:
-                x, y, bw, bh = cv2.boundingRect(cnt)
-                area = bw * bh
-                if area < 25:
-                    continue
-                if bh < 10 or bh > scaled.shape[0] * 0.95:
-                    continue
-                if bw > scaled.shape[1] * 0.45:
-                    continue
-                digit = scaled[y : y + bh, x : x + bw]
-                val, _ = ocr_num_best(digit, allow_digits="0123456789", psm=7)
-                if val is None or val > 25:
-                    continue
-                cx = x1 + (x + bw / 2.0) / scale
-                detections.append((cx, val))
-            if len(detections) >= 6:
-                break
-        if len(detections) >= 6:
-            break
+    min_height = max(5, int(img.shape[0] * 0.006))
+    groups = [group for group in groups if group[1] - group[0] + 1 >= min_height]
+    if not groups:
+        return []
 
-    if not detections:
-        return [None] * 6
-
-    detections.sort(key=lambda t: t[0])
-    groups: List[List[int]] = []
-    bucket: List[int] = []
-    bucket_center: Optional[float] = None
-    spacing = max(8.0, 0.035 * roi_width)
-    for cx, val in detections:
-        if bucket and bucket_center is not None and abs(cx - bucket_center) > spacing:
-            groups.append(bucket)
-            bucket = [val]
-            bucket_center = cx
+    merged: List[ObjectiveRow] = []
+    gap = max(3, int(img.shape[0] * 0.004))
+    for top, bottom, total in groups:
+        if merged and top - merged[-1][1] <= gap:
+            prev_top, prev_bottom, prev_total = merged[-1]
+            merged[-1] = (prev_top, max(prev_bottom, bottom), prev_total + total)
         else:
-            bucket.append(val)
-            bucket_center = cx if bucket_center is None else (bucket_center + cx) / 2.0
-    if bucket:
-        groups.append(bucket)
+            merged.append((top, bottom, total))
+    return merged
 
-    results: List[Optional[int]] = []
-    for group in groups[:6]:
-        if not group:
-            results.append(None)
+
+def _objective_components(
+    img: np.ndarray, x1: int, x2: int, y1: int, y2: int
+) -> List[ObjectiveComponent]:
+    roi = img[max(0, y1) : min(img.shape[0], y2), max(0, x1) : min(img.shape[1], x2)]
+    if roi.size == 0:
+        return []
+    mask = _objective_mask(roi)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    comps: List[ObjectiveComponent] = []
+    for contour in contours:
+        x, y, width, height = cv2.boundingRect(contour)
+        area = float(cv2.contourArea(contour))
+        if height < 4 or width < 2 or area < 4:
             continue
-        small = [v for v in group if v <= 20]
-        results.append((small or group)[0])
+        comps.append((y + y1, x + x1, y + y1 + height, x + x1 + width, area))
+    return sorted(comps, key=lambda box: (box[1], box[0]))
 
-    while len(results) < 6:
-        results.append(None)
-    if len(results) > 6:
-        results = results[:6]
-    return results
+
+def _cluster_component_centers(
+    boxes: List[ObjectiveComponent], x_span: int
+) -> List[Tuple[float, float]]:
+    if not boxes:
+        return []
+    max_gap = max(8.0, x_span * 0.06)
+    clusters: List[List[ObjectiveComponent]] = []
+    for box in sorted(boxes, key=lambda item: (item[1] + item[3]) / 2.0):
+        center = (box[1] + box[3]) / 2.0
+        if clusters:
+            prev = clusters[-1][-1]
+            prev_center = (prev[1] + prev[3]) / 2.0
+            if center - prev_center <= max_gap:
+                clusters[-1].append(box)
+                continue
+        clusters.append([box])
+
+    out: List[Tuple[float, float]] = []
+    for cluster in clusters:
+        total_area = sum(box[4] for box in cluster) or 1.0
+        center = sum(((box[1] + box[3]) / 2.0) * box[4] for box in cluster) / total_area
+        out.append((center, total_area))
+    return out
+
+
+def _choose_six_centers(boxes: List[ObjectiveComponent], x_span: int) -> List[float]:
+    clusters = _cluster_component_centers(boxes, x_span)
+    if len(clusters) > 6:
+        clusters = sorted(clusters, key=lambda item: item[1], reverse=True)[:6]
+    if len(clusters) != 6:
+        return []
+    return sorted(center for center, _ in clusters)
+
+
+def _slot_bounds(centers: List[float], x1: int, x2: int) -> List[Tuple[int, int]]:
+    if len(centers) != 6:
+        return []
+    bounds: List[Tuple[int, int]] = []
+    for idx, center in enumerate(centers):
+        if idx == 0:
+            left = center - (centers[1] - center) / 2.0
+        else:
+            left = (centers[idx - 1] + center) / 2.0
+        if idx == len(centers) - 1:
+            right = center + (center - centers[idx - 1]) / 2.0
+        else:
+            right = (center + centers[idx + 1]) / 2.0
+        bounds.append((max(x1, int(left)), min(x2, int(right))))
+    return bounds
+
+
+def _candidate_from_text(raw: str, max_value: int) -> Optional[int]:
+    candidates = numeric_candidates(raw, max_digits=2)
+    if len(candidates) != 1:
+        return None
+    value = candidates[0][0]
+    if 0 <= value <= max_value:
+        return value
+    return None
+
+
+def _upscale_for_objective_ocr(crop_img: np.ndarray) -> np.ndarray:
+    height, width = crop_img.shape[:2]
+    scale = 3 if max(height, width) < 28 else 2
+    return cv2.resize(crop_img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+
+
+def _read_objective_slot(
+    img: np.ndarray, boxes: List[ObjectiveComponent], *, max_value: int = 25
+) -> Tuple[Optional[int], str]:
+    if not boxes:
+        return None, "no-components"
+
+    h, w = img.shape[:2]
+    pad = 2
+    top = max(0, min(box[0] for box in boxes) - pad)
+    left = max(0, min(box[1] for box in boxes) - pad)
+    bottom = min(h, max(box[2] for box in boxes) + pad)
+    right = min(w, max(box[3] for box in boxes) + pad)
+    crop_img = img[top:bottom, left:right]
+    if crop_img.size == 0:
+        return None, "empty-crop"
+
+    raws: List[str] = []
+    psm_order = (10, 7) if len(boxes) == 1 else (7, 10)
+    for trial in (crop_img, _upscale_for_objective_ocr(crop_img)):
+        for psm in psm_order:
+            raw = ocr(trial, psm=psm, allow="0123456789").strip()
+            raws.append(f"psm{psm}:{raw}")
+            value = _candidate_from_text(raw, max_value)
+            if value is not None:
+                return value, "\n".join(raws)
+
+    digit_text: List[str] = []
+    for box in sorted(boxes, key=lambda item: item[1]):
+        top = max(0, box[0] - pad)
+        left = max(0, box[1] - pad)
+        bottom = min(h, box[2] + pad)
+        right = min(w, box[3] + pad)
+        component_crop = _upscale_for_objective_ocr(img[top:bottom, left:right])
+        raw = ocr(component_crop, psm=10, allow="0123456789").strip()
+        raws.append(f"component:{raw}")
+        value = _candidate_from_text(raw, 9)
+        if value is None:
+            digit_text = []
+            break
+        digit_text.append(str(value))
+
+    if digit_text:
+        value = int("".join(digit_text))
+        if value <= max_value:
+            return value, "\n".join(raws)
+    return None, "\n".join(raws)
 
 
 def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tuple[List[Optional[int]], List[Optional[int]]]:
@@ -362,55 +536,90 @@ def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tupl
 
     labels.sort(key=lambda b: b[0])
 
-    def block_numbers(bbox: Tuple[int, int, int, int], label: str) -> List[Optional[int]]:
-        top, left, bottom, right = bbox
-        y1 = min(h - 1, bottom + max(6, int(0.008 * h)))
-        y2 = min(h, y1 + max(80, int(0.25 * h)))
-        band_h = max(1, y2 - y1)
-        digits_y1 = min(h - 1, y1 + max(8, int(0.48 * band_h)))
-        digits_y2 = min(h, digits_y1 + max(32, int(0.18 * h)))
-        label_w = max(10, right - left)
-        pad = max(int(0.02 * w), int(0.12 * label_w))
+    block_gap = None
+    if len(labels) >= 2:
+        block_gap = max(1, labels[1][0] - labels[0][2])
 
-        span = max(int(0.10 * w), int(1.00 * label_w))
-        base_left = max(0, right - span)
-        base_right = min(w, right + pad + int(0.12 * w))
+    def block_numbers(
+        bbox: Tuple[int, int, int, int], label: str, next_top: Optional[int]
+    ) -> List[Optional[int]]:
+        _, _, bottom, right = bbox
+        gap = block_gap or max(80, int(0.28 * h))
+        y1 = min(h - 1, bottom + max(4, int(0.18 * gap)))
+        if next_top is not None:
+            y2 = max(y1 + 12, min(h, next_top - max(4, int(0.04 * gap))))
+        else:
+            y2 = min(h, bottom + int(0.82 * gap))
+        x2 = min(w, max(right + int(0.025 * w), int(0.96 * w)))
+        x1 = max(0, x2 - max(int(0.18 * w), 120))
 
-        #LIFE SAVER LITTLE BUMP
-        nudge = int(0.14 * w)
-        base_left = min(w - 12, base_left + nudge)
-        base_right = min(w,      base_right + nudge)
+        rows = _objective_row_groups(img, x1, x2, y1, y2)
+        if len(rows) < 2:
+            if dbg and dbg.enabled and dbg.dump_crops:
+                dbg.save_crop(
+                    img[y1:y2, x1:x2],
+                    "scoreboard_objectives",
+                    label,
+                    0,
+                    text=f"rows={rows}\nvals={[None] * 6}",
+                )
+            return [None] * 6
 
-        y_trim = int(0.10 * band_h)
-        digits_y2 = max(digits_y1 + 12, digits_y2 - y_trim)
+        icon_row, digit_row = rows[-2], rows[-1]
+        icon_boxes = _objective_components(
+            img, x1, x2, icon_row[0] - 2, icon_row[1] + 3
+        )
+        centers = _choose_six_centers(icon_boxes, x2 - x1)
+        if len(centers) != 6:
+            digit_centers = _choose_six_centers(
+                _objective_components(img, x1, x2, digit_row[0] - 2, digit_row[1] + 3),
+                x2 - x1,
+            )
+            centers = digit_centers
 
-        x_start = max(0, base_left - int(0.02 * w))
-        x_end = min(w, base_right + int(0.02 * w))
-        vals = _extract_vertical_six(img, x_start, x_end, digits_y1, digits_y2)
+        bounds = _slot_bounds(centers, x1, x2)
+        if len(bounds) != 6:
+            return [None] * 6
+
+        digit_boxes = _objective_components(
+            img, x1, x2, digit_row[0] - 2, digit_row[1] + 3
+        )
+        per_slot: List[List[ObjectiveComponent]] = [[] for _ in range(6)]
+        for box in digit_boxes:
+            center = (box[1] + box[3]) / 2.0
+            for idx, (left, slot_right) in enumerate(bounds):
+                if left <= center <= slot_right:
+                    per_slot[idx].append(box)
+                    break
+
+        values: List[Optional[int]] = []
+        raw_lines: List[str] = []
+        for idx, boxes in enumerate(per_slot):
+            value, raw = _read_objective_slot(img, boxes)
+            values.append(value)
+            raw_lines.append(f"slot{idx}:{raw}")
+
         if dbg and dbg.enabled and dbg.dump_crops:
-            roi = img[digits_y1:digits_y2, x_start:x_end]
+            roi = img[digit_row[0] : digit_row[1] + 1, x1:x2]
             dbg.save_crop(
                 roi,
                 "scoreboard_objectives",
                 label,
                 0,
-                text=f"vals={vals}",
+                text=(
+                    f"x=({x1},{x2}) rows={rows}\n"
+                    f"centers={[round(c, 1) for c in centers]}\n"
+                    f"bounds={bounds}\nvals={values}\n" + "\n".join(raw_lines)
+                ),
             )
-        if sum(v is not None for v in vals) >= 4 and all((v is None or v <= 20) for v in vals):
-            if dbg and dbg.enabled and dbg.dump_crops:
-                dbg.save_crop(
-                    img[digits_y1:digits_y2, x_start:x_end],
-                    "scoreboard_objectives",
-                    f"{label}_selected",
-                    99,
-                    text=f"vals={vals}",
-                )
-            return vals
+
+        if all(value is not None for value in values):
+            return values
         return [None] * 6
 
     if len(labels) >= 2:
-        top6 = block_numbers(labels[0], "top")
-        bottom6 = block_numbers(labels[1], "bottom")
+        top6 = block_numbers(labels[0], "top", labels[1][0])
+        bottom6 = block_numbers(labels[1], "bottom", None)
         return top6, bottom6
 
     return [None] * 6, [None] * 6
@@ -493,11 +702,21 @@ def read_scoreboard_kdas(
     dbg: Optional[Debugger] = None,
 ) -> List[Optional[str]]:
     kdastrs = []
+    h, w = img.shape[:2]
     for i, (y1, y2) in enumerate(row_bands):
-        cell = img[max(0, y1 - 2) : min(img.shape[0], y2 + 2), x1:x2]  # small y padding
-        raw = ocr(cell, psm=7, allow="0123456789/ ")
-        m = re.search(r"\d+\s*/\s*\d+\s*/\s*\d+", raw.replace("O", "0"))
-        kdastrs.append(m.group(0).replace(" ", "") if m else None)
+        windows = [
+            (int(w * 0.48), int(w * 0.64)),
+            (max(0, x1 - int(w * 0.01)), min(w, x2 + int(w * 0.03))),
+            (int(w * 0.45), int(w * 0.62)),
+        ]
+        found = None
+        for wx1, wx2 in windows:
+            cell = img[max(0, y1 - 2) : min(h, y2 + 2), wx1:wx2]
+            kda, _ = _read_kda_triplet(cell, max_component=60)
+            if kda is not None:
+                found = f"{kda[0]}/{kda[1]}/{kda[2]}"
+                break
+        kdastrs.append(found)
     return kdastrs
 
 
@@ -516,11 +735,29 @@ def read_scoreboard_names(
     return names
 
 
+def read_scoreboard_cs_gold(
+    img: np.ndarray, row_bands: List[Tuple[int, int]], dbg: Optional[Debugger] = None
+) -> Tuple[List[Optional[int]], List[Optional[int]]]:
+    h, w = img.shape[:2]
+    cs_values: List[Optional[int]] = []
+    gold_values: List[Optional[int]] = []
+    for y1, y2 in row_bands:
+        yy1 = max(0, y1 - 2)
+        yy2 = min(h, y2 + 2)
+        cs_cell = img[yy1:yy2, int(w * 0.60) : int(w * 0.67)]
+        gold_cell = img[yy1:yy2, int(w * 0.66) : int(w * 0.76)]
+        cs_val, _ = ocr_num_best(cs_cell, allow_digits="0123456789,", psm=7)
+        gold_val, _ = ocr_num_best(gold_cell, allow_digits="0123456789,", psm=7)
+        cs_values.append(cs_val)
+        gold_values.append(gold_val)
+    return cs_values, gold_values
+
+
 def match_names_to_roster(
     names: List[Optional[str]], roster: List
 ) -> List[Optional[int]]:
     """Return for each row index the roster index it matches (or None)."""
-    from layout import norm_text  # lazy import to avoid circular import
+    from .layout import norm_text  # lazy import to avoid circular import
 
     roster_norm = [norm_text(p.summoner) for p in roster]
     out: List[Optional[int]] = []
@@ -643,10 +880,11 @@ def parse_scoreboard(
     top6, bot6 = read_objectives_six(img, dbg=dbg)
 
     # Per-player rows (names + KDAs)
-    rows = scoreboard_row_bands(img)
+    rows = scoreboard_row_bands(img, labels)
     kx1, kx2 = find_best_kda_window(img, rows)
     kdastrs = read_scoreboard_kdas(img, rows, kx1, kx2, dbg)
     names = read_scoreboard_names(img, rows, dbg)
+    cs_values, gold_values = read_scoreboard_cs_gold(img, rows, dbg)
 
     # Assign top/bottom to sides based on team1_side
     top_side = team1_side
@@ -654,7 +892,16 @@ def parse_scoreboard(
     per_player = []
     for i in range(10):
         team = top_side if i < 5 else bottom_side
-        per_player.append({"row": i, "team": team, "name": names[i], "kda": kdastrs[i]})
+        per_player.append(
+            {
+                "row": i,
+                "team": team,
+                "name": names[i],
+                "kda": kdastrs[i],
+                "cs": cs_values[i],
+                "gold": gold_values[i],
+            }
+        )
 
     # Winner side
     result_word = head.get("result_word")
