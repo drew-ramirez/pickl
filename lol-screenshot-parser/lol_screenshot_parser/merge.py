@@ -1,10 +1,11 @@
 import difflib
 import itertools
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from layout import norm_text
-from models import ParseConfig, PartialState, PlayerMap
+from .exceptions import ParserError
+from .layout import norm_text
+from .models import ParseConfig, PartialState, PlayerMap
 
 
 def levenshtein(a: Optional[str], b: Optional[str]) -> int:
@@ -59,6 +60,54 @@ def build_sb_kda_targets(
     return {"Blue Side": blue_targets, "Red Side": red_targets}
 
 
+def build_sb_row_targets(
+    scoreboard: Dict[str, Any], cfg: ParseConfig
+) -> Dict[str, List[Optional[int]]]:
+    """Return local scoreboard row index for each roster slot when name OCR is usable."""
+    rows = scoreboard.get("rows", [])
+    out: Dict[str, List[Optional[int]]] = {"Blue Side": [], "Red Side": []}
+    for team in ("Blue Side", "Red Side"):
+        team_rows = [row for row in rows if row.get("team") == team][:5]
+        used: set[int] = set()
+        roster = [p for p in cfg.roster if p.team == team][:5]
+        for player in roster:
+            best_idx: Optional[int] = None
+            best_score = 0.0
+            target_name = norm_text(player.summoner)
+            for idx, row in enumerate(team_rows):
+                if idx in used or not row.get("name"):
+                    continue
+                row_name = norm_text(str(row["name"]))
+                score = difflib.SequenceMatcher(None, row_name, target_name).ratio()
+                if target_name in row_name or row_name in target_name:
+                    score = max(score, 0.92)
+                if score > best_score:
+                    best_idx, best_score = idx, score
+            if best_idx is not None and best_score >= 0.62:
+                used.add(best_idx)
+                out[team].append(best_idx)
+            else:
+                out[team].append(None)
+    return out
+
+
+def build_scoreboard_stat_targets(
+    scoreboard: Dict[str, Any], cfg: ParseConfig
+) -> Dict[str, List[Dict[str, Optional[int]]]]:
+    rows = scoreboard.get("rows", [])
+    row_targets = build_sb_row_targets(scoreboard, cfg)
+    out: Dict[str, List[Dict[str, Optional[int]]]] = {"Blue Side": [], "Red Side": []}
+    for team in ("Blue Side", "Red Side"):
+        team_rows = [row for row in rows if row.get("team") == team][:5]
+        for row_idx in row_targets.get(team, []):
+            if row_idx is not None and row_idx < len(team_rows):
+                row = team_rows[row_idx]
+                out[team].append({"cs": row.get("cs"), "gold": row.get("gold")})
+            else:
+                out[team].append({"cs": None, "gold": None})
+    return out
+
+
 def assignment_cost(
     targets: List[Optional[str]], cols_kda: List[Optional[str]]
 ) -> Tuple[int, Tuple[int, ...]]:
@@ -74,13 +123,87 @@ def assignment_cost(
     return best_cost, best_perm
 
 
-from typing import Callable
+def disambiguate_duplicate_kda(
+    roster_indices: List[int],
+    candidate_cols: List[int],
+    stat_targets: List[Dict[str, Optional[int]]],
+    col_buckets: List[Dict[str, Any]],
+) -> Dict[int, int]:
+    if len(roster_indices) != len(candidate_cols) or len(roster_indices) <= 1:
+        return {}
+    best_mapping: Dict[int, int] = {}
+    best_cost = float("inf")
+    for perm in itertools.permutations(candidate_cols):
+        cost = 0
+        for roster_idx, col_idx in zip(roster_indices, perm):
+            target = stat_targets[roster_idx] if roster_idx < len(stat_targets) else {}
+            bucket = col_buckets[col_idx]
+            target_cs = target.get("cs")
+            target_gold = target.get("gold")
+            parsed_cs = bucket["income_and_minions"].get("minions_killed")
+            parsed_gold = bucket["income_and_minions"].get("gold_earned")
+            if target_cs is not None and parsed_cs is not None:
+                cost += abs(int(target_cs) - int(parsed_cs)) * 8
+            if target_gold is not None and parsed_gold is not None:
+                cost += abs(int(target_gold) - int(parsed_gold))
+        if cost < best_cost:
+            best_cost = cost
+            best_mapping = {
+                roster_idx: col_idx for roster_idx, col_idx in zip(roster_indices, perm)
+            }
+    return best_mapping
+
+
+def assignment_cost_with_scoreboard_stats(
+    team: str,
+    cols: List[int],
+    stats_kda: List[Optional[str]],
+    kda_targets: Dict[str, List[Optional[str]]],
+    stat_targets: Dict[str, List[Dict[str, Optional[int]]]],
+    col_buckets: List[Dict[str, Any]],
+) -> Tuple[int, Tuple[int, ...]]:
+    costs: List[List[int]] = []
+    for roster_idx in range(5):
+        row_costs: List[int] = []
+        target_kda = kda_targets.get(team, [None] * 5)[roster_idx]
+        target_stats = stat_targets.get(team, [{} for _ in range(5)])[roster_idx]
+        for col in cols:
+            cost = 0
+            col_kda = stats_kda[col] if col < len(stats_kda) else None
+            if target_kda and col_kda:
+                cost += levenshtein(target_kda.replace(" ", ""), col_kda) * 500
+            elif target_kda or col_kda:
+                cost += 250
+
+            bucket = col_buckets[col]
+            parsed_gold = bucket["income_and_minions"].get("gold_earned")
+            parsed_cs = bucket["income_and_minions"].get("minions_killed")
+            parsed_neutral = bucket["income_and_minions"].get("neutral_minions_killed")
+            target_gold = target_stats.get("gold")
+            target_cs = target_stats.get("cs")
+            if target_gold is not None and parsed_gold is not None:
+                cost += min(1000, abs(int(target_gold) - int(parsed_gold)) // 25)
+            if target_cs is not None and parsed_cs is not None:
+                total_cs = int(parsed_cs) + int(parsed_neutral or 0)
+                cost += min(1000, abs(int(target_cs) - total_cs) * 8)
+            row_costs.append(cost)
+        costs.append(row_costs)
+
+    best_perm: Tuple[int, ...] = tuple(range(5))
+    best_cost = 1_000_000
+    for perm in itertools.permutations(range(5)):
+        cost = sum(costs[i][perm[i]] for i in range(5))
+        if cost < best_cost:
+            best_cost = cost
+            best_perm = perm
+    return best_cost, best_perm
 
 
 def choose_hypothesis(
     state: PartialState,
     cfg: ParseConfig,
     debug_hook: Optional[Callable[[Dict[str, Any]], None]] = None,
+    col_buckets: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     Try both hypotheses:
@@ -89,10 +212,13 @@ def choose_hypothesis(
     For each, per-team assignment vs scoreboard KDAs.
     Score by (total_cost, kill_mismatch) and pick best.
     """
-    assert state.stats1 is not None and state.scoreboard is not None
+    if state.stats1 is None or state.scoreboard is None:
+        raise ParserError("Stats1 and scoreboard pages are required for assignment.")
 
     stats_kda = state.stats1.get("kda_str_str", [None] * 10)
     targets = build_sb_kda_targets(state.scoreboard, cfg)
+    row_targets = build_sb_row_targets(state.scoreboard, cfg)
+    stat_targets = build_scoreboard_stat_targets(state.scoreboard, cfg)
 
     # Scoreboard team kills from anchored totals (pref) or header tuples
     blue_team_kills = state.scoreboard.get("blue_totals", {}).get(
@@ -136,16 +262,71 @@ def choose_hypothesis(
             blue_cost if blue_perm else 1_000_000
         )
 
-        mapped_cols_red = (
-            [cols_for_team["Red Side"][red_perm[i]] for i in range(5)]
-            if red_perm
-            else list(range(5, 10))
-        )
-        mapped_cols_blue = (
-            [cols_for_team["Blue Side"][blue_perm[i]] for i in range(5)]
-            if blue_perm
-            else list(range(0, 5))
-        )
+        def mapped_from_signals(team: str, perm: Tuple[int, ...]) -> List[int]:
+            cols = cols_for_team[team]
+            mapped: List[Optional[int]] = [None] * 5
+            used_cols: set[int] = set()
+            valid_kda_targets = sum(
+                1
+                for target in targets.get(team, [])
+                if target and re.match(r"^\d+\s*/\s*\d+\s*/\s*\d+$", target)
+            )
+
+            if col_buckets is not None:
+                _, stat_perm = assignment_cost_with_scoreboard_stats(
+                    team, cols, stats_kda, targets, stat_targets, col_buckets
+                )
+                for i in range(5):
+                    col = cols[stat_perm[i]]
+                    if mapped[i] is None and col not in used_cols:
+                        mapped[i] = col
+                        used_cols.add(col)
+
+            if perm and valid_kda_targets >= 3:
+                kda_groups: Dict[Optional[str], List[int]] = {}
+                for i, target in enumerate(targets.get(team, [])):
+                    normalized = target.replace(" ", "") if target else None
+                    kda_groups.setdefault(normalized, []).append(i)
+
+                for group in kda_groups.values():
+                    if len(group) <= 1:
+                        continue
+                    available_cols = [cols[perm[i]] for i in group]
+                    if col_buckets is not None:
+                        best_order = disambiguate_duplicate_kda(
+                            group, available_cols, stat_targets.get(team, []), col_buckets
+                        )
+                        for roster_idx, col in best_order.items():
+                            if mapped[roster_idx] is None and col not in used_cols:
+                                mapped[roster_idx] = col
+                                used_cols.add(col)
+
+                for i in range(5):
+                    col = cols[perm[i]]
+                    if mapped[i] is None and col not in used_cols:
+                        mapped[i] = col
+                        used_cols.add(col)
+            for i, row_idx in enumerate(row_targets.get(team, [])):
+                if row_idx is None or row_idx >= len(cols):
+                    continue
+                col = cols[row_idx]
+                if mapped[i] is None and col not in used_cols:
+                    mapped[i] = col
+                    used_cols.add(col)
+            if perm:
+                for i in range(5):
+                    col = cols[perm[i]]
+                    if mapped[i] is None and col not in used_cols:
+                        mapped[i] = col
+                        used_cols.add(col)
+            remaining = [col for col in cols if col not in used_cols]
+            for i in range(5):
+                if mapped[i] is None:
+                    mapped[i] = remaining.pop(0) if remaining else cols[i]
+            return [int(col) for col in mapped]
+
+        mapped_cols_red = mapped_from_signals("Red Side", red_perm)
+        mapped_cols_blue = mapped_from_signals("Blue Side", blue_perm)
 
         def sum_kills(mapped_cols: List[int]) -> Optional[int]:
             ks = [parse_kills(stats_kda[c]) for c in mapped_cols]
@@ -165,6 +346,12 @@ def choose_hypothesis(
                 "hyp": hyp,
                 "total_cost": total_cost,
                 "kill_mismatch": kill_mismatch,
+                "name_matches": sum(
+                    1
+                    for team in ("Red Side", "Blue Side")
+                    for row_idx in row_targets.get(team, [])
+                    if row_idx is not None
+                ),
                 "mapped_cols": {
                     "Red Side": mapped_cols_red,
                     "Blue Side": mapped_cols_blue,
@@ -172,7 +359,7 @@ def choose_hypothesis(
             }
         )
 
-    results.sort(key=lambda r: (r["total_cost"], r["kill_mismatch"]))
+    results.sort(key=lambda r: (r["kill_mismatch"], r["total_cost"], -r["name_matches"]))
     if debug_hook:
         debug_hook({"candidates": results})
     best = results[0]
@@ -202,6 +389,8 @@ def to_schema(
                 "largest_killing_spree": None,
                 "largest_multi_kill": None,
                 "crowd_control_score": None,
+                "first_blood": False,
+                "first_blood_kill": False,
             },
             "damage_dealt": {
                 "total_to_champions": None,
@@ -238,7 +427,11 @@ def to_schema(
                 "neutral_minions_killed_in_team_jungle": None,
                 "neutral_minions_killed_in_enemy_jungle": None,
             },
-            "misc": {"towers_destroyed": None, "inhibitors_destroyed": None},
+            "misc": {
+                "towers_destroyed": None,
+                "inhibitors_destroyed": None,
+                "firstblood": False,
+            },
         }
         for _ in range(10)
     ]
@@ -267,6 +460,11 @@ def to_schema(
                 vec = s1.get(key, [None] * 10)
                 for i, val in enumerate(vec):
                     col_buckets[i][sect][field] = val
+        for i, val in enumerate(s1.get("first_blood", [False] * 10)):
+            is_first_blood = bool(val)
+            col_buckets[i]["combat"]["first_blood"] = is_first_blood
+            col_buckets[i]["combat"]["first_blood_kill"] = is_first_blood
+            col_buckets[i]["misc"]["firstblood"] = is_first_blood
 
     if state.stats2:
         s2 = state.stats2
@@ -289,7 +487,8 @@ def to_schema(
                 vec = s2.get(key, [None] * 10)
                 for i, val in enumerate(vec):
                     if key == "largest_critical_strike":
-                        col_buckets[i]["damage_dealt"][key] = val
+                        if col_buckets[i]["damage_dealt"][key] is None and val is not None:
+                            col_buckets[i]["damage_dealt"][key] = val
                     else:
                         col_buckets[i]["damage_taken_and_healed"][key] = val
 
@@ -324,7 +523,9 @@ def to_schema(
     if not state.stats1:
         mapped_cols = {"Red Side": list(range(0, 5)), "Blue Side": list(range(5, 10))}
     else:
-        best = choose_hypothesis(state, cfg, debug_hook=assignment_debug)
+        best = choose_hypothesis(
+            state, cfg, debug_hook=assignment_debug, col_buckets=col_buckets
+        )
         mapped_cols = best["mapped_cols"]
 
     # Build teams using roster order + mapped columns
@@ -350,7 +551,7 @@ def to_schema(
         targets = roster_targets_from_scoreboard(name)
         for i, p in enumerate(roster5):
             col_idx = mapped_cols_for_team[i]
-            base = col_buckets[col_idx]
+            base = normalize_player_bucket(col_buckets[col_idx])
             # Backfill KDA if null/invalid with scoreboard per-player KDA (targets[i])
             kda_val = base["combat"]["kda"]
             valid_stats = bool(kda_val and re.match(r"^\d+/\d+/\d+$", kda_val))
@@ -371,7 +572,7 @@ def to_schema(
                     "misc": base["misc"],
                 }
             )
-        kda = list(totals.get("kda", (None, None, None)))
+        kda = sum_player_kdas(out_players) or list(totals.get("kda", (None, None, None)))
         gold = totals.get("gold")
         objs = totals.get("objs", [None] * 6)
         return {
@@ -391,3 +592,37 @@ def to_schema(
     )
 
     return {"meta": meta, "teams": [blue_team, red_team]}
+
+
+def sum_player_kdas(players: List[Dict[str, Any]]) -> Optional[List[int]]:
+    totals = [0, 0, 0]
+    for player in players:
+        kda = player.get("combat", {}).get("kda")
+        if not isinstance(kda, str):
+            return None
+        match = re.match(r"^(\d+)/(\d+)/(\d+)$", kda)
+        if not match:
+            return None
+        for idx, value in enumerate(match.groups()):
+            totals[idx] += int(value)
+    return totals
+
+
+def normalize_player_bucket(bucket: Dict[str, Any]) -> Dict[str, Any]:
+    """Copy one parsed player bucket and default missing numeric stat cells to zero."""
+    out: Dict[str, Any] = {}
+    for section, values in bucket.items():
+        if not isinstance(values, dict):
+            out[section] = values
+            continue
+        out[section] = {}
+        for field, value in values.items():
+            if field == "kda":
+                out[section][field] = value
+            elif isinstance(value, bool):
+                out[section][field] = value
+            elif value is None:
+                out[section][field] = 0
+            else:
+                out[section][field] = value
+    return out
