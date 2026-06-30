@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+lol-screenshot-parser/.pytest-tmp/
+lol-screenshot-parser/.venv*/

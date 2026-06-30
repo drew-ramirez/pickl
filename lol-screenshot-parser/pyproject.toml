@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lol-screenshot-parser"
+version = "0.1.0"
+description = "League of Legends postgame screenshot parser"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "fastapi==0.114.0",
+  "uvicorn[standard]==0.30.6",
+  "pydantic==2.9.2",
+  "pillow==10.4.0",
+  "opencv-python-headless==4.10.0.84",
+  "pytesseract==0.3.10",
+  "python-multipart==0.0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.3.3",
+  "pytest-cov==5.0.0",
+  "pytest-benchmark==4.0.0",
+  "ruff==0.6.9",
+  "httpx==0.27.2",
+]
+
+[tool.setuptools.packages.find]
+include = ["lol_screenshot_parser*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "unit: fast parser helper tests",
+  "ocr: Tesseract/OpenCV fixture tests",
+  "api: FastAPI upload and health tests",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "BLE"]
