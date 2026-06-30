@@ -6,9 +6,9 @@ from typing import DefaultDict, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
-import pytesseract
 
-from ocr_utils import ocr_data
+from .exceptions import OcrError
+from .ocr_utils import ocr_data
 
 
 class Debugger:
@@ -135,11 +135,8 @@ class Debugger:
         if not (self.enabled and self.ocr_boxes):
             return
         try:
-            data = pytesseract.image_to_data(
-                cv2.cvtColor(img, cv2.COLOR_BGR2RGB),
-                output_type=pytesseract.Output.DICT,
-            )
-        except Exception:
+            data = ocr_data(img)
+        except OcrError:
             return
         n = len(data.get("level", []))
         for i in range(n):
@@ -215,7 +212,7 @@ def ocr_lines_from_region(
     for i in range(n):
         try:
             conf = float(data["conf"][i])
-        except:  # noqa: E722
+        except (ValueError, TypeError):
             conf = -1.0
         if conf < 0:
             continue
@@ -256,6 +253,9 @@ def detect_portrait_centers(
             (0.22, 0.38, 0.22, 0.98),
         ]
     candidates = []
+    color_candidate = _detect_portrait_centers_by_color(img, tries)
+    if color_candidate:
+        candidates.append(color_candidate)
     for y1p, y2p, x1p, x2p in tries:
         roi = band(img, y1p, y2p, x1p, x2p)
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
@@ -303,6 +303,83 @@ def detect_portrait_centers(
     return best
 
 
+def _detect_portrait_centers_by_color(
+    img: np.ndarray, tries: List[Tuple[float, float, float, float]]
+) -> Optional[List[int]]:
+    """Find champion portrait centers from saturated circular UI elements."""
+    h, w = img.shape[:2]
+    candidates: List[List[int]] = []
+    for y1p, y2p, x1p, x2p in tries:
+        y1, y2 = int(h * y1p), int(h * y2p)
+        x1, x2 = int(w * x1p), int(w * x2p)
+        roi = img[y1:y2, x1:x2]
+        if roi.size == 0:
+            continue
+
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        sat = hsv[:, :, 1]
+        val = hsv[:, :, 2]
+        mask = ((sat > 70) & (val > 55)).astype(np.uint8) * 255
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        xs: List[int] = []
+        min_size = max(14, int(min(h, w) * 0.018))
+        max_size = max(40, int(min(h, w) * 0.070))
+        for cnt in contours:
+            x, y, bw, bh = cv2.boundingRect(cnt)
+            if bw < min_size or bh < min_size or bw > max_size or bh > max_size:
+                continue
+            ratio = bw / max(1, bh)
+            if ratio < 0.65 or ratio > 1.45:
+                continue
+            area = cv2.contourArea(cnt)
+            fill = area / max(1, bw * bh)
+            if fill < 0.22:
+                continue
+            xs.append(x1 + x + bw // 2)
+
+        merged = _merge_center_candidates(sorted(xs), min_gap=max(12, int(w * 0.035)))
+        if len(merged) >= 9:
+            candidates.append(merged)
+
+    return _choose_center_candidate(candidates)
+
+
+def _merge_center_candidates(xs: List[int], min_gap: int) -> List[int]:
+    merged: List[int] = []
+    bucket: List[int] = []
+    for x in xs:
+        if bucket and x - bucket[-1] > min_gap:
+            merged.append(int(np.median(bucket)))
+            bucket = [x]
+        else:
+            bucket.append(x)
+    if bucket:
+        merged.append(int(np.median(bucket)))
+    return merged
+
+
+def _choose_center_candidate(candidates: List[List[int]]) -> Optional[List[int]]:
+    best = None
+    best_score = float("inf")
+    for xs in candidates:
+        xs2 = sorted(xs)
+        while len(xs2) > 10:
+            diffs = [xs2[i + 1] - xs2[i] for i in range(len(xs2) - 1)]
+            xs2.pop(int(np.argmin(diffs)))
+        if len(xs2) < 10:
+            continue
+        gaps = np.diff(xs2)
+        score = abs(len(xs2) - 10) * 10 + float(np.var(gaps))
+        if score < best_score:
+            best_score = score
+            best = xs2
+    return best
+
+
 def rects_from_centers(
     y1_abs: int,
     y2_abs: int,
@@ -312,28 +389,39 @@ def rects_from_centers(
     wide_digits: bool = False,
 ) -> List[Tuple[int, int, int, int]]:
     """
-    Build column rects from portrait centers using local spacing.
-    Padding scales with median gap; outer cols get more padding; optional wide_digits bumps all pads.
+    Build non-overlapping column ownership rects from portrait centers.
+
+    Adjacent cell ownership must not overlap: OCR boxes near a boundary should
+    belong to exactly one stat column. Padding is kept inside the midpoint
+    boundaries so cell crops do not leak neighboring numbers.
     """
     if not centers:
         return []
     gaps = [centers[i + 1] - centers[i] for i in range(len(centers) - 1)]
     gap_med = np.median(gaps) if gaps else max(10, int(w * 0.05))
     if pad_px is None:
-        pad_px = max(6, int(gap_med * 0.18))
+        pad_px = 0
+
+    edges: List[int] = []
+    first_gap = gaps[0] if gaps else gap_med
+    edges.append(max(0, int(round(centers[0] - first_gap * 0.5))))
+    for i in range(len(centers) - 1):
+        edges.append(int(round((centers[i] + centers[i + 1]) / 2.0)))
+    last_gap = gaps[-1] if gaps else gap_med
+    edges.append(min(w, int(round(centers[-1] + last_gap * 0.5))))
+
     rects = []
     for i, cx in enumerate(centers):
-        gap_left = gaps[i - 1] if i > 0 and gaps else gap_med
-        gap_right = gaps[i] if i < len(centers) - 1 and gaps else gap_med
-        left_mid = cx - gap_left * 0.50 if i == 0 else (centers[i - 1] + cx) / 2.0
-        right_mid = cx + gap_right * 0.50 if i == len(centers) - 1 else (cx + centers[i + 1]) / 2.0
-        outer_boost = 1.35 if (i == 0 or i == len(centers) - 1) else 1.0
-        wide_boost = 1.25 if wide_digits else 1.0
-        extra = int(pad_px * outer_boost * wide_boost)
-        left = max(0, int(left_mid - extra))
-        right = min(w, int(right_mid + extra))
+        left_bound = edges[i]
+        right_bound = edges[i + 1]
+        left = max(left_bound, int(left_bound + pad_px))
+        right = min(right_bound, int(right_bound - pad_px))
         if right <= left:
-            right = min(w, left + max(6, int(gap_med)))
+            half_width = max(4, int(gap_med * 0.45))
+            left = max(left_bound, int(cx - half_width))
+            right = min(right_bound, int(cx + half_width))
+        if right <= left:
+            left, right = left_bound, right_bound
         rects.append((y1_abs, left, y2_abs, right))
     return rects
 
