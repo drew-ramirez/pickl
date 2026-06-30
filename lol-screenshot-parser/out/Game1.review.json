@@ -1,0 +1,8 @@
+{
+  "notes": [
+    "Legacy smoke fixture retained for parser execution coverage. Its expected team/player payload predates the current visually reviewed tcs-fraudboners fixtures and includes mojibake name data, so parser accuracy gates should rely on the corrected tcs fixtures."
+  ],
+  "needs_review_paths": [
+    "$.teams"
+  ]
+}
