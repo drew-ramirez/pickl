@@ -5,6 +5,8 @@
 	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { PageData } from './$types';
 
+	type StandingEntry = NonNullable<PageData['standings']>[number];
+
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
 
@@ -14,7 +16,7 @@
 
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
-	const standings = $derived(data.standings ?? []);
+	const standings = $derived<StandingEntry[]>(data.standings ?? []);
 	const pageNumber = $derived(data.page ?? 1);
 	const totalPages = $derived(data.totalPages ?? 1);
 	const pageSize = $derived(data.pageSize ?? 10);
