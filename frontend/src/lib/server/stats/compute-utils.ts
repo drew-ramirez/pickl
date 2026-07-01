@@ -60,7 +60,16 @@ export function createTeamAccumulator(name: string): TeamAccumulator {
 		assists: 0,
 		gold: 0,
 		towers: 0,
+		dragons: 0,
+		barons: 0,
+		objectiveControl: 0,
+		objectiveGames: 0,
 		totalDamageToChamps: 0,
+		totalDamageToObjectives: 0,
+		totalVisionScore: 0,
+		totalWardsPlaced: 0,
+		firstBloods: 0,
+		firstBloodGames: 0,
 		playerContributions: new Map<string, TeamPlayerContribution>()
 	};
 }

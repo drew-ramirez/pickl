@@ -28,16 +28,12 @@
 		for (const it of items) {
 			if (it.type === 'option' && it.value === v) return it.label;
 		}
-		const fallback = items.find((it: ScopeItem) => it.type === 'option') as
-			| ScopeOption
-			| undefined;
+		const fallback = items.find((it: ScopeItem) => it.type === 'option') as ScopeOption | undefined;
 		return fallback?.label ?? v;
 	};
 
 	const indexOf = (v: string): number => {
-		let idx = items.findIndex(
-			(it: ScopeItem) => it.type === 'option' && it.value === v
-		);
+		let idx = items.findIndex((it: ScopeItem) => it.type === 'option' && it.value === v);
 		if (idx === -1) idx = items.findIndex((it: ScopeItem) => it.type === 'option');
 		return Math.max(idx, 0);
 	};
@@ -104,16 +100,12 @@
 </script>
 
 <!-- high z-index on the container so this stacking context sits above the stats content -->
-<div
-	class="relative"
-	data-popover="scope-dropdown"
-	style="z-index: 2000;"
->
+<div class="relative" data-popover="scope-dropdown" style="z-index: 2000;">
 	<button
 		type="button"
-		class={`inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06]
-			px-3 py-2 text-sm font-semibold text-slate-100 hover:border-white/20
-			focus:border-pink-400/60 focus:outline-none ${buttonClass}`}
+		class={`inline-flex min-h-9 items-center gap-2 rounded-[5px] border border-[rgba(156,106,255,0.42)] bg-[var(--surface-accent-muted)]
+			px-3 py-2 text-sm font-semibold text-white hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)] hover:text-black
+			focus:outline-none ${buttonClass}`}
 		aria-haspopup="listbox"
 		aria-expanded={open}
 		aria-controls="scope-listbox"
@@ -122,7 +114,14 @@
 		onkeydown={onButtonKey}
 	>
 		{labelFor(value)}
-		<span class="-mr-1 text-slate-400">▾</span>
+		<svg
+			class="-mr-1 h-4 w-4 text-[var(--text-subtle)]"
+			viewBox="0 0 20 20"
+			fill="currentColor"
+			aria-hidden="true"
+		>
+			<path d="M5.5 7.5 10 12l4.5-4.5h-9Z" />
+		</svg>
 	</button>
 
 	{#if open}
@@ -131,17 +130,16 @@
 			role="listbox"
 			tabindex="0"
 			onkeydown={onListKey}
-			class={`absolute right-0 mt-1 w-80 overflow-hidden rounded-xl
-				border border-white/10 bg-slate-950 shadow-[0_24px_96px_rgba(0,0,0,0.60)] ring-1
-				ring-white/8 ${menuClass}`}
+			class={`scrollbar-theme absolute right-0 mt-1 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-auto rounded-[8px]
+				border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] shadow-xl ${menuClass}`}
 			aria-activedescendant={`scope-opt-${activeIdx}`}
 			style="z-index: 2100;"
 		>
-			{#each items as it, i}
+			{#each items as it, i (it.type === 'option' ? it.value : it.label)}
 				{#if it.type === 'group'}
 					<div
 						role="presentation"
-						class="px-3 py-1.5 text-[11px] font-bold tracking-[0.2em] text-slate-400/85 uppercase"
+						class="section-header px-3 py-1.5 text-xs font-bold text-[var(--color-accent)]"
 					>
 						{it.label}
 					</div>
@@ -152,8 +150,8 @@
 						type="button"
 						aria-selected={value === it.value}
 						class={`block w-full cursor-pointer px-3 py-2 text-left text-sm
-							${i === activeIdx ? 'bg-white/[0.08] text-white' : 'text-slate-200 hover:bg-white/[0.06]'}
-							${value === it.value ? 'font-semibold' : ''}`}
+							${i === activeIdx ? 'bg-[var(--surface-accent-muted)] text-white' : 'text-white/78 hover:bg-[var(--surface-accent-muted)] hover:text-white'}
+							${value === it.value ? 'font-semibold text-[var(--color-accent)]' : ''}`}
 						onmouseenter={() => (activeIdx = i)}
 						onclick={() => choose(it.value)}
 					>

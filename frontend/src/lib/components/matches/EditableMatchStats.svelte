@@ -277,14 +277,14 @@
 		}
 	];
 
-const gridTemplate = $derived(
-	`minmax(160px, 220px) repeat(${Math.max(players.length, 1)}, minmax(0, 1fr))`
-);
+	const gridTemplate = $derived(
+		`minmax(160px, 220px) repeat(${Math.max(players.length, 1)}, minmax(0, 1fr))`
+	);
 
 	function renderValue(raw: string | number | boolean) {
 		if (typeof raw === 'number') return toDisplayNumber(raw);
-		if (typeof raw === 'boolean') return raw ? '●' : '○';
-		if (raw === null || raw === undefined) return '—';
+		if (typeof raw === 'boolean') return raw ? 'Yes' : 'No';
+		if (raw === null || raw === undefined || raw === '') return '—';
 		return String(raw);
 	}
 
@@ -294,8 +294,8 @@ const gridTemplate = $derived(
 
 	function teamAccent(player: PlayerLine): string {
 		return player.team === 'Blue Side'
-			? 'bg-blue-500/20 text-blue-200 ring-blue-400/40'
-			: 'bg-rose-500/20 text-rose-200 ring-rose-400/40';
+			? 'bg-[rgba(19,165,255,0.16)] text-[var(--color-info)] ring-[rgba(19,165,255,0.42)]'
+			: 'bg-[rgba(255,0,72,0.16)] text-[var(--color-danger)] ring-[rgba(255,0,72,0.42)]';
 	}
 
 	function playerMeta(player: PlayerLine) {
@@ -303,24 +303,24 @@ const gridTemplate = $derived(
 	}
 </script>
 
-<div class="space-y-4">
+<div class="surface-card space-y-4">
 	<div
-		class={`relative rounded-xl border border-slate-900/60 bg-slate-900/40 ${
-			scrollable ? 'max-h-[75vh] min-h-[420px] overflow-y-auto scrollbar-theme' : 'overflow-visible'
+		class={`relative rounded-xl border border-[var(--border-default)] bg-[var(--surface-panel)] ${
+			scrollable ? 'scrollbar-theme max-h-[75vh] min-h-[420px] overflow-y-auto' : 'overflow-visible'
 		}`}
 	>
 		<div
-			class="sticky top-0 z-20 grid items-center border-b border-slate-800/60 bg-slate-900/95 px-4 py-3 backdrop-blur-sm shadow-sm shadow-slate-950/40"
+			class="sticky top-0 z-20 grid items-center border-b border-[var(--border-default)] bg-[var(--surface-panel)] px-4 py-3 shadow-sm shadow-slate-950/40 backdrop-blur-sm"
 			style={`grid-template-columns:${gridTemplate}`}
 		>
-			<div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Players</div>
+			<div class="text-xs font-semibold tracking-wide text-[var(--color-accent)]">Players</div>
 			{#each players as p}
 				<div class="flex flex-col items-center gap-1">
 					<button
 						type="button"
 						class={`rounded-lg ring-1 ${teamAccent(p)} p-0`}
 						onclick={() => onSwapPlayer?.(p.id)}
-						title="Click to swap champion/summoner rows"
+						title="Click to swap champion and summoner rows"
 					>
 						<ChampionIcon
 							champion={p.champion}
@@ -332,24 +332,24 @@ const gridTemplate = $derived(
 						/>
 					</button>
 					<div
-						class="w-full truncate text-center text-[11px] font-semibold leading-tight text-slate-100"
+						class="w-full truncate text-center text-[11px] leading-tight font-semibold text-white"
 						title={playerMeta(p)}
 					>
 						{p.summoner}
 					</div>
-					<div class="text-[10px] uppercase tracking-wide text-slate-400">{p.champion}</div>
-					<div class="flex gap-1 text-[10px] text-slate-400">
+					<div class="text-[10px] tracking-wide text-white/45">{p.champion}</div>
+					<div class="flex gap-1 text-[10px] text-white/50">
 						<button
 							type="button"
 							class={`rounded border px-2 py-0.5 ${
 								pendingStatsSwap === p.id
-									? 'border-pink-500/70 text-pink-200'
-									: 'border-slate-700/70'
+									? 'border-[var(--color-accent)] text-[var(--text-default)]'
+									: 'border-[var(--border-default)]'
 							}`}
 							onclick={() => onSwapStats?.(p.id)}
 							title="Swap stats block"
 						>
-							Swap Stats
+							Swap stats
 						</button>
 					</div>
 				</div>
@@ -357,9 +357,9 @@ const gridTemplate = $derived(
 		</div>
 
 		{#each sections as section}
-			<section class="border-b border-slate-800/60 last:border-b-0">
+			<section class="border-b border-[var(--border-default)] last:border-b-0">
 				<div
-					class="bg-slate-800/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300"
+					class="bg-black/35 px-4 py-2 text-[11px] font-semibold tracking-wide text-[var(--color-accent-soft)]"
 				>
 					{section.label}
 				</div>
@@ -367,15 +367,15 @@ const gridTemplate = $derived(
 				<div class="grid" style={`grid-template-columns:${gridTemplate}`}>
 					{#each section.rows as row}
 						<div class="contents">
-							<div class="border-t border-slate-800/60 px-4 py-2 text-sm text-slate-200">
+							<div class="border-t border-[var(--border-default)] px-4 py-2 text-sm text-white/78">
 								{row.label}
 							</div>
 							{#each players as p}
-								<div class="border-t border-slate-800/60 px-4 py-2 text-center text-sm">
+								<div class="border-t border-[var(--border-default)] px-4 py-2 text-center text-sm">
 									{#if typeof row.get(p) === 'boolean'}
 										<input
 											type="checkbox"
-											class="h-4 w-4 accent-pink-500"
+											class="h-4 w-4 accent-[var(--color-accent)]"
 											checked={Boolean(row.get(p))}
 											onchange={(e) =>
 												handleChange(
@@ -388,13 +388,9 @@ const gridTemplate = $derived(
 										<input
 											type="text"
 											value={String(row.get(p) ?? '')}
-											class="w-full rounded-md border border-slate-800/60 bg-slate-900/60 px-2 py-1 text-center text-sm text-slate-100 outline-none focus:border-pink-500"
+											class="w-full border border-[var(--border-default)] bg-black/45 px-2 py-1 text-center text-sm text-white outline-none focus:border-[var(--color-accent)]"
 											oninput={(e) =>
-												handleChange(
-													p.id,
-													row.field,
-													(e.currentTarget as HTMLInputElement).value
-												)}
+												handleChange(p.id, row.field, (e.currentTarget as HTMLInputElement).value)}
 										/>
 									{/if}
 								</div>

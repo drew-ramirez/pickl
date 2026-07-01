@@ -7,7 +7,12 @@ export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 	const isPickemsRoute = url.pathname.includes('/pickems');
 	const scope = parseDashboardScope(url.searchParams.get('scope'));
 	const stats = isPickemsRoute ? null : await loadStats(params.collectionId, scope);
-	const pickupSeasons = stats?.pickupSeasons ?? [];
+	const pickupSeasons =
+		stats?.pickupSeasons && stats.pickupSeasons.length
+			? stats.pickupSeasons
+			: isPickemsRoute
+				? []
+				: ((await loadStats(params.collectionId, undefined)).pickupSeasons ?? []);
 	const trimmedStats = isPickemsRoute ? null : trimStatsForPath(url.pathname, stats);
 
 	return {

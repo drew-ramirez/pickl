@@ -70,9 +70,7 @@
 </script>
 
 <div class={compact ? 'w-[220px] shrink-0 snap-start' : 'w-[260px] shrink-0 snap-start'}>
-	<div
-		class="mb-2 flex h-7 items-center justify-between px-2 text-[11px] tracking-wide text-white/50 uppercase"
-	>
+	<div class="mb-2 flex h-7 items-center justify-between px-2 text-xs text-zinc-400">
 		<span>{title}</span>
 	</div>
 

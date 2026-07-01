@@ -39,24 +39,18 @@
 </script>
 
 <div class="space-y-3">
-	<p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">
-		objectives & team totals
-	</p>
+	<p class="text-xs font-semibold text-[var(--color-accent)]">Objectives and team totals</p>
 
 	<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 		{#each items as it}
-			<div class="rounded-md border border-slate-800/60 bg-slate-900/40 p-3">
-				<div
-					class="mb-2 text-center text-[11px] font-semibold tracking-wide text-slate-300 uppercase"
-				>
-					{it.label}
-				</div>
+			<div class="surface-card p-3">
+				<div class="mb-2 text-center text-[11px] font-semibold text-white/70">{it.label}</div>
 
 				<BalancedBar left={it.left} right={it.right} height={12} />
 
 				<div class="mt-2 flex items-center justify-between text-[11px] font-medium">
-					<span class="text-slate-300">BLUE {it.left}</span>
-					<span class="text-slate-300">RED {it.right}</span>
+					<span class="text-[var(--color-info)]">BLUE {it.left}</span>
+					<span class="text-[var(--color-danger)]">RED {it.right}</span>
 				</div>
 			</div>
 		{/each}

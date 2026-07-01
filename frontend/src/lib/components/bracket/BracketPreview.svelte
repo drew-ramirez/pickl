@@ -52,7 +52,7 @@
 	$: visibleMatches = columnGroups.flatMap((c) => c.matches);
 </script>
 
-<div class="overflow-x-auto rounded-2xl border border-white/5 bg-white/[0.02] p-4">
+<div class="surface-card overflow-x-auto p-4">
 	<div class="min-w-full">
 		{#if isSwiss}
 			<div class="relative min-w-max">
@@ -70,7 +70,7 @@
 							role="list"
 						>
 							<header
-								class="sticky top-0 z-20 -mx-0.5 flex h-6 items-center justify-center rounded-md bg-black/55 px-1.5 text-[10px] font-semibold tracking-[0.16em] text-white/60 uppercase shadow-[0_1px_0_rgba(255,255,255,0.03)] backdrop-blur-sm md:mx-0"
+								class="sticky top-0 z-20 -mx-0.5 flex h-6 items-center justify-center rounded-sm border border-[rgba(156,106,255,0.22)] bg-[var(--surface-accent-muted)] px-1.5 text-[11px] font-semibold text-[var(--color-accent-soft)] md:mx-0"
 							>
 								Round {col.round}
 							</header>
@@ -93,13 +93,13 @@
 						class="sticky top-2 hidden h-fit w-[164px] flex-none flex-col gap-1.5 self-start lg:flex xl:w-[180px] 2xl:w-[192px]"
 					>
 						<SwissSummaryColumn
-							title="ADVANCES"
+							title="Advances"
 							subtitle="Top eight seeds"
 							teams={swissAdvancedTeams.slice(0, 8)}
 							accent="advances"
 						/>
 						<SwissSummaryColumn
-							title="ELIMINATED"
+							title="Eliminated"
 							subtitle="Swiss exit"
 							teams={swissEliminatedTeams}
 							accent="eliminated"
@@ -116,20 +116,22 @@
 
 				{#if hasCollapsed}
 					<div class="mb-4 flex flex-wrap items-center gap-2 px-0.5">
-						<span class="text-[11px] tracking-wide text-white/40 uppercase">Collapsed rounds</span>
+						<span class="text-[11px] font-semibold text-[var(--color-accent)]"
+							>Collapsed rounds</span
+						>
 						{#each collapsed as col}
 							<button
 								type="button"
-								class="rounded-md bg-white/[0.06] px-2 py-1 text-xs text-white/70 transition hover:bg-white/[0.12]"
-								on:click={() => setColumnCollapsed(col.key, false)}
+								class="rounded-md border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] px-2 py-1 text-xs text-white/70 transition hover:border-[var(--color-accent)] hover:text-white"
+								onclick={() => setColumnCollapsed(col.key, false)}
 							>
 								{col.title}
 							</button>
 						{/each}
 						<button
 							type="button"
-							class="rounded-md px-2 py-1 text-xs text-white/50 hover:bg-white/[0.08] hover:text-white"
-							on:click={resetCollapsedColumns}
+							class="rounded-md px-2 py-1 text-xs text-white/55 hover:bg-[var(--surface-accent-muted)] hover:text-white"
+							onclick={resetCollapsedColumns}
 						>
 							Restore all
 						</button>
@@ -190,7 +192,7 @@
 	</div>
 
 	{#if $bracket.format === 'swiss'}
-		<div class="mt-3 text-xs text-white/60">
+		<div class="mt-3 text-xs text-white/55">
 			Swiss Round {$bracket.swiss?.round} / {$bracket.swiss?.maxRounds}
 		</div>
 	{/if}

@@ -4,8 +4,8 @@ const DEFAULT_TIMEOUT_MS = 2_000;
 const DEFAULT_JITTER_SECONDS = 30;
 const CACHE_DEBUG = process.env.REDIS_CACHE_DEBUG === 'true';
 
-const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 
 // Create a single shared client if env vars are present.
 export const redis =
@@ -68,10 +68,7 @@ export async function redisSet(
 		const ttl = options?.ttlSeconds
 			? addJitter(options.ttlSeconds, options.jitterSeconds)
 			: undefined;
-		await withTimeout(
-			redis.set(key, value, ttl ? { ex: ttl } : undefined),
-			options?.timeoutMs
-		);
+		await withTimeout(redis.set(key, value, ttl ? { ex: ttl } : undefined), options?.timeoutMs);
 		return true;
 	} catch (error) {
 		console.warn('[redis] set failed', { key, error });

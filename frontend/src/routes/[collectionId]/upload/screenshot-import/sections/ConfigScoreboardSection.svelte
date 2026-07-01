@@ -1,6 +1,6 @@
-<!-- src/routes/[collectionId]/upload/screenshot-import/sections/ConfigScoreboardSection.svelte -->
 <script lang="ts">
 	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
+	import Panel from '$lib/components/system/Panel.svelte';
 	import type {
 		PlayerRow,
 		ScreenshotConfig,
@@ -19,7 +19,7 @@
 		players: PlayerRow[];
 		config: ScreenshotConfig;
 		teamNames: Record<TeamSide, string>;
-		teamOrder: TeamSide[]; // we'll ignore the order and force team1-left
+		teamOrder: TeamSide[];
 		champions: Array<{ displayName: string }>;
 		pendingChampionSwap: string | null;
 		pendingStatsSwap: string | null;
@@ -34,16 +34,21 @@
 	const objectives = $derived(p.objectives);
 	const collectionPlayers = $derived(p.collectionPlayers ?? []);
 
-	const dispatch = createEventDispatcher();
+	const dispatch = createEventDispatcher<{
+		setTeam1Side: { side: 'Blue Side' | 'Red Side' };
+		updateBan: { side: TeamSide; index: number; value: string };
+		updatePlayer: { id: string; field: keyof PlayerRow; value: string };
+		updateObjective: { side: TeamSide; key: ObjectiveKey; value: string };
+		toggleSwap: { id: string };
+		toggleStatsSwap: { id: string };
+	}>();
 
-	// derive which side is team 1, and render that first
 	const orderedSides = $derived(
 		config.team1_side === 'Blue Side'
 			? (['blue', 'red'] as TeamSide[])
 			: (['red', 'blue'] as TeamSide[])
 	);
 
-	// which dropdown is open
 	let activeSearch = $state<string | null>(null);
 
 	const objectiveSlots: Array<{ key: ObjectiveKey; label: string }> = [
@@ -144,25 +149,16 @@
 	}
 </script>
 
-<section
-	class="rounded-3xl border border-slate-800/70 bg-slate-950/70 p-8 shadow-2xl shadow-slate-950/40"
+<Panel
+	title="Assign Champions to Players"
+	description="Set Team 1 side, enter bans, and fill each roster slot using champion search."
+	bodyClass="space-y-5"
 >
-	<header class="mb-6 space-y-2">
-		<p class="text-xs font-semibold tracking-[0.3em] text-slate-500 uppercase">Step 2</p>
-		<h2 class="text-xl font-semibold text-slate-50">Assign Champions to Players</h2>
-		<p class="text-xs text-slate-400">
-			Set Team 1 side, enter bans, and fill each roster slot using champ search - in a layout that
-			mirrors the LoL scoreboard.
-		</p>
-	</header>
-
-	<div class="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-		<div>
-			<p class="text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase">
-				Team 1 side
-			</p>
+	<div class="mb-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+		<div class="space-y-1.5">
+			<div class="ui-label">Team 1 side</div>
 			<select
-				class="mt-2 w-[180px] rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 outline-none focus:border-pink-500"
+				class="ui-input w-full md:w-[180px]"
 				value={config.team1_side}
 				onchange={(event) =>
 					handleTeam1Side(
@@ -174,7 +170,7 @@
 				<option value="Red Side">Red Side</option>
 			</select>
 		</div>
-		<p class="text-[11px] text-slate-500">
+		<p class="text-sm text-zinc-400">
 			This must match which team was on the left in the real scoreboard.
 		</p>
 	</div>
@@ -188,31 +184,27 @@
 				(config.team1_side === 'Blue Side' && side === 'blue') ||
 				(config.team1_side === 'Red Side' && side === 'red')}
 			<div
-				class="overflow-visible rounded-2xl border border-slate-800/70 bg-slate-950/50"
+				class="overflow-visible rounded-lg border border-zinc-800 bg-zinc-900/40"
 				data-player-count={collectionPlayers.length}
 			>
 				<div
-					class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${
-						side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'
-					}`}
+					class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'}`}
 				>
 					<span class="flex items-center gap-1">
 						{teamNames[side]}
-						<span class="text-sm font-semibold">
-							- ({isTeam1 ? 'Team 1' : 'Team 2'})
-						</span>
+						<span class="text-sm font-semibold">({isTeam1 ? 'Team 1' : 'Team 2'})</span>
 					</span>
 				</div>
 
 				<div class="px-5 pt-5">
 					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 						{#each objectiveSlots as obj}
-							<label class="flex flex-col gap-1 text-[10px] text-slate-300">
+							<label class="flex flex-col gap-1 text-xs text-zinc-400">
 								<span>{obj.label}</span>
 								<input
 									type="number"
 									min="0"
-									class="h-7 w-full rounded-md border border-slate-800/60 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+									class="ui-input h-7 text-xs"
 									value={objectives[side]?.[obj.key] ?? ''}
 									oninput={(event) =>
 										handleObjectiveInput(
@@ -227,12 +219,10 @@
 				</div>
 
 				<div class="px-5 pt-6 pb-5">
-					<!-- equal columns -->
 					<div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-						<!-- LEFT: champ/summoner -->
 						<div class="space-y-4">
 							<div
-								class="grid grid-cols-[34px_minmax(0,1fr)] rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase"
+								class="grid grid-cols-[34px_minmax(0,1fr)] rounded-md bg-zinc-900/50 px-3 py-2 text-xs font-medium text-zinc-400"
 							>
 								<span class="text-center">#</span>
 								<span>Champion / Summoner</span>
@@ -241,15 +231,14 @@
 							{#each rows as rowIndex}
 								{@const player = roster[rowIndex]}
 								<div
-									class="relative grid gap-3 overflow-visible rounded-md border border-slate-800/30 bg-slate-950/20 px-3 py-2"
+									class="relative grid gap-3 overflow-visible rounded-md border border-zinc-800/60 bg-zinc-950/20 px-3 py-2"
 									style="grid-template-columns: 34px minmax(0,1fr);"
 									data-champsearch
 								>
 									{#if player}
-										<div class="text-center text-[11px] font-semibold text-slate-500">
+										<div class="text-center text-xs font-semibold text-zinc-500">
 											{player.slot.toString().padStart(2, '0')}
 										</div>
-
 										<div class="flex min-w-0 items-center gap-3">
 											<ChampionIcon
 												champion={player.champion}
@@ -262,7 +251,7 @@
 													type="text"
 													value={player.champion}
 													placeholder="Champion"
-													class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+													class="ui-input h-7 w-full text-xs"
 													onclick={(event) => {
 														event.stopPropagation();
 														activeSearch = player.id;
@@ -294,7 +283,7 @@
 													type="text"
 													value={player.summoner}
 													placeholder="Summoner"
-													class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none focus:border-pink-500"
+													class="ui-input h-7 w-full text-xs"
 													onclick={(event) => {
 														event.stopPropagation();
 														activeSearch = `summoner-${player.id}`;
@@ -330,13 +319,13 @@
 
 										{#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
 											<ul
-												class="scrollbar-theme absolute top-[46px] left-14 isolate z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
+												class="scrollbar-theme absolute top-[46px] left-14 isolate z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-zinc-700/80 bg-zinc-950"
 											>
 												{#each getChampionSuggestions(player.champion) as champ}
 													<li>
 														<button
 															type="button"
-															class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800"
+															class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-zinc-800"
 															onclick={() => {
 																handlePlayerInput(player.id, 'champion', champ.displayName);
 																activeSearch = null;
@@ -357,22 +346,21 @@
 
 										{#if activeSearch === `summoner-${player.id}` && getSummonerSuggestions(player.summoner).length}
 											<ul
-												class="scrollbar-theme absolute top-[74px] left-14 isolate z-[3000] max-h-96 w-[280px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 shadow-2xl shadow-slate-950/60"
+												class="scrollbar-theme absolute top-[74px] left-14 isolate z-[3000] max-h-96 w-[280px] overflow-auto rounded-md border border-zinc-700/80 bg-zinc-950"
 											>
 												{#each getSummonerSuggestions(player.summoner) as sp}
 													<li>
 														<button
 															type="button"
-															class="flex w-full items-center justify-between gap-2 rounded px-2 py-1 hover:bg-slate-800"
+															class="flex w-full items-center justify-between gap-2 rounded px-2 py-1 hover:bg-zinc-800"
 															onclick={() => pickSummoner(player.id, sp)}
 														>
-															<span class="text-[11px] text-slate-50">{sp.name}</span>
+															<span class="text-xs text-zinc-50">{sp.name}</span>
 															{#if sp.team}
 																<span
-																	class="rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-slate-300"
+																	class="rounded bg-zinc-900/70 px-1.5 py-0.5 text-[10px] text-zinc-300"
+																	>{sp.team}</span
 																>
-																	{sp.team}
-																</span>
 															{/if}
 														</button>
 													</li>
@@ -380,11 +368,11 @@
 											</ul>
 										{/if}
 									{:else}
-										<div class="text-center text-[11px] font-semibold text-slate-500">
+										<div class="text-center text-xs font-semibold text-zinc-500">
 											{(rowIndex + 1).toString().padStart(2, '0')}
 										</div>
 										<div
-											class="flex items-center justify-center rounded-md border border-dashed border-slate-800/40 text-[11px] text-slate-500"
+											class="flex items-center justify-center rounded-md border border-dashed border-zinc-800/40 text-xs text-zinc-500"
 										>
 											Empty slot
 										</div>
@@ -393,22 +381,18 @@
 							{/each}
 						</div>
 
-						<!-- RIGHT: bans -->
 						<div class="space-y-4">
-							<div
-								class="rounded-md bg-slate-950/10 px-3 py-2 text-[10px] font-semibold tracking-[0.35em] text-slate-500 uppercase"
-							>
+							<div class="rounded-md bg-zinc-900/50 px-3 py-2 text-xs font-medium text-zinc-400">
 								Bans
 							</div>
-
 							{#each rows as rowIndex}
 								{@const ban = bans[rowIndex] ?? ''}
 								<div class="relative" data-champsearch>
-					<div
-						class="flex min-h-[72px] items-center gap-3 rounded-md border border-slate-800/60 bg-slate-950/50 px-3 py-2"
-					>
-						<ChampionIcon
-							champion={ban}
+									<div
+										class="flex min-h-[72px] items-center gap-3 rounded-md border border-zinc-800/60 bg-zinc-950/50 px-3 py-2"
+									>
+										<ChampionIcon
+											champion={ban}
 											class="h-8 w-8 shrink-0"
 											imageClass="rounded"
 											placeholderClass="text-[9px]"
@@ -417,7 +401,7 @@
 											type="text"
 											value={ban}
 											placeholder={`Ban ${rowIndex + 1}`}
-											class="h-7 w-full rounded-md border border-slate-900/40 bg-slate-950/50 px-2 text-[11px] text-slate-100 outline-none placeholder:text-slate-500 focus:border-pink-500"
+											class="ui-input h-7 w-full text-xs"
 											oninput={(event) =>
 												handleBanInput(
 													side,
@@ -438,15 +422,15 @@
 										/>
 									</div>
 
-					{#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
+									{#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
 										<ul
-											class="scrollbar-theme absolute right-0 isolate z-[3000] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-slate-700/80 bg-slate-950 p-1 text-[11px] shadow-2xl shadow-slate-950/60"
+											class="scrollbar-theme absolute right-0 isolate z-[3000] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-zinc-700/80 bg-zinc-950 p-1 text-xs"
 										>
 											{#each getChampionSuggestions(ban) as champ}
 												<li>
 													<button
 														type="button"
-														class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-slate-800"
+														class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-zinc-800"
 														onclick={() => {
 															handleBanInput(side, rowIndex, champ.displayName);
 															activeSearch = null;
@@ -472,4 +456,4 @@
 			</div>
 		{/each}
 	</div>
-</section>
+</Panel>

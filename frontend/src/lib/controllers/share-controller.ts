@@ -3,6 +3,24 @@ import { derived, get, writable } from 'svelte/store';
 import { players } from '$lib/data/players';
 import type { Player, PlayerType, Role } from '$lib/types/player';
 import {
+	balanceInhouseTeams,
+	createManualLobbyPlayer,
+	defaultDraftLobbyState,
+	defaultRankPoints,
+	lobbyIdentityKey,
+	normalizeRiotId,
+	parseInhouseLobbyText,
+	rankBucketForPlayer,
+	rankBucketValues,
+	sanitizeInhouseParticipantCount,
+	type DraftLobbyPlayer,
+	type DraftLobbyState,
+	type DraftMode,
+	type InhouseBalanceResult,
+	type InhouseParticipantCount,
+	type RankBucket as InhouseRankBucket
+} from '$lib/utils/inhouse-draft';
+import {
 	coreRoles,
 	createEmptyTeam,
 	initialTeams,
@@ -45,6 +63,13 @@ type PersistedTeam = {
 	id: string;
 	name: string;
 	slots: Record<string, string | null>;
+};
+
+type DraftSnapshot = {
+	teams?: unknown[] | null;
+	settings?: DraftSettings | null;
+	tournamentId?: string | null;
+	tournamentStageId?: string | null;
 };
 
 const validRoles: Array<Role | 'All'> = ['All', ...coreRoles];
@@ -116,6 +141,55 @@ const buildInitialTeams = (options?: ShareControllerOptions): Team[] => {
 	return initialTeams();
 };
 
+const inhouseTeams = (): Team[] => [
+	createEmptyTeam('Blue Side', 'inhouse-blue'),
+	createEmptyTeam('Red Side', 'inhouse-red')
+];
+
+const sanitizeDraftMode = (value: unknown): DraftMode =>
+	value === 'inhouse' || value === 'tournament' ? value : 'tournament';
+
+const sanitizeRankPoints = (value: unknown): Record<InhouseRankBucket, number> => {
+	const next = { ...defaultRankPoints };
+	if (!value || typeof value !== 'object') return next;
+	const candidate = value as Record<string, unknown>;
+
+	for (const rank of rankBucketValues) {
+		const raw = candidate[rank];
+		const points = typeof raw === 'number' ? raw : Number(raw);
+		if (Number.isFinite(points)) next[rank] = Math.min(99, Math.max(0, Math.round(points)));
+	}
+
+	return next;
+};
+
+const sanitizeLobbyState = (value?: DraftLobbyState | null): DraftLobbyState => {
+	const defaults = defaultDraftLobbyState();
+	const rankPoints = sanitizeRankPoints(value?.rankPoints);
+	const participantCount = sanitizeInhouseParticipantCount(value?.participantCount);
+	const players = Array.isArray(value?.players)
+		? value.players
+				.filter((player): player is DraftLobbyPlayer => Boolean(player?.riotId))
+				.map((player) => ({
+					...player,
+					riotId: normalizeRiotId(player.riotId),
+					lobbyId: player.lobbyId || lobbyIdentityKey(player.riotId),
+					rankBucket: rankBucketValues.includes(player.rankBucket) ? player.rankBucket : 'Unranked',
+					draftPoints: Number.isFinite(player.draftPoints)
+						? Math.min(99, Math.max(0, Math.round(player.draftPoints)))
+						: (rankPoints[player.rankBucket] ?? 0)
+				}))
+				.slice(0, participantCount)
+		: [];
+
+	return {
+		players,
+		rankPoints,
+		opggRegion: value?.opggRegion?.trim() || defaults.opggRegion,
+		participantCount: participantCount ?? defaults.participantCount
+	};
+};
+
 // ---- rank helpers -----------------------------------------------------------
 const normalizeRank = (p: Player): RankFilter => {
 	// Try common fields you might have on Player
@@ -123,6 +197,8 @@ const normalizeRank = (p: Player): RankFilter => {
 		(p as any).tier ??
 		(p as any).elo ??
 		(p as any).highestRank ??
+		(p as any).peakRank ??
+		(p as any).lastRank ??
 		'') as string;
 	const s = String(raw).trim().toLowerCase();
 	if (!s) return 'All';
@@ -157,11 +233,16 @@ const serpentineOrder = (size: number): number[] => {
 export const createShareController = (options?: ShareControllerOptions) => {
 	const collectionId = options?.collectionId ?? 'default';
 	const playerByRiotId = new Map(
-		players.map((player) => [player.riotId.toLowerCase(), player] as const)
+		players.map((player) => [lobbyIdentityKey(player.riotId), player] as const)
 	);
 
 	const teams = writable<Team[]>(buildInitialTeams(options));
 	const settings = writable<DraftSettings>(sanitizeSettings());
+	const draftMode = writable<DraftMode>('tournament');
+	const lobby = writable<DraftLobbyState>(defaultDraftLobbyState());
+	const balanceSummary = writable<InhouseBalanceResult | null>(null);
+	let tournamentTeamsCache = buildInitialTeams(options);
+	let inhouseTeamsCache = inhouseTeams();
 	const canAdmin = options?.isAdmin ?? true;
 	const mode = writable<Mode>(canAdmin ? 'admin' : 'viewer');
 	const tournamentId = writable<string | null>(options?.tournamentId ?? null);
@@ -177,7 +258,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		for (const team of $teams) {
 			for (const role of Object.keys(team.slots) as Role[]) {
 				const player = team.slots[role];
-				if (player?.riotId) ids.add(player.riotId);
+				if (player?.riotId) ids.add(lobbyIdentityKey(player.riotId));
 			}
 		}
 
@@ -186,7 +267,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const filteredPlayers = derived([assignedIds, settings], ([$assignedIds, $settings]) =>
 		players
-			.filter((player) => !$assignedIds.has(player.riotId))
+			.filter((player) => !$assignedIds.has(lobbyIdentityKey(player.riotId)))
 			.filter((player) =>
 				[player.twitchUsername, player.riotId]
 					.join(' ')
@@ -206,12 +287,20 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const exportJson = derived(teams, ($teams) => rosterExport($teams));
 
-	const resolvePlayer = (riotId: string | null | undefined): Player | null => {
+	const resolvePlayer = (
+		riotId: string | null | undefined,
+		lobbyPlayers = get(lobby).players
+	): Player | null => {
 		if (!riotId) return null;
-		return playerByRiotId.get(riotId.toLowerCase()) ?? null;
+		const key = lobbyIdentityKey(riotId);
+		const lobbyPlayer = lobbyPlayers.find((player) => lobbyIdentityKey(player.riotId) === key);
+		return lobbyPlayer ?? playerByRiotId.get(key) ?? null;
 	};
 
-	const hydratePersistedTeams = (payload: PersistedTeam[]): Team[] => {
+	const hydratePersistedTeams = (
+		payload: PersistedTeam[],
+		lobbyPlayers = get(lobby).players
+	): Team[] => {
 		if (!payload.length) return buildInitialTeams(options);
 
 		return payload.map((team, index) => {
@@ -221,12 +310,41 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 			for (const [role, riotId] of Object.entries(team.slots ?? {})) {
 				if (role in base.slots) {
-					base.slots[role as Role] = resolvePlayer(riotId);
+					base.slots[role as Role] = resolvePlayer(riotId, lobbyPlayers);
 				}
 			}
 
 			return base;
 		});
+	};
+
+	const hydrateIncomingTeams = (payload: unknown[]): Team[] => {
+		const persistedTeams: PersistedTeam[] = [];
+
+		for (const item of payload) {
+			if (!item || typeof item !== 'object') continue;
+			const candidate = item as Record<string, unknown>;
+			const id =
+				typeof candidate.id === 'string' ? candidate.id : `team-${persistedTeams.length + 1}`;
+			const name =
+				typeof candidate.name === 'string' ? candidate.name : `Team ${persistedTeams.length + 1}`;
+			const slots: Record<string, string | null> = {};
+			const rawSlots =
+				candidate.slots && typeof candidate.slots === 'object' ? candidate.slots : {};
+
+			for (const [role, slotValue] of Object.entries(rawSlots)) {
+				if (slotValue === null || typeof slotValue === 'string') {
+					slots[role] = slotValue;
+				} else if (slotValue && typeof slotValue === 'object') {
+					const player = slotValue as Record<string, unknown>;
+					slots[role] = typeof player.riotId === 'string' ? player.riotId : null;
+				}
+			}
+
+			persistedTeams.push({ id, name, slots });
+		}
+
+		return hydratePersistedTeams(persistedTeams);
 	};
 
 	const serializeTeamsForPersistence = ($teams: Team[]): PersistedTeam[] =>
@@ -244,6 +362,13 @@ export const createShareController = (options?: ShareControllerOptions) => {
 			};
 		});
 
+	const serializeDraftBoardForPersistence = () => ({
+		teams: serializeTeamsForPersistence(get(teams)),
+		settings: sanitizeSettings(get(settings)),
+		tournamentId: get(tournamentId),
+		tournamentStageId: get(tournamentStageId)
+	});
+
 	const schedulePersist = () => {
 		if (isHydrating || !hasLoaded) return;
 
@@ -253,21 +378,22 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		}, 400);
 	};
 
-	const persistDraftBoard = async () => {
+	const persistDraftBoard = async (broadcast = false) => {
 		if (typeof fetch === 'undefined') return;
 		if (get(mode) !== 'admin') return;
+		if (get(draftMode) === 'inhouse') return;
 
 		const payload = {
-			teams: serializeTeamsForPersistence(get(teams)),
-			settings: sanitizeSettings(get(settings)),
-			tournamentId: get(tournamentId),
-			tournamentStageId: get(tournamentStageId)
+			...serializeDraftBoardForPersistence(),
+			broadcast
 		};
+		const headers: Record<string, string> = { 'content-type': 'application/json' };
+		if (broadcast) headers['x-draft-broadcast'] = '1';
 
 		try {
 			await fetch(`/api/collections/${collectionId}/draft`, {
 				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
+				headers,
 				body: JSON.stringify(payload)
 			});
 		} catch (error) {
@@ -301,7 +427,9 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				isHydrating = true;
 
 				if (result.data.teams) {
-					teams.set(hydratePersistedTeams(result.data.teams));
+					const hydratedTeams = hydratePersistedTeams(result.data.teams);
+					teams.set(hydratedTeams);
+					tournamentTeamsCache = hydratedTeams;
 				}
 
 				if (result.data.settings) {
@@ -339,7 +467,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				if (player) {
 					for (const slotRole of Object.keys(slots) as Role[]) {
 						if (
-							slots[slotRole]?.riotId === player.riotId &&
+							slots[slotRole]?.riotId &&
+							lobbyIdentityKey(slots[slotRole]!.riotId) === lobbyIdentityKey(player.riotId) &&
 							(index !== teamIndex || slotRole !== role)
 						) {
 							slots = { ...slots, [slotRole]: null };
@@ -350,7 +479,10 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 				if (index === teamIndex) {
 					if (player) {
-						if (slots[role]?.riotId !== player.riotId) {
+						if (
+							!slots[role]?.riotId ||
+							lobbyIdentityKey(slots[role]!.riotId) !== lobbyIdentityKey(player.riotId)
+						) {
 							slots = { ...slots, [role]: player };
 							changed = true;
 						}
@@ -367,15 +499,32 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const resetTeams = () => {
 		if (!canAdmin || get(mode) !== 'admin') return;
-		teams.set(buildInitialTeams(options));
+		teams.set(get(draftMode) === 'inhouse' ? inhouseTeams() : buildInitialTeams(options));
+		balanceSummary.set(null);
+	};
+
+	const nextAvailableTeamNumber = (arr: Team[]) => {
+		const taken = new Set<number>();
+
+		for (const team of arr) {
+			const match = /^Team\s+(\d+)$/i.exec(team.name ?? '');
+			if (!match) continue;
+			const number = Number(match[1]);
+			if (Number.isFinite(number) && number > 0) taken.add(number);
+		}
+
+		let next = 1;
+		while (taken.has(next)) next += 1;
+		return next;
 	};
 
 	// ---- new team management -------------------------------------------------
 	const addTeam = (name?: string) => {
 		if (!canAdmin || get(mode) !== 'admin') return;
 		teams.update((arr) => {
-			const nextName = name ?? `Team ${arr.length + 1}`;
-			const nextId = `team-${arr.length + 1}-${Date.now()}`;
+			const nextNumber = nextAvailableTeamNumber(arr);
+			const nextName = name ?? `Team ${nextNumber}`;
+			const nextId = `team-${nextNumber}-${Date.now()}`;
 			const t = createEmptyTeam(nextName, nextId); // guarantees all Role keys present (incl. "N/A")
 			return [...arr, t];
 		});
@@ -383,7 +532,10 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const removeTeam = (index: number) => {
 		if (!canAdmin || get(mode) !== 'admin') return;
-		teams.update((arr) => arr.filter((_, i) => i !== index));
+		teams.update((arr) => {
+			if (arr.length <= 1) return arr;
+			return arr.filter((_, i) => i !== index);
+		});
 	};
 
 	const renameTeam = (index: number, nextName: string) => {
@@ -431,10 +583,240 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		settings.update((current) => ({ ...current, rankFilter: value }));
 	};
 
+	const setDraftMode = (value: DraftMode) => {
+		const nextMode = sanitizeDraftMode(value);
+		const currentMode = get(draftMode);
+		if (nextMode === currentMode) return;
+
+		const currentTeams = get(teams);
+
+		if (currentMode === 'tournament') {
+			tournamentTeamsCache = currentTeams;
+		} else {
+			inhouseTeamsCache = currentTeams.length ? currentTeams : inhouseTeams();
+		}
+
+		draftMode.set(nextMode);
+		if (nextMode === 'inhouse') {
+			teams.set(inhouseTeamsCache.length ? inhouseTeamsCache : inhouseTeams());
+		} else {
+			teams.set(tournamentTeamsCache.length ? tournamentTeamsCache : buildInitialTeams(options));
+		}
+		balanceSummary.set(null);
+	};
+
+	const importLobbyText = (text: string) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => {
+			const parsed = parseInhouseLobbyText(text, players, current.rankPoints).slice(
+				0,
+				current.participantCount
+			);
+			const existingByKey = new Map(
+				current.players.map((player) => [lobbyIdentityKey(player.riotId), player] as const)
+			);
+
+			return {
+				...current,
+				players: parsed.map((player) => {
+					const existing =
+						existingByKey.get(lobbyIdentityKey(player.riotId)) ??
+						(player.matchedRiotId
+							? existingByKey.get(lobbyIdentityKey(player.matchedRiotId))
+							: undefined);
+					if (!existing) return player;
+					return {
+						...player,
+						primaryRole: existing.primaryRole,
+						secondaryRole: existing.secondaryRole,
+						rankBucket: existing.rankBucket,
+						draftPoints: existing.draftPoints,
+						wantsCaptain: existing.wantsCaptain
+					};
+				})
+			};
+		});
+		balanceSummary.set(null);
+	};
+
+	const updateLobbyPlayer = (
+		lobbyId: string,
+		update: (player: DraftLobbyPlayer, state: DraftLobbyState) => DraftLobbyPlayer
+	) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => ({
+			...current,
+			players: current.players.map((player) =>
+				player.lobbyId === lobbyId ? update(player, current) : player
+			)
+		}));
+		balanceSummary.set(null);
+	};
+
+	const setLobbyPlayerPrimaryRole = (lobbyId: string, role: Role) => {
+		if (!validRoles.includes(role)) return;
+		updateLobbyPlayer(lobbyId, (player) => ({ ...player, primaryRole: role }));
+	};
+
+	const setLobbyPlayerSecondaryRole = (lobbyId: string, role: Role) => {
+		if (!validRoles.includes(role)) return;
+		updateLobbyPlayer(lobbyId, (player) => ({ ...player, secondaryRole: role }));
+	};
+
+	const setLobbyPlayerRank = (lobbyId: string, rankBucket: InhouseRankBucket) => {
+		if (!rankBucketValues.includes(rankBucket)) return;
+		updateLobbyPlayer(lobbyId, (player, current) => ({
+			...player,
+			rankBucket,
+			peakRank: rankBucket,
+			lastRank: rankBucket,
+			draftPoints: current.rankPoints[rankBucket] ?? player.draftPoints
+		}));
+	};
+
+	const setLobbyPlayerNameAt = (index: number, name: string) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		const participantCount = get(lobby).participantCount;
+		if (!Number.isInteger(index) || index < 0 || index >= participantCount) return;
+		lobby.update((current) => {
+			const players = current.players.slice(0, current.participantCount);
+			const existing = players[index];
+			const nextPlayer = createManualLobbyPlayer(name, current.rankPoints);
+
+			if (!nextPlayer) {
+				if (!existing) return current;
+				players.splice(index, 1);
+				return { ...current, players };
+			}
+
+			if (existing) {
+				nextPlayer.primaryRole = existing.primaryRole;
+				nextPlayer.secondaryRole = existing.secondaryRole;
+				nextPlayer.rankBucket = existing.rankBucket;
+				nextPlayer.peakRank = existing.rankBucket;
+				nextPlayer.lastRank = existing.rankBucket;
+				nextPlayer.draftPoints = existing.draftPoints;
+				nextPlayer.wantsCaptain = existing.wantsCaptain;
+			}
+
+			players[index] = nextPlayer;
+			return { ...current, players };
+		});
+		balanceSummary.set(null);
+	};
+
+	const setLobbyParticipantCount = (count: InhouseParticipantCount) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		const participantCount = sanitizeInhouseParticipantCount(count);
+		lobby.update((current) => ({
+			...current,
+			participantCount,
+			players: current.players.slice(0, participantCount)
+		}));
+		teams.set(inhouseTeams());
+		balanceSummary.set(null);
+	};
+
+	const setLobbyPlayerPoints = (lobbyId: string, points: number) => {
+		updateLobbyPlayer(lobbyId, (player) => ({
+			...player,
+			draftPoints: Number.isFinite(points) ? Math.min(99, Math.max(0, Math.round(points))) : 0
+		}));
+	};
+
+	const removeLobbyPlayer = (lobbyId: string) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => ({
+			...current,
+			players: current.players.filter((player) => player.lobbyId !== lobbyId)
+		}));
+		balanceSummary.set(null);
+	};
+
+	const clearLobbyPlayers = () => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => ({ ...current, players: [] }));
+		teams.set(inhouseTeams());
+		balanceSummary.set(null);
+	};
+
+	const resetLobbyPlayerRoles = () => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => ({
+			...current,
+			players: current.players.map((player) => {
+				const knownPlayer =
+					player.matchedRiotId != null
+						? playerByRiotId.get(lobbyIdentityKey(player.matchedRiotId))
+						: playerByRiotId.get(lobbyIdentityKey(player.riotId));
+
+				return {
+					...player,
+					primaryRole: knownPlayer?.primaryRole ?? 'N/A',
+					secondaryRole: knownPlayer?.secondaryRole ?? 'N/A'
+				};
+			})
+		}));
+		balanceSummary.set(null);
+	};
+
+	const resetLobbyPlayerLevels = () => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => {
+			const rankPoints = { ...defaultRankPoints };
+
+			return {
+				...current,
+				rankPoints,
+				players: current.players.map((player) => {
+					const knownPlayer =
+						player.matchedRiotId != null
+							? playerByRiotId.get(lobbyIdentityKey(player.matchedRiotId))
+							: playerByRiotId.get(lobbyIdentityKey(player.riotId));
+					const rankBucket = knownPlayer ? rankBucketForPlayer(knownPlayer) : 'Unranked';
+
+					return {
+						...player,
+						peakRank: rankBucket,
+						lastRank: rankBucket,
+						rankBucket,
+						draftPoints: rankPoints[rankBucket] ?? 0
+					};
+				})
+			};
+		});
+		balanceSummary.set(null);
+	};
+
+	const setRankPoint = (rankBucket: InhouseRankBucket, points: number) => {
+		if (!rankBucketValues.includes(rankBucket)) return;
+		if (!Number.isFinite(points)) return;
+		const nextPoints = Math.min(99, Math.max(0, Math.round(points)));
+		lobby.update((current) => ({
+			...current,
+			rankPoints: {
+				...current.rankPoints,
+				[rankBucket]: nextPoints
+			},
+			players: current.players.map((player) =>
+				player.rankBucket === rankBucket ? { ...player, draftPoints: nextPoints } : player
+			)
+		}));
+		balanceSummary.set(null);
+	};
+
+	const setOpggRegion = (value: string) => {
+		if (!canAdmin || get(mode) !== 'admin') return;
+		lobby.update((current) => ({ ...current, opggRegion: value.trim() || 'na' }));
+	};
+
 	const getState = (self: ShareController) => ({
 		collectionId,
 		teams: get(self.teams),
 		settings: get(self.settings),
+		draftMode: get(self.draftMode),
+		lobby: get(self.lobby),
+		balanceSummary: get(self.balanceSummary),
 		mode: get(self.mode),
 		tournamentId: get(self.tournamentId),
 		tournamentStageId: get(self.tournamentStageId),
@@ -449,9 +831,45 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		tournamentStageId.set(value?.trim().length ? value : null);
 	};
 
+	const applyDraftSnapshot = (snapshot: DraftSnapshot) => {
+		if (!snapshot || typeof snapshot !== 'object') return;
+		isHydrating = true;
+		try {
+			if (Array.isArray(snapshot.teams)) {
+				const hydratedTeams = hydrateIncomingTeams(snapshot.teams);
+				tournamentTeamsCache = hydratedTeams;
+				if (get(draftMode) === 'tournament') {
+					teams.set(hydratedTeams);
+				}
+			}
+
+			if (snapshot.settings) {
+				settings.set(sanitizeSettings(snapshot.settings));
+			}
+
+			if ('tournamentId' in snapshot) {
+				tournamentId.set(snapshot.tournamentId ?? null);
+			}
+
+			if ('tournamentStageId' in snapshot) {
+				tournamentStageId.set(snapshot.tournamentStageId ?? null);
+			}
+		} finally {
+			isHydrating = false;
+		}
+	};
+
+	const broadcastDraftBoard = async () => {
+		if (get(draftMode) === 'inhouse') return;
+		await persistDraftBoard(true);
+	};
+
 	const api = {
 		teams,
 		settings,
+		draftMode,
+		lobby,
+		balanceSummary,
 		mode,
 		tournamentId,
 		tournamentStageId,
@@ -463,6 +881,18 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		assignToSlot,
 		autoBalance: () => {
 			if (!canAdmin || get(mode) !== 'admin') return;
+
+			if (get(draftMode) === 'inhouse') {
+				const currentLobby = get(lobby);
+				const result = balanceInhouseTeams(currentLobby.players, {
+					participantCount: currentLobby.participantCount
+				});
+				balanceSummary.set(result);
+				if (result.ok) {
+					teams.set(result.teams);
+				}
+				return;
+			}
 
 			teams.update((current) => {
 				if (!current.length) return current;
@@ -525,6 +955,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 				return balanced;
 			});
+			balanceSummary.set(null);
 		},
 		setSearchTerm,
 		setRoleFilter,
@@ -533,21 +964,40 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		setTournamentStage,
 
 		// new
+		setDraftMode,
+		importLobbyText,
+		setLobbyPlayerPrimaryRole,
+		setLobbyPlayerSecondaryRole,
+		setLobbyPlayerRank,
+		setLobbyPlayerNameAt,
+		setLobbyParticipantCount,
+		setLobbyPlayerPoints,
+		removeLobbyPlayer,
+		clearLobbyPlayers,
+		resetLobbyPlayerRoles,
+		resetLobbyPlayerLevels,
+		setRankPoint,
+		setOpggRegion,
 		setRankFilter,
 		addTeam,
 		removeTeam,
 		renameTeam,
+		applyDraftSnapshot,
+		broadcastDraftBoard,
+		serializeDraftBoardForPersistence,
 
 		getState: () => getState(api)
 	};
 
 	teams.subscribe(() => {
 		if (isHydrating) return;
+		if (get(draftMode) === 'inhouse') return;
 		schedulePersist();
 	});
 
 	settings.subscribe(() => {
 		if (isHydrating) return;
+		if (get(draftMode) === 'inhouse') return;
 		schedulePersist();
 	});
 

@@ -18,8 +18,7 @@ export const OBJECTIVES_ORDER: ObjectiveKind[] = [
 
 type NumericInput = number | string | null | undefined;
 
-const isSide = (value: unknown): value is Side =>
-	value === 'Blue Side' || value === 'Red Side';
+const isSide = (value: unknown): value is Side => value === 'Blue Side' || value === 'Red Side';
 
 function toNumber(value: NumericInput): number {
 	const asNumber = typeof value === 'number' ? value : Number(value);
@@ -78,7 +77,10 @@ function resolveSide(teamRaw: any): Side {
 	return 'Blue Side';
 }
 
-function resolveDisplayName(teamRaw: any, side: Side): {
+function resolveDisplayName(
+	teamRaw: any,
+	side: Side
+): {
 	displayName?: string;
 	shortName?: string;
 	label: string;

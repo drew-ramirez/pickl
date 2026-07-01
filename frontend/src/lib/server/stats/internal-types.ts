@@ -37,10 +37,14 @@ export interface TeamPlayerContribution {
 	name: string;
 	games: number;
 	damage: number;
+	objectiveDamage: number;
+	visionScore: number;
+	wardsPlaced: number;
 	damageShareSum: number;
 	kills: number;
 	deaths: number;
 	assists: number;
+	championCounts: Map<string, number>;
 }
 
 export interface TeamAccumulator {
@@ -54,7 +58,16 @@ export interface TeamAccumulator {
 	assists: number;
 	gold: number;
 	towers: number;
+	dragons: number;
+	barons: number;
+	objectiveControl: number;
+	objectiveGames: number;
 	totalDamageToChamps: number;
+	totalDamageToObjectives: number;
+	totalVisionScore: number;
+	totalWardsPlaced: number;
+	firstBloods: number;
+	firstBloodGames: number;
 	playerContributions: Map<string, TeamPlayerContribution>;
 }
 

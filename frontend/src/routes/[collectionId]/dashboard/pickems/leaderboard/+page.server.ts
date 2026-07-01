@@ -17,10 +17,21 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 
 	let fullStandings: PickemStanding[] = [];
 	let status: Awaited<ReturnType<typeof loadPickemsStatus>> | null = null;
-	const statusCacheKey = redisKey('pickems', 'status', collectionId, selectedTournamentId ?? 'none');
+	const statusCacheKey = redisKey(
+		'pickems',
+		'status',
+		collectionId,
+		selectedTournamentId ?? 'none'
+	);
 
 	if (selectedTournamentId) {
-		const cacheKey = redisKey('pickems', 'standings', collectionId, selectedTournamentId, 'with-answers');
+		const cacheKey = redisKey(
+			'pickems',
+			'standings',
+			collectionId,
+			selectedTournamentId,
+			'with-answers'
+		);
 
 		if (redisAvailable) {
 			fullStandings = (await redisGet<PickemStanding[]>(cacheKey)) ?? [];
@@ -34,9 +45,11 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 			});
 
 			if (redisAvailable && fullStandings.length) {
-				void redisSet(cacheKey, fullStandings, { ttlSeconds: STANDINGS_TTL_SECONDS }).catch((err) => {
-					console.warn('[pickems] Failed to cache standings', err);
-				});
+				void redisSet(cacheKey, fullStandings, { ttlSeconds: STANDINGS_TTL_SECONDS }).catch(
+					(err) => {
+						console.warn('[pickems] Failed to cache standings', err);
+					}
+				);
 				logCache('set', cacheKey, { ttlSeconds: STANDINGS_TTL_SECONDS });
 			}
 		}

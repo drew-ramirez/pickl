@@ -37,7 +37,10 @@ export function formatDurationDisplay(value: string | number | null | undefined)
 	return `${minutes}:${remainder.toString().padStart(2, '0')}`;
 }
 
-export function formatPercentDisplay(value: string | number | null | undefined, decimals = 1): string {
+export function formatPercentDisplay(
+	value: string | number | null | undefined,
+	decimals = 1
+): string {
 	let num = percentToNumber(value);
 	// treat fractional inputs (0-1) as ratios, convert to percentage
 	if (num <= 1 && num >= 0) num = num * 100;
@@ -45,7 +48,10 @@ export function formatPercentDisplay(value: string | number | null | undefined, 
 	return `${num.toFixed(decimals)}%`;
 }
 
-export function formatNumberDisplay(value: string | number | null | undefined, decimals = 0): string {
+export function formatNumberDisplay(
+	value: string | number | null | undefined,
+	decimals = 0
+): string {
 	const num = parseNumberValue(value);
 	return Number.isFinite(num) ? num.toFixed(decimals) : '--';
 }

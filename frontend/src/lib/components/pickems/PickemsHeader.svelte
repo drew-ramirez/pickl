@@ -1,15 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import TabNav from '$lib/components/system/TabNav.svelte';
 
 	// destructure from $props(); no generics
 	type NavLink = {
 		label: string;
 		href: string;
 		active?: boolean;
+		disabled?: boolean;
 	};
 
 	const {
-		selectedTournamentName,
 		isSaving,
 		saveError,
 		closeAt = null,
@@ -55,51 +56,29 @@
 	);
 </script>
 
-<header
-	class="flex flex-col gap-4 border-b border-slate-900/60 pb-4 md:flex-row md:items-end md:justify-between"
->
-	<div class="space-y-2">
-		<h2 class="text-2xl font-semibold text-slate-100">Pick&#39;Ems</h2>
-		<p class="text-sm text-slate-400"></p>
-		{#if navLinks?.length}
-			<nav class="flex flex-wrap gap-2 pt-2">
-				{#each navLinks as link}
-					<a
-						href={link.href}
-						class={`rounded-lg border px-4 py-2 text-xs font-semibold tracking-[0.15em] uppercase transition ${
-							link.active
-								? 'border-pink-400/80 bg-pink-500/15 text-pink-100 shadow-[0_10px_25px_rgba(236,72,153,0.25)]'
-								: 'border-slate-800/70 bg-slate-950/30 text-slate-300 hover:border-pink-400/50 hover:text-slate-100'
-						}`}
-					>
-						{link.label}
-					</a>
-				{/each}
-			</nav>
-		{/if}
+<header class="space-y-3">
+	<div class="space-y-1">
+		<h2 class="text-2xl font-semibold text-[var(--text-default)]">Pick'Ems</h2>
 	</div>
 
-	<div class="text-xs text-slate-500 md:text-right">
-		{#if saveError}
-			<span class="rounded-full bg-red-500/10 px-2 py-0.5 text-red-300">
-				Failed to save. Changes will retry automatically.
-			</span>
-		{:else if isSaving}
-			<span class="rounded-full bg-indigo-500/10 px-2 py-0.5 text-indigo-200">Saving...</span>
-		{:else if countdownLabel}
-			<span
-				class={`rounded-full px-2 py-0.5 ${
-					isLocked
-						? 'border border-rose-500/40 bg-rose-500/10 text-rose-200'
-						: 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-				}`}
-			>
-				{countdownLabel}
-			</span>
-		{:else}
-			<span class="rounded-full bg-slate-800/70 px-2 py-0.5 text-slate-400">
-				No deadline has been set.
-			</span>
-		{/if}
-	</div>
+	{#if navLinks?.length}
+		<TabNav
+			items={navLinks.map((link) => ({
+				label: link.label,
+				href: link.href,
+				active: Boolean(link.active),
+				disabled: Boolean(link.disabled)
+			}))}
+		/>
+	{/if}
+
+	{#if saveError}
+		<p class="text-xs text-rose-600">Failed to save. Changes will retry automatically.</p>
+	{:else if isSaving}
+		<p class="text-xs text-[var(--text-muted)]">Saving...</p>
+	{:else if countdownLabel}
+		<p class={`text-xs ${isLocked ? 'text-rose-600' : 'text-emerald-700'}`}>{countdownLabel}</p>
+	{:else}
+		<p class="text-xs text-[var(--text-muted)]">No deadline has been set.</p>
+	{/if}
 </header>

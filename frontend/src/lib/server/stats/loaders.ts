@@ -152,8 +152,7 @@ async function loadGamesFromMongo(
 					? document.tournamentId.trim()
 					: null;
 			const tournamentStageId =
-				typeof document.tournamentStageId === 'string' &&
-				document.tournamentStageId.trim().length
+				typeof document.tournamentStageId === 'string' && document.tournamentStageId.trim().length
 					? document.tournamentStageId.trim()
 					: null;
 			const loaded = normalizeGame(document as RawGame, virtualPath, {

@@ -27,7 +27,12 @@
 		if (!Array.isArray(details)) return [];
 
 		// Structured format: [{ name, changes: [{field, before, after}]}]
-		if (details.length && typeof details[0] === 'object' && details[0] !== null && 'name' in (details[0] as any)) {
+		if (
+			details.length &&
+			typeof details[0] === 'object' &&
+			details[0] !== null &&
+			'name' in (details[0] as any)
+		) {
 			return (details as any[]).map((entry) => ({
 				name: String((entry as any).name ?? ''),
 				items: Array.isArray((entry as any).changes) ? (entry as any).changes : []
@@ -98,7 +103,11 @@
 			if (meta.name) parts.push(`"${String(meta.name)}"`);
 			if (typeof meta.stageCount === 'number') parts.push(`stages:${meta.stageCount}`);
 			if (typeof meta.teamCount === 'number') parts.push(`teams:${meta.teamCount}`);
-		} else if (action === 'update_bracket' || action === 'start_bracket' || action === 'swap_seed') {
+		} else if (
+			action === 'update_bracket' ||
+			action === 'start_bracket' ||
+			action === 'swap_seed'
+		) {
 			if (meta.tournamentId) parts.push(`tournament:${String(meta.tournamentId)}`);
 			if (meta.stageId) parts.push(`stage:${String(meta.stageId)}`);
 			if (typeof meta.matchCount === 'number') parts.push(`matches:${meta.matchCount}`);
@@ -119,13 +128,17 @@
 
 <section class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8">
 	<div>
-		<p class="text-xs font-semibold uppercase tracking-[0.35em] text-slate-500">Admin</p>
+		<p class="text-xs font-semibold tracking-[0.35em] text-slate-500 uppercase">Admin</p>
 		<h1 class="text-2xl font-semibold text-slate-50">Logs</h1>
 		<p class="text-sm text-slate-400">Action history for admin-only operations.</p>
 	</div>
 
-	<div class="overflow-hidden rounded-xl border border-slate-800/70 bg-slate-950/70 shadow-lg shadow-slate-950/40">
-		<div class="grid grid-cols-5 gap-2 border-b border-slate-800/60 bg-slate-900/60 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+	<div
+		class="overflow-hidden rounded-xl border border-slate-800/70 bg-slate-950/70 shadow-lg shadow-slate-950/40"
+	>
+		<div
+			class="grid grid-cols-5 gap-2 border-b border-slate-800/60 bg-slate-900/60 px-4 py-2 text-xs font-semibold tracking-wide text-slate-400 uppercase"
+		>
 			<span>Time</span>
 			<span>Action</span>
 			<span>Actor</span>
@@ -138,8 +151,10 @@
 			{:else}
 				{#each logs as log}
 					<div class="grid grid-cols-5 gap-2 px-4 py-3 text-xs text-slate-200">
-						<span class="truncate">{log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}</span>
-						<span class="truncate font-semibold text-pink-200">{log.action}</span>
+						<span class="truncate"
+							>{log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}</span
+						>
+						<span class="truncate font-semibold text-slate-100">{log.action}</span>
 						<span class="truncate">{log.actorName ?? log.actorId}</span>
 						<span class="truncate">
 							{log.resourceId ?? log.resourceType ?? '—'}
@@ -148,7 +163,7 @@
 							<span class="truncate">{renderMeta(log.meta as any, log.action)}</span>
 							<button
 								type="button"
-								class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-700/70 bg-slate-900/70 text-[10px] text-slate-200 hover:border-pink-500/60"
+								class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-700/70 bg-slate-900/70 text-[10px] text-slate-200 hover:border-slate-500"
 								title="View full meta"
 								onclick={() => {
 									if (log.action === 'edit_match' && (log.meta as any)?.details) {
@@ -158,7 +173,15 @@
 									}
 								}}
 							>
-								<svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<svg
+									viewBox="0 0 24 24"
+									class="h-3 w-3"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
 									<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path>
 									<path d="M14 2v6h6"></path>
 								</svg>
@@ -181,7 +204,7 @@
 		<div class="flex justify-center">
 			<button
 				type="button"
-				class="rounded-md border border-slate-700 bg-slate-900/80 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-pink-500/60 hover:text-pink-100 disabled:opacity-60"
+				class="rounded-md border border-slate-700 bg-slate-900/80 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-slate-500 disabled:opacity-60"
 				onclick={() => fetchLogs(nextCursor)}
 				disabled={loading}
 			>
@@ -196,7 +219,7 @@
 		<div class="w-full max-w-3xl rounded-xl border border-slate-800 bg-slate-950 p-6 shadow-2xl">
 			<div class="mb-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs uppercase tracking-[0.3em] text-slate-500">Edit Changes</p>
+					<p class="text-xs tracking-[0.3em] text-slate-500 uppercase">Edit Changes</p>
 					<p class="text-lg font-semibold text-slate-50">
 						{modalLog.resourceId ?? modalLog.resourceType ?? 'Match'}
 					</p>
@@ -206,14 +229,16 @@
 				</div>
 				<button
 					type="button"
-					class="rounded-md border border-slate-700 bg-slate-900 px-3 py-1 text-sm text-slate-200 hover:border-pink-500/60"
+					class="rounded-md border border-slate-700 bg-slate-900 px-3 py-1 text-sm text-slate-200 hover:border-slate-500"
 					onclick={() => (modalLog = null)}
 				>
 					Close
 				</button>
 			</div>
 			{#if (modalLog.meta as any)?.details?.length}
-				<div class="max-h-[60vh] overflow-y-auto rounded-md border border-slate-800/70 bg-slate-900/60 p-4">
+				<div
+					class="max-h-[60vh] overflow-y-auto rounded-md border border-slate-800/70 bg-slate-900/60 p-4"
+				>
 					<ul class="space-y-3 text-sm text-slate-100">
 						{#each groupDetailsByName((modalLog.meta as any).details) as group}
 							<li class="rounded border border-slate-800/60 bg-slate-900/60 px-3 py-2">

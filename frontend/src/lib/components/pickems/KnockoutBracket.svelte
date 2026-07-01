@@ -137,7 +137,9 @@
 		match: KnockoutMatchSnapshot,
 		slot: SlotRef
 	): { id: string | null; name: string; ready: boolean } {
-		function resolveTeamFromResult(targetSlot: SlotRef): { id: string | null; name: string; ready: boolean } | null {
+		function resolveTeamFromResult(
+			targetSlot: SlotRef
+		): { id: string | null; name: string; ready: boolean } | null {
 			if (!('matchId' in targetSlot)) return null;
 			const upstream = matchLookup.get(targetSlot.matchId);
 			if (!upstream?.result?.winner) return null;
@@ -232,13 +234,9 @@
 </script>
 
 {#if matches.length === 0}
-	<p class="rounded-2xl border border-white/10 bg-slate-900/60 p-6 text-center text-slate-400">
-		Knockout bracket is not available yet.
-	</p>
+	<p class="ui-empty-state">Knockout bracket is not available yet.</p>
 {:else}
-	<div
-		class="overflow-x-auto rounded-3xl border border-white/10 bg-slate-950/40 p-4 shadow-[0_25px_60px_rgba(2,6,23,0.65)]"
-	>
+	<div class="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950/50 p-4">
 		<div class="relative min-w-max">
 			{#if connectorMatches.length}
 				<ConnectorOverlay matches={connectorMatches} />

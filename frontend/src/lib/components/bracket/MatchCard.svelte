@@ -5,7 +5,6 @@
 	import { removeMatchRect, setHoveredMatch, updateMatchRect } from '$lib/stores/connectors';
 	import { onMount, onDestroy } from 'svelte';
 
-	// props (runes)
 	const p = $props<{
 		match: Match;
 		compact?: boolean;
@@ -23,25 +22,20 @@
 	const isSwiss = $derived(variant === 'swiss');
 	const footerVisible = $derived(showFooter ?? variant !== 'swiss');
 
-	// local state
 	let a = $state(0);
 	let b = $state(0);
 	let cardEl = $state<HTMLDivElement | null>(null);
 	let resizeObserver = $state<ResizeObserver | null>(null);
 	let scheduled = $state(0);
 
-	// track match switches
-	let currentMatchId = $state('');
 	let lastMatchId = $state<string | null>(null);
 
-	// derived from store
 	const infoA = $derived($resolved.slotInfo(match.a));
 	const infoB = $derived($resolved.slotInfo(match.b));
 	const nameA = $derived(infoA.name);
 	const nameB = $derived(infoB.name);
 	const matchLabel = $derived(`${nameA} vs ${nameB}`);
 
-	// win logic: “best of N” → first to floor(N/2)+1
 	const winTarget = $derived(Math.floor(match.bo / 2) + 1);
 	const maxScore = $derived(a > b ? a : b);
 	const isSeriesComplete = $derived(maxScore >= winTarget);
@@ -59,46 +53,44 @@
 
 	const cardClass = $derived(
 		isSwiss
-			? 'group relative flex flex-col rounded-[8px] border border-white/12 bg-white/[0.04] px-3 py-2 transition-transform duration-150 ease-out hover:-translate-y-[1px] focus-within:-translate-y-[1px] focus-within:ring-2 focus-within:ring-white/35 focus-within:ring-offset-2'
+			? 'group surface-card relative flex flex-col px-3 py-2 transition focus-within:border-[var(--color-accent)]'
 			: compact
-				? 'min-h-[56px] rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-white/[0.01] p-2'
-				: 'min-h-[64px] rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-white/[0.01] p-3'
+				? 'surface-card min-h-[56px] p-2 transition focus-within:border-[var(--color-accent)] hover:border-[rgba(156,106,255,0.45)]'
+				: 'surface-card min-h-[64px] p-2 transition focus-within:border-[var(--color-accent)] hover:border-[rgba(156,106,255,0.45)]'
 	);
 
 	const inputClass = $derived(
 		isSwiss
-			? 'h-[26px] w-9 rounded-full bg-white/[0.14] text-center text-[12px] font-semibold text-white/90 tabular-nums focus:outline-none focus:ring-2 focus:ring-white/40 focus:ring-offset-0'
+			? 'h-[26px] w-9 rounded-md border border-[rgba(185,185,185,0.2)] bg-black text-center text-[12px] font-bold text-white tabular-nums focus:border-[var(--color-accent)] focus:outline-none'
 			: compact
-				? 'w-8 rounded bg-white/10 px-1 py-0.5 text-[11px] tabular-nums'
-				: 'w-10 rounded bg-white/10 px-1 py-0.5 text-xs tabular-nums'
+				? 'w-8 rounded border border-[rgba(185,185,185,0.2)] bg-black px-1 py-0.5 text-[11px] font-bold text-white tabular-nums'
+				: 'w-10 rounded border border-[rgba(185,185,185,0.2)] bg-black px-1 py-0.5 text-xs font-bold text-white tabular-nums'
 	);
 
-	// reserve a little room on the right
 	const stepperInputClass = $derived(
 		isSwiss
 			? inputClass
 			: `${inputClass} pr-5 appearance-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`
 	);
 
-	// stepper: match container height
 	const controlsClass = $derived(
 		compact
-			? 'pointer-events-auto absolute inset-y-0 right-0 flex h-full w-4 flex-col overflow-hidden rounded-[3px] bg-white/8 opacity-0 transition group-hover:opacity-100'
-			: 'pointer-events-auto absolute inset-y-0 right-0 flex h-full w-4 flex-col overflow-hidden rounded-[3px] bg-white/8 opacity-0 transition group-hover:opacity-100'
+			? 'pointer-events-auto absolute inset-y-0 right-0 flex h-full w-4 flex-col overflow-hidden rounded-[3px] bg-[var(--surface-accent-muted)] opacity-0 transition group-hover:opacity-100'
+			: 'pointer-events-auto absolute inset-y-0 right-0 flex h-full w-4 flex-col overflow-hidden rounded-[3px] bg-[var(--surface-accent-muted)] opacity-0 transition group-hover:opacity-100'
 	);
 
 	const controlButtonBase =
-		'flex-1 flex items-center justify-center text-white leading-none transition focus:outline-none focus-visible:ring-1 focus-visible:ring-white/35';
+		'flex-1 flex items-center justify-center text-[var(--text-muted)] leading-none transition focus:outline-none';
 	const controlButtonUpperClass = $derived(
-		`${controlButtonBase} text-[5px] bg-white/25 hover:bg-white/35`
+		`${controlButtonBase} bg-[var(--surface-accent-muted)] text-[5px] hover:text-white`
 	);
 	const controlButtonLowerClass = $derived(
-		`${controlButtonBase} text-[5px] bg-white/15 border-t border-white/15 hover:bg-white/25`
+		`${controlButtonBase} border-t border-[rgba(156,106,255,0.25)] bg-[var(--surface-accent-muted)] text-[5px] hover:text-white`
 	);
 
 	const nameClass = $derived(
 		isSwiss
-			? 'truncate text-[12px] font-semibold text-white/90'
+			? 'truncate text-[12px] font-semibold text-[var(--text-default)]'
 			: compact
 				? 'truncate text-[13px]'
 				: 'truncate text-sm'
@@ -116,21 +108,13 @@
 
 	const dotColorClass = (info: { status: string }, isLoser = false) => {
 		if (isSwiss) return baseDotClass;
-		if (isLoser) return `${baseDotClass} bg-rose-500/85 shadow-[0_0_9px_rgba(244,63,94,0.4)]`;
-		const winnerGlow = `${baseDotClass} bg-emerald-400/85 shadow-[0_0_14px_rgba(16,185,129,0.55)]`;
-		switch (info.status) {
-			case 'tbd':
-				return `${baseDotClass} bg-white/20`;
-			case 'bye':
-				return `${baseDotClass} bg-white/30`;
-			case 'winner':
-			case 'seed':
-				return winnerGlow;
-			case 'loser':
-				return `${baseDotClass} bg-rose-500/80 shadow-[0_0_12px_rgba(244,63,94,0.45)]`;
-			default:
-				return `${baseDotClass} bg-emerald-300/80 shadow-[0_0_9px_rgba(16,185,129,0.4)]`;
-		}
+		if (isLoser) return `${baseDotClass} bg-[var(--color-danger)]`;
+		if (info.status === 'tbd') return `${baseDotClass} bg-[var(--text-subtle)]`;
+		if (info.status === 'bye') return `${baseDotClass} bg-[var(--text-muted)]`;
+		if (info.status === 'winner' || info.status === 'seed')
+			return `${baseDotClass} bg-[var(--color-success)]`;
+		if (info.status === 'loser') return `${baseDotClass} bg-[var(--color-danger)]`;
+		return `${baseDotClass} bg-[var(--color-info)]`;
 	};
 
 	function commit() {
@@ -223,12 +207,10 @@
 		setScore(side, Number.isNaN(next) ? 0 : next, false);
 	}
 
-	// remeasure each run
 	$effect(() => {
 		scheduleMeasure();
 	});
 
-	// sync with incoming match
 	$effect(() => {
 		const id = match.id;
 
@@ -240,7 +222,6 @@
 		a = match.result?.a ?? 0;
 		b = match.result?.b ?? 0;
 
-		currentMatchId = id;
 		lastMatchId = id;
 
 		scheduleMeasure();
@@ -260,7 +241,7 @@
 			<div class={rowClass}>
 				<div class="flex min-w-0 items-center gap-2 overflow-hidden">
 					<span
-						class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-white/15 text-[9px] font-semibold text-white/80 lg:h-5 lg:w-5 lg:text-[11px]"
+						class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-black text-[9px] font-semibold text-[var(--color-accent-soft)] lg:h-5 lg:w-5 lg:text-[11px]"
 					>
 						{teamInitial(match.a)}
 					</span>
@@ -277,12 +258,12 @@
 				/>
 			</div>
 
-			<div class="h-px w-full bg-white/12"></div>
+			<div class="h-px w-full bg-[var(--border-default)]"></div>
 
 			<div class={rowClass}>
 				<div class="flex min-w-0 items-center gap-2 overflow-hidden">
 					<span
-						class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-white/15 text-[9px] font-semibold text-white/80 lg:h-5 lg:w-5 lg:text-[11px]"
+						class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-black text-[9px] font-semibold text-[var(--color-accent-soft)] lg:h-5 lg:w-5 lg:text-[11px]"
 					>
 						{teamInitial(match.b)}
 					</span>
@@ -299,20 +280,13 @@
 				/>
 			</div>
 		</div>
-
-		<div
-			class="pointer-events-none absolute inset-0 rounded-[8px] opacity-0 transition group-hover:opacity-100"
-			aria-hidden="true"
-		>
-			<span
-				class="absolute inset-y-0 right-0 w-[6px] translate-x-[3px] bg-gradient-to-r from-transparent to-white/12"
-			></span>
-		</div>
 	{:else}
 		<div class={`flex items-center justify-between ${editable ? '' : 'opacity-90'}`}>
 			<div class="flex min-w-0 items-center gap-2">
 				<span class={dotColorClass(infoA, teamALoses)}></span>
-				<span class={`${nameClass} ${teamALoses ? 'text-rose-400' : ''}`}>{nameA}</span>
+				<span class={`${nameClass} ${teamALoses ? 'text-[var(--color-danger)]' : 'text-white'}`}
+					>{nameA}</span
+				>
 			</div>
 			<div class="group relative inline-flex items-stretch">
 				<input
@@ -368,7 +342,9 @@
 		<div class={rowClass}>
 			<div class="flex min-w-0 items-center gap-2">
 				<span class={dotColorClass(infoB, teamBLoses)}></span>
-				<span class={`${nameClass} ${teamBLoses ? 'text-rose-400' : ''}`}>{nameB}</span>
+				<span class={`${nameClass} ${teamBLoses ? 'text-[var(--color-danger)]' : 'text-white'}`}
+					>{nameB}</span
+				>
 			</div>
 			<div class="group relative inline-flex items-stretch">
 				<input
@@ -424,8 +400,8 @@
 		{#if footerVisible}
 			<div
 				class={compact
-					? 'mt-1 text-[10px] tracking-wide text-white/40 uppercase'
-					: 'mt-2 text-[11px] tracking-wide text-white/40 uppercase'}
+					? 'mt-1 text-[10px] text-[var(--text-subtle)]'
+					: 'mt-2 text-[11px] text-[var(--text-subtle)]'}
 			>
 				Best of {match.bo}
 			</div>

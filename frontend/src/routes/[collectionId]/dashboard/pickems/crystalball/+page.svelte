@@ -414,7 +414,6 @@
 />
 
 <PickemsHeader
-	selectedTournamentName={selectedTournament?.name ?? null}
 	{isSaving}
 	{saveError}
 	closeAt={autoCloseAt}

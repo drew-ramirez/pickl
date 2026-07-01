@@ -32,7 +32,13 @@ export function getDefaultWeights(): number[] {
 	return [...DEFAULT_WEIGHTS];
 }
 
-type LeaderboardEntry = { id: string; label?: string; score?: number; value?: number; [key: string]: unknown };
+type LeaderboardEntry = {
+	id: string;
+	label?: string;
+	score?: number;
+	value?: number;
+	[key: string]: unknown;
+};
 
 type Leaderboards = {
 	champions?: {
@@ -111,7 +117,12 @@ const EVENT_MAP = new Map<string, (lb: Leaderboards) => LeaderboardEntry[] | und
 	['event-total-towers', (lb) => lb.event?.towers]
 ]);
 
-function resolveLeaders(questionId: string, category: string | undefined, status: Leaderboards, answerId?: string | null) {
+function resolveLeaders(
+	questionId: string,
+	category: string | undefined,
+	status: Leaderboards,
+	answerId?: string | null
+) {
 	// Explicit maps first
 	if (CHAMPION_MAP.has(questionId)) return CHAMPION_MAP.get(questionId)?.(status) ?? [];
 	if (PLAYER_MAP.has(questionId)) return PLAYER_MAP.get(questionId)?.(status) ?? [];

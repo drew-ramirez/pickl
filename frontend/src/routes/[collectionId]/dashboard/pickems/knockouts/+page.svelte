@@ -39,7 +39,6 @@
 
 	const initialPicks = picksArrayToMap(data.knockoutPicks?.picks ?? []);
 
-	// 👇 these must be let, not const
 	let picks = $state<Record<string, string | null>>({ ...initialPicks });
 	let baseline = $state(JSON.stringify(initialPicks));
 	let isSaving = $state(false);
@@ -139,7 +138,6 @@
 </script>
 
 <PickemsHeader
-	selectedTournamentName={selectedTournament?.name ?? null}
 	closeAt={autoCloseAt}
 	{locked}
 	{isSaving}
@@ -166,7 +164,7 @@
 
 		{#if !locked}
 			<div
-				class="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-900/60 px-6 py-4"
+				class="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-5 py-4"
 			>
 				<div class="text-sm text-slate-300">
 					{#if saveStatus === 'success'}
@@ -181,35 +179,28 @@
 				{#if viewerCanSubmit}
 					<button
 						type="button"
-						class="rounded-full border border-pink-500/60 bg-pink-500/20 px-6 py-2 text-sm font-semibold text-pink-100 transition hover:bg-pink-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+						class="ui-button"
 						disabled={!dirty || isSaving}
 						onclick={saveKnockoutPicks}
 					>
-						{#if isSaving}Saving…{:else}Save Knockout Picks{/if}
+						{#if isSaving}Saving...{:else}Save Knockout Picks{/if}
 					</button>
 				{:else}
-					<button
-						type="button"
-						class="cursor-not-allowed rounded-full border border-pink-500/40 bg-pink-500/10 px-6 py-2 text-sm font-semibold text-pink-100/70 opacity-60"
-						disabled
-						title="Sign in to participate"
-					>
+					<button type="button" class="ui-button" disabled title="Sign in to participate">
 						Sign In To Submit Picks
 					</button>
 				{/if}
 			</div>
 		{:else}
 			<p
-				class="rounded-2xl border border-white/10 bg-slate-900/60 px-4 py-3 text-center text-sm text-slate-300"
+				class="rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-center text-sm text-zinc-300"
 			>
 				Pickems for this tournament are locked.
 			</p>
 		{/if}
 	</div>
 {:else}
-	<div
-		class="rounded-3xl border border-slate-900/70 bg-slate-900/30 px-6 py-12 text-center text-slate-300"
-	>
+	<div class="ui-empty-state">
 		<p class="text-xl font-semibold text-slate-100">Knockout bracket is not available.</p>
 	</div>
 {/if}

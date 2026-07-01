@@ -227,8 +227,8 @@ export const POST: RequestHandler = async (event) => {
 
 	void logAdminAction({
 		action: 'start_tournament',
-		actorId: tokenAuthorized ? 'token' : event.locals.session?.userId ?? 'unknown',
-		actorName: tokenAuthorized ? 'admin-token' : event.locals.session?.username ?? null,
+		actorId: tokenAuthorized ? 'token' : (event.locals.session?.userId ?? 'unknown'),
+		actorName: tokenAuthorized ? 'admin-token' : (event.locals.session?.username ?? null),
 		collectionId,
 		resourceType: 'tournament',
 		resourceId: result?.tournamentId ?? payload.tournamentId ?? payload.slug ?? payload.name,

@@ -25,6 +25,12 @@
 	//CRUCIAL
 	const keySuggestions: TokenKey[] = $derived(props.keySuggestions ?? availableKeys);
 	const valueSuggestionsByKey = $derived(props.valueSuggestionsByKey ?? {});
+	const tokenKeyLabel = (key: TokenKey) => (key === 'scope' ? 'season' : key);
+	const resolveKeyAlias = (prefix: string): TokenKey | null => {
+		const normalized = prefix.toLowerCase();
+		if (normalized === 'season') return 'scope';
+		return availableKeys.includes(normalized as TokenKey) ? (normalized as TokenKey) : null;
+	};
 
 	// global value suggestions (players / champs / teams etc.) from parent
 	const valueSuggestions: string[] = $derived(
@@ -38,9 +44,10 @@
 		if (!raw) return;
 
 		// if they typed a full key prefix, treat it as that; otherwise text token
-		const matched = availableKeys.find((k) => raw.toLowerCase().startsWith(`${k}:`));
+		const prefix = raw.split(':')[0] ?? '';
+		const matched = raw.includes(':') ? resolveKeyAlias(prefix) : null;
 		if (matched) {
-			const v = raw.slice(matched.length + 1).trim();
+			const v = raw.slice(prefix.length + 1).trim();
 			if (v.length) addToken({ key: matched, value: v });
 		} else {
 			addToken({ key: 'text', value: raw });
@@ -91,7 +98,7 @@
 		const trimmed = raw.trim();
 		if (!trimmed.includes(':')) return { raw: trimmed, activeKey: null, value: '' };
 		const [prefix, ...rest] = trimmed.split(':');
-		const key = availableKeys.includes(prefix as TokenKey) ? (prefix as TokenKey) : null;
+		const key = resolveKeyAlias(prefix);
 		return { raw: trimmed, activeKey: key, value: rest.join(':').trimStart() };
 	};
 
@@ -100,18 +107,18 @@
 
 		// nothing typed yet: show all keys
 		if (!raw) {
-			return keySuggestions.map((k: TokenKey) => `${k}:`);
+			return keySuggestions.map((k: TokenKey) => `${tokenKeyLabel(k)}:`);
 		}
 
 		// typing a key prefix (no colon yet): filter keys
 		if (!raw.includes(':')) {
 			const lower = raw.toLowerCase();
 			return keySuggestions
-				.filter((k: TokenKey) => k.startsWith(lower))
-				.map((k: TokenKey) => `${k}:`);
+				.filter((k: TokenKey) => tokenKeyLabel(k).startsWith(lower))
+				.map((k: TokenKey) => `${tokenKeyLabel(k)}:`);
 		}
 
-		// now we're in "key:partial" state – suggest values
+		// now we're in "key:partial" state - suggest values
 		const { activeKey: matchKey, value } = resolveContext(raw);
 
 		if (!matchKey) return [];
@@ -142,7 +149,8 @@
 
 		// clicked or confirmed a value suggestion, turn into a token
 		const raw = inputValue.trim();
-		const matched = availableKeys.find((k: TokenKey) => raw.toLowerCase().startsWith(`${k}:`));
+		const prefix = raw.split(':')[0] ?? '';
+		const matched = raw.includes(':') ? resolveKeyAlias(prefix) : null;
 
 		if (matched) {
 			addToken({ key: matched, value });
@@ -178,31 +186,31 @@
 	}}
 >
 	<div
-		class="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2"
+		class="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-[8px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] bg-gradient-to-b from-white/[0.035] to-[rgba(20,20,20,0.04)] px-3 py-2 focus-within:border-[var(--color-accent)]"
 		role="list"
 	>
-		{#each tokens as token, idx}
+		{#each tokens as token, idx (`${token.key}:${token.value}:${idx}`)}
 			<span
-				class="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-200"
+				class="inline-flex items-center gap-1 rounded-md border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] px-2 py-1 text-xs font-semibold text-white"
 				role="listitem"
 			>
-				<span class="text-slate-400">{token.key}:</span>
+				<span class="text-[var(--color-accent-soft)]">{tokenKeyLabel(token.key)}:</span>
 				<span>{token.value}</span>
 				<button
 					type="button"
-					class="text-slate-500 hover:text-slate-200"
+					class="text-[var(--text-subtle)] hover:text-[var(--text-default)]"
 					aria-label="Remove filter"
 					onclick={() => removeToken(idx)}
 				>
-					×
+					&times;
 				</button>
 			</span>
 		{/each}
 
 		<input
 			type="text"
-			class="w-full min-w-0 flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
-			placeholder={props.placeholder ?? 'Add filter (player:, champion:, team:, scope:)'}
+			class="w-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40"
+			placeholder={props.placeholder ?? 'Add filter (player:, champion:, team:, season:)'}
 			bind:value={inputValue}
 			onkeydown={handleKeydown}
 			onfocus={() => (showDropdown = true)}
@@ -212,13 +220,13 @@
 
 	{#if showDropdown && activeSuggestions.length}
 		<ul
-			class="scrollbar-theme absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-800/70 bg-slate-950/90 p-1 text-sm text-slate-100 shadow-xl backdrop-blur"
+			class="scrollbar-theme absolute top-full right-0 left-0 z-[3000] mt-1 max-h-60 overflow-y-auto rounded-[8px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] p-1 text-sm text-white shadow-xl"
 		>
-			{#each activeSuggestions as s}
+			{#each activeSuggestions as s (s)}
 				<li>
 					<button
 						type="button"
-						class="w-full rounded-md px-3 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800/70"
+						class="w-full rounded-md px-3 py-1.5 text-left text-xs text-white/80 hover:bg-[var(--surface-accent-muted)] hover:text-white"
 						onclick={() => applySuggestion(s)}
 					>
 						{s}

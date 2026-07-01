@@ -153,7 +153,8 @@ export function applyOverridesToPayload(params: {
 			const updatedPlayers = sortedOverrides.map((override) => {
 				const summonerKey =
 					typeof override?.summoner === 'string' ? override.summoner.trim().toLowerCase() : '';
-				const fromId = assignmentById.get(override.id) ?? assignmentById.get(override.summoner ?? '');
+				const fromId =
+					assignmentById.get(override.id) ?? assignmentById.get(override.summoner ?? '');
 				// Prefer assignments keyed by row id so swaps carry the entire stat block; fall back to summoner match.
 				const fromSummoner = summonerKey ? assignmentBySummoner.get(summonerKey) : null;
 				const assigned = fromId ?? fromSummoner ?? {};

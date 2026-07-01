@@ -39,11 +39,6 @@
 	let format: FormatId = get(bracket).format;
 
 	$: maxTeams = teamCaps[format];
-	$: teamFill = (() => {
-		const denominator = Math.max(1, maxTeams - MIN_TEAMS);
-		return ((teams - MIN_TEAMS) / denominator) * 100;
-	})();
-
 	function clampTeams(n: number, cap = maxTeams) {
 		return Math.max(MIN_TEAMS, Math.min(n, cap));
 	}
@@ -126,9 +121,7 @@
 	/* ------------------ Click-outside for all popovers ------------------ */
 	function onDocPointer(e: PointerEvent) {
 		const t = e.target as HTMLElement;
-		// if the click isn't inside any element marked data-popover, close all
 		if (!t.closest('[data-popover]')) {
-			// close every round popover
 			for (const k in rrOpen) rrOpen[k as unknown as number] = false;
 		}
 	}
@@ -138,20 +131,20 @@
 	});
 </script>
 
-<div
-	class="space-y-4 rounded-3xl border border-white/8 bg-white/[0.03] p-6 shadow-[0_24px_80px_rgba(5,12,28,0.45)]"
->
+<div class="surface-card space-y-4 p-5">
 	{#if showAdvanced}
 		<div class="flex flex-wrap items-center gap-3">
-			<div class="flex items-center gap-1 rounded-2xl bg-white/[0.03] p-1">
+			<div
+				class="flex items-center gap-1 rounded-md border border-[rgba(185,185,185,0.2)] bg-black/30 p-1"
+			>
 				{#each formats as f}
 					<button
 						type="button"
-						on:click={() => onFormat(f.id)}
-						class={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${
+						onclick={() => onFormat(f.id)}
+						class={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
 							format === f.id
-								? 'bg-gradient-to-r from-indigo-500/30 to-blue-500/30 text-white shadow-[0_0_20px_rgba(99,102,241,0.35)]'
-								: 'text-slate-300 hover:text-slate-100'
+								? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-black shadow-[0_0_12px_rgba(97,1,255,0.3)]'
+								: 'border-transparent text-white/60 hover:border-[var(--border-strong)] hover:text-white'
 						}`}
 					>
 						{f.label}
@@ -159,12 +152,10 @@
 				{/each}
 			</div>
 
-			<div class="hidden h-6 w-px bg-white/10 sm:block" aria-hidden="true"></div>
+			<div class="hidden h-6 w-px bg-[var(--border-default)] sm:block" aria-hidden="true"></div>
 
 			<div class="flex items-center gap-3">
-				<label
-					class="flex items-center gap-2 text-xs font-semibold tracking-[0.3em] text-slate-400 uppercase"
-				>
+				<label class="flex items-center gap-2 text-xs font-semibold text-white/60">
 					<span>Teams</span>
 					<input
 						type="range"
@@ -172,21 +163,20 @@
 						max={maxTeams}
 						step="1"
 						bind:value={teams}
-						on:input={(e: Event) =>
+						oninput={(e: Event) =>
 							onTeams(Number.parseInt((e.target as HTMLInputElement).value, 10))}
 						class="team-slider h-1 w-48 appearance-none"
-						style={`background: linear-gradient(90deg, rgba(14,101,241,0.95) 0%, rgba(14,101,241,0.95) ${teamFill}%, rgba(15,23,42,0.55) ${teamFill}%, rgba(15,23,42,0.55) 100%)`}
 					/>
 				</label>
 				<span
-					class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-slate-200 tabular-nums"
+					class="rounded-md border border-[rgba(156,106,255,0.32)] bg-black/35 px-2 py-1 text-xs text-white tabular-nums"
 				>
 					{teams}
 				</span>
 				<button
 					type="button"
-					on:click={shuffleTeams}
-					class="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1 text-xs font-semibold text-slate-200 hover:border-pink-400/60 hover:text-pink-200"
+					onclick={shuffleTeams}
+					class="rounded-md border border-[rgba(156,106,255,0.32)] bg-[var(--surface-accent-muted)] px-3 py-1 text-xs font-semibold text-white hover:border-[var(--color-accent)]"
 				>
 					Shuffle
 				</button>
@@ -197,31 +187,26 @@
 	<div class="pt-3">
 		{#if $maxRounds > 0}
 			<div class="flex flex-wrap items-center gap-3">
-				<span class="text-xs font-semibold tracking-[0.35em] text-slate-400 uppercase">
-					Round Rules
-				</span>
+				<span class="text-xs font-semibold text-[var(--color-accent)]"> Round Rules </span>
 
 				{#each Array.from({ length: $maxRounds }) as _, i}
 					{#key i}
-						<!-- round i+1  dropdown -->
 						<div class="flex items-center gap-2" data-popover={`round-${i + 1}`}>
-							<span class="text-xs font-semibold text-slate-200">Round {i + 1}</span>
+							<span class="text-xs font-semibold text-white">Round {i + 1}</span>
 
 							<div class="relative">
 								<button
 									id={`rr-trigger-${i + 1}`}
 									type="button"
-									class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.1]
-										px-2 py-1 text-xs font-semibold text-slate-100 hover:border-white/20
-										focus:border-pink-400/60 focus:outline-none"
+									class="inline-flex items-center gap-2 rounded-md border border-[rgba(156,106,255,0.32)] bg-black/35 px-2 py-1 text-xs font-semibold text-white hover:border-[var(--color-accent)]"
 									aria-haspopup="listbox"
 									aria-expanded={!!rrOpen[i + 1]}
 									aria-controls={`rr-listbox-${i + 1}`}
-									on:click={() => (rrOpen[i + 1] ? closeRR(i + 1) : openRRAndFocus(i + 1))}
-									on:keydown={(e) => onRRButtonKey(i + 1, e)}
+									onclick={() => (rrOpen[i + 1] ? closeRR(i + 1) : openRRAndFocus(i + 1))}
+									onkeydown={(e) => onRRButtonKey(i + 1, e)}
 								>
 									{labelById[($config.bestOfByRound[i + 1] ?? $config.seriesDefault) as SeriesId]}
-									<span class="-mr-1 text-slate-400">▾</span>
+									<span class="text-[var(--color-accent-soft)]">v</span>
 								</button>
 
 								{#if rrOpen[i + 1]}
@@ -229,10 +214,8 @@
 										id={`rr-listbox-${i + 1}`}
 										role="listbox"
 										tabindex="-1"
-										on:keydown={(e) => onRRListKey(i + 1, e)}
-										class="absolute z-50 mt-1 w-40 overflow-hidden rounded-xl border border-white/10
-											bg-slate-950/95 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur
-											supports-[backdrop-filter]:bg-slate-950/75"
+										onkeydown={(e) => onRRListKey(i + 1, e)}
+										class="scrollbar-theme absolute z-[3000] mt-1 max-h-60 w-40 overflow-auto rounded-md border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] shadow-xl"
 										aria-activedescendant={`rr-${i + 1}-${series[rrActiveIdx[i + 1] ?? 0].id}`}
 									>
 										{#each series as s, j}
@@ -241,11 +224,13 @@
 												role="option"
 												type="button"
 												aria-selected={$config.bestOfByRound[i + 1] === s.id}
-												class={`block w-full cursor-pointer px-3 py-2 text-left text-xs
-													${(rrActiveIdx[i + 1] ?? 0) === j ? 'bg-white/[0.08] text-white' : 'text-slate-200 hover:bg-white/[0.06]'}
-													${$config.bestOfByRound[i + 1] === s.id ? 'font-semibold' : ''}`}
-												on:mouseenter={() => (rrActiveIdx[i + 1] = j)}
-												on:click={() => chooseRR(i + 1, s.id)}
+												class={`block w-full cursor-pointer px-3 py-2 text-left text-xs ${
+													(rrActiveIdx[i + 1] ?? 0) === j
+														? 'bg-[var(--surface-accent-muted)] text-[var(--color-accent)]'
+														: 'text-white/75 hover:bg-[var(--surface-accent-muted)] hover:text-white'
+												} ${$config.bestOfByRound[i + 1] === s.id ? 'font-semibold' : ''}`}
+												onmouseenter={() => (rrActiveIdx[i + 1] = j)}
+												onclick={() => chooseRR(i + 1, s.id)}
 											>
 												{s.label}
 											</button>
@@ -258,7 +243,7 @@
 				{/each}
 			</div>
 		{:else}
-			<p class="text-xs text-slate-400">
+			<p class="text-xs text-[var(--text-muted)]">
 				Swiss stages use the default series length for every pairing.
 			</p>
 		{/if}
@@ -269,7 +254,8 @@
 	.team-slider {
 		height: 0.5rem;
 		border-radius: 9999px;
-		background: rgba(14, 44, 94, 0.45);
+		background: var(--surface-panel-strong);
+		border: 1px solid var(--border-default);
 	}
 
 	.team-slider::-webkit-slider-thumb {
@@ -278,9 +264,8 @@
 		width: 1.1rem;
 		margin-top: -0.3rem;
 		border-radius: 9999px;
-		background: #0e65f1;
-		border: 2px solid rgba(15, 118, 255, 0.55);
-		box-shadow: 0 0 12px rgba(14, 101, 241, 0.4);
+		background: var(--color-accent);
+		border: 2px solid var(--text-default);
 		cursor: pointer;
 	}
 
@@ -289,9 +274,8 @@
 		width: 1.1rem;
 		margin-top: 0;
 		border-radius: 9999px;
-		background: #0e65f1;
-		border: 2px solid rgba(15, 118, 255, 0.55);
-		box-shadow: 0 0 12px rgba(14, 101, 241, 0.4);
+		background: var(--color-accent);
+		border: 2px solid var(--text-default);
 		cursor: pointer;
 	}
 
