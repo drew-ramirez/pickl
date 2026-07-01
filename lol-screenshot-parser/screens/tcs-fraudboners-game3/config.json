@@ -1,0 +1,18 @@
+{
+  "team1_side": "Blue Side",
+  "blue_bans": ["Naafiri", "Briar", "Ziggs", "Morgana", "Galio"],
+  "red_bans": ["Zilean", "Lillia", "Syndra", "Hwei", "Mel"],
+  "roster": [
+    { "team": "Blue Side", "summoner": "Nerf Pantheon", "champion": "Zoe" },
+    { "team": "Blue Side", "summoner": "Zekbone", "champion": "Renekton" },
+    { "team": "Blue Side", "summoner": "Sir LemonBoi", "champion": "Jhin" },
+    { "team": "Blue Side", "summoner": "itzKayP", "champion": "Neeko" },
+    { "team": "Blue Side", "summoner": "Heimdangerous", "champion": "Volibear" },
+
+    { "team": "Red Side", "summoner": "ChaosScareCrow", "champion": "Jax" },
+    { "team": "Red Side", "summoner": "sushi", "champion": "Nocturne" },
+    { "team": "Red Side", "summoner": "TheRailgun", "champion": "Vex" },
+    { "team": "Red Side", "summoner": "Schmendrick", "champion": "Smolder" },
+    { "team": "Red Side", "summoner": "Gregor Diamond", "champion": "Taric" }
+  ]
+}
