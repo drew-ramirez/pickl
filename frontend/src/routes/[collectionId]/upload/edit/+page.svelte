@@ -40,7 +40,7 @@
 			barons: '',
 			dragons: '',
 			heralds: '',
-			elders_or_grubs: ''
+			grubs: ''
 		},
 		red: {
 			towers: '',
@@ -48,7 +48,7 @@
 			barons: '',
 			dragons: '',
 			heralds: '',
-			elders_or_grubs: ''
+			grubs: ''
 		}
 	});
 	let recent = $state<MatchOption[]>([]);

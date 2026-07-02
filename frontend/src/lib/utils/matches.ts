@@ -13,7 +13,7 @@ export const OBJECTIVES_ORDER: ObjectiveKind[] = [
 	'barons',
 	'dragons',
 	'heralds',
-	'elders_or_grubs'
+	'grubs'
 ];
 
 type NumericInput = number | string | null | undefined;

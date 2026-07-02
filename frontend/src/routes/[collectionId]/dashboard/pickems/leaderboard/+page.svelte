@@ -5,15 +5,7 @@
 	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { PageData } from './$types';
 
-	type LeaderboardEntry = {
-		userId: string;
-		displayName: string;
-		username: string;
-		avatar?: string | null;
-		discriminator?: string | null;
-		totalPoints?: number;
-		liveTotalPoints?: number;
-	};
+	type StandingEntry = NonNullable<PageData['standings']>[number];
 
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
@@ -24,7 +16,7 @@
 
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
-	const standings = $derived<LeaderboardEntry[]>((data.standings ?? []) as LeaderboardEntry[]);
+	const standings = $derived<StandingEntry[]>(data.standings ?? []);
 	const pageNumber = $derived(data.page ?? 1);
 	const totalPages = $derived(data.totalPages ?? 1);
 	const pageSize = $derived(data.pageSize ?? 10);
@@ -54,13 +46,7 @@
 	}
 </script>
 
-<PickemsHeader
-	closeAt={autoCloseAt}
-	locked={false}
-	isSaving={false}
-	saveError={null}
-	{navLinks}
-/>
+<PickemsHeader closeAt={autoCloseAt} locked={false} isSaving={false} saveError={null} {navLinks} />
 
 {#if !selectedTournament}
 	<div class="ui-empty-state">

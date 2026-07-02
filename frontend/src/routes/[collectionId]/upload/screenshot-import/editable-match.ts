@@ -56,7 +56,7 @@ export const MATCH_OBJECTIVE_KEYS: ObjectiveKind[] = [
 	'barons',
 	'dragons',
 	'heralds',
-	'elders_or_grubs'
+	'grubs'
 ];
 
 const toSideLabel = (side: TeamSide): Side => (side === 'blue' ? 'Blue Side' : 'Red Side');
@@ -239,10 +239,11 @@ export function toObjectiveRecord(
 		barons: 0,
 		dragons: 0,
 		heralds: 0,
-		elders_or_grubs: 0
+		grubs: 0
 	};
 	MATCH_OBJECTIVE_KEYS.forEach((key) => {
-		record[key] = numericFromString(objectives?.[key], 0) ?? 0;
+		const legacyValue = key === 'grubs' ? (objectives as any)?.elders_or_grubs : undefined;
+		record[key] = numericFromString(objectives?.[key] ?? legacyValue, 0) ?? 0;
 	});
 	return record;
 }

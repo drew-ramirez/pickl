@@ -7,7 +7,7 @@
 		{ key: 'barons', label: 'Barons' },
 		{ key: 'dragons', label: 'Dragons' },
 		{ key: 'heralds', label: 'Heralds' },
-		{ key: 'elders_or_grubs', label: 'Voidgrubs' }
+		{ key: 'grubs', label: 'Voidgrubs' }
 	];
 	const objectiveSides: TeamSide[] = ['blue', 'red'];
 

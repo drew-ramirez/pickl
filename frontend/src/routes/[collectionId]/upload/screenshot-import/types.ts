@@ -6,7 +6,7 @@ export type ObjectiveKey =
 	| 'barons'
 	| 'dragons'
 	| 'heralds'
-	| 'elders_or_grubs';
+	| 'grubs';
 
 export type TeamObjectives = Record<ObjectiveKey, string>;
 

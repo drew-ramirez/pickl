@@ -1,0 +1,18 @@
+{
+  "team1_side": "Red Side",
+  "blue_bans": ["Zilean", "Syndra", "Jax", "Hwei", "Lillia"],
+  "red_bans": ["Naafiri", "Briar", "Ziggs", "Smolder", "Kayn"],
+  "roster": [
+    { "team": "Blue Side", "summoner": "ChaosScareCrow", "champion": "Garen" },
+    { "team": "Blue Side", "summoner": "TheRailgun", "champion": "Akali" },
+    { "team": "Blue Side", "summoner": "Schmendrick", "champion": "Lux" },
+    { "team": "Blue Side", "summoner": "sushi", "champion": "Mordekaiser" },
+    { "team": "Blue Side", "summoner": "Gregor Diamond", "champion": "Nautilus" },
+
+    { "team": "Red Side", "summoner": "Nerf Pantheon", "champion": "Rell" },
+    { "team": "Red Side", "summoner": "Sir LemonBoi", "champion": "Jinx" },
+    { "team": "Red Side", "summoner": "itzKayP", "champion": "Viktor" },
+    { "team": "Red Side", "summoner": "Heimdangerous", "champion": "Vi" },
+    { "team": "Red Side", "summoner": "Zekbone", "champion": "Aatrox" }
+  ]
+}

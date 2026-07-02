@@ -14,7 +14,7 @@ const teamObjectives: Record<TeamSide, TeamObjectives> = {
 		barons: '0',
 		dragons: '3',
 		heralds: '0',
-		elders_or_grubs: '4'
+		grubs: '4'
 	},
 	red: {
 		towers: '1',
@@ -22,7 +22,7 @@ const teamObjectives: Record<TeamSide, TeamObjectives> = {
 		barons: '1',
 		dragons: '2',
 		heralds: '1',
-		elders_or_grubs: '0'
+		grubs: '0'
 	}
 };
 

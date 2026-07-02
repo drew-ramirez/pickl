@@ -14,7 +14,7 @@ export const toTeamObjectivesStrings = (obj?: Record<string, number>): TeamObjec
 	barons: String(obj?.barons ?? ''),
 	dragons: String(obj?.dragons ?? ''),
 	heralds: String(obj?.heralds ?? ''),
-	elders_or_grubs: String(obj?.elders_or_grubs ?? obj?.elders ?? obj?.grubs ?? '')
+	grubs: String(obj?.grubs ?? obj?.elders_or_grubs ?? obj?.elders ?? '')
 });
 
 export function normalizeEditableSlots(current: EditableMatchPlayer[]): EditableMatchPlayer[] {

@@ -113,7 +113,7 @@ const team = (side: 'Blue Side' | 'Red Side', name: string): TeamSummary => ({
 		barons: 0,
 		dragons: 0,
 		heralds: 0,
-		elders_or_grubs: 0
+		grubs: 0
 	},
 	bans: [],
 	players: [],
@@ -130,7 +130,7 @@ const teamObjectives: Record<TeamSide, TeamObjectives> = {
 		barons: '0',
 		dragons: '2',
 		heralds: '1',
-		elders_or_grubs: '0'
+		grubs: '0'
 	},
 	red: {
 		towers: '1',
@@ -138,7 +138,7 @@ const teamObjectives: Record<TeamSide, TeamObjectives> = {
 		barons: '1',
 		dragons: '1',
 		heralds: '0',
-		elders_or_grubs: '3'
+		grubs: '3'
 	}
 };
 

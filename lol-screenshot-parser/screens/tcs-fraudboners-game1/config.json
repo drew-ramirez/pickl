@@ -1,0 +1,18 @@
+{
+  "team1_side": "Red Side",
+  "blue_bans": ["Zilean", "Jax", "Vi", "Syndra", "Lillia"],
+  "red_bans": ["Naafiri", "Briar", "Ziggs", "Galio", "Leona"],
+  "roster": [
+    { "team": "Blue Side", "summoner": "ChaosScareCrow", "champion": "Malphite" },
+    { "team": "Blue Side", "summoner": "sushi", "champion": "Pantheon" },
+    { "team": "Blue Side", "summoner": "TheRailgun", "champion": "Malzahar" },
+    { "team": "Blue Side", "summoner": "Schmendrick", "champion": "Ezreal" },
+    { "team": "Blue Side", "summoner": "Gregor Diamond", "champion": "Braum" },
+
+    { "team": "Red Side", "summoner": "Zekbone", "champion": "Darius" },
+    { "team": "Red Side", "summoner": "Heimdangerous", "champion": "Evelynn" },
+    { "team": "Red Side", "summoner": "itzKayP", "champion": "Taliyah" },
+    { "team": "Red Side", "summoner": "Sir LemonBoi", "champion": "Ashe" },
+    { "team": "Red Side", "summoner": "Nerf Pantheon", "champion": "Tahm Kench" }
+  ]
+}

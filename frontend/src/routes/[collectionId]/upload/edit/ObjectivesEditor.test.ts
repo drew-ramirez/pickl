@@ -9,7 +9,7 @@ const objectives = {
 		barons: '0',
 		dragons: '2',
 		heralds: '0',
-		elders_or_grubs: '3'
+		grubs: '3'
 	},
 	red: {
 		towers: '4',
@@ -17,7 +17,7 @@ const objectives = {
 		barons: '1',
 		dragons: '0',
 		heralds: '0',
-		elders_or_grubs: '0'
+		grubs: '0'
 	}
 };
 

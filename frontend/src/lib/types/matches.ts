@@ -8,7 +8,7 @@ export type ObjectiveKind =
 	| 'barons'
 	| 'dragons'
 	| 'heralds'
-	| 'elders_or_grubs';
+	| 'grubs';
 
 export interface PlayerStatsCombat {
 	kda: string;
