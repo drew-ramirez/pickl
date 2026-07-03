@@ -1,15 +1,9 @@
 import { env } from '$env/dynamic/private';
-import { ObjectId, type Collection, type Document, type Filter, type WithId } from 'mongodb';
+import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
 import { getDatabase } from './client';
+import { buildGameFilter, type GameScope, type GameScopeFilter } from './game-query';
 
-export type GameScope = 'pickup' | 'tournament';
-
-export interface GameScopeFilter {
-	scope?: GameScope;
-	tournamentId?: string | null;
-	tournamentStageId?: string | null;
-	inhouseSeason?: string | null;
-}
+export type { GameScope, GameScopeFilter } from './game-query';
 
 export interface GameSource {
 	type: 'filesystem' | 'manual' | 'upload' | string;
@@ -20,6 +14,7 @@ export interface GameSource {
 
 export interface GameDocument extends Document {
 	slug?: string;
+	collectionId?: string;
 	leagueId?: string | null;
 	leagueName?: string | null;
 	collectionIds?: string[];
@@ -81,6 +76,32 @@ function parseDate(value: unknown): string | null {
 	return parsed.toISOString().slice(0, 10);
 }
 
+function deriveCollectionId(
+	game: Pick<GameDocument, 'collectionId' | 'collectionIds' | 'leagueId'>
+): string | null {
+	if (typeof game.collectionId === 'string' && game.collectionId.trim().length) {
+		return game.collectionId.trim();
+	}
+
+	if (Array.isArray(game.collectionIds)) {
+		const first = game.collectionIds.find((id) => typeof id === 'string' && id.trim().length);
+		if (first) return first.trim();
+	}
+
+	if (typeof game.leagueId === 'string' && game.leagueId.trim().length) {
+		return game.leagueId.trim();
+	}
+
+	return null;
+}
+
+function normalizeGameScope(game: Pick<GameDocument, 'scope' | 'tournamentId'>): GameScope {
+	if (game.scope === 'pickup' || game.scope === 'tournament') return game.scope;
+	return typeof game.tournamentId === 'string' && game.tournamentId.trim().length
+		? 'tournament'
+		: 'pickup';
+}
+
 function deriveSlug(game: GameDocument): string | null {
 	const dateSegment = parseDate(game.meta?.date ?? null);
 	const teams = Array.isArray(game.teams) ? game.teams : [];
@@ -136,75 +157,61 @@ export async function listGames(
 	scopeFilter?: GameScopeFilter
 ): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
-	const conditions: Filter<GameDocument>[] = [];
-
-	if (collectionId) {
-		conditions.push({
-			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
-		});
-	}
-
-	const requestedScope = scopeFilter?.scope;
-	const requestedTournamentId =
-		typeof scopeFilter?.tournamentId === 'string' && scopeFilter.tournamentId.trim().length
-			? scopeFilter.tournamentId.trim()
-			: undefined;
-	const requestedStageId =
-		typeof scopeFilter?.tournamentStageId === 'string' &&
-		scopeFilter.tournamentStageId.trim().length
-			? scopeFilter.tournamentStageId.trim()
-			: undefined;
-
-	if (requestedScope === 'pickup') {
-		conditions.push({
-			$or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }]
-		});
-		conditions.push({
-			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
-		});
-	} else if (requestedScope === 'tournament') {
-		conditions.push({
-			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
-		});
-	}
-
-	if (requestedTournamentId) {
-		conditions.push({ tournamentId: requestedTournamentId });
-	}
-
-	if (requestedStageId) {
-		conditions.push({ tournamentStageId: requestedStageId });
-	}
-
-	const filter =
-		conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
+	const filter = buildGameFilter(collectionId, scopeFilter);
 
 	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
 }
 
-export async function getGameBySlugOrId(identifier: string): Promise<WithId<GameDocument> | null> {
+export async function getGameBySlugOrId(
+	identifier: string,
+	collectionId?: string
+): Promise<WithId<GameDocument> | null> {
 	const collection = await getGamesCollection();
+	const normalizedCollectionId =
+		typeof collectionId === 'string' && collectionId.trim().length ? collectionId.trim() : null;
 
 	if (ObjectId.isValid(identifier)) {
-		const byId = await collection.findOne({ _id: new ObjectId(identifier) });
+		const byId = await collection.findOne({
+			_id: new ObjectId(identifier),
+			...(normalizedCollectionId ? { collectionId: normalizedCollectionId } : {})
+		});
 		if (byId) return byId;
 	}
 
-	return collection.findOne({ slug: identifier });
+	return collection.findOne({
+		slug: identifier,
+		...(normalizedCollectionId ? { collectionId: normalizedCollectionId } : {})
+	});
 }
 
 export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameResult> {
 	const collection = await getGamesCollection();
 	const now = new Date();
 	const slug = ensureSlug(game);
+	const collectionId = deriveCollectionId(game);
 
-	const { _id: _omit, createdAt: createdAtInput, ...rest } = game;
+	if (!collectionId) {
+		throw new Error('[games] collectionId is required to save a game.');
+	}
+
+	const {
+		_id: _omit,
+		createdAt: createdAtInput,
+		collectionIds: _legacyCollectionIds,
+		leagueId: _legacyLeagueId,
+		...rest
+	} = game;
+	const canonicalPayload = {
+		...rest,
+		collectionId,
+		scope: normalizeGameScope(rest)
+	};
 
 	const result = await collection.updateOne(
-		{ slug },
+		{ collectionId, slug },
 		{
 			$set: {
-				...rest,
+				...canonicalPayload,
 				slug,
 				updatedAt: now
 			},
@@ -231,19 +238,14 @@ export async function addCollectionToGame(
 	if (!collectionId && !scope) return;
 
 	const collection = await getGamesCollection();
-	const update: Record<string, unknown> = {};
+	const update: Record<string, unknown> = { $set: {} };
 
 	if (collectionId) {
-		update.$addToSet = {
-			collectionIds: collectionId
-		};
+		(update.$set as Record<string, unknown>).collectionId = collectionId;
 	}
 
 	if (scope) {
-		update.$set = {
-			...(update.$set as Record<string, unknown> | undefined),
-			scope
-		};
+		(update.$set as Record<string, unknown>).scope = scope;
 	}
 
 	await collection.updateOne({ slug }, update);
@@ -256,30 +258,7 @@ export async function countGames(
 	scopeFilter?: GameScopeFilter
 ): Promise<number> {
 	const collection = await getGamesCollection();
-	const conditions: Filter<GameDocument>[] = [];
-
-	if (collectionId) {
-		conditions.push({
-			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
-		});
-	}
-
-	if (scopeFilter?.scope === 'pickup') {
-		conditions.push({ $or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }] });
-		conditions.push({
-			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
-		});
-	} else if (scopeFilter?.scope === 'tournament') {
-		conditions.push({
-			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
-		});
-	}
-
-	if (scopeFilter?.tournamentId) conditions.push({ tournamentId: scopeFilter.tournamentId });
-	if (scopeFilter?.tournamentStageId)
-		conditions.push({ tournamentStageId: scopeFilter.tournamentStageId });
-
-	const filter = conditions.length ? { $and: conditions } : {};
+	const filter = buildGameFilter(collectionId, scopeFilter);
 	return collection.countDocuments(filter);
 }
 
@@ -291,30 +270,6 @@ export async function listGamesOffset(
 	const collection = await getGamesCollection();
 	const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
 	const skip = Math.max(0, opts?.skip ?? 0);
-
-	const conditions: Filter<GameDocument>[] = [];
-
-	if (collectionId) {
-		conditions.push({
-			$or: [{ collectionIds: { $in: [collectionId] } }, { leagueId: collectionId }]
-		});
-	}
-
-	if (scopeFilter?.scope === 'pickup') {
-		conditions.push({ $or: [{ scope: 'pickup' }, { scope: { $exists: false } }, { scope: null }] });
-		conditions.push({
-			$or: [{ tournamentId: { $exists: false } }, { tournamentId: null }, { tournamentId: '' }]
-		});
-	} else if (scopeFilter?.scope === 'tournament') {
-		conditions.push({
-			$or: [{ scope: 'tournament' }, { tournamentId: { $exists: true, $nin: [null, ''] } }]
-		});
-	}
-
-	if (scopeFilter?.tournamentId) conditions.push({ tournamentId: scopeFilter.tournamentId });
-	if (scopeFilter?.tournamentStageId)
-		conditions.push({ tournamentStageId: scopeFilter.tournamentStageId });
-
-	const filter = conditions.length ? { $and: conditions } : {};
+	const filter = buildGameFilter(collectionId, scopeFilter);
 	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
 }

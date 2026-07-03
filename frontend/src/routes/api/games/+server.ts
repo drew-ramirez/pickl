@@ -92,6 +92,9 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	const targetCollections = new Set<string>();
+	if (typeof payload.collectionId === 'string' && payload.collectionId.trim().length) {
+		targetCollections.add(payload.collectionId.trim());
+	}
 	if (Array.isArray(payload.collectionIds)) {
 		for (const id of payload.collectionIds) {
 			if (typeof id === 'string' && id.trim().length) targetCollections.add(id.trim());
@@ -102,7 +105,11 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	if (!targetCollections.size) {
-		return json({ error: 'collectionIds required to save a game' }, { status: 400 });
+		return json({ error: 'collectionId required to save a game' }, { status: 400 });
+	}
+
+	if (targetCollections.size > 1) {
+		return json({ error: 'A game can only be saved to one collectionId.' }, { status: 400 });
 	}
 
 	const unauthorized = Array.from(targetCollections).filter(
@@ -113,7 +120,10 @@ export const POST: RequestHandler = async (event) => {
 		return json({ error: 'Forbidden' }, { status: 403 });
 	}
 
-	payload.collectionIds = Array.from(targetCollections);
+	const targetCollectionId = Array.from(targetCollections)[0];
+	payload.collectionId = targetCollectionId;
+	delete payload.collectionIds;
+	delete payload.leagueId;
 
 	const result = await upsertGame(payload);
 
@@ -127,7 +137,7 @@ export const POST: RequestHandler = async (event) => {
 				(src.reference === 'screenshot-import' || src.type === 'upload')
 		);
 	const action = isCreate ? 'create_match' : 'edit_match';
-	const primaryCollectionId = payload.collectionIds?.[0] ?? null;
+	const primaryCollectionId = payload.collectionId ?? null;
 	const teamNames =
 		Array.isArray(payload.teams) && payload.teams.length
 			? payload.teams
@@ -171,8 +181,7 @@ export const POST: RequestHandler = async (event) => {
 			upsertedId: result.upsertedId,
 			matchedCount: result.matchedCount,
 			modifiedCount: result.modifiedCount,
-			collectionIds: payload.collectionIds,
-			leagueId: payload.leagueId ?? null,
+			collectionId: payload.collectionId,
 			slug: result.slug ?? payload.slug ?? null,
 			source: hasScreenshotImport ? 'screenshot-import' : 'manual',
 			teams: teamNames,
@@ -186,7 +195,7 @@ export const POST: RequestHandler = async (event) => {
 	});
 
 	// Kick off stats recompute for affected collections and scopes (fire-and-forget).
-	for (const collectionId of payload.collectionIds) {
+	for (const collectionId of [targetCollectionId]) {
 		void (async () => {
 			try {
 				// build scopes: all, pickup, and per-tournament
