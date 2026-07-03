@@ -16,6 +16,7 @@
 		"bench:routes": "tsx scripts/benchmark-routes.ts",
 		"mongo:reset": "tsx scripts/mongodb-production-reset.ts",
 		"mongo:seed-benchmark": "tsx scripts/seed-benchmark-data.ts",
+		"mongo:seed-legacy-benchmark": "tsx scripts/seed-legacy-benchmark-data.ts",
 		"storybook": "storybook dev -p 6006 --host 127.0.0.1",
 		"build-storybook": "storybook build",
 		"format": "prettier --write .",
