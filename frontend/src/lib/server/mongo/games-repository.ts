@@ -3,6 +3,7 @@ import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
 import { getDatabase } from './client';
 import {
 	buildGameFilter,
+	buildGameFilterConditions,
 	buildGameSearchFilter,
 	buildGameSearchPipeline,
 	normalizeSearchLimit,
@@ -85,6 +86,34 @@ export const SEARCH_RESULT_PROJECTION: Document = {
 	'teams.kills_deaths_assists': 1,
 	'teams.players.summoner': 1,
 	'teams.players.champion': 1
+};
+
+export const MATCH_SUMMARY_PROJECTION: Document = {
+	slug: 1,
+	collectionId: 1,
+	leagueId: 1,
+	collectionIds: 1,
+	scope: 1,
+	tournamentId: 1,
+	tournamentStageId: 1,
+	meta: 1,
+	'teams.side': 1,
+	'teams.name': 1,
+	'teams.displayName': 1,
+	'teams.shortName': 1,
+	'teams.kills_deaths_assists': 1,
+	'teams.team_gold_earned_display': 1,
+	'teams.objectives_from_scoreboard_order': 1,
+	'teams.bans': 1,
+	'teams.players.team': 1,
+	'teams.players.summoner': 1,
+	'teams.players.champion': 1,
+	'teams.players.combat': 1,
+	'teams.players.damage_dealt': 1,
+	'teams.players.damage_taken_and_healed': 1,
+	'teams.players.vision': 1,
+	'teams.players.income_and_minions': 1,
+	'teams.players.misc': 1
 };
 
 function normalizeSegment(value: string): string {
@@ -309,6 +338,131 @@ export async function listGamesOffset(
 	const skip = Math.max(0, opts?.skip ?? 0);
 	const filter = buildGameFilter(collectionId, scopeFilter);
 	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+}
+
+export interface GameCursorValue {
+	createdAt: Date;
+	id: ObjectId;
+}
+
+export interface ListGamesCursorPageOptions {
+	limit?: number;
+	cursor?: string | null;
+	skip?: number;
+	projection?: Document;
+}
+
+export interface ListGamesCursorPageResult {
+	docs: WithId<GameDocument>[];
+	nextCursor: string | null;
+	hasMore: boolean;
+}
+
+export function encodeGameCursor(
+	game: Pick<WithId<GameDocument>, '_id' | 'createdAt'>
+): string | null {
+	if (!(game.createdAt instanceof Date) || !ObjectId.isValid(game._id)) return null;
+	return Buffer.from(
+		JSON.stringify({
+			createdAt: game.createdAt.toISOString(),
+			id: game._id.toString()
+		})
+	).toString('base64url');
+}
+
+export function decodeGameCursor(cursor?: string | null): GameCursorValue | null {
+	if (!cursor) return null;
+	try {
+		const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
+			createdAt?: string;
+			id?: string;
+		};
+		const createdAt = new Date(parsed.createdAt ?? '');
+		if (!Number.isFinite(createdAt.valueOf()) || !parsed.id || !ObjectId.isValid(parsed.id)) {
+			return null;
+		}
+		return {
+			createdAt,
+			id: new ObjectId(parsed.id)
+		};
+	} catch {
+		return null;
+	}
+}
+
+function combineGameConditions(conditions: Document[]): Document {
+	if (conditions.length === 0) return {};
+	if (conditions.length === 1) return conditions[0];
+	return { $and: conditions };
+}
+
+function canInlineCondition(condition: Document, target: Document): boolean {
+	const entries = Object.entries(condition);
+	return (
+		entries.length > 0 &&
+		entries.every(([key]) => !key.startsWith('$') && target[key] === undefined)
+	);
+}
+
+function mergeCursorBranch(conditions: Document[], branch: Document): Document {
+	const merged: Document = {};
+	const complexConditions: Document[] = [];
+
+	for (const condition of conditions) {
+		if (canInlineCondition(condition, branch)) {
+			Object.assign(merged, condition);
+		} else {
+			complexConditions.push(condition);
+		}
+	}
+
+	Object.assign(merged, branch);
+
+	return complexConditions.length ? { $and: [...complexConditions, merged] } : merged;
+}
+
+function withCursorFilter(conditions: Document[], cursor?: GameCursorValue | null): Document {
+	if (!cursor) return combineGameConditions(conditions);
+	const cursorFilter = {
+		$or: [
+			{ createdAt: { $lt: cursor.createdAt } },
+			{ createdAt: cursor.createdAt, _id: { $lt: cursor.id } }
+		]
+	};
+
+	if (!conditions.length) return cursorFilter;
+
+	return {
+		$or: cursorFilter.$or.map((branch) => mergeCursorBranch(conditions, branch))
+	};
+}
+
+export async function listGamesCursorPage(
+	collectionId?: string,
+	scopeFilter?: GameScopeFilter,
+	opts?: ListGamesCursorPageOptions
+): Promise<ListGamesCursorPageResult> {
+	const collection = await getGamesCollection();
+	const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
+	const skip = Math.max(0, opts?.skip ?? 0);
+	const cursor = decodeGameCursor(opts?.cursor);
+	const filter = withCursorFilter(buildGameFilterConditions(collectionId, scopeFilter), cursor);
+
+	const docs = await collection
+		.find(filter, opts?.projection ? { projection: opts.projection } : undefined)
+		.sort({ createdAt: -1, _id: -1 })
+		.skip(skip)
+		.limit(limit + 1)
+		.toArray();
+
+	const pageDocs = docs.slice(0, limit);
+	const last = pageDocs[pageDocs.length - 1];
+
+	return {
+		docs: pageDocs,
+		hasMore: docs.length > limit,
+		nextCursor: docs.length > limit && last ? encodeGameCursor(last) : null
+	};
 }
 
 export async function searchGames(criteria: GameSearchCriteria): Promise<WithId<GameDocument>[]> {

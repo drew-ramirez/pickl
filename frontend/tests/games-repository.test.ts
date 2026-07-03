@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => {
 	const toArray = vi.fn();
 	const aggregateToArray = vi.fn();
 	const limit = vi.fn(() => ({ toArray }));
-	const sort = vi.fn(() => ({ limit }));
+	const skip = vi.fn(() => ({ limit }));
+	const sort = vi.fn(() => ({ skip, limit }));
 	const find = vi.fn(() => ({ sort }));
 	const aggregate = vi.fn(() => ({ toArray: aggregateToArray }));
 	const collection = vi.fn(() => ({ find, aggregate }));
@@ -32,7 +33,12 @@ vi.mock('$lib/server/mongo/client', () => ({
 	getDatabase: mocks.getDatabase
 }));
 
-import { SEARCH_RESULT_PROJECTION, searchGames } from '$lib/server/mongo/games-repository';
+import {
+	SEARCH_RESULT_PROJECTION,
+	encodeGameCursor,
+	listGamesCursorPage,
+	searchGames
+} from '$lib/server/mongo/games-repository';
 
 describe('games repository search', () => {
 	beforeEach(() => {
@@ -50,6 +56,32 @@ describe('games repository search', () => {
 			'teams.players.summoner': 1,
 			'teams.players.champion': 1
 		});
+	});
+
+	it('applies cursor pagination filters after collection scope', async () => {
+		const cursorId = new ObjectId('666000000000000000000000');
+		const cursorDate = new Date('2026-01-03T00:00:00.000Z');
+		const docs = [
+			{ _id: new ObjectId('666000000000000000000001'), createdAt: new Date('2026-01-02') },
+			{ _id: new ObjectId('666000000000000000000002'), createdAt: new Date('2026-01-01') },
+			{ _id: new ObjectId('666000000000000000000003'), createdAt: new Date('2025-12-31') }
+		];
+		toArray.mockResolvedValueOnce(docs);
+
+		const result = await listGamesCursorPage('tcs', undefined, {
+			limit: 2,
+			cursor: encodeGameCursor({ _id: cursorId, createdAt: cursorDate })
+		});
+
+		const filter = (find.mock.calls as unknown as any[][])[0][0];
+		expect(filter.$or[0].collectionId).toBe('tcs');
+		expect(filter.$or[0].createdAt.$lt.toISOString()).toBe('2026-01-03T00:00:00.000Z');
+		expect(filter.$or[1].collectionId).toBe('tcs');
+		expect(filter.$or[1].createdAt.toISOString()).toBe('2026-01-03T00:00:00.000Z');
+		expect(filter.$or[1]._id.$lt.toString()).toBe(cursorId.toString());
+		expect(result.docs).toHaveLength(2);
+		expect(result.hasMore).toBe(true);
+		expect(result.nextCursor).toBeTruthy();
 	});
 
 	it('uses Atlas Search aggregation as the primary search path', async () => {

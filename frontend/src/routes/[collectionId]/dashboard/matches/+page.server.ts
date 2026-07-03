@@ -1,9 +1,10 @@
 import type { PageServerLoad } from './$types';
-import { countGames, listGamesOffset } from '$lib/server/mongo/games-repository';
+import { listGamesCursorPage, MATCH_SUMMARY_PROJECTION } from '$lib/server/mongo/games-repository';
 import { buildMatchSummary } from '$lib/utils/matches';
 import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 
 const MATCHES_TTL_SECONDS = 5 * 60;
+const MAX_COMPAT_PAGE = 5;
 
 export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 	const parentData = await parent();
@@ -11,20 +12,23 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 	const scopeFilter = parentData.scope;
 	const scopeParam = url.searchParams.get('scope') ?? 'all';
 
-	const page = Math.max(1, Number(url.searchParams.get('page') || '1'));
+	const requestedPage = Math.max(1, Number(url.searchParams.get('page') || '1'));
 	const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit') || '10')));
-	const skip = (page - 1) * limit;
+	const cursor = url.searchParams.get('cursor');
+	const canUseCompatOffset = !cursor && requestedPage > 1 && requestedPage <= MAX_COMPAT_PAGE;
+	const page = cursor ? 1 : canUseCompatOffset ? requestedPage : 1;
+	const skip = canUseCompatOffset ? (requestedPage - 1) * limit : 0;
 	const cacheKey = redisKey(
 		'matches',
 		collectionId ?? 'default',
 		scopeFilter?.scope ?? 'all',
 		scopeFilter?.tournamentId ?? 'all',
 		scopeFilter?.tournamentStageId ?? 'all',
-		page,
+		cursor ? `cursor=${cursor}` : `page=${page}`,
 		limit
 	);
 
-	type CachedMatches = { total: number; docs: any[] };
+	type CachedMatches = { docs: any[]; nextCursor: string | null; hasMore: boolean };
 	let cached: CachedMatches | null = null;
 	if (redisAvailable) {
 		cached = await redisGet<CachedMatches>(cacheKey);
@@ -32,22 +36,24 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 		else logCache('miss', cacheKey);
 	}
 
-	let total: number;
 	let docs: any[];
+	let nextCursor: string | null;
+	let hasMore: boolean;
 
 	if (cached) {
-		total = cached.total;
-		docs = cached.docs;
+		({ docs, nextCursor, hasMore } = cached);
 	} else {
-		[total, docs] = await Promise.all([
-			countGames(collectionId, scopeFilter),
-			listGamesOffset(collectionId, scopeFilter, { limit, skip })
-		]);
+		({ docs, nextCursor, hasMore } = await listGamesCursorPage(collectionId, scopeFilter, {
+			limit,
+			cursor,
+			skip,
+			projection: MATCH_SUMMARY_PROJECTION
+		}));
 
 		if (redisAvailable) {
 			void redisSet(
 				cacheKey,
-				{ total, docs },
+				{ docs, nextCursor, hasMore },
 				{
 					ttlSeconds: MATCHES_TTL_SECONDS
 				}
@@ -65,7 +71,10 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 		matches: docs.map(buildMatchSummary),
 		page,
 		limit,
-		total,
+		total: docs.length,
+		nextCursor,
+		hasMore,
+		cursor,
 		fetchedAt: Date.now(),
 		scopeParam
 	};
