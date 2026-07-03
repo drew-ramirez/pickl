@@ -29,7 +29,14 @@ import type {
 	TeamAccumulator
 } from './stats/internal-types';
 import { loadGames, sortGames } from './stats/loaders';
-import { logCache, redisAvailable, redisGet, redisKey, redisSet } from './redis';
+import { redisAvailable, redisGet, redisSet } from './redis';
+import {
+	createVersionedRedisKey,
+	getCacheDomainVersion,
+	logCacheMetric,
+	normalizeCachePart,
+	normalizeScopeKey
+} from './cache';
 export type {
 	ChampionAnalyticsEntry,
 	ChampionDetail,
@@ -43,6 +50,21 @@ const STATS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
 const STATS_REDIS_TTL_SECONDS = 10 * 60;
 
 type CacheKey = string;
+export type StatsSection =
+	| 'overview'
+	| 'teams'
+	| 'playerHighlights'
+	| 'players'
+	| 'championAnalytics'
+	| 'champions'
+	| 'timeline'
+	| 'pickupSeasons'
+	| 'sourceSummary';
+
+interface LoadStatsOptions {
+	sections?: readonly StatsSection[];
+	forceRecompute?: boolean;
+}
 
 interface StatsCacheEntry {
 	data: StatsPageData;
@@ -54,27 +76,66 @@ interface StatsCacheEntry {
 const statsCache = new Map<CacheKey, StatsCacheEntry>();
 const statsCachePromises = new Map<CacheKey, Promise<StatsPageData>>();
 
+const FULL_STATS_SECTIONS: readonly StatsSection[] = [
+	'overview',
+	'teams',
+	'playerHighlights',
+	'players',
+	'championAnalytics',
+	'champions',
+	'timeline',
+	'pickupSeasons',
+	'sourceSummary'
+];
+
 function normalizeCollectionId(collectionId?: string): string {
 	return collectionId?.trim().toLowerCase() || 'default';
 }
 
 function createScopeCacheKey(scope?: StatsScopeFilter): string {
-	if (!scope) return 'all';
-	const parts = [`scope:${scope.scope ?? 'all'}`];
-	if (scope.tournamentId) {
-		parts.push(`tournament:${scope.tournamentId}`);
-	}
-	if (scope.tournamentStageId) {
-		parts.push(`stage:${scope.tournamentStageId}`);
-	}
-	if (scope.inhouseSeason) {
-		parts.push(`season:${scope.inhouseSeason}`);
-	}
-	return parts.join('|');
+	return normalizeScopeKey(scope);
 }
 
-function createStatsCacheKey(collectionId?: string, scope?: StatsScopeFilter): CacheKey {
-	return `${normalizeCollectionId(collectionId)}::${createScopeCacheKey(scope)}`;
+function normalizeStatsSections(sections?: readonly StatsSection[]): {
+	sections: readonly StatsSection[];
+	cacheSegment: string;
+	isFullStats: boolean;
+} {
+	if (!sections?.length) {
+		return {
+			sections: FULL_STATS_SECTIONS,
+			cacheSegment: 'full',
+			isFullStats: true
+		};
+	}
+
+	const uniqueSections = Array.from(new Set(sections)).sort();
+	return {
+		sections: uniqueSections,
+		cacheSegment: `sections:${uniqueSections.join(',')}`,
+		isFullStats: false
+	};
+}
+
+function createStatsCacheKey(
+	collectionId?: string,
+	scope?: StatsScopeFilter,
+	cacheSegment = 'full',
+	version = 0
+): CacheKey {
+	return `${version}::${normalizeCollectionId(collectionId)}::${createScopeCacheKey(scope)}::${cacheSegment}`;
+}
+
+function createStatsSnapshotScopeKey(
+	scopeKey: string,
+	cacheSegment: string,
+	version: number | string
+): string {
+	return [
+		`scope=${scopeKey}`,
+		`section=${normalizeCachePart(cacheSegment)}`,
+		`version=${normalizeCachePart(version)}`
+	].join('|');
 }
 
 function isCacheActive(): boolean {
@@ -105,6 +166,7 @@ export function invalidateStatsCache(
 		return;
 	}
 
+
 	for (const [key, entry] of statsCache.entries()) {
 		const matchesCollection = normalizedCollection
 			? entry.collectionId === normalizedCollection
@@ -116,7 +178,7 @@ export function invalidateStatsCache(
 	}
 
 	prunePendingPromises((key) => {
-		const [keyCollection, keyScope] = key.split('::');
+		const [, keyCollection, keyScope] = key.split('::');
 		const matchesCollection = normalizedCollection ? keyCollection === normalizedCollection : true;
 		const matchesScope = scopeKey ? keyScope === scopeKey : true;
 		return matchesCollection && matchesScope;
@@ -515,15 +577,35 @@ const DEFAULT_OVERVIEW: OverviewMetric[] = [
 
 export async function loadStats(
 	collectionId?: string,
-	scope?: StatsScopeFilter
+	scope?: StatsScopeFilter,
+	options: LoadStatsOptions = {}
 ): Promise<StatsPageData> {
+	const sectionConfig = normalizeStatsSections(options.sections);
 	const useCache = isCacheActive();
-	const cacheKey = createStatsCacheKey(collectionId, scope);
 	const normalizedCollectionId = normalizeCollectionId(collectionId);
 	const scopeKey = createScopeCacheKey(scope);
-	const redisCacheKey = redisKey('stats', normalizedCollectionId, scopeKey);
+	const cacheVersion = await getCacheDomainVersion('games', [normalizedCollectionId]);
+	const cacheKey = createStatsCacheKey(
+		collectionId,
+		scope,
+		sectionConfig.cacheSegment,
+		cacheVersion
+	);
+	const snapshotScopeKey = createStatsSnapshotScopeKey(
+		scopeKey,
+		sectionConfig.cacheSegment,
+		cacheVersion
+	);
+	const redisCacheKey = createVersionedRedisKey(
+		'stats',
+		cacheVersion,
+		normalizedCollectionId,
+		scopeKey,
+		sectionConfig.cacheSegment
+	);
+	const forceRecompute = options.forceRecompute === true;
 
-	if (useCache) {
+	if (useCache && !forceRecompute) {
 		const cached = statsCache.get(cacheKey);
 		if (cached && cached.expiresAt > Date.now()) {
 			return cached.data;
@@ -536,10 +618,10 @@ export async function loadStats(
 	}
 
 	// External Redis cache (shared across processes)
-	if (redisAvailable) {
+	if (!forceRecompute && redisAvailable) {
 		const redisCached = await redisGet<StatsPageData>(redisCacheKey).catch(() => null);
 		if (redisCached) {
-			logCache('hit', redisCacheKey);
+			logCacheMetric('stats', 'hit', redisCacheKey);
 			if (useCache) {
 				statsCache.set(cacheKey, {
 					data: redisCached,
@@ -550,24 +632,26 @@ export async function loadStats(
 			}
 			return redisCached;
 		}
-		logCache('miss', redisCacheKey);
+		logCacheMetric('stats', 'miss', redisCacheKey);
 	}
 
 	// Try persistent snapshot before computing
-	const snapshot = await getStatsSnapshot(normalizedCollectionId, scopeKey).catch(() => null);
-	if (snapshot && (!snapshot.expiresAt || snapshot.expiresAt.getTime() > Date.now())) {
-		if (useCache) {
-			statsCache.set(cacheKey, {
-				data: snapshot.data,
-				expiresAt: Date.now() + STATS_CACHE_TTL_MS,
-				collectionId: normalizedCollectionId,
-				scopeKey
-			});
+	if (!forceRecompute) {
+		const snapshot = await getStatsSnapshot(normalizedCollectionId, snapshotScopeKey).catch(() => null);
+		if (snapshot && (!snapshot.expiresAt || snapshot.expiresAt.getTime() > Date.now())) {
+			if (useCache) {
+				statsCache.set(cacheKey, {
+					data: snapshot.data,
+					expiresAt: Date.now() + STATS_CACHE_TTL_MS,
+					collectionId: normalizedCollectionId,
+					scopeKey
+				});
+			}
+			return snapshot.data;
 		}
-		return snapshot.data;
 	}
 
-	const computePromise = buildStats(collectionId, scope);
+	const computePromise = buildStats(collectionId, scope, sectionConfig.sections);
 
 	if (useCache) {
 		statsCachePromises.set(cacheKey, computePromise);
@@ -579,7 +663,7 @@ export async function loadStats(
 		// Persist snapshot for cross-process caching
 		void saveStatsSnapshot({
 			collectionId: normalizedCollectionId,
-			scopeKey,
+			scopeKey: snapshotScopeKey,
 			data: result,
 			ttlMs: STATS_SNAPSHOT_TTL_MS
 		}).catch((err) => {
@@ -591,7 +675,10 @@ export async function loadStats(
 			void redisSet(redisCacheKey, result, { ttlSeconds: STATS_REDIS_TTL_SECONDS }).catch((err) => {
 				console.warn('[stats-aggregator] Failed to set redis cache', err);
 			});
-			logCache('set', redisCacheKey, { ttlSeconds: STATS_REDIS_TTL_SECONDS });
+			logCacheMetric('stats', 'set', redisCacheKey, {
+				ttlSeconds: STATS_REDIS_TTL_SECONDS,
+				sections: sectionConfig.cacheSegment
+			});
 		}
 
 		if (useCache) {
@@ -611,14 +698,33 @@ export async function loadStats(
 	}
 }
 
-async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Promise<StatsPageData> {
+async function buildStats(
+	collectionId?: string,
+	scope?: StatsScopeFilter,
+	requestedSections: readonly StatsSection[] = FULL_STATS_SECTIONS
+): Promise<StatsPageData> {
+	const sections = new Set(requestedSections);
+	const needsOverview = sections.has('overview');
+	const needsTeamSummaries = sections.has('teams');
+	const needsPlayerHighlights = sections.has('playerHighlights');
+	const needsPlayerDetails = sections.has('players');
+	const needsChampionAnalytics = sections.has('championAnalytics');
+	const needsChampionDetails = sections.has('champions');
+	const needsMatchTimeline = sections.has('timeline');
+	const needsPickupSeasons = sections.has('pickupSeasons');
+	const needsSourceSummary = sections.has('sourceSummary');
+	const needsPlayerAccumulators = needsPlayerHighlights || needsPlayerDetails;
+	const needsChampionAccumulators = needsChampionAnalytics || needsChampionDetails;
+	const needsWinningTeams =
+		needsTeamSummaries || needsPlayerAccumulators || needsChampionAccumulators;
+
 	const games = await loadGames(collectionId, scope);
 	const fallbackCollectionId = collectionId ?? 'default';
 	const useTournamentLabels = scope?.scope === 'tournament';
 
 	if (!games.length) {
-		return {
-			overviewMetrics: DEFAULT_OVERVIEW,
+		const emptyData: StatsPageData = {
+			overviewMetrics: needsOverview ? DEFAULT_OVERVIEW : [],
 			teamSummaries: [],
 			playerHighlights: [],
 			championAnalytics: [],
@@ -627,31 +733,25 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 			matchTimeline: [],
 			totalGames: 0,
 			lastUpdated: null,
-			pickupSeasons: [],
-			sourceSummary: {
+			pickupSeasons: []
+		};
+
+		if (needsSourceSummary) {
+			emptyData.sourceSummary = {
 				collectionId: fallbackCollectionId,
 				pickupGames: 0,
 				tournamentGames: 0,
 				total: 0,
 				tournamentsByStage: []
-			}
-		};
+			};
+		}
+
+		return emptyData;
 	}
 
 	const totalGames = games.length;
 	const resolvedCollectionId = collectionId ?? games[0]?.collectionId ?? 'default';
-	const sourceSummary = {
-		collectionId: resolvedCollectionId,
-		pickupGames: 0,
-		tournamentGames: 0,
-		total: totalGames,
-		tournamentsByStage: [] as Array<{
-			tournamentId: string | null;
-			stageId: string | null;
-			games: number;
-		}>
-	};
-
+	let sourceSummary: StatsPageData['sourceSummary'];
 	const stageCounts = new Map<
 		string,
 		{
@@ -662,38 +762,57 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 	>();
 	const pickupSeasonCounts = new Map<string, number>();
 
-	for (const game of games) {
-		if (game.scope === 'tournament') {
-			sourceSummary.tournamentGames += 1;
-			const stageKey = `${game.tournamentId ?? 'unknown'}::${game.tournamentStageId ?? 'default'}`;
-			const entry = stageCounts.get(stageKey);
-			if (entry) {
-				entry.games += 1;
+	if (needsSourceSummary) {
+		sourceSummary = {
+			collectionId: resolvedCollectionId,
+			pickupGames: 0,
+			tournamentGames: 0,
+			total: totalGames,
+			tournamentsByStage: []
+		};
+	}
+
+	if (needsSourceSummary || needsPickupSeasons) {
+		for (const game of games) {
+			if (game.scope === 'tournament') {
+				if (sourceSummary) {
+					sourceSummary.tournamentGames += 1;
+					const stageKey = `${game.tournamentId ?? 'unknown'}::${game.tournamentStageId ?? 'default'}`;
+					const entry = stageCounts.get(stageKey);
+					if (entry) {
+						entry.games += 1;
+					} else {
+						stageCounts.set(stageKey, {
+							tournamentId: game.tournamentId ?? null,
+							stageId: game.tournamentStageId ?? null,
+							games: 1
+						});
+					}
+				}
 			} else {
-				stageCounts.set(stageKey, {
-					tournamentId: game.tournamentId ?? null,
-					stageId: game.tournamentStageId ?? null,
-					games: 1
-				});
+				if (sourceSummary) {
+					sourceSummary.pickupGames += 1;
+				}
+				if (needsPickupSeasons) {
+					const season = deriveSeasonFromDate(game.meta.date);
+					if (season) {
+						pickupSeasonCounts.set(season, (pickupSeasonCounts.get(season) ?? 0) + 1);
+					}
+				}
 			}
-		} else {
-			sourceSummary.pickupGames += 1;
-			const season = deriveSeasonFromDate(game.meta.date);
-			if (season) {
-				pickupSeasonCounts.set(season, (pickupSeasonCounts.get(season) ?? 0) + 1);
-			}
+		}
+
+		if (sourceSummary) {
+			sourceSummary.tournamentsByStage = Array.from(stageCounts.values()).sort((a, b) => {
+				const tournamentCompare = (a.tournamentId ?? '').localeCompare(b.tournamentId ?? '');
+				if (tournamentCompare !== 0) return tournamentCompare;
+				return (a.stageId ?? '').localeCompare(b.stageId ?? '');
+			});
 		}
 	}
 
-	sourceSummary.tournamentsByStage = Array.from(stageCounts.values()).sort((a, b) => {
-		const tournamentCompare = (a.tournamentId ?? '').localeCompare(b.tournamentId ?? '');
-		if (tournamentCompare !== 0) return tournamentCompare;
-		return (a.stageId ?? '').localeCompare(b.stageId ?? '');
-	});
-
 	let totalDurationSeconds = 0;
 	const teamKdaValues: number[] = [];
-	const teamGoldValues: number[] = [];
 	const killDifferentials: number[] = [];
 
 	const playerAccumulators = new Map<string, PlayerAccumulator>();
@@ -707,277 +826,290 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 	for (const game of games) {
 		const isTournamentContext = game.scope === 'tournament';
 		const allowCustomLabels = useTournamentLabels && isTournamentContext;
-		const winningTeams = determineWinningTeamIndices(
-			game.teams.map((team) => team.team_gold_earned_display ?? 0)
-		);
-		const teamKills = game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0);
-		const firstBloodTeamIndex = game.teams.findIndex((team) =>
-			(Array.isArray(team.players) ? team.players : []).some(
-				(player) =>
-					player.combat?.first_blood === true ||
-					player.misc?.first_blood === true ||
-					player.misc?.firstblood === true
-			)
-		);
-		const hasRecordedFirstBlood = firstBloodTeamIndex >= 0;
+		const winningTeams = needsWinningTeams
+			? determineWinningTeamIndices(game.teams.map((team) => team.team_gold_earned_display ?? 0))
+			: new Set<number>();
+		const teamKills =
+			needsOverview || needsMatchTimeline
+				? game.teams.map((team) => team.kills_deaths_assists?.[0] ?? 0)
+				: [];
+		const firstBloodTeamIndex = needsTeamSummaries
+			? game.teams.findIndex((team) =>
+					(Array.isArray(team.players) ? team.players : []).some(
+						(player) =>
+							player.combat?.first_blood === true ||
+							player.misc?.first_blood === true ||
+							player.misc?.firstblood === true
+					)
+				)
+			: -1;
+		const hasRecordedFirstBlood = needsTeamSummaries && firstBloodTeamIndex >= 0;
 
-		totalDurationSeconds += game.durationSeconds;
+		if (needsOverview) {
+			totalDurationSeconds += game.durationSeconds;
 
-		if (teamKills.length >= 2) {
-			const [first, second] = teamKills;
-			killDifferentials.push(Math.abs(first - second));
+			if (teamKills.length >= 2) {
+				const [first, second] = teamKills;
+				killDifferentials.push(Math.abs(first - second));
+			}
 		}
 
 		game.teams.forEach((team, index) => {
 			const [kills, deaths, assists] = team.kills_deaths_assists ?? [0, 0, 0];
-			const kda = (Number(kills) + Number(assists ?? 0)) / Math.max(1, Number(deaths ?? 0));
 
-			if (Number.isFinite(kda)) {
-				teamKdaValues.push(kda);
-			}
-
-			if (Number.isFinite(team.team_gold_earned_display ?? null)) {
-				teamGoldValues.push(Number(team.team_gold_earned_display));
+			if (needsOverview) {
+				const kda = (Number(kills) + Number(assists ?? 0)) / Math.max(1, Number(deaths ?? 0));
+				if (Number.isFinite(kda)) {
+					teamKdaValues.push(kda);
+				}
 			}
 
 			const teamPlayers = Array.isArray(team.players) ? team.players : [];
-			const teamDamageTotal = teamPlayers.reduce(
-				(sum, player) => sum + (player.damage_dealt?.total_to_champions ?? 0),
-				0
-			);
-			const teamObjectiveDamage = teamPlayers.reduce(
-				(sum, player) => sum + (player.damage_dealt?.total_damage_to_objectives ?? 0),
-				0
-			);
-			const teamVisionScore = teamPlayers.reduce(
-				(sum, player) => sum + (player.vision?.vision_score ?? 0),
-				0
-			);
-			const teamWardsPlaced = teamPlayers.reduce(
-				(sum, player) => sum + (player.vision?.wards_placed ?? 0),
-				0
-			);
-			const objectiveCounts = Array.isArray(team.objectives_from_scoreboard_order)
-				? team.objectives_from_scoreboard_order
-				: null;
-			const baseName = team.name ?? `Team ${index + 1}`;
-			const displayName =
-				allowCustomLabels && typeof team.displayName === 'string' && team.displayName.trim().length
-					? team.displayName.trim()
-					: undefined;
-			const shortName =
-				allowCustomLabels && typeof team.shortName === 'string' && team.shortName.trim().length
-					? team.shortName.trim()
-					: undefined;
-			// Only group by display/short name when the current view is tournament-only
-			const teamName = allowCustomLabels ? (displayName ?? shortName ?? baseName) : baseName;
+			const teamDamageTotal =
+				needsTeamSummaries || needsPlayerAccumulators
+					? teamPlayers.reduce(
+							(sum, player) => sum + (player.damage_dealt?.total_to_champions ?? 0),
+							0
+						)
+					: 0;
+			let teamAccumulator: TeamAccumulator | null = null;
 
-			const teamAccumulator =
-				teamAccumulators.get(teamName) ??
-				teamAccumulators.set(teamName, createTeamAccumulator(teamName)).get(teamName)!;
-
-			// Preserve the first non-empty display/short name we encounter for this team bucket
-			if (allowCustomLabels && !teamAccumulator.displayName && displayName) {
-				teamAccumulator.displayName = displayName;
-			}
-			if (allowCustomLabels && !teamAccumulator.shortName && shortName) {
-				teamAccumulator.shortName = shortName;
-			}
-
-			teamAccumulator.games += 1;
-			if (winningTeams.has(index)) {
-				teamAccumulator.wins += 1;
-			}
-			teamAccumulator.kills += Number(kills ?? 0);
-			teamAccumulator.deaths += Number(deaths ?? 0);
-			teamAccumulator.assists += Number(assists ?? 0);
-			teamAccumulator.gold += Number(team.team_gold_earned_display ?? 0);
-			teamAccumulator.totalDamageToChamps += teamDamageTotal;
-			teamAccumulator.totalDamageToObjectives += teamObjectiveDamage;
-			teamAccumulator.totalVisionScore += teamVisionScore;
-			teamAccumulator.totalWardsPlaced += teamWardsPlaced;
-			const towersThisGame = objectiveCounts
-				? objectiveValueAt(objectiveCounts, 0)
-				: teamPlayers.reduce((total, player) => total + (player.misc?.towers_destroyed ?? 0), 0);
-			teamAccumulator.towers += towersThisGame;
-			if (objectiveCounts) {
-				const baronsThisGame = objectiveValueAt(objectiveCounts, 2);
-				const dragonsThisGame = objectiveValueAt(objectiveCounts, 3);
-				teamAccumulator.barons += baronsThisGame;
-				teamAccumulator.dragons += dragonsThisGame;
-				teamAccumulator.objectiveControl += baronsThisGame + dragonsThisGame;
-				teamAccumulator.objectiveGames += 1;
-			}
-			if (hasRecordedFirstBlood) {
-				teamAccumulator.firstBloodGames += 1;
-				if (index === firstBloodTeamIndex) {
-					teamAccumulator.firstBloods += 1;
-				}
-			}
-
-			for (const player of teamPlayers) {
-				const name = player.summoner ?? 'Unknown Summoner';
-				const champion = player.champion ?? 'Unknown Champion';
-				const {
-					kills: playerKills,
-					deaths: playerDeaths,
-					assists: playerAssists
-				} = parseKda(player.combat?.kda);
-				const damageToChamps = player.damage_dealt?.total_to_champions ?? 0;
-				const cs =
-					(player.income_and_minions?.minions_killed ?? 0) +
-					(player.income_and_minions?.neutral_minions_killed ?? 0);
-				const visionScore = player.vision?.vision_score ?? 0;
-				const wardsPlaced = player.vision?.wards_placed ?? 0;
-				const goldEarned = player.income_and_minions?.gold_earned ?? 0;
-				const damageShare =
-					teamDamageTotal > 0 && Number.isFinite(damageToChamps)
-						? Math.max(0, damageToChamps) / teamDamageTotal
-						: 0;
-
-				const teamContribution =
-					teamAccumulator.playerContributions.get(name) ??
-					teamAccumulator.playerContributions
-						.set(name, {
-							name,
-							games: 0,
-							damage: 0,
-							objectiveDamage: 0,
-							visionScore: 0,
-							wardsPlaced: 0,
-							damageShareSum: 0,
-							kills: 0,
-							deaths: 0,
-							assists: 0,
-							championCounts: new Map()
-						})
-						.get(name)!;
-
-				teamContribution.games += 1;
-				teamContribution.damage += damageToChamps;
-				teamContribution.objectiveDamage +=
-					player.damage_dealt?.total_damage_to_objectives ?? 0;
-				teamContribution.visionScore += visionScore;
-				teamContribution.wardsPlaced += wardsPlaced;
-				teamContribution.damageShareSum += damageShare;
-				teamContribution.kills += playerKills;
-				teamContribution.deaths += playerDeaths;
-				teamContribution.assists += playerAssists;
-				teamContribution.championCounts.set(
-					champion,
-					(teamContribution.championCounts.get(champion) ?? 0) + 1
+			if (needsTeamSummaries) {
+				const teamObjectiveDamage = teamPlayers.reduce(
+					(sum, player) => sum + (player.damage_dealt?.total_damage_to_objectives ?? 0),
+					0
 				);
-
-				const accumulator =
-					playerAccumulators.get(name) ??
-					playerAccumulators.set(name, createPlayerAccumulator(name)).get(name)!;
-
-				accumulator.teams.add(teamTagFromRaw(team));
-				accumulator.games += 1;
-				accumulator.kills += playerKills;
-				accumulator.deaths += playerDeaths;
-				accumulator.assists += playerAssists;
-				accumulator.totalDamageToChamps += damageToChamps;
-				accumulator.totalCs += cs;
-				accumulator.totalVisionScore += visionScore;
-				accumulator.totalWardsPlaced += wardsPlaced;
-				accumulator.totalDurationSeconds += game.durationSeconds;
-				accumulator.damageShareSum += damageShare;
-				accumulator.damageShareSamples += damageShare > 0 ? 1 : 0;
-				accumulator.goldEarned += goldEarned;
-				accumulator.championCounts.set(
-					champion,
-					(accumulator.championCounts.get(champion) ?? 0) + 1
+				const teamVisionScore = teamPlayers.reduce(
+					(sum, player) => sum + (player.vision?.vision_score ?? 0),
+					0
 				);
+				const teamWardsPlaced = teamPlayers.reduce(
+					(sum, player) => sum + (player.vision?.wards_placed ?? 0),
+					0
+				);
+				const objectiveCounts = Array.isArray(team.objectives_from_scoreboard_order)
+					? team.objectives_from_scoreboard_order
+					: null;
+				const baseName = team.name ?? `Team ${index + 1}`;
+				const displayName =
+					allowCustomLabels &&
+					typeof team.displayName === 'string' &&
+					team.displayName.trim().length
+						? team.displayName.trim()
+						: undefined;
+				const shortName =
+					allowCustomLabels && typeof team.shortName === 'string' && team.shortName.trim().length
+						? team.shortName.trim()
+						: undefined;
+				// Only group by display/short name when the current view is tournament-only.
+				const teamName = allowCustomLabels ? (displayName ?? shortName ?? baseName) : baseName;
 
-				if (winningTeams.has(index)) {
-					accumulator.wins += 1;
+				teamAccumulator =
+					teamAccumulators.get(teamName) ??
+					teamAccumulators.set(teamName, createTeamAccumulator(teamName)).get(teamName)!;
+
+				// Preserve the first non-empty display/short name we encounter for this team bucket.
+				if (allowCustomLabels && !teamAccumulator.displayName && displayName) {
+					teamAccumulator.displayName = displayName;
+				}
+				if (allowCustomLabels && !teamAccumulator.shortName && shortName) {
+					teamAccumulator.shortName = shortName;
 				}
 
-				const championAccumulator =
-					championAccumulators.get(champion) ??
-					championAccumulators.set(champion, createChampionAccumulator(champion)).get(champion)!;
-
-				championAccumulator.picks += 1;
-				championAccumulator.totalDamageToChamps += damageToChamps;
-				championAccumulator.kills += playerKills;
-				championAccumulator.deaths += playerDeaths;
-				championAccumulator.assists += playerAssists;
-				championAccumulator.totalDurationSeconds += game.durationSeconds;
-				championAccumulator.totalCs += cs;
-				championAccumulator.totalGold += goldEarned;
-
+				teamAccumulator.games += 1;
 				if (winningTeams.has(index)) {
-					championAccumulator.wins += 1;
+					teamAccumulator.wins += 1;
 				}
-
-				totalPickOccurrences += 1;
+				teamAccumulator.kills += Number(kills ?? 0);
+				teamAccumulator.deaths += Number(deaths ?? 0);
+				teamAccumulator.assists += Number(assists ?? 0);
+				teamAccumulator.gold += Number(team.team_gold_earned_display ?? 0);
+				teamAccumulator.totalDamageToChamps += teamDamageTotal;
+				teamAccumulator.totalDamageToObjectives += teamObjectiveDamage;
+				teamAccumulator.totalVisionScore += teamVisionScore;
+				teamAccumulator.totalWardsPlaced += teamWardsPlaced;
+				const towersThisGame = objectiveCounts
+					? objectiveValueAt(objectiveCounts, 0)
+					: teamPlayers.reduce((total, player) => total + (player.misc?.towers_destroyed ?? 0), 0);
+				teamAccumulator.towers += towersThisGame;
+				if (objectiveCounts) {
+					const baronsThisGame = objectiveValueAt(objectiveCounts, 2);
+					const dragonsThisGame = objectiveValueAt(objectiveCounts, 3);
+					teamAccumulator.barons += baronsThisGame;
+					teamAccumulator.dragons += dragonsThisGame;
+					teamAccumulator.objectiveControl += baronsThisGame + dragonsThisGame;
+					teamAccumulator.objectiveGames += 1;
+				}
+				if (hasRecordedFirstBlood) {
+					teamAccumulator.firstBloodGames += 1;
+					if (index === firstBloodTeamIndex) {
+						teamAccumulator.firstBloods += 1;
+					}
+				}
 			}
 
-			(team.bans ?? []).forEach((ban) => {
-				const champion = ban?.trim();
-				if (!champion) return;
+			if (needsTeamSummaries || needsPlayerAccumulators || needsChampionAccumulators) {
+				for (const player of teamPlayers) {
+					const name = player.summoner ?? 'Unknown Summoner';
+					const champion = player.champion ?? 'Unknown Champion';
+					const {
+						kills: playerKills,
+						deaths: playerDeaths,
+						assists: playerAssists
+					} = parseKda(player.combat?.kda);
+					const damageToChamps = player.damage_dealt?.total_to_champions ?? 0;
+					const cs =
+						(player.income_and_minions?.minions_killed ?? 0) +
+						(player.income_and_minions?.neutral_minions_killed ?? 0);
+					const visionScore = player.vision?.vision_score ?? 0;
+					const wardsPlaced = player.vision?.wards_placed ?? 0;
+					const goldEarned = player.income_and_minions?.gold_earned ?? 0;
+					const damageShare =
+						teamDamageTotal > 0 && Number.isFinite(damageToChamps)
+							? Math.max(0, damageToChamps) / teamDamageTotal
+							: 0;
 
-				const championAccumulator =
-					championAccumulators.get(champion) ??
-					championAccumulators
-						.set(champion, {
+					if (needsTeamSummaries && teamAccumulator) {
+						const teamContribution =
+							teamAccumulator.playerContributions.get(name) ??
+							teamAccumulator.playerContributions
+								.set(name, {
+									name,
+									games: 0,
+									damage: 0,
+									objectiveDamage: 0,
+									visionScore: 0,
+									wardsPlaced: 0,
+									damageShareSum: 0,
+									kills: 0,
+									deaths: 0,
+									assists: 0,
+									championCounts: new Map()
+								})
+								.get(name)!;
+
+						teamContribution.games += 1;
+						teamContribution.damage += damageToChamps;
+						teamContribution.objectiveDamage +=
+							player.damage_dealt?.total_damage_to_objectives ?? 0;
+						teamContribution.visionScore += visionScore;
+						teamContribution.wardsPlaced += wardsPlaced;
+						teamContribution.damageShareSum += damageShare;
+						teamContribution.kills += playerKills;
+						teamContribution.deaths += playerDeaths;
+						teamContribution.assists += playerAssists;
+						teamContribution.championCounts.set(
 							champion,
-							picks: 0,
-							wins: 0,
-							bans: 0,
-							totalDamageToChamps: 0,
-							kills: 0,
-							deaths: 0,
-							assists: 0,
-							totalDurationSeconds: 0,
-							totalCs: 0,
-							totalGold: 0
-						})
-						.get(champion)!;
+							(teamContribution.championCounts.get(champion) ?? 0) + 1
+						);
+					}
 
-				championAccumulator.bans += 1;
+					if (needsPlayerAccumulators) {
+						const accumulator =
+							playerAccumulators.get(name) ??
+							playerAccumulators.set(name, createPlayerAccumulator(name)).get(name)!;
+
+						accumulator.teams.add(teamTagFromRaw(team));
+						accumulator.games += 1;
+						accumulator.kills += playerKills;
+						accumulator.deaths += playerDeaths;
+						accumulator.assists += playerAssists;
+						accumulator.totalDamageToChamps += damageToChamps;
+						accumulator.totalCs += cs;
+						accumulator.totalVisionScore += visionScore;
+						accumulator.totalWardsPlaced += wardsPlaced;
+						accumulator.totalDurationSeconds += game.durationSeconds;
+						accumulator.damageShareSum += damageShare;
+						accumulator.damageShareSamples += damageShare > 0 ? 1 : 0;
+						accumulator.goldEarned += goldEarned;
+						accumulator.championCounts.set(
+							champion,
+							(accumulator.championCounts.get(champion) ?? 0) + 1
+						);
+
+						if (winningTeams.has(index)) {
+							accumulator.wins += 1;
+						}
+					}
+
+					if (needsChampionAccumulators) {
+						const championAccumulator =
+							championAccumulators.get(champion) ??
+							championAccumulators
+								.set(champion, createChampionAccumulator(champion))
+								.get(champion)!;
+
+						championAccumulator.picks += 1;
+						championAccumulator.totalDamageToChamps += damageToChamps;
+						championAccumulator.kills += playerKills;
+						championAccumulator.deaths += playerDeaths;
+						championAccumulator.assists += playerAssists;
+						championAccumulator.totalDurationSeconds += game.durationSeconds;
+						championAccumulator.totalCs += cs;
+						championAccumulator.totalGold += goldEarned;
+
+						if (winningTeams.has(index)) {
+							championAccumulator.wins += 1;
+						}
+
+						totalPickOccurrences += 1;
+					}
+				}
+			}
+
+			if (needsChampionAccumulators) {
+				(team.bans ?? []).forEach((ban) => {
+					const champion = ban?.trim();
+					if (!champion) return;
+
+					const championAccumulator =
+						championAccumulators.get(champion) ??
+						championAccumulators.set(champion, createChampionAccumulator(champion)).get(champion)!;
+
+					championAccumulator.bans += 1;
+				});
+			}
+		});
+
+		if (needsMatchTimeline) {
+			const sortedTeams = [...game.teams].sort(
+				(a, b) => (b.team_gold_earned_display ?? 0) - (a.team_gold_earned_display ?? 0)
+			);
+			const winner = sortedTeams[0];
+			const loser = sortedTeams[1];
+
+			matchTimeline.push({
+				code: `#${game.id.toUpperCase()}`,
+				games:
+					winner && loser
+						? `${winner.name ?? 'Team A'} ${winner.kills_deaths_assists?.[0] ?? 0} - ${
+								loser.kills_deaths_assists?.[0] ?? 0
+							} ${loser.name ?? 'Team B'}`
+						: `${winner?.name ?? 'Team'} victory`,
+				result: winner?.name ?? 'Victory',
+				keyMoment: null,
+				date: game.meta.date ?? '--',
+				duration: game.meta.game_time ?? formatDuration(game.durationSeconds)
 			});
-		});
-
-		const sortedTeams = [...game.teams].sort(
-			(a, b) => (b.team_gold_earned_display ?? 0) - (a.team_gold_earned_display ?? 0)
-		);
-		const winner = sortedTeams[0];
-		const loser = sortedTeams[1];
-
-		matchTimeline.push({
-			code: `#${game.id.toUpperCase()}`,
-			games:
-				winner && loser
-					? `${winner.name ?? 'Team A'} ${winner.kills_deaths_assists?.[0] ?? 0} - ${
-							loser.kills_deaths_assists?.[0] ?? 0
-						} ${loser.name ?? 'Team B'}`
-					: `${winner?.name ?? 'Team'} victory`,
-			result: winner?.name ?? 'Victory',
-			keyMoment: null,
-			date: game.meta.date ?? '--',
-			duration: game.meta.game_time ?? formatDuration(game.durationSeconds)
-		});
+		}
 	}
 
-	const overviewMetrics = buildOverview(
-		totalGames,
-		totalDurationSeconds,
-		teamKdaValues,
-		killDifferentials
-	);
-	const playerHighlights = buildPlayerHighlights(playerAccumulators, scope);
-	const playerDetails = buildPlayerDetails(playerAccumulators);
-	const { championAnalytics, championDetails } = buildChampionStats(
-		championAccumulators,
-		totalPickOccurrences,
-		totalGames
-	);
-	const teamSummaries = buildTeamSummaries(teamAccumulators);
-	const pickupSeasons = Array.from(pickupSeasonCounts.entries())
-		.map(([id, games]) => ({ id, label: id, games }))
-		.sort((a, b) => b.id.localeCompare(a.id));
+	const overviewMetrics = needsOverview
+		? buildOverview(totalGames, totalDurationSeconds, teamKdaValues, killDifferentials)
+		: [];
+	const playerHighlights = needsPlayerHighlights
+		? buildPlayerHighlights(playerAccumulators, scope)
+		: [];
+	const playerDetails = needsPlayerDetails ? buildPlayerDetails(playerAccumulators) : [];
+	const championStats = needsChampionAccumulators
+		? buildChampionStats(championAccumulators, totalPickOccurrences, totalGames)
+		: { championAnalytics: [], championDetails: [] };
+	const teamSummaries = needsTeamSummaries ? buildTeamSummaries(teamAccumulators) : [];
+	const pickupSeasons = needsPickupSeasons
+		? Array.from(pickupSeasonCounts.entries())
+				.map(([id, games]) => ({ id, label: id, games }))
+				.sort((a, b) => b.id.localeCompare(a.id))
+		: [];
 
 	const lastUpdated = games[0]?.meta.date ?? null;
 
@@ -985,8 +1117,8 @@ async function buildStats(collectionId?: string, scope?: StatsScopeFilter): Prom
 		overviewMetrics,
 		teamSummaries,
 		playerHighlights,
-		championAnalytics,
-		championDetails,
+		championAnalytics: needsChampionAnalytics ? championStats.championAnalytics : [],
+		championDetails: needsChampionDetails ? championStats.championDetails : [],
 		playerDetails,
 		matchTimeline,
 		totalGames,

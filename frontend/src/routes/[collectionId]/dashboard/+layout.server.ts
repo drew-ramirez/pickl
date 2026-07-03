@@ -1,18 +1,27 @@
 import type { LayoutServerLoad } from './$types';
-import { loadStats } from '$lib/server/stats-aggregator';
+import { loadStats, type StatsSection } from '$lib/server/stats-aggregator';
 import { parseDashboardScope } from './scope-filter';
 
 export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 	const parentData = await parent();
 	const isPickemsRoute = url.pathname.includes('/pickems');
+	const isMatchesRoute = url.pathname.includes('/matches');
+	const shouldLoadStats = !isPickemsRoute && !isMatchesRoute;
 	const scope = parseDashboardScope(url.searchParams.get('scope'));
-	const stats = isPickemsRoute ? null : await loadStats(params.collectionId, scope);
+	const statsSections = getStatsSectionsForPath(url.pathname);
+	const stats = shouldLoadStats
+		? await loadStats(params.collectionId, scope, { sections: statsSections })
+		: null;
 	const pickupSeasons =
 		stats?.pickupSeasons && stats.pickupSeasons.length
 			? stats.pickupSeasons
 			: isPickemsRoute
 				? []
-				: ((await loadStats(params.collectionId, undefined)).pickupSeasons ?? []);
+				: ((
+						await loadStats(params.collectionId, undefined, {
+							sections: ['pickupSeasons']
+						})
+					).pickupSeasons ?? []);
 	const trimmedStats = isPickemsRoute ? null : trimStatsForPath(url.pathname, stats);
 
 	return {
@@ -24,6 +33,18 @@ export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 		collectionId: params.collectionId ?? 'default'
 	};
 };
+
+function getStatsSectionsForPath(pathname: string): readonly StatsSection[] {
+	if (pathname.includes('/players')) {
+		return ['players'];
+	}
+
+	if (pathname.includes('/champions')) {
+		return ['champions', 'championAnalytics'];
+	}
+
+	return ['overview', 'teams', 'playerHighlights', 'championAnalytics', 'sourceSummary'];
+}
 
 function trimStatsForPath(pathname: string, stats: Awaited<ReturnType<typeof loadStats>> | null) {
 	if (!stats) return stats;
