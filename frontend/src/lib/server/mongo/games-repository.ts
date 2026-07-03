@@ -1,7 +1,15 @@
 import { env } from '$env/dynamic/private';
 import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
 import { getDatabase } from './client';
-import { buildGameFilter, type GameScope, type GameScopeFilter } from './game-query';
+import {
+	buildGameFilter,
+	buildGameSearchFilter,
+	buildGameSearchPipeline,
+	normalizeSearchLimit,
+	type GameScope,
+	type GameScopeFilter,
+	type GameSearchCriteria
+} from './game-query';
 
 export type { GameScope, GameScopeFilter } from './game-query';
 
@@ -49,6 +57,35 @@ export interface UpsertGameResult {
 function getCollectionName(): string {
 	return env.MONGODB_GAMES_COLLECTION || 'games';
 }
+
+function getSearchIndexName(): string {
+	return env.MONGODB_GAMES_SEARCH_INDEX || 'games_search';
+}
+
+function allowRegexSearchFallback(): boolean {
+	return env.MONGODB_SEARCH_FALLBACK === 'regex' || env.ALLOW_MONGO_REGEX_SEARCH === '1';
+}
+
+export const SEARCH_RESULT_PROJECTION: Document = {
+	slug: 1,
+	collectionId: 1,
+	leagueId: 1,
+	leagueName: 1,
+	collectionIds: 1,
+	scope: 1,
+	tournamentId: 1,
+	tournamentName: 1,
+	tournamentStageId: 1,
+	tags: 1,
+	notes: 1,
+	meta: 1,
+	'teams.name': 1,
+	'teams.displayName': 1,
+	'teams.shortName': 1,
+	'teams.kills_deaths_assists': 1,
+	'teams.players.summoner': 1,
+	'teams.players.champion': 1
+};
 
 function normalizeSegment(value: string): string {
 	return value
@@ -272,4 +309,37 @@ export async function listGamesOffset(
 	const skip = Math.max(0, opts?.skip ?? 0);
 	const filter = buildGameFilter(collectionId, scopeFilter);
 	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+}
+
+export async function searchGames(criteria: GameSearchCriteria): Promise<WithId<GameDocument>[]> {
+	const collection = await getGamesCollection();
+	const limit = normalizeSearchLimit(criteria.limit, 10, 25);
+
+	try {
+		return await collection
+			.aggregate<WithId<GameDocument>>(
+				buildGameSearchPipeline(criteria, {
+					indexName: getSearchIndexName(),
+					limit,
+					projection: SEARCH_RESULT_PROJECTION
+				})
+			)
+			.toArray();
+	} catch (error) {
+		if (!allowRegexSearchFallback()) {
+			throw new Error(
+				`[games-search] Atlas Search failed and regex fallback is disabled: ${
+					error instanceof Error ? error.message : String(error)
+				}`
+			);
+		}
+
+		console.warn('[games-search] Atlas Search failed; using explicit regex fallback', error);
+		const filter = buildGameSearchFilter(criteria);
+		return collection
+			.find(filter, { projection: SEARCH_RESULT_PROJECTION })
+			.sort({ 'meta.date': -1, createdAt: -1, _id: -1 })
+			.limit(limit)
+			.toArray();
+	}
 }
