@@ -58,6 +58,19 @@ export async function redisGet<T>(
 	}
 }
 
+export async function redisMGet<T extends unknown[]>(
+	keys: string[],
+	options?: { timeoutMs?: number }
+): Promise<T | null> {
+	if (!redis || !keys.length) return null;
+	try {
+		return await withTimeout(redis.mget<T>(...keys), options?.timeoutMs);
+	} catch (error) {
+		console.warn('[redis] mget failed', { keys, error });
+		return null;
+	}
+}
+
 export async function redisSet(
 	key: string,
 	value: unknown,
@@ -73,6 +86,21 @@ export async function redisSet(
 	} catch (error) {
 		console.warn('[redis] set failed', { key, error });
 		return false;
+	}
+}
+
+export async function redisIncrement(
+	key: string,
+	options?: { timeoutMs?: number }
+): Promise<number | null> {
+	if (!redis) return null;
+	try {
+		const result = await withTimeout(redis.incr(key), options?.timeoutMs);
+		const parsed = Number(result);
+		return Number.isFinite(parsed) ? parsed : null;
+	} catch (error) {
+		console.warn('[redis] incr failed', { key, error });
+		return null;
 	}
 }
 

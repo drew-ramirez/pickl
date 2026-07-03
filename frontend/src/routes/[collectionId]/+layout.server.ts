@@ -5,7 +5,8 @@ import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listTournaments } from '$lib/server/mongo/tournaments-repository';
 import { loadCollectionAssets } from '$lib/server/collection-assets';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
-import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { redisAvailable, redisMGet, redisSet } from '$lib/server/redis';
+import { createVersionedRedisKey, getCacheDomainVersion, logCacheMetric } from '$lib/server/cache';
 
 const FALLBACK_NAME = 'Demo Collection';
 const COLLECTION_TTL_SECONDS = 30 * 60;
@@ -30,8 +31,14 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 		: null;
 
 	const assets = await loadCollectionAssets(collectionId);
-	const metaKey = redisKey('collection', 'meta', collectionId);
-	const tournamentsKey = redisKey('collection', 'tournaments', collectionId);
+	const cacheVersion = await getCacheDomainVersion('collection', [collectionId]);
+	const metaKey = createVersionedRedisKey('collection', cacheVersion, 'meta', collectionId);
+	const tournamentsKey = createVersionedRedisKey(
+		'collection',
+		cacheVersion,
+		'tournaments',
+		collectionId
+	);
 
 	if (!hasMongoConfiguration()) {
 		return {
@@ -48,14 +55,16 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 	}
 
 	if (redisAvailable) {
-		const [cachedCollection, cachedTournaments] = await Promise.all([
-			redisGet<Awaited<ReturnType<typeof getCollectionById>>>(metaKey),
-			redisGet<Awaited<ReturnType<typeof listTournaments>>>(tournamentsKey)
-		]);
+		const [cachedCollection, cachedTournaments] = (await redisMGet<
+			[
+				Awaited<ReturnType<typeof getCollectionById>> | null,
+				Awaited<ReturnType<typeof listTournaments>> | null
+			]
+		>([metaKey, tournamentsKey])) ?? [null, null];
 
 		if (cachedCollection && cachedTournaments) {
-			logCache('hit', metaKey);
-			logCache('hit', tournamentsKey);
+			logCacheMetric('collection', 'hit', metaKey);
+			logCacheMetric('collection', 'hit', tournamentsKey);
 			return {
 				collection: cachedCollection,
 				tournaments: cachedTournaments,
@@ -65,8 +74,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 				assets
 			};
 		}
-		logCache('miss', metaKey);
-		logCache('miss', tournamentsKey);
+		logCacheMetric('collection', 'miss', metaKey);
+		logCacheMetric('collection', 'miss', tournamentsKey);
 	}
 
 	const existing = await getCollectionById(collectionId);
@@ -80,8 +89,10 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			void redisSet(tournamentsKey, tournaments, { ttlSeconds: TOURNAMENTS_TTL_SECONDS }).catch(
 				(err) => console.warn('[collections] Failed to cache tournaments', err)
 			);
-			logCache('set', metaKey, { ttlSeconds: COLLECTION_TTL_SECONDS });
-			logCache('set', tournamentsKey, { ttlSeconds: TOURNAMENTS_TTL_SECONDS });
+			logCacheMetric('collection', 'set', metaKey, { ttlSeconds: COLLECTION_TTL_SECONDS });
+			logCacheMetric('collection', 'set', tournamentsKey, {
+				ttlSeconds: TOURNAMENTS_TTL_SECONDS
+			});
 		}
 
 		return {
@@ -109,8 +120,10 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			void redisSet(tournamentsKey, tournaments, { ttlSeconds: TOURNAMENTS_TTL_SECONDS }).catch(
 				(err) => console.warn('[collections] Failed to cache default tournaments', err)
 			);
-			logCache('set', metaKey, { ttlSeconds: COLLECTION_TTL_SECONDS });
-			logCache('set', tournamentsKey, { ttlSeconds: TOURNAMENTS_TTL_SECONDS });
+			logCacheMetric('collection', 'set', metaKey, { ttlSeconds: COLLECTION_TTL_SECONDS });
+			logCacheMetric('collection', 'set', tournamentsKey, {
+				ttlSeconds: TOURNAMENTS_TTL_SECONDS
+			});
 		}
 
 		return {
