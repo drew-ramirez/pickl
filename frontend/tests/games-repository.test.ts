@@ -35,6 +35,7 @@ vi.mock('$lib/server/mongo/client', () => ({
 
 import {
 	SEARCH_RESULT_PROJECTION,
+	buildPickupSeasonCountsPipeline,
 	encodeGameCursor,
 	listGamesCursorPage,
 	searchGames
@@ -56,6 +57,30 @@ describe('games repository search', () => {
 			'teams.players.summoner': 1,
 			'teams.players.champion': 1
 		});
+	});
+
+	it('builds pickup season counts as a Mongo aggregation', () => {
+		expect(buildPickupSeasonCountsPipeline('tcs')).toEqual([
+			{
+				$match: {
+					$and: [{ collectionId: 'tcs' }, { scope: 'pickup' }]
+				}
+			},
+			{
+				$project: {
+					yearMatch: {
+						$regexFind: {
+							input: { $ifNull: [{ $toString: '$meta.date' }, ''] },
+							regex: /(20\d{2}|19\d{2})/
+						}
+					}
+				}
+			},
+			{ $project: { year: { $arrayElemAt: ['$yearMatch.captures', 0] } } },
+			{ $match: { year: { $type: 'string' } } },
+			{ $group: { _id: { $concat: ['S', '$year'] }, games: { $sum: 1 } } },
+			{ $sort: { _id: -1 } }
+		]);
 	});
 
 	it('applies cursor pagination filters after collection scope', async () => {

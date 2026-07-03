@@ -3,12 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	redisGet: vi.fn(),
 	redisSet: vi.fn(),
+	hasMongoConfiguration: vi.fn(),
+	listPickupSeasonCounts: vi.fn(),
 	getStatsSnapshot: vi.fn(),
 	saveStatsSnapshot: vi.fn(),
 	loadGames: vi.fn()
 }));
 
-const { redisGet, redisSet, getStatsSnapshot, saveStatsSnapshot, loadGames } = mocks;
+const {
+	redisGet,
+	redisSet,
+	hasMongoConfiguration,
+	listPickupSeasonCounts,
+	getStatsSnapshot,
+	saveStatsSnapshot,
+	loadGames
+} = mocks;
 
 vi.mock('$lib/server/redis', () => ({
 	redisAvailable: true,
@@ -24,6 +34,14 @@ vi.mock('$lib/server/redis', () => ({
 	logCache: vi.fn()
 }));
 
+vi.mock('$lib/server/mongo/client', () => ({
+	hasMongoConfiguration: mocks.hasMongoConfiguration
+}));
+
+vi.mock('$lib/server/mongo/games-repository', () => ({
+	listPickupSeasonCounts: mocks.listPickupSeasonCounts
+}));
+
 vi.mock('$lib/server/mongo/stats-snapshots-repository', () => ({
 	getStatsSnapshot: mocks.getStatsSnapshot,
 	saveStatsSnapshot: mocks.saveStatsSnapshot
@@ -34,7 +52,7 @@ vi.mock('$lib/server/stats/loaders', () => ({
 	sortGames: (games: unknown[]) => games
 }));
 
-import { invalidateStatsCache, loadStats } from '$lib/server/stats-aggregator';
+import { invalidateStatsCache, loadPickupSeasons, loadStats } from '$lib/server/stats-aggregator';
 import type { LoadedGame, StatsPageData } from '$lib/server/stats/types';
 
 function cachedStats(totalGames: number): StatsPageData {
@@ -128,6 +146,8 @@ describe('stats cache behavior', () => {
 		redisSet.mockResolvedValue(true);
 		saveStatsSnapshot.mockResolvedValue(undefined);
 		loadGames.mockResolvedValue([loadedGame()]);
+		hasMongoConfiguration.mockReturnValue(false);
+		listPickupSeasonCounts.mockResolvedValue([]);
 	});
 
 	it('forceRecompute bypasses stale Redis and Mongo snapshots', async () => {
@@ -201,5 +221,38 @@ describe('stats cache behavior', () => {
 				scopeKey: 'scope=all|section=sections~3aplayers|version=11'
 			})
 		);
+	});
+	it('caches pickup seasons by collection version', async () => {
+		redisGet.mockImplementation(async (key: string) => (key.includes(':version:') ? 12 : null));
+		hasMongoConfiguration.mockReturnValue(true);
+		listPickupSeasonCounts.mockResolvedValue([{ id: 'S2026', label: 'S2026', games: 3 }]);
+
+		await expect(loadPickupSeasons('tcs')).resolves.toEqual([
+			{ id: 'S2026', label: 'S2026', games: 3 }
+		]);
+		await expect(loadPickupSeasons('tcs')).resolves.toEqual([
+			{ id: 'S2026', label: 'S2026', games: 3 }
+		]);
+
+		expect(listPickupSeasonCounts).toHaveBeenCalledOnce();
+		expect(loadGames).not.toHaveBeenCalled();
+	});
+
+	it('falls back to pickup games when Mongo season aggregation is empty', async () => {
+		redisGet.mockImplementation(async (key: string) => (key.includes(':version:') ? 13 : null));
+		hasMongoConfiguration.mockReturnValue(true);
+		listPickupSeasonCounts.mockResolvedValue([]);
+		const secondGame = loadedGame();
+		secondGame.id = 'game-2';
+		secondGame.meta = { ...secondGame.meta, date: '2025/12/31' };
+		loadGames.mockResolvedValue([loadedGame(), secondGame]);
+
+		await expect(loadPickupSeasons('tcs')).resolves.toEqual([
+			{ id: 'S2026', label: 'S2026', games: 1 },
+			{ id: 'S2025', label: 'S2025', games: 1 }
+		]);
+
+		expect(listPickupSeasonCounts).toHaveBeenCalledWith('tcs');
+		expect(loadGames).toHaveBeenCalledWith('tcs', { scope: 'pickup' });
 	});
 });

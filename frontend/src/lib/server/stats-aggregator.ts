@@ -23,6 +23,8 @@ import {
 	determineWinningTeamIndices
 } from './stats/compute-utils';
 import { getStatsSnapshot, saveStatsSnapshot } from './mongo/stats-snapshots-repository';
+import { hasMongoConfiguration } from './mongo/client';
+import { listPickupSeasonCounts } from './mongo/games-repository';
 import type {
 	ChampionAccumulator,
 	PlayerAccumulator,
@@ -46,10 +48,12 @@ export type {
 } from './stats/types';
 
 const STATS_CACHE_TTL_MS = 30_000;
+const PICKUP_SEASONS_CACHE_TTL_MS = 60_000;
 const STATS_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
 const STATS_REDIS_TTL_SECONDS = 10 * 60;
 
 type CacheKey = string;
+type PickupSeason = NonNullable<StatsPageData['pickupSeasons']>[number];
 export type StatsSection =
 	| 'overview'
 	| 'teams'
@@ -75,6 +79,8 @@ interface StatsCacheEntry {
 
 const statsCache = new Map<CacheKey, StatsCacheEntry>();
 const statsCachePromises = new Map<CacheKey, Promise<StatsPageData>>();
+const pickupSeasonsCache = new Map<string, { data: PickupSeason[]; expiresAt: number }>();
+const pickupSeasonsPromises = new Map<string, Promise<PickupSeason[]>>();
 
 const FULL_STATS_SECTIONS: readonly StatsSection[] = [
 	'overview',
@@ -150,10 +156,34 @@ function prunePendingPromises(predicate: (key: CacheKey) => boolean): void {
 	}
 }
 
+function invalidatePickupSeasonsCache(collectionId?: string): void {
+	if (!collectionId) {
+		pickupSeasonsCache.clear();
+		pickupSeasonsPromises.clear();
+		return;
+	}
+
+	const normalizedCollectionId = normalizeCollectionId(collectionId);
+	for (const key of pickupSeasonsCache.keys()) {
+		const [, keyCollection] = key.split('::');
+		if (keyCollection === normalizedCollectionId) {
+			pickupSeasonsCache.delete(key);
+		}
+	}
+	for (const key of pickupSeasonsPromises.keys()) {
+		const [, keyCollection] = key.split('::');
+		if (keyCollection === normalizedCollectionId) {
+			pickupSeasonsPromises.delete(key);
+		}
+	}
+}
+
 export function invalidateStatsCache(
 	options: { collectionId?: string; scope?: StatsScopeFilter } = {}
 ): void {
-	if (!statsCache.size && !statsCachePromises.size) return;
+	const hasStatsCache = statsCache.size > 0 || statsCachePromises.size > 0;
+	const hasPickupSeasonsCache = pickupSeasonsCache.size > 0 || pickupSeasonsPromises.size > 0;
+	if (!hasStatsCache && !hasPickupSeasonsCache) return;
 
 	const normalizedCollection = options.collectionId
 		? normalizeCollectionId(options.collectionId)
@@ -163,9 +193,13 @@ export function invalidateStatsCache(
 	if (!normalizedCollection && !scopeKey) {
 		statsCache.clear();
 		statsCachePromises.clear();
+		invalidatePickupSeasonsCache();
 		return;
 	}
 
+	if (options.collectionId) {
+		invalidatePickupSeasonsCache(options.collectionId);
+	}
 
 	for (const [key, entry] of statsCache.entries()) {
 		const matchesCollection = normalizedCollection
@@ -183,6 +217,62 @@ export function invalidateStatsCache(
 		const matchesScope = scopeKey ? keyScope === scopeKey : true;
 		return matchesCollection && matchesScope;
 	});
+}
+
+export async function loadPickupSeasons(collectionId?: string): Promise<PickupSeason[]> {
+	const normalizedCollectionId = normalizeCollectionId(collectionId);
+	const cacheVersion = await getCacheDomainVersion('games', [normalizedCollectionId]);
+	const cacheKey = `${cacheVersion}::${normalizedCollectionId}`;
+	const cached = pickupSeasonsCache.get(cacheKey);
+	if (cached && cached.expiresAt > Date.now()) {
+		return cached.data;
+	}
+
+	const pending = pickupSeasonsPromises.get(cacheKey);
+	if (pending) {
+		return pending;
+	}
+
+	const promise = buildPickupSeasons(collectionId);
+	pickupSeasonsPromises.set(cacheKey, promise);
+
+	try {
+		const data = await promise;
+		pickupSeasonsCache.set(cacheKey, {
+			data,
+			expiresAt: Date.now() + PICKUP_SEASONS_CACHE_TTL_MS
+		});
+		return data;
+	} finally {
+		pickupSeasonsPromises.delete(cacheKey);
+	}
+}
+
+async function buildPickupSeasons(collectionId?: string): Promise<PickupSeason[]> {
+	if (hasMongoConfiguration()) {
+		try {
+			const mongoSeasons = await listPickupSeasonCounts(collectionId);
+			if (mongoSeasons.length) {
+				return mongoSeasons;
+			}
+		} catch (error) {
+			console.warn('[stats-aggregator] Failed to load pickup seasons from MongoDB:', error);
+		}
+	}
+
+	const games = await loadGames(collectionId, { scope: 'pickup' });
+	const pickupSeasonCounts = new Map<string, number>();
+
+	for (const game of games) {
+		const season = deriveSeasonFromDate(game.meta.date);
+		if (season) {
+			pickupSeasonCounts.set(season, (pickupSeasonCounts.get(season) ?? 0) + 1);
+		}
+	}
+
+	return Array.from(pickupSeasonCounts.entries())
+		.map(([id, games]) => ({ id, label: id, games }))
+		.sort((a, b) => b.id.localeCompare(a.id));
 }
 
 function buildOverview(
@@ -637,7 +727,9 @@ export async function loadStats(
 
 	// Try persistent snapshot before computing
 	if (!forceRecompute) {
-		const snapshot = await getStatsSnapshot(normalizedCollectionId, snapshotScopeKey).catch(() => null);
+		const snapshot = await getStatsSnapshot(normalizedCollectionId, snapshotScopeKey).catch(
+			() => null
+		);
 		if (snapshot && (!snapshot.expiresAt || snapshot.expiresAt.getTime() > Date.now())) {
 			if (useCache) {
 				statsCache.set(cacheKey, {

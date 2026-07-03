@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { loadStats, type StatsSection } from '$lib/server/stats-aggregator';
+import { loadPickupSeasons, loadStats, type StatsSection } from '$lib/server/stats-aggregator';
 import { parseDashboardScope } from './scope-filter';
 
 export const load: LayoutServerLoad = async ({ params, parent, url }) => {
@@ -17,11 +17,7 @@ export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 			? stats.pickupSeasons
 			: isPickemsRoute
 				? []
-				: ((
-						await loadStats(params.collectionId, undefined, {
-							sections: ['pickupSeasons']
-						})
-					).pickupSeasons ?? []);
+				: await loadPickupSeasons(params.collectionId);
 	const trimmedStats = isPickemsRoute ? null : trimStatsForPath(url.pathname, stats);
 
 	return {

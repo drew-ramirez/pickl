@@ -497,3 +497,45 @@ export async function searchGames(criteria: GameSearchCriteria): Promise<WithId<
 			.toArray();
 	}
 }
+
+export async function listPickupSeasonCounts(
+	collectionId?: string
+): Promise<Array<{ id: string; label: string; games: number }>> {
+	const collection = await getGamesCollection();
+	const rows = await collection
+		.aggregate<{ _id: string; games: number }>(buildPickupSeasonCountsPipeline(collectionId))
+		.toArray();
+
+	return rows.map((row) => ({ id: row._id, label: row._id, games: row.games }));
+}
+
+export function buildPickupSeasonCountsPipeline(collectionId?: string): Document[] {
+	const filter = buildGameFilter(collectionId, { scope: 'pickup' });
+
+	return [
+		{ $match: filter },
+		{
+			$project: {
+				yearMatch: {
+					$regexFind: {
+						input: { $ifNull: [{ $toString: '$meta.date' }, ''] },
+						regex: /(20\d{2}|19\d{2})/
+					}
+				}
+			}
+		},
+		{
+			$project: {
+				year: { $arrayElemAt: ['$yearMatch.captures', 0] }
+			}
+		},
+		{ $match: { year: { $type: 'string' } } },
+		{
+			$group: {
+				_id: { $concat: ['S', '$year'] },
+				games: { $sum: 1 }
+			}
+		},
+		{ $sort: { _id: -1 } }
+	];
+}
