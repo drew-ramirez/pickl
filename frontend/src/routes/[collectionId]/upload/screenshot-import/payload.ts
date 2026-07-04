@@ -138,7 +138,9 @@ export function buildScreenshotGamePayload(params: {
 		firstBloodId
 	});
 	if (collectionId) {
-		payload.collectionIds = Array.from(new Set([...(payload.collectionIds ?? []), collectionId]));
+		payload.collectionId = collectionId;
+		delete payload.collectionIds;
+		delete payload.leagueId;
 	}
 	payload.scope = saveScope;
 	payload.tournamentId =

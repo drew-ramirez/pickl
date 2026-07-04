@@ -45,7 +45,7 @@ export const POST: RequestHandler = async (event) => {
 	invalidateStatsCache({ collectionId, scope: scopeFilter });
 
 	// compute and persist a fresh snapshot
-	const data = await loadStats(collectionId, scopeFilter);
+	const data = await loadStats(collectionId, scopeFilter, { forceRecompute: true });
 
 	return json(
 		{

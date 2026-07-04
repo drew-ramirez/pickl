@@ -1,58 +1,78 @@
 import type { PageServerLoad } from './$types';
-import { countGames, listGamesOffset } from '$lib/server/mongo/games-repository';
+import { listGamesCursorPage, MATCH_SUMMARY_PROJECTION } from '$lib/server/mongo/games-repository';
 import { buildMatchSummary } from '$lib/utils/matches';
-import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { redisAvailable, redisGet, redisSet } from '$lib/server/redis';
+import {
+	createVersionedRedisKey,
+	getCacheDomainVersion,
+	logCacheMetric,
+	normalizeScopeKey
+} from '$lib/server/cache';
+import { parseDashboardScope } from '../scope-filter';
+import { withPerfSpan } from '$lib/server/perf';
 
 const MATCHES_TTL_SECONDS = 5 * 60;
+const MAX_COMPAT_PAGE = 5;
 
-export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
+export const load: PageServerLoad = async (event) =>
+	withPerfSpan('route.dashboard.matches', () => loadMatchesPage(event), {
+		collectionId: event.params.collectionId ?? 'default'
+	});
+
+async function loadMatchesPage({ params, parent, url, setHeaders }: Parameters<PageServerLoad>[0]) {
 	const parentData = await parent();
-	const collectionId = parentData.collection?.collectionId as string | undefined;
-	const scopeFilter = parentData.scope;
+	const collectionId = params.collectionId;
+	const scopeFilter = parseDashboardScope(url.searchParams.get('scope'));
 	const scopeParam = url.searchParams.get('scope') ?? 'all';
 
-	const page = Math.max(1, Number(url.searchParams.get('page') || '1'));
+	const requestedPage = Math.max(1, Number(url.searchParams.get('page') || '1'));
 	const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit') || '10')));
-	const skip = (page - 1) * limit;
-	const cacheKey = redisKey(
+	const cursor = url.searchParams.get('cursor');
+	const canUseCompatOffset = !cursor && requestedPage > 1 && requestedPage <= MAX_COMPAT_PAGE;
+	const page = cursor ? 1 : canUseCompatOffset ? requestedPage : 1;
+	const skip = canUseCompatOffset ? (requestedPage - 1) * limit : 0;
+	const cacheVersion = await getCacheDomainVersion('games', [collectionId ?? 'default']);
+	const cacheKey = createVersionedRedisKey(
 		'matches',
+		cacheVersion,
 		collectionId ?? 'default',
-		scopeFilter?.scope ?? 'all',
-		scopeFilter?.tournamentId ?? 'all',
-		scopeFilter?.tournamentStageId ?? 'all',
-		page,
+		normalizeScopeKey(scopeFilter),
+		cursor ? `cursor=${cursor}` : `page=${page}`,
 		limit
 	);
 
-	type CachedMatches = { total: number; docs: any[] };
+	type CachedMatches = { docs: any[]; nextCursor: string | null; hasMore: boolean };
 	let cached: CachedMatches | null = null;
+
 	if (redisAvailable) {
 		cached = await redisGet<CachedMatches>(cacheKey);
-		if (cached) logCache('hit', cacheKey);
-		else logCache('miss', cacheKey);
+		if (cached) logCacheMetric('matches', 'hit', cacheKey);
+		else logCacheMetric('matches', 'miss', cacheKey);
 	}
 
-	let total: number;
-	let docs: any[];
+	let docs: CachedMatches['docs'];
+	let nextCursor: string | null;
+	let hasMore: boolean;
 
 	if (cached) {
-		total = cached.total;
-		docs = cached.docs;
+		({ docs, nextCursor, hasMore } = cached);
 	} else {
-		[total, docs] = await Promise.all([
-			countGames(collectionId, scopeFilter),
-			listGamesOffset(collectionId, scopeFilter, { limit, skip })
-		]);
+		({ docs, nextCursor, hasMore } = await listGamesCursorPage(collectionId, scopeFilter, {
+			limit,
+			cursor,
+			skip,
+			projection: MATCH_SUMMARY_PROJECTION
+		}));
 
 		if (redisAvailable) {
 			void redisSet(
 				cacheKey,
-				{ total, docs },
+				{ docs, nextCursor, hasMore },
 				{
 					ttlSeconds: MATCHES_TTL_SECONDS
 				}
 			).catch((err) => console.warn('[matches] Failed to cache matches page', err));
-			logCache('set', cacheKey, { ttlSeconds: MATCHES_TTL_SECONDS });
+			logCacheMetric('matches', 'set', cacheKey, { ttlSeconds: MATCHES_TTL_SECONDS });
 		}
 	}
 
@@ -65,8 +85,11 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 		matches: docs.map(buildMatchSummary),
 		page,
 		limit,
-		total,
+		total: docs.length,
+		nextCursor,
+		hasMore,
+		cursor,
 		fetchedAt: Date.now(),
 		scopeParam
 	};
-};
+}

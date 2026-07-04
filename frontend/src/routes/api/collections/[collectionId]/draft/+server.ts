@@ -10,7 +10,9 @@ import {
 } from '$lib/server/mongo/draft-board-repository';
 import {
 	getUserCollectionPermission,
-	isUserCollectionAdmin
+	getPermissionUserForSession,
+	canManageTournaments,
+	hasCollectionAccess as userHasCollectionAccess
 } from '$lib/server/mongo/users-repository';
 
 import { publishDraft } from '$lib/server/draft-sync';
@@ -124,9 +126,10 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const session = locals.session;
 
 	if (session) {
+		const permissionUser = await getPermissionUserForSession(session);
 		const hasCollectionAccess =
-			session.collections.includes(collectionId) ||
-			Boolean(getUserCollectionPermission(session, collectionId));
+			Boolean(permissionUser && userHasCollectionAccess(permissionUser, collectionId)) ||
+			Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 
 		if (!hasCollectionAccess) {
 			throw error(403, 'You do not have access to this collection.');
@@ -163,8 +166,9 @@ export const PUT: RequestHandler = async (event) => {
 			throw error(401, 'Authentication required.');
 		}
 
-		if (!isUserCollectionAdmin(session, collectionId)) {
-			throw error(403, 'Collection admin permissions are required.');
+		const permissionUser = await getPermissionUserForSession(session);
+		if (!permissionUser || !canManageTournaments(permissionUser, collectionId)) {
+			throw error(403, 'Collection manager permissions are required.');
 		}
 	}
 

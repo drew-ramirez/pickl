@@ -14,6 +14,10 @@
 			label: 'Screenshot Import'
 		},
 		{
+			href: `/${collectionId}/upload/queue`,
+			label: 'Parser Queue'
+		},
+		{
 			href: `/${collectionId}/upload/edit`,
 			label: 'Edit'
 		},

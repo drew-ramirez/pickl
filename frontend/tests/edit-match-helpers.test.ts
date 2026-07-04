@@ -189,8 +189,9 @@ describe('edit match helpers', () => {
 			collectionId: 'summer'
 		});
 
-		expect(payload.collectionIds).toEqual(['existing', 'summer']);
-		expect(payload.leagueId).toBe('league-1');
+		expect(payload.collectionId).toBe('summer');
+		expect(payload.collectionIds).toBeUndefined();
+		expect(payload.leagueId).toBeUndefined();
 		expect(payload.teams[0].players[0].summoner).toBe('Blue Player');
 		expect(payload.teams[0].players[0].damage_dealt.total_to_champions).toBe(24000);
 		expect(payload.teams[0].players[0].combat.first_blood).toBe(true);

@@ -12,14 +12,8 @@ export const GET: RequestHandler = async ({ params }) => {
 	const collectionId = params.collectionId;
 	if (!id) return json({ error: 'Missing id' }, { status: 400 });
 
-	const game = await getGameBySlugOrId(id);
+	const game = await getGameBySlugOrId(id, collectionId);
 	if (!game) return json({ error: 'Not found' }, { status: 404 });
-
-	if (collectionId) {
-		const belongs =
-			(game.collectionIds ?? []).includes(collectionId) || game.leagueId === collectionId;
-		if (!belongs) return json({ error: 'Not found' }, { status: 404 });
-	}
 
 	const { _id, ...rest } = game;
 	return json({ id: _id?.toString?.() ?? id, ...rest });

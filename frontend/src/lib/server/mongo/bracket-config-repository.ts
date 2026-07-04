@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
-import type { Collection, Document, WithId } from 'mongodb';
+import type { Collection, Document, IndexDescription, WithId } from 'mongodb';
 import { getDatabase } from './client';
+import { bumpCacheDomainVersionLater } from '../cache';
 
 export type BracketConfigSource = 'auto' | 'manual';
 
@@ -44,8 +45,44 @@ function getCollectionName(): string {
 	return env.MONGODB_BRACKET_CONFIGS_COLLECTION || 'bracket_configs';
 }
 
+const BRACKET_CONFIG_INDEXES: IndexDescription[] = [
+	{
+		key: { collectionId: 1, tournamentId: 1, stageId: 1 },
+		name: 'bracket_configs_collection_tournament_stage',
+		unique: true
+	},
+	{ key: { collectionId: 1, updatedAt: -1 }, name: 'bracket_configs_collection_updated' }
+];
+
+let bracketConfigIndexesPromise: Promise<void> | null = null;
+
+export async function ensureBracketConfigIndexes(): Promise<void> {
+	if (!bracketConfigIndexesPromise) {
+		bracketConfigIndexesPromise = getDatabase()
+			.then((db) =>
+				db
+					.collection<BracketConfigDocument>(getCollectionName())
+					.createIndexes(BRACKET_CONFIG_INDEXES)
+			)
+			.then(() => undefined)
+			.catch((error) => {
+				bracketConfigIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return bracketConfigIndexesPromise;
+}
+
+function scheduleBracketConfigIndexes(): void {
+	void ensureBracketConfigIndexes().catch((error) => {
+		console.warn('[bracket-config-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
+
 async function getBracketConfigsCollection(): Promise<Collection<BracketConfigDocument>> {
 	const db = await getDatabase();
+	scheduleBracketConfigIndexes();
 	return db.collection<BracketConfigDocument>(getCollectionName());
 }
 
@@ -172,6 +209,16 @@ export async function saveFirstRoundConfig(
 		},
 		{ upsert: true }
 	);
+
+	bumpCacheDomainVersionLater('bracket', [
+		collectionId.trim().toLowerCase(),
+		tournamentId.trim().toLowerCase(),
+		normalizedStage ?? 'all'
+	]);
+	bumpCacheDomainVersionLater('bracket', [
+		collectionId.trim().toLowerCase(),
+		tournamentId.trim().toLowerCase()
+	]);
 
 	const document = await collection.findOne(filter);
 	return document ? withoutMongoId(document) : null;

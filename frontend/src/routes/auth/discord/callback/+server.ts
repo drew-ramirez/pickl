@@ -129,6 +129,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 
 	if (!mergedPermissions[defaultCollectionId]) {
 		mergedPermissions[defaultCollectionId] = {
+			role: 'member',
 			isAdmin: false,
 			canEditPickems: true,
 			canInvite: false

@@ -62,15 +62,18 @@
 			<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
 				{#each podium as entry, index}
 					{@const rank = index + 1}
-					<article
-						class={`relative overflow-hidden rounded-[8px] border p-3 ${tierClasses(rank)}`}
-					>
+					<article class={`relative overflow-hidden rounded-[8px] border p-3 ${tierClasses(rank)}`}>
 						<div class="flex items-start justify-between gap-3">
 							<div class="flex min-w-0 items-center gap-3">
 								{#if entry.icon}
 									<img
 										src={entry.icon}
 										alt={entry.label}
+										width="56"
+										height="56"
+										loading="lazy"
+										decoding="async"
+										fetchpriority="low"
 										class="h-14 w-14 shrink-0 rounded-[6px] border border-black/45 object-cover shadow-[0_8px_20px_rgba(0,0,0,0.28)]"
 									/>
 								{:else}
@@ -119,6 +122,11 @@
 								<img
 									src={entry.icon}
 									alt={entry.label}
+									width="32"
+									height="32"
+									loading="lazy"
+									decoding="async"
+									fetchpriority="low"
 									class="h-8 w-8 shrink-0 rounded border border-[var(--border-default)] object-cover"
 								/>
 							{/if}

@@ -1,9 +1,9 @@
 import type { LayoutServerLoad } from './$types';
-import { getUserById, normalizeUserPickems } from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
-import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
+import { getPickEmTemplate, getUserTournamentPickems } from '$lib/server/mongo/pickems-repository';
 import type { PickEmTemplateDocument, UserTournamentPickems } from '$lib/types/pickems';
-import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { redisAvailable, redisGet, redisMGet, redisSet } from '$lib/server/redis';
+import { createVersionedRedisKey, getCacheDomainVersion, logCacheMetric } from '$lib/server/cache';
 
 const TEMPLATE_TTL_SECONDS = 45 * 60;
 const USER_PICKS_TTL_SECONDS = 15 * 60;
@@ -23,11 +23,44 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 	let userTournamentPickems: UserTournamentPickems | null = null;
 
 	if (selectedTournamentId) {
-		const templateKey = redisKey('pickems', 'template', collectionId, selectedTournamentId);
+		const cacheVersion = await getCacheDomainVersion('pickems', [
+			collectionId,
+			selectedTournamentId
+		]);
+		const templateKey = createVersionedRedisKey(
+			'pickems',
+			cacheVersion,
+			'template',
+			collectionId,
+			selectedTournamentId
+		);
+		const userId = locals.session?.userId ?? null;
+		const userKey = userId
+			? createVersionedRedisKey(
+					'pickems',
+					cacheVersion,
+					'user',
+					userId,
+					collectionId,
+					selectedTournamentId
+				)
+			: null;
 		if (redisAvailable) {
-			template = (await redisGet<PickEmTemplateDocument>(templateKey)) ?? null;
-			if (template) logCache('hit', templateKey);
-			else logCache('miss', templateKey);
+			if (userKey) {
+				const [cachedTemplate, cachedUserPickems] = (await redisMGet<
+					[PickEmTemplateDocument | null, UserTournamentPickems | null]
+				>([templateKey, userKey])) ?? [null, null];
+				template = cachedTemplate;
+				userTournamentPickems = cachedUserPickems;
+			} else {
+				template = (await redisGet<PickEmTemplateDocument>(templateKey)) ?? null;
+			}
+			if (template) logCacheMetric('pickems', 'hit', templateKey);
+			else logCacheMetric('pickems', 'miss', templateKey);
+			if (userKey) {
+				if (userTournamentPickems) logCacheMetric('pickems', 'hit', userKey);
+				else logCacheMetric('pickems', 'miss', userKey);
+			}
 		}
 
 		if (!template) {
@@ -39,34 +72,25 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 				void redisSet(templateKey, template, { ttlSeconds: TEMPLATE_TTL_SECONDS }).catch((err) =>
 					console.warn('[pickems] Failed to cache template', err)
 				);
-				logCache('set', templateKey, { ttlSeconds: TEMPLATE_TTL_SECONDS });
+				logCacheMetric('pickems', 'set', templateKey, { ttlSeconds: TEMPLATE_TTL_SECONDS });
 			}
 		}
 
-		if (locals.session) {
-			const userId = locals.session.userId;
-			const userKey = redisKey('pickems', 'user', userId, collectionId, selectedTournamentId);
-
-			if (redisAvailable) {
-				userTournamentPickems = (await redisGet<UserTournamentPickems>(userKey)) ?? null;
-				if (userTournamentPickems) logCache('hit', userKey);
-				else logCache('miss', userKey);
-			}
-
+		if (userId && userKey) {
 			if (!userTournamentPickems) {
-				const user = await getUserById(userId);
-				const pickems = normalizeUserPickems(user?.pickems) ?? [];
-				const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
-				userTournamentPickems =
-					collectionEntry?.tournaments.find(
-						(entry) => entry.tournamentId === selectedTournamentId
-					) ?? null;
+				userTournamentPickems = await getUserTournamentPickems(
+					collectionId,
+					selectedTournamentId,
+					userId
+				);
 
 				if (redisAvailable && userTournamentPickems) {
 					void redisSet(userKey, userTournamentPickems, {
 						ttlSeconds: USER_PICKS_TTL_SECONDS
 					}).catch((err) => console.warn('[pickems] Failed to cache user pickems', err));
-					logCache('set', userKey, { ttlSeconds: USER_PICKS_TTL_SECONDS });
+					logCacheMetric('pickems', 'set', userKey, {
+						ttlSeconds: USER_PICKS_TTL_SECONDS
+					});
 				}
 			}
 		}

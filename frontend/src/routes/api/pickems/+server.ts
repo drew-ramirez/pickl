@@ -1,10 +1,14 @@
 import { json, error, type RequestHandler } from '@sveltejs/kit';
-import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import {
-	getUserById,
-	getUserCollectionPermission,
 	saveUserPickems,
-	normalizeUserPickems
+	getPickEmTemplate,
+	getUserTournamentPickems
+} from '$lib/server/mongo/pickems-repository';
+import {
+	canSubmitPickems,
+	getPermissionUserForSession,
+	getUserCollectionPermission,
+	hasCollectionAccess as userHasCollectionAccess
 } from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import type {
@@ -31,9 +35,10 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		throw error(INVALID_REQUEST, 'collectionId and tournamentId are required.');
 	}
 
+	const permissionUser = await getPermissionUserForSession(session);
 	const hasCollectionAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
+		Boolean(permissionUser && userHasCollectionAccess(permissionUser, collectionId)) ||
+		Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 
 	if (!hasCollectionAccess) {
 		throw error(403, 'You do not have access to this collection.');
@@ -43,9 +48,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		(await getPickEmTemplate(collectionId, tournamentId)) ??
 		createDefaultPickemTemplate(collectionId, tournamentId);
 
-	const user = await getUserById(session.userId);
-	const pickems = normalizeUserPickems(user?.pickems) ?? [];
-	const userTournament = extractUserTournamentPickems(pickems, collectionId, tournamentId);
+	const userTournament = await getUserTournamentPickems(collectionId, tournamentId, session.userId);
 
 	return json({
 		template,
@@ -87,9 +90,8 @@ export const POST: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'collectionId and tournamentId are required.');
 	}
 
-	const permission = getUserCollectionPermission(session, payload.collectionId);
-
-	if (!permission || !(permission.canEditPickems || permission.isAdmin)) {
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser || !canSubmitPickems(permissionUser, payload.collectionId)) {
 		throw error(403, 'Collection pickems permission required.');
 	}
 

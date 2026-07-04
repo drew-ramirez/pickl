@@ -180,15 +180,11 @@ export function buildMatchEditPayload(params: {
 		firstBloodId: null
 	});
 
-	const existingCollections = Array.isArray(rawGame?.collectionIds)
-		? rawGame.collectionIds.filter((c: any) => typeof c === 'string')
-		: [];
-	const nextCollections = new Set(existingCollections);
-	if (collectionId) nextCollections.add(collectionId);
-	payload.collectionIds = Array.from(nextCollections);
-	if (typeof rawGame?.leagueId === 'string' && rawGame.leagueId.trim()) {
-		payload.leagueId = rawGame.leagueId;
+	if (collectionId) {
+		payload.collectionId = collectionId;
 	}
+	delete payload.collectionIds;
+	delete payload.leagueId;
 
 	return payload;
 }

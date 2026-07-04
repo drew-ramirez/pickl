@@ -2,7 +2,7 @@
 	import type { Champion } from '$lib/data/champions';
 	import type { CrystalBallQuestionTemplate } from '$lib/types/pickems';
 	import type { CrystalAnswerState, GenericOption } from '$lib/utils/pickems';
-	import { getProfileIconUrl } from '$lib/utils/riot-assets';
+	import { getChampionAssetUrl, getProfileIconUrl } from '$lib/utils/riot-assets';
 	import ModalShell from '$lib/components/system/ModalShell.svelte';
 
 	const props = $props<{
@@ -43,7 +43,7 @@
 	);
 
 	const cdragonSquare = (alias: string) =>
-		`https://cdn.communitydragon.org/latest/champion/${alias.toLowerCase()}/square`;
+		getChampionAssetUrl(alias.toLowerCase(), 'square') ?? '/assets/riot/champion/unknown/square';
 
 	let previewIds = $state<string[]>([]);
 	let lastAnswerKey = '';
@@ -153,6 +153,11 @@
 							class="h-14 w-14 rounded object-cover"
 							src={cdragonSquare(c.alias)}
 							alt={c.displayName}
+							width="56"
+							height="56"
+							loading="lazy"
+							decoding="async"
+							fetchpriority="low"
 						/>
 						<span class="mt-1 w-16 truncate text-[11px]">{c.displayName}</span>
 					</button>
@@ -170,6 +175,11 @@
 							class="h-14 w-14 rounded-full object-cover"
 							src={getProfileIconUrl(p.profileIconId)}
 							alt={p.gameName}
+							width="56"
+							height="56"
+							loading="lazy"
+							decoding="async"
+							fetchpriority="low"
 						/>
 						<span class="mt-1 w-20 truncate text-[11px]">{p.gameName}</span>
 					</button>
@@ -183,7 +193,16 @@
 						class="ui-button ui-button--ghost flex flex-col items-center"
 						onclick={() => pick(t.id)}
 					>
-						<img class="h-14 w-14 rounded object-cover" src={t.logo} alt={t.name} />
+						<img
+							class="h-14 w-14 rounded object-cover"
+							src={t.logo}
+							alt={t.name}
+							width="56"
+							height="56"
+							loading="lazy"
+							decoding="async"
+							fetchpriority="low"
+						/>
 						<span class="mt-1 w-20 truncate text-[11px]">{t.name}</span>
 					</button>
 				{/each}
@@ -197,7 +216,16 @@
 						onclick={() => pick(o.id)}
 					>
 						{#if o.imageUrl}
-							<img class="h-14 w-14 rounded object-cover" src={o.imageUrl} alt={o.label} />
+							<img
+								class="h-14 w-14 rounded object-cover"
+								src={o.imageUrl}
+								alt={o.label}
+								width="56"
+								height="56"
+								loading="lazy"
+								decoding="async"
+								fetchpriority="low"
+							/>
 						{:else}
 							<div
 								class="flex h-14 w-14 items-center justify-center rounded bg-zinc-900 text-xs text-zinc-300"

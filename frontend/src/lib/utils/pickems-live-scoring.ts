@@ -33,7 +33,10 @@ export function getDefaultWeights(): number[] {
 }
 
 type LeaderboardEntry = {
-	id: string;
+	id?: string;
+	championId?: string;
+	playerId?: string;
+	teamId?: string;
 	label?: string;
 	score?: number;
 	value?: number;
@@ -170,6 +173,12 @@ function resolveLeaders(
 	return [];
 }
 
+function entryId(entry: LeaderboardEntry): string {
+	return String(
+		entry.id ?? entry.championId ?? entry.playerId ?? entry.teamId ?? entry.label ?? ''
+	);
+}
+
 export function scoreQuestionByLeaders(
 	questionId: string,
 	category: string | undefined,
@@ -178,7 +187,7 @@ export function scoreQuestionByLeaders(
 	status: Leaderboards,
 	weights: number[] = DEFAULT_WEIGHTS
 ): { score: number; rank: number | null; weight: number } {
-	const leaders = resolveLeaders(questionId, category, status, answerId).map((entry) => entry.id);
+	const leaders = resolveLeaders(questionId, category, status, answerId).map(entryId);
 	return scoreSingleAnswer(answerId, leaders, points, weights);
 }
 

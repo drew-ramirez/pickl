@@ -68,7 +68,7 @@ describe('screenshot import helpers', () => {
 		expect(hydrated.assignments[hydrated.players[0].id].champion).toBe('Ahri');
 	});
 
-	it('builds save payload metadata without dropping existing collection ids', () => {
+	it('builds save payload metadata with a canonical collection id', () => {
 		const parserResult = {
 			collectionIds: ['existing'],
 			teams: [
@@ -100,7 +100,9 @@ describe('screenshot import helpers', () => {
 			firstBloodId: 'blue-1'
 		});
 
-		expect(payload?.collectionIds).toEqual(['existing', 'summer']);
+		expect(payload?.collectionId).toBe('summer');
+		expect(payload?.collectionIds).toBeUndefined();
+		expect(payload?.leagueId).toBeUndefined();
 		expect(payload?.scope).toBe('tournament');
 		expect(payload?.tournamentId).toBe('t1');
 		expect(payload?.tournamentStageId).toBe('main');

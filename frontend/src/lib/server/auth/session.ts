@@ -1,6 +1,5 @@
 import { env } from '$env/dynamic/private';
 import { createHmac, timingSafeEqual } from 'crypto';
-import type { UserPickems } from '$lib/types/pickems';
 import type { CollectionPermissionMap } from '$lib/server/mongo/users-repository';
 import { normalizeCollectionPermissions } from '$lib/server/mongo/users-repository';
 
@@ -46,7 +45,6 @@ export interface SessionPayload {
 	email?: string | null;
 	collections: string[];
 	collectionPermissions?: CollectionPermissionMap;
-	pickems?: UserPickems;
 	createdAt: string;
 	expiresAt: string;
 }
@@ -115,7 +113,6 @@ export function createSessionPayload(
 		collections: uniqueCollections,
 		collectionPermissions:
 			permissions && Object.keys(permissions).length > 0 ? permissions : undefined,
-		pickems: partial.pickems ?? undefined,
 		createdAt: partial.createdAt ?? now.toISOString(),
 		expiresAt: expires.toISOString()
 	};

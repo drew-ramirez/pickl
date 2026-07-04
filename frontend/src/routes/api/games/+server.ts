@@ -8,7 +8,7 @@ import {
 	type UpsertGamePayload
 } from '$lib/server/mongo/games-repository';
 import { requireAdmin } from '$lib/server/api/admin-auth';
-import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import { canManageMatches, getPermissionUserForSession } from '$lib/server/mongo/users-repository';
 import { logAdminAction } from '$lib/server/admin-logger';
 import { invalidateStatsCache, loadStats } from '$lib/server/stats-aggregator';
 import { listTournaments } from '$lib/server/mongo/tournaments-repository';
@@ -90,8 +90,15 @@ export const POST: RequestHandler = async (event) => {
 	if (!session) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser) {
+		return json({ error: 'Unauthorized' }, { status: 401 });
+	}
 
 	const targetCollections = new Set<string>();
+	if (typeof payload.collectionId === 'string' && payload.collectionId.trim().length) {
+		targetCollections.add(payload.collectionId.trim());
+	}
 	if (Array.isArray(payload.collectionIds)) {
 		for (const id of payload.collectionIds) {
 			if (typeof id === 'string' && id.trim().length) targetCollections.add(id.trim());
@@ -102,18 +109,25 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	if (!targetCollections.size) {
-		return json({ error: 'collectionIds required to save a game' }, { status: 400 });
+		return json({ error: 'collectionId required to save a game' }, { status: 400 });
+	}
+
+	if (targetCollections.size > 1) {
+		return json({ error: 'A game can only be saved to one collectionId.' }, { status: 400 });
 	}
 
 	const unauthorized = Array.from(targetCollections).filter(
-		(id) => !isUserCollectionAdmin(session, id)
+		(id) => !canManageMatches(permissionUser, id)
 	);
 
 	if (unauthorized.length) {
 		return json({ error: 'Forbidden' }, { status: 403 });
 	}
 
-	payload.collectionIds = Array.from(targetCollections);
+	const targetCollectionId = Array.from(targetCollections)[0];
+	payload.collectionId = targetCollectionId;
+	delete payload.collectionIds;
+	delete payload.leagueId;
 
 	const result = await upsertGame(payload);
 
@@ -127,7 +141,7 @@ export const POST: RequestHandler = async (event) => {
 				(src.reference === 'screenshot-import' || src.type === 'upload')
 		);
 	const action = isCreate ? 'create_match' : 'edit_match';
-	const primaryCollectionId = payload.collectionIds?.[0] ?? null;
+	const primaryCollectionId = payload.collectionId ?? null;
 	const teamNames =
 		Array.isArray(payload.teams) && payload.teams.length
 			? payload.teams
@@ -171,8 +185,7 @@ export const POST: RequestHandler = async (event) => {
 			upsertedId: result.upsertedId,
 			matchedCount: result.matchedCount,
 			modifiedCount: result.modifiedCount,
-			collectionIds: payload.collectionIds,
-			leagueId: payload.leagueId ?? null,
+			collectionId: payload.collectionId,
 			slug: result.slug ?? payload.slug ?? null,
 			source: hasScreenshotImport ? 'screenshot-import' : 'manual',
 			teams: teamNames,
@@ -186,7 +199,7 @@ export const POST: RequestHandler = async (event) => {
 	});
 
 	// Kick off stats recompute for affected collections and scopes (fire-and-forget).
-	for (const collectionId of payload.collectionIds) {
+	for (const collectionId of [targetCollectionId]) {
 		void (async () => {
 			try {
 				// build scopes: all, pickup, and per-tournament
@@ -200,7 +213,7 @@ export const POST: RequestHandler = async (event) => {
 
 				for (const scope of scopes) {
 					invalidateStatsCache({ collectionId, scope });
-					void loadStats(collectionId, scope).catch((err) => {
+					void loadStats(collectionId, scope, { forceRecompute: true }).catch((err) => {
 						console.warn(
 							'[stats] recompute after game upsert failed',
 							{ collectionId, scope },

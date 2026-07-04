@@ -3,17 +3,45 @@
 	import { createEventDispatcher } from 'svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
 
+	type ParserJobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
+	type ParserJobState = {
+		jobId: string;
+		status: ParserJobStatus;
+		queuePosition: number | null;
+		error?: string | null;
+		createdAt?: string;
+	} | null;
+
 	const p = $props<{
 		parserRunning: boolean;
 		parserError: string | null;
+		parserJob?: ParserJobState;
 	}>();
 
 	const parserRunning = $derived(p.parserRunning);
 	const parserError = $derived(p.parserError);
+	const parserJob = $derived(p.parserJob ?? null);
 
-	const dispatch = createEventDispatcher();
+	const dispatch = createEventDispatcher<{
+		run: void;
+		submitAnother: void;
+		reviewJob: void;
+	}>();
 
 	const runParser = () => dispatch('run');
+	const submitAnother = () => dispatch('submitAnother');
+	const reviewJob = () => dispatch('reviewJob');
+
+	function statusLabel() {
+		if (!parserJob) return null;
+		if (parserJob.status === 'queued') {
+			return parserJob.queuePosition ? `Queued #${parserJob.queuePosition}` : 'Queued';
+		}
+		if (parserJob.status === 'running') return 'Running';
+		if (parserJob.status === 'succeeded') return 'Ready to review';
+		if (parserJob.status === 'failed') return 'Failed';
+		return 'Canceled';
+	}
 </script>
 
 <Panel
@@ -22,18 +50,54 @@
 	bodyClass="space-y-4"
 >
 	<div class="flex flex-wrap items-center justify-between gap-4">
-		<p class="text-sm text-zinc-400">Progress updates while parsing are shown below.</p>
+		<p class="text-sm text-zinc-400">
+			Queued jobs can continue processing while you submit another game.
+		</p>
 		<button type="button" class="ui-button" disabled={parserRunning} onclick={runParser}>
-			{parserRunning ? 'Running parser...' : 'Run parser'}
+			{parserRunning ? 'Queueing...' : 'Queue parser job'}
 		</button>
 	</div>
 
-	{#if parserRunning}
+	{#if parserRunning || parserJob?.status === 'queued' || parserJob?.status === 'running'}
 		<div class="space-y-2">
 			<div class="relative h-2 overflow-hidden rounded-full bg-zinc-900">
 				<div class="progress-bar"></div>
 			</div>
-			<p class="text-xs text-zinc-500">Uploading screenshots and executing the pipeline...</p>
+			<p class="text-xs text-zinc-500">
+				{parserRunning ? 'Uploading screenshots...' : (statusLabel() ?? 'Processing...')}
+			</p>
+		</div>
+	{/if}
+
+	{#if parserJob}
+		<div
+			class="rounded-lg border border-[var(--border-default)] bg-[var(--surface-panel-muted)] p-4"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<p class="text-xs font-semibold text-[var(--text-subtle)] uppercase">Parser job</p>
+					<p class="font-mono text-xs text-[var(--text-muted)]">{parserJob.jobId}</p>
+					<p class="mt-1 text-sm font-semibold text-[var(--text-default)]">
+						{statusLabel()}
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-2">
+					<button type="button" class="ui-button ui-button--ghost" onclick={submitAnother}>
+						Submit another game
+					</button>
+					<button
+						type="button"
+						class="ui-button"
+						disabled={parserJob.status !== 'succeeded'}
+						onclick={reviewJob}
+					>
+						Review result
+					</button>
+				</div>
+			</div>
+			{#if parserJob.status === 'failed' && parserJob.error}
+				<p class="mt-3 text-sm text-rose-300">{parserJob.error}</p>
+			{/if}
 		</div>
 	{/if}
 

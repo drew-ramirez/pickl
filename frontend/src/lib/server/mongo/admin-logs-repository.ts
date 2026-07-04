@@ -1,5 +1,11 @@
 import { env } from '$env/dynamic/private';
-import { ObjectId, type Collection, type WithId, type Filter } from 'mongodb';
+import {
+	ObjectId,
+	type Collection,
+	type WithId,
+	type Filter,
+	type IndexDescription
+} from 'mongodb';
 import { getDatabase } from './client';
 
 export type AdminAction =
@@ -29,8 +35,40 @@ function getCollectionName(): string {
 	return env.MONGODB_ADMIN_LOGS_COLLECTION || 'admin_logs';
 }
 
+const ADMIN_LOG_INDEXES: IndexDescription[] = [
+	{ key: { collectionId: 1, _id: -1 }, name: 'admin_logs_collection_id' },
+	{ key: { action: 1, _id: -1 }, name: 'admin_logs_action_id' },
+	{ key: { actorId: 1, _id: -1 }, name: 'admin_logs_actor_id' },
+	{ key: { resourceType: 1, _id: -1 }, name: 'admin_logs_resource_type_id' }
+];
+
+let adminLogIndexesPromise: Promise<void> | null = null;
+
+export async function ensureAdminLogIndexes(): Promise<void> {
+	if (!adminLogIndexesPromise) {
+		adminLogIndexesPromise = getDatabase()
+			.then((db) =>
+				db.collection<AdminLogDocument>(getCollectionName()).createIndexes(ADMIN_LOG_INDEXES)
+			)
+			.then(() => undefined)
+			.catch((error) => {
+				adminLogIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return adminLogIndexesPromise;
+}
+
+function scheduleAdminLogIndexes(): void {
+	void ensureAdminLogIndexes().catch((error) => {
+		console.warn('[admin-logs-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
+
 async function getLogsCollection(): Promise<Collection<AdminLogDocument>> {
 	const db = await getDatabase();
+	scheduleAdminLogIndexes();
 	return db.collection<AdminLogDocument>(getCollectionName());
 }
 

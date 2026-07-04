@@ -1,5 +1,5 @@
 import type { SessionPayload } from '$lib/server/auth/session';
-import type { UserPickems } from '$lib/types/pickems';
+import type { CollectionPermissionMap } from '$lib/server/mongo/users-repository';
 
 declare global {
 	namespace App {
@@ -16,7 +16,7 @@ declare global {
 				email: string | null;
 				collections: string[];
 				discriminator: string | null;
-				pickems?: UserPickems;
+				collectionPermissions?: CollectionPermissionMap | null;
 			} | null;
 		}
 	}

@@ -1,10 +1,11 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { getUserTournamentPickems, saveUserPickems } from '$lib/server/mongo/pickems-repository';
 import {
-	getUserById,
+	canSubmitPickems,
+	getPermissionUserForSession,
 	getUserCollectionPermission,
-	normalizeUserPickems,
-	saveUserPickems
+	hasCollectionAccess as userHasCollectionAccess
 } from '$lib/server/mongo/users-repository';
 import type { SaveUserPickemsInput } from '$lib/types/pickems';
 
@@ -22,18 +23,19 @@ export const GET: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'tournamentId is required.');
 	}
 
+	const permissionUser = await getPermissionUserForSession(session);
 	const hasAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
+		Boolean(permissionUser && userHasCollectionAccess(permissionUser, collectionId)) ||
+		Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 	if (!hasAccess) {
 		throw error(403, 'You do not have access to this collection.');
 	}
 
-	const user = await getUserById(session.userId);
-	const pickems = normalizeUserPickems(user?.pickems) ?? [];
-	const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
-	const tournamentEntry =
-		collectionEntry?.tournaments.find((entry) => entry.tournamentId === tournamentId) ?? null;
+	const tournamentEntry = await getUserTournamentPickems(
+		collectionId,
+		tournamentId,
+		session.userId
+	);
 
 	return json({
 		data: {
@@ -62,8 +64,8 @@ export const POST: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'tournamentId is required.');
 	}
 
-	const permission = getUserCollectionPermission(session, collectionId);
-	if (!permission || !(permission.canEditPickems || permission.isAdmin)) {
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser || !canSubmitPickems(permissionUser, collectionId)) {
 		throw error(403, 'Collection pickems permission required.');
 	}
 
@@ -97,7 +99,7 @@ export const POST: RequestHandler = async (event) => {
 
 	const updatedPickems = await saveUserPickems(session.userId, payload);
 
-	const userPickems = normalizeUserPickems(updatedPickems) ?? [];
+	const userPickems = updatedPickems ?? [];
 	const collectionEntry = userPickems.find((entry) => entry.collectionId === collectionId);
 	const tournamentEntry =
 		collectionEntry?.tournaments.find((entry) => entry.tournamentId === tournamentId) ?? null;
