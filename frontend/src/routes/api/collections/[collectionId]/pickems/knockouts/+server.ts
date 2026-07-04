@@ -1,11 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import {
-	getUserById,
-	getUserCollectionPermission,
-	normalizeUserPickems,
-	saveUserPickems
-} from '$lib/server/mongo/users-repository';
+import { getUserTournamentPickems, saveUserPickems } from '$lib/server/mongo/pickems-repository';
+import { getUserCollectionPermission } from '$lib/server/mongo/users-repository';
 import type { SaveUserPickemsInput } from '$lib/types/pickems';
 
 const INVALID_REQUEST = 400;
@@ -29,11 +25,11 @@ export const GET: RequestHandler = async (event) => {
 		throw error(403, 'You do not have access to this collection.');
 	}
 
-	const user = await getUserById(session.userId);
-	const pickems = normalizeUserPickems(user?.pickems) ?? [];
-	const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
-	const tournamentEntry =
-		collectionEntry?.tournaments.find((entry) => entry.tournamentId === tournamentId) ?? null;
+	const tournamentEntry = await getUserTournamentPickems(
+		collectionId,
+		tournamentId,
+		session.userId
+	);
 
 	return json({
 		data: {
@@ -97,7 +93,7 @@ export const POST: RequestHandler = async (event) => {
 
 	const updatedPickems = await saveUserPickems(session.userId, payload);
 
-	const userPickems = normalizeUserPickems(updatedPickems) ?? [];
+	const userPickems = updatedPickems ?? [];
 	const collectionEntry = userPickems.find((entry) => entry.collectionId === collectionId);
 	const tournamentEntry =
 		collectionEntry?.tournaments.find((entry) => entry.tournamentId === tournamentId) ?? null;

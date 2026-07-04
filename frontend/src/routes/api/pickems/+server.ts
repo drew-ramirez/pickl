@@ -1,11 +1,10 @@
 import { json, error, type RequestHandler } from '@sveltejs/kit';
-import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import {
-	getUserById,
-	getUserCollectionPermission,
 	saveUserPickems,
-	normalizeUserPickems
-} from '$lib/server/mongo/users-repository';
+	getPickEmTemplate,
+	getUserTournamentPickems
+} from '$lib/server/mongo/pickems-repository';
+import { getUserCollectionPermission } from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import type {
 	PickEmTemplateDocument,
@@ -43,9 +42,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		(await getPickEmTemplate(collectionId, tournamentId)) ??
 		createDefaultPickemTemplate(collectionId, tournamentId);
 
-	const user = await getUserById(session.userId);
-	const pickems = normalizeUserPickems(user?.pickems) ?? [];
-	const userTournament = extractUserTournamentPickems(pickems, collectionId, tournamentId);
+	const userTournament = await getUserTournamentPickems(collectionId, tournamentId, session.userId);
 
 	return json({
 		template,

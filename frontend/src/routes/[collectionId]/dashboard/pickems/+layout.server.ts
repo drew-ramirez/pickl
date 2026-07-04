@@ -1,7 +1,6 @@
 import type { LayoutServerLoad } from './$types';
-import { getUserById, normalizeUserPickems } from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
-import { getPickEmTemplate } from '$lib/server/mongo/pickems-repository';
+import { getPickEmTemplate, getUserTournamentPickems } from '$lib/server/mongo/pickems-repository';
 import type { PickEmTemplateDocument, UserTournamentPickems } from '$lib/types/pickems';
 import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 
@@ -54,13 +53,11 @@ export const load: LayoutServerLoad = async ({ params, url, parent, locals }) =>
 			}
 
 			if (!userTournamentPickems) {
-				const user = await getUserById(userId);
-				const pickems = normalizeUserPickems(user?.pickems) ?? [];
-				const collectionEntry = pickems.find((entry) => entry.collectionId === collectionId);
-				userTournamentPickems =
-					collectionEntry?.tournaments.find(
-						(entry) => entry.tournamentId === selectedTournamentId
-					) ?? null;
+				userTournamentPickems = await getUserTournamentPickems(
+					collectionId,
+					selectedTournamentId,
+					userId
+				);
 
 				if (redisAvailable && userTournamentPickems) {
 					void redisSet(userKey, userTournamentPickems, {

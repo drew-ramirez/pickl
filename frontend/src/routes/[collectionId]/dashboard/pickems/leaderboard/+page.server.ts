@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { listPickemStandings } from '$lib/server/mongo/users-repository';
+import { listPickemStandings } from '$lib/server/mongo/pickems-repository';
 import type { PickemStanding } from '$lib/server/mongo/users-repository';
 import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
 import { loadPickemsStatus } from '$lib/server/pickems/status/aggregator';

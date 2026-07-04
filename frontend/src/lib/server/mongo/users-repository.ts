@@ -320,7 +320,6 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 	const collection = await getUsersCollection();
 	const now = new Date();
 	const collections = normalizeCollections(payload.collections);
-	const pickems = normalizeUserPickems(payload.pickems);
 	const collectionPermissions =
 		payload.collectionPermissions === undefined
 			? undefined
@@ -342,10 +341,6 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 			createdAt: now
 		}
 	};
-
-	if (pickems) {
-		(update.$set as Record<string, unknown>).pickems = pickems;
-	}
 
 	if (collectionPermissions !== undefined) {
 		(update.$set as Record<string, unknown>).collectionPermissions = collectionPermissions;
@@ -369,7 +364,6 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		email: payload.email ?? null,
 		collections,
 		collectionPermissions: collectionPermissions === undefined ? undefined : collectionPermissions,
-		pickems: pickems ?? [],
 		createdAt: now,
 		updatedAt: now,
 		lastLoginAt: now
@@ -660,140 +654,17 @@ export async function listPickemStandings(
 	tournamentId: string,
 	options?: { includeAnswers?: boolean }
 ): Promise<PickemStanding[]> {
-	const normalizedCollection = collectionId.trim();
-	const normalizedTournament = tournamentId.trim();
-	if (!normalizedCollection.length || !normalizedTournament.length) return [];
-
-	const collection = await getUsersCollection();
-	const documents = await collection
-		.find(
-			{
-				pickems: { $exists: true },
-				'pickems.collectionId': normalizedCollection,
-				'pickems.tournaments.tournamentId': normalizedTournament
-			},
-			{
-				projection: {
-					userId: 1,
-					username: 1,
-					globalName: 1,
-					discriminator: 1,
-					avatar: 1,
-					pickems: 1
-				}
-			}
-		)
-		.toArray();
-
-	const standings: PickemStanding[] = [];
-
-	for (const document of documents) {
-		const pickems = normalizeUserPickems(document.pickems) ?? [];
-		const collectionEntry = pickems.find((entry) => entry.collectionId === normalizedCollection);
-		if (!collectionEntry) continue;
-
-		const tournamentEntry = collectionEntry.tournaments.find(
-			(entry) => entry.tournamentId === normalizedTournament
-		);
-		if (!tournamentEntry) continue;
-
-		const crystalAnswers = tournamentEntry.crystalBall?.answers ?? [];
-		const crystalPoints = crystalAnswers.reduce(
-			(sum, answer) => sum + (answer.pointsAwarded ?? 0),
-			0
-		);
-		const stageRecords = tournamentEntry.stages ?? [];
-		const stagePoints = stageRecords.reduce(
-			(stageSum, stage) =>
-				stageSum +
-				(stage.picks ?? []).reduce((pickSum, pick) => pickSum + (pick.pointsAwarded ?? 0), 0),
-			0
-		);
-
-		const timestamps: number[] = [];
-		if (typeof tournamentEntry.crystalBall?.lastUpdatedAt === 'string') {
-			const parsed = Date.parse(tournamentEntry.crystalBall.lastUpdatedAt);
-			if (Number.isFinite(parsed)) timestamps.push(parsed);
-		}
-		for (const stage of stageRecords) {
-			if (typeof stage.lastUpdatedAt === 'string') {
-				const parsed = Date.parse(stage.lastUpdatedAt);
-				if (Number.isFinite(parsed)) timestamps.push(parsed);
-			}
-		}
-
-		const lastUpdatedAt =
-			timestamps.length > 0 ? new Date(Math.max(...timestamps)).toISOString() : null;
-
-		const standing: PickemStanding = {
-			userId: document.userId,
-			username: document.username,
-			displayName: document.globalName ?? document.username,
-			discriminator: document.discriminator ?? null,
-			avatar: document.avatar ?? null,
-			totalPoints: crystalPoints + stagePoints,
-			crystalPoints,
-			stagePoints,
-			answersSubmitted: crystalAnswers.length,
-			stagePicksSubmitted: stageRecords.reduce(
-				(count, stage) => count + (stage.picks?.length ?? 0),
-				0
-			),
-			lastUpdatedAt
-		};
-
-		if (options?.includeAnswers) {
-			standing.crystalBallAnswers = crystalAnswers;
-		}
-
-		standings.push(standing);
-	}
-
-	return standings.sort((a, b) => {
-		if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-		if (b.crystalPoints !== a.crystalPoints) return b.crystalPoints - a.crystalPoints;
-
-		if (a.lastUpdatedAt && b.lastUpdatedAt) {
-			return Date.parse(a.lastUpdatedAt) - Date.parse(b.lastUpdatedAt);
-		}
-		if (a.lastUpdatedAt) return -1;
-		if (b.lastUpdatedAt) return 1;
-
-		return a.displayName.localeCompare(b.displayName);
-	});
+	void collectionId;
+	void tournamentId;
+	void options;
+	throw new Error('[users] Embedded pickems standings were removed. Use pickems-repository.');
 }
 
 export async function saveUserPickems(
 	userId: string,
 	payload: SaveUserPickemsInput
 ): Promise<UserPickems> {
-	const collection = await getUsersCollection();
-	const now = new Date();
-	const timestamp = now.toISOString();
-
-	const existing = await collection.findOne({ userId });
-	if (!existing) {
-		throw new Error(`[users] Cannot save pickems for unknown user "${userId}".`);
-	}
-
-	const basePickems = normalizeUserPickems(existing.pickems) ?? [];
-	const mergedPickems = mergePickems(basePickems, payload, timestamp);
-	const updatedCollections = normalizeCollections([
-		...((existing.collections ?? []) as string[]),
-		payload.collectionId
-	]);
-
-	await collection.updateOne(
-		{ userId },
-		{
-			$set: {
-				pickems: mergedPickems,
-				collections: updatedCollections,
-				updatedAt: now,
-				lastLoginAt: now
-			}
-		}
-	);
-
-	return mergedPickems;
+	void userId;
+	void payload;
+	throw new Error('[users] Embedded pickems writes were removed. Use pickems-repository.');
 }
