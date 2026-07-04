@@ -1,3 +1,5 @@
+import { getChampionArtUrl, getChampionAssetUrl } from '$lib/utils/riot-assets';
+
 export type Champion = {
 	displayName: string;
 	alias: string;
@@ -271,7 +273,7 @@ export function cdragonSquare(input: string): string {
 	const c = resolveChampion(input);
 	if (!c) {
 		const slug = norm(input);
-		return `https://cdn.communitydragon.org/latest/champion/${slug}/square`;
+		return getChampionAssetUrl(slug, 'square') ?? '/assets/riot/champion/unknown/square';
 	}
 	const id = norm(c.displayName);
 	const hyphenMap: Record<string, string> = {
@@ -286,7 +288,7 @@ export function cdragonSquare(input: string): string {
 		xinzhao: 'xin-zhao'
 	};
 	const slug = hyphenMap[id] ?? id;
-	return `https://cdn.communitydragon.org/latest/champion/${slug}/square`;
+	return getChampionAssetUrl(slug, 'square') ?? '/assets/riot/champion/unknown/square';
 }
 
 export function ddragonSquare(version: string, input: string): string {
@@ -301,52 +303,29 @@ export function ddragonSplash(aliasOrName: string, skinIndex = 0): string {
 	return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${alias}_${skinIndex}.jpg`;
 }
 
-const LOADSCREEN_NEEDS_ZERO = new Set<string>([
-	'ahri',
-	'anivia',
-	'akali',
-	'corki',
-	'drmundo',
-	'ezreal',
-	'fiddlesticks',
-	'hecarim',
-	'jarvaniv',
-	'kassadin',
-	'katarina',
-	'kayle',
-	'leesin',
-	'lux',
-	'masteryi',
-	'missfortune',
-	'nocturne',
-	'renekton',
-	'shen',
-	'tristana',
-	'vayne',
-	'volibear'
-]);
-
-const CDRAGON = 'https://raw.communitydragon.org/latest';
-
 function championSlug(aliasOrName: string): string {
 	const champion = resolveChampion(aliasOrName);
 	const alias = (champion ? champion.alias : aliasOrName) ?? '';
-	return alias.toLowerCase();
+	return alias.toLowerCase().replace(/[^a-z0-9]/g, '') || 'unknown';
 }
 
 export function championSplashTile(aliasOrName: string, skinIndex = 0): string {
 	const slug = championSlug(aliasOrName);
-	return `${CDRAGON}/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_splash_tile_${skinIndex}.jpg`;
+	return (
+		getChampionArtUrl(slug, 'splash-tile', skinIndex) ??
+		'/assets/riot/champion-art/unknown/splash-tile/0'
+	);
 }
 
 export function championSplashCentered(aliasOrName: string, skinIndex = 0): string {
 	const slug = championSlug(aliasOrName);
-	return `${CDRAGON}/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_splash_centered_${skinIndex}.jpg`;
+	return (
+		getChampionArtUrl(slug, 'splash-centered', skinIndex) ??
+		'/assets/riot/champion-art/unknown/splash-centered/0'
+	);
 }
 
 export function championLoadscreen(aliasOrName: string): string {
 	const slug = championSlug(aliasOrName);
-	const needsZero = LOADSCREEN_NEEDS_ZERO.has(slug);
-	const filename = `${slug}loadscreen${needsZero ? '_0' : ''}.png`;
-	return `${CDRAGON}/game/assets/characters/${slug}/skins/base/${filename}`;
+	return getChampionArtUrl(slug, 'loadscreen') ?? '/assets/riot/champion-art/unknown/loadscreen';
 }

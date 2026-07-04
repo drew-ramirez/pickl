@@ -1,7 +1,6 @@
 import type { CollectionAssets, NormalizedAssetEntry } from '$lib/types/collection-assets';
+import { getChampionAssetUrl } from '$lib/utils/riot-assets';
 import { normalizeAssetKey, toChampionCdnSlug } from '$lib/utils/asset-keys';
-
-const COMMUNITY_DRAGON_BASE = 'https://cdn.communitydragon.org/latest/champion';
 
 type ChampionVariant = 'square' | 'tile' | 'loading' | 'icon' | 'splash' | string;
 
@@ -35,7 +34,7 @@ export const resolveChampionIcon = (
 	if (!slug) return null;
 
 	const fallbackVariant = variant ?? 'square';
-	return `${COMMUNITY_DRAGON_BASE}/${slug}/${fallbackVariant}`;
+	return getChampionAssetUrl(slug, fallbackVariant);
 };
 
 const resolvePlayerEntry = (

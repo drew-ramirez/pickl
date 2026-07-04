@@ -9,6 +9,10 @@
 		placeholderClass?: string;
 		alt?: string;
 		lazy?: boolean;
+		priority?: boolean;
+		fetchPriority?: 'high' | 'low' | 'auto';
+		width?: number;
+		height?: number;
 		framed?: boolean;
 	}
 
@@ -21,6 +25,10 @@
 		placeholderClass = '',
 		alt = '',
 		lazy = true,
+		priority = false,
+		fetchPriority = 'auto',
+		width = 40,
+		height = 40,
 		framed = true
 	}: Props = $props();
 
@@ -56,18 +64,24 @@
 			.map((segment) => segment.charAt(0).toUpperCase())
 			.join('');
 	};
+
+	const loadingMode = $derived(priority ? 'eager' : lazy ? 'lazy' : 'eager');
+	const resolvedFetchPriority = $derived(priority ? 'high' : fetchPriority);
 </script>
 
 <div
-	class={`relative overflow-hidden rounded-full ${framed ? 'border border-slate-800 bg-slate-950/60' : ''} ${className}`}
+	class={`relative aspect-square overflow-hidden rounded-full ${framed ? 'border border-slate-800 bg-slate-950/60' : ''} ${className}`}
 >
 	{#if resolvedSrc}
 		<img
 			src={resolvedSrc}
 			alt={computedAlt}
+			{width}
+			{height}
 			class={`h-full w-full object-cover ${imageClass}`}
-			loading={lazy ? 'lazy' : 'eager'}
+			loading={loadingMode}
 			decoding="async"
+			fetchpriority={resolvedFetchPriority}
 			onerror={() => {
 				resolvedSrc = null;
 			}}
