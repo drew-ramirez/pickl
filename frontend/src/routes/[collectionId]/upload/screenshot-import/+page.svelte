@@ -12,7 +12,6 @@
 		createDefaultObjectives,
 		sanitizeUserText
 	} from './domain';
-	import { env as publicEnv } from '$env/dynamic/public';
 
 	import type {
 		PlayerRow,
@@ -52,6 +51,15 @@
 	import { hydrateFromParser, type HydratedParserState } from './parser-hydration';
 	import { applyScreenshotOverridesToPayload, buildScreenshotGamePayload } from './payload';
 
+	type ParserJobState = {
+		jobId: string;
+		status: 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
+		queuePosition: number | null;
+		error?: string | null;
+		result?: Record<string, any> | null;
+		createdAt?: string;
+	};
+
 	// ---------------------------------------------------------------------------
 	// constants / ids
 	// ---------------------------------------------------------------------------
@@ -90,6 +98,7 @@
 
 	let parserRunning = $state(false);
 	let parserError = $state<string | null>(null);
+	let parserJob = $state<ParserJobState | null>(null);
 	let parserResult = $state<Record<string, any> | null>(null);
 	let exportPreview = $state('');
 	let copyFeedback = $state('');
@@ -100,6 +109,7 @@
 	let saveError = $state<string | null>(null);
 	let saveSuccess = $state<string | null>(null);
 	let saveRunning = $state(false);
+	let parserPollTimer: number | null = null;
 	const tournaments = $derived((props.data?.tournaments ?? []) as TournamentSummary[]);
 	const selectedTournament = $derived<TournamentSummary | null>(
 		tournaments.find((t: TournamentSummary) => t.tournamentId === saveTournamentId) ?? null
@@ -237,10 +247,62 @@
 
 	onMount(() => {
 		void restorePersistedState();
+		const jobId = $page.url.searchParams.get('jobId');
+		if (jobId) {
+			void loadParserJob(jobId, true);
+		}
+		return () => {
+			clearParserPoll();
+		};
 	});
 
 	const clearPersistedState = () => {
 		clearPersistedScreenshotImportState(storageKey);
+	};
+
+	const clearParserPoll = () => {
+		if (parserPollTimer !== null && typeof window !== 'undefined') {
+			window.clearInterval(parserPollTimer);
+		}
+		parserPollTimer = null;
+	};
+
+	const scheduleParserPoll = (jobId: string) => {
+		if (typeof window === 'undefined') return;
+		clearParserPoll();
+		parserPollTimer = window.setInterval(() => {
+			void loadParserJob(jobId, false);
+		}, 5000);
+	};
+
+	const applyParserJob = (job: ParserJobState, hydrateOnSuccess: boolean) => {
+		parserJob = job;
+		if (job.status === 'queued' || job.status === 'running') {
+			scheduleParserPoll(job.jobId);
+			return;
+		}
+
+		clearParserPoll();
+		if (job.status === 'succeeded' && hydrateOnSuccess && job.result) {
+			populateFromParser(job.result);
+		}
+	};
+
+	const loadParserJob = async (jobId: string, hydrateOnSuccess: boolean) => {
+		if (!collectionId || !jobId) return;
+		try {
+			const res = await fetch(
+				`/api/collections/${encodeURIComponent(collectionId)}/parse-jobs/${encodeURIComponent(jobId)}`
+			);
+			const body = await res.json();
+			if (!res.ok) {
+				throw new Error(body?.error ?? 'Failed to load parser job.');
+			}
+			applyParserJob(body.data, hydrateOnSuccess);
+		} catch (err) {
+			parserError = err instanceof Error ? err.message : 'Failed to load parser job.';
+			clearParserPoll();
+		}
 	};
 
 	// ---------------------------------------------------------------------------
@@ -259,6 +321,8 @@
 	};
 
 	const resetAfterScreenshotChange = () => {
+		clearParserPoll();
+		parserJob = null;
 		parserResult = null;
 		exportPreview = '';
 		parserError = null;
@@ -282,6 +346,7 @@
 			teamNames = { ...DEFAULT_TEAM_NAMES };
 			teamObjectives = createDefaultObjectives();
 			playerStatAssignments = {};
+			parserJob = null;
 			parserResult = null;
 			exportPreview = '';
 			parserError = null;
@@ -312,6 +377,7 @@
 
 	// clear-all handler (called from upload section)
 	const clearAllScreenshots = async () => {
+		clearParserPoll();
 		// revoke current objectURLs
 		screenshots.forEach((shot) => {
 			if (shot) URL.revokeObjectURL(shot.previewUrl);
@@ -324,6 +390,7 @@
 		teamObjectives = createDefaultObjectives();
 		playerStatAssignments = {};
 		firstBloodId = null;
+		parserJob = null;
 		parserResult = null;
 		exportPreview = '';
 		parserError = null;
@@ -368,21 +435,19 @@
 		filledShots.forEach((shot) => formData.append('images[]', shot.file, shot.name));
 
 		parserRunning = true;
+		parserJob = null;
 		parserResult = null;
 		exportPreview = '';
 		firstBloodId = null;
 
 		try {
-			const parserBase = publicEnv.PUBLIC_PARSER_API_URL?.trim?.();
-			const runPath = parserBase
-				? `${parserBase.replace(/\/$/, '')}/run`
-				: collectionId
-					? `/${collectionId}/upload/screenshot-import/run`
-					: '/upload/screenshot-import/run';
-			const res = await fetch(runPath, { method: 'POST', body: formData });
+			const res = await fetch(`/api/collections/${encodeURIComponent(collectionId)}/parse-jobs`, {
+				method: 'POST',
+				body: formData
+			});
 			const payload = await res.json();
-			if (!res.ok) throw new Error(payload?.error ?? 'Parser run failed');
-			populateFromParser(payload);
+			if (!res.ok) throw new Error(payload?.error ?? 'Parser queue failed');
+			applyParserJob(payload.data, false);
 			// after success, persist light & heavy
 			persistLightState();
 			await persistScreenshotsHeavy();
@@ -391,6 +456,36 @@
 		} finally {
 			parserRunning = false;
 		}
+	};
+
+	const submitAnotherGame = async () => {
+		clearParserPoll();
+		screenshots.forEach((shot) => {
+			if (shot) URL.revokeObjectURL(shot.previewUrl);
+		});
+		screenshots = emptyScreens();
+		parserJob = null;
+		parserResult = null;
+		exportPreview = '';
+		parserError = null;
+		copyFeedback = '';
+		saveError = null;
+		saveSuccess = null;
+		playerStatAssignments = {};
+		teamObjectives = createDefaultObjectives();
+		teamDisplayNames = { ...DEFAULT_TEAM_NAMES };
+		firstBloodId = null;
+		await deleteScreenshotSlots(storageKey, SLOT_COUNT);
+		persistLightState();
+	};
+
+	const reviewParserJob = async () => {
+		if (!parserJob) return;
+		if (parserJob.status === 'succeeded' && parserJob.result) {
+			populateFromParser(parserJob.result);
+			return;
+		}
+		await loadParserJob(parserJob.jobId, true);
 	};
 
 	const hydrateParserState = (payload: Record<string, any>) =>
@@ -630,7 +725,14 @@
 		on:updateObjective={({ detail }) => updateObjective(detail.side, detail.key, detail.value)}
 	/>
 
-	<ParserRunSection {parserRunning} {parserError} on:run={submitToParser} />
+	<ParserRunSection
+		{parserRunning}
+		{parserError}
+		{parserJob}
+		on:run={submitToParser}
+		on:submitAnother={submitAnotherGame}
+		on:reviewJob={reviewParserJob}
+	/>
 
 	{#if parserResult}
 		<VerifyAssignmentsSection
