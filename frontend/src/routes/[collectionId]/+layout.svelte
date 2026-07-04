@@ -9,8 +9,8 @@
 	import TabNav from '$lib/components/system/TabNav.svelte';
 	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
 	import { collectionContextKey } from '$lib/stores/collections';
-	import type { UserPickems } from '$lib/types/pickems';
 
+	type CollectionRole = 'owner' | 'admin' | 'manager' | 'member';
 	type StageInfo = { stageId: string; name: string; format?: string };
 	type TournamentInfo = {
 		tournamentId: string;
@@ -40,8 +40,15 @@
 				avatar: string | null;
 				discriminator: string | null;
 				collections: string[];
-				pickems?: UserPickems;
 				isCollectionAdmin?: boolean;
+				collectionRole?: CollectionRole | null;
+				capabilities?: {
+					canManageMatches: boolean;
+					canManageTournaments: boolean;
+					canManagePickems: boolean;
+					canManageCollectionMembers: boolean;
+					canViewAdminLogs: boolean;
+				};
 			} | null;
 			hasCollectionAccess?: boolean;
 			isCollectionAdmin?: boolean;
@@ -52,8 +59,22 @@
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments = data.tournaments ?? [];
 	const viewer = $derived(($page.data as any)?.viewer ?? data.viewer ?? null);
-	const isCollectionAdmin = $derived(
-		Boolean(viewer?.isCollectionAdmin ?? data.isCollectionAdmin ?? false)
+	const collectionRole = $derived((viewer?.collectionRole ?? null) as CollectionRole | null);
+	const capabilities = $derived(
+		viewer?.capabilities ?? {
+			canManageMatches: false,
+			canManageTournaments: false,
+			canManagePickems: false,
+			canManageCollectionMembers: false,
+			canViewAdminLogs: false
+		}
+	);
+	const canUseAdminMenu = $derived(
+		capabilities.canManageMatches ||
+			capabilities.canManageTournaments ||
+			capabilities.canManagePickems ||
+			capabilities.canManageCollectionMembers ||
+			capabilities.canViewAdminLogs
 	);
 	const pickupSeasons = $derived((($page.data as any)?.pickupSeasons ?? []) as PickupSeason[]);
 
@@ -138,10 +159,18 @@
 
 	const adminMenuItems = () => {
 		const base = prefix();
-		return [
-			{ href: `${base}/upload/screenshot-import`, label: 'Upload Match Data' },
-			{ href: `${base}/admin/logs`, label: 'Admin Logs' }
-		];
+		const items: Array<{ href: string; label: string }> = [];
+		if (capabilities.canManageMatches) {
+			items.push({ href: `${base}/upload/screenshot-import`, label: 'Upload Match Data' });
+			items.push({ href: `${base}/upload/queue`, label: 'Parser Queue' });
+		}
+		if (capabilities.canManageCollectionMembers) {
+			items.push({ href: `${base}/admin/members`, label: 'Members' });
+		}
+		if (capabilities.canViewAdminLogs) {
+			items.push({ href: `${base}/admin/logs`, label: 'Admin Logs' });
+		}
+		return items;
 	};
 
 	const isAdminNavActive = () => {
@@ -292,7 +321,7 @@
 	<PageHeader
 		title={`${collectionName} Dashboard`}
 		description="Explore aggregated data across customs and tournaments."
-		status={isCollectionAdmin ? { label: 'Manager', tone: 'success' } : null}
+		status={collectionRole ? { label: collectionRole, tone: 'success' } : null}
 	>
 		{#snippet toolbar()}
 			<div
@@ -306,7 +335,7 @@
 					}))}
 				/>
 
-				{#if isCollectionAdmin}
+				{#if canUseAdminMenu}
 					<div class="relative -mb-px">
 						<button
 							type="button"
@@ -349,15 +378,6 @@
 										{item.label}
 									</a>
 								{/each}
-								<button
-									role="menuitem"
-									type="button"
-									class="block w-full cursor-not-allowed rounded-[5px] px-3 py-2 text-left text-sm font-medium text-[var(--text-disabled)]"
-									disabled
-									aria-disabled="true"
-								>
-									Settings
-								</button>
 							</div>
 						{/if}
 					</div>
@@ -375,7 +395,7 @@
 							on:select={({ detail }) => chooseScope(detail.value)}
 						/>
 
-						{#if pickemsMeta && isCollectionAdmin}
+						{#if pickemsMeta && capabilities.canManagePickems}
 							<button
 								type="button"
 								class="ui-button gap-2"
