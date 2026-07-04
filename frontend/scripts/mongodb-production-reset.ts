@@ -16,6 +16,7 @@ const {
 	MONGODB_BRACKET_RESULTS_COLLECTION = 'bracket_results',
 	MONGODB_DRAFTS_COLLECTION = 'draft_boards',
 	MONGODB_ADMIN_LOGS_COLLECTION = 'admin_logs',
+	MONGODB_PARSE_JOBS_COLLECTION = 'parse_jobs',
 	CONFIRM_MONGODB_RESET,
 	SEED_TIEWHY_DEFAULTS = '1'
 } = process.env;
@@ -76,7 +77,8 @@ const collectionNames = {
 	bracketConfigs: MONGODB_BRACKET_CONFIGS_COLLECTION,
 	bracketResults: MONGODB_BRACKET_RESULTS_COLLECTION,
 	drafts: MONGODB_DRAFTS_COLLECTION,
-	adminLogs: MONGODB_ADMIN_LOGS_COLLECTION
+	adminLogs: MONGODB_ADMIN_LOGS_COLLECTION,
+	parseJobs: MONGODB_PARSE_JOBS_COLLECTION
 };
 
 const appCollections = Array.from(new Set(Object.values(collectionNames)));
@@ -208,6 +210,13 @@ const indexesByCollection: Record<string, IndexDescription[]> = {
 		{ key: { action: 1, _id: -1 }, name: 'admin_logs_action_id' },
 		{ key: { actorId: 1, _id: -1 }, name: 'admin_logs_actor_id' },
 		{ key: { resourceType: 1, _id: -1 }, name: 'admin_logs_resource_type_id' }
+	],
+	[MONGODB_PARSE_JOBS_COLLECTION]: [
+		{ key: { collectionId: 1, createdAt: -1 }, name: 'parse_jobs_collection_created' },
+		{ key: { collectionId: 1, status: 1, createdAt: -1 }, name: 'parse_jobs_collection_status' },
+		{ key: { status: 1, createdAt: 1 }, name: 'parse_jobs_status_created' },
+		{ key: { lockExpiresAt: 1 }, name: 'parse_jobs_lock_expires' },
+		{ key: { 'submitter.userId': 1, createdAt: -1 }, name: 'parse_jobs_submitter_created' }
 	]
 };
 
