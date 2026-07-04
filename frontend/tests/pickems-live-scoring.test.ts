@@ -107,4 +107,34 @@ describe('scoreQuestionByLeaders mappings', () => {
 		const res = scoreQuestionByLeaders('unknown-champ', 'champions', 'ahri', 50, status);
 		expect(res.score).toBe(50);
 	});
+
+	it('accepts status entries emitted by leaderboard builders', () => {
+		const realStatus: any = {
+			champions: {
+				mostPicked: [{ championId: 'Ahri' }]
+			},
+			players: {
+				killsSingle: [{ playerId: 'Player One' }]
+			},
+			teams: {
+				mostKills: [{ teamId: 'Blue Side' }]
+			}
+		};
+
+		expect(
+			scoreQuestionByLeaders('champion-most-picked', 'champions', 'Ahri', 50, realStatus).score
+		).toBe(50);
+		expect(
+			scoreQuestionByLeaders(
+				'player-most-kills-single-game',
+				'players',
+				'Player One',
+				50,
+				realStatus
+			).score
+		).toBe(50);
+		expect(
+			scoreQuestionByLeaders('team-most-kills', 'teams', 'Blue Side', 50, realStatus).score
+		).toBe(50);
+	});
 });

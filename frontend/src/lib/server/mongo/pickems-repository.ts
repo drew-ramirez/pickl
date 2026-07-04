@@ -88,7 +88,9 @@ export interface PickemStanding {
 	discriminator?: string | null;
 	avatar?: string | null;
 	totalPoints: number;
+	liveTotalPoints?: number;
 	crystalPoints: number;
+	liveCrystalPoints?: number;
 	stagePoints: number;
 	answersSubmitted: number;
 	stagePicksSubmitted: number;
