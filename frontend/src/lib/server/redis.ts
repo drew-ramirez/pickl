@@ -1,4 +1,5 @@
 import { Redis } from '@upstash/redis';
+import { withPerfSpan } from './perf';
 
 const DEFAULT_TIMEOUT_MS = 2_000;
 const DEFAULT_JITTER_SECONDS = 30;
@@ -50,7 +51,11 @@ export async function redisGet<T>(
 ): Promise<T | null> {
 	if (!redis) return null;
 	try {
-		const result = await withTimeout(redis.get<T>(key), options?.timeoutMs);
+		const result = await withPerfSpan(
+			'redis.get',
+			() => withTimeout(redis.get<T>(key), options?.timeoutMs),
+			{ keys: 1 }
+		);
 		return (result as T | null | undefined) ?? null;
 	} catch (error) {
 		console.warn('[redis] get failed', { key, error });
@@ -64,7 +69,11 @@ export async function redisMGet<T extends unknown[]>(
 ): Promise<T | null> {
 	if (!redis || !keys.length) return null;
 	try {
-		return await withTimeout(redis.mget<T>(...keys), options?.timeoutMs);
+		return await withPerfSpan(
+			'redis.mget',
+			() => withTimeout(redis.mget<T>(...keys), options?.timeoutMs),
+			{ keys: keys.length }
+		);
 	} catch (error) {
 		console.warn('[redis] mget failed', { keys, error });
 		return null;
@@ -81,7 +90,11 @@ export async function redisSet(
 		const ttl = options?.ttlSeconds
 			? addJitter(options.ttlSeconds, options.jitterSeconds)
 			: undefined;
-		await withTimeout(redis.set(key, value, ttl ? { ex: ttl } : undefined), options?.timeoutMs);
+		await withPerfSpan(
+			'redis.set',
+			() => withTimeout(redis.set(key, value, ttl ? { ex: ttl } : undefined), options?.timeoutMs),
+			{ ttlSeconds: ttl }
+		);
 		return true;
 	} catch (error) {
 		console.warn('[redis] set failed', { key, error });
@@ -95,7 +108,11 @@ export async function redisIncrement(
 ): Promise<number | null> {
 	if (!redis) return null;
 	try {
-		const result = await withTimeout(redis.incr(key), options?.timeoutMs);
+		const result = await withPerfSpan(
+			'redis.incr',
+			() => withTimeout(redis.incr(key), options?.timeoutMs),
+			{ keys: 1 }
+		);
 		const parsed = Number(result);
 		return Number.isFinite(parsed) ? parsed : null;
 	} catch (error) {

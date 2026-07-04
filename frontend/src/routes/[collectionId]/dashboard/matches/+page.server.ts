@@ -1,15 +1,28 @@
 import type { PageServerLoad } from './$types';
 import { listGamesCursorPage, MATCH_SUMMARY_PROJECTION } from '$lib/server/mongo/games-repository';
 import { buildMatchSummary } from '$lib/utils/matches';
-import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { redisAvailable, redisGet, redisSet } from '$lib/server/redis';
+import {
+	createVersionedRedisKey,
+	getCacheDomainVersion,
+	logCacheMetric,
+	normalizeScopeKey
+} from '$lib/server/cache';
+import { parseDashboardScope } from '../scope-filter';
+import { withPerfSpan } from '$lib/server/perf';
 
 const MATCHES_TTL_SECONDS = 5 * 60;
 const MAX_COMPAT_PAGE = 5;
 
-export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
+export const load: PageServerLoad = async (event) =>
+	withPerfSpan('route.dashboard.matches', () => loadMatchesPage(event), {
+		collectionId: event.params.collectionId ?? 'default'
+	});
+
+async function loadMatchesPage({ params, parent, url, setHeaders }: Parameters<PageServerLoad>[0]) {
 	const parentData = await parent();
-	const collectionId = parentData.collection?.collectionId as string | undefined;
-	const scopeFilter = parentData.scope;
+	const collectionId = params.collectionId;
+	const scopeFilter = parseDashboardScope(url.searchParams.get('scope'));
 	const scopeParam = url.searchParams.get('scope') ?? 'all';
 
 	const requestedPage = Math.max(1, Number(url.searchParams.get('page') || '1'));
@@ -18,25 +31,26 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 	const canUseCompatOffset = !cursor && requestedPage > 1 && requestedPage <= MAX_COMPAT_PAGE;
 	const page = cursor ? 1 : canUseCompatOffset ? requestedPage : 1;
 	const skip = canUseCompatOffset ? (requestedPage - 1) * limit : 0;
-	const cacheKey = redisKey(
+	const cacheVersion = await getCacheDomainVersion('games', [collectionId ?? 'default']);
+	const cacheKey = createVersionedRedisKey(
 		'matches',
+		cacheVersion,
 		collectionId ?? 'default',
-		scopeFilter?.scope ?? 'all',
-		scopeFilter?.tournamentId ?? 'all',
-		scopeFilter?.tournamentStageId ?? 'all',
+		normalizeScopeKey(scopeFilter),
 		cursor ? `cursor=${cursor}` : `page=${page}`,
 		limit
 	);
 
 	type CachedMatches = { docs: any[]; nextCursor: string | null; hasMore: boolean };
 	let cached: CachedMatches | null = null;
+
 	if (redisAvailable) {
 		cached = await redisGet<CachedMatches>(cacheKey);
-		if (cached) logCache('hit', cacheKey);
-		else logCache('miss', cacheKey);
+		if (cached) logCacheMetric('matches', 'hit', cacheKey);
+		else logCacheMetric('matches', 'miss', cacheKey);
 	}
 
-	let docs: any[];
+	let docs: CachedMatches['docs'];
 	let nextCursor: string | null;
 	let hasMore: boolean;
 
@@ -58,7 +72,7 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 					ttlSeconds: MATCHES_TTL_SECONDS
 				}
 			).catch((err) => console.warn('[matches] Failed to cache matches page', err));
-			logCache('set', cacheKey, { ttlSeconds: MATCHES_TTL_SECONDS });
+			logCacheMetric('matches', 'set', cacheKey, { ttlSeconds: MATCHES_TTL_SECONDS });
 		}
 	}
 
@@ -78,4 +92,4 @@ export const load: PageServerLoad = async ({ parent, url, setHeaders }) => {
 		fetchedAt: Date.now(),
 		scopeParam
 	};
-};
+}

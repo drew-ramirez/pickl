@@ -4,7 +4,14 @@ import {
 	buildPlayerCatalogFromTournament,
 	buildTeamCatalogFromTournament
 } from '$lib/utils/pickems';
-import { logCache, redisAvailable, redisGet, redisKey, redisSet } from '$lib/server/redis';
+import { redisAvailable, redisGet, redisSet } from '$lib/server/redis';
+import {
+	createVersionedRedisKey,
+	getCacheDomainVersions,
+	logCacheMetric,
+	normalizeScopeKey
+} from '$lib/server/cache';
+import { withPerfSpan } from '$lib/server/perf';
 import { buildChampionPickemsLeaderboards } from './champions';
 import { buildPlayerPickemsLeaderboards } from './players';
 import {
@@ -31,6 +38,18 @@ export async function loadPickemsStatus(
 	scope?: StatsScopeFilter,
 	options?: { tournament?: PickemsTournamentOption | null }
 ) {
+	return withPerfSpan(
+		'pickems.status.load',
+		() => loadPickemsStatusInner(collectionId, scope, options),
+		{ collectionId: collectionId?.trim().toLowerCase() || 'default' }
+	);
+}
+
+async function loadPickemsStatusInner(
+	collectionId: string,
+	scope?: StatsScopeFilter,
+	options?: { tournament?: PickemsTournamentOption | null }
+) {
 	const normalizedTournamentId =
 		typeof options?.tournament?.tournamentId === 'string' &&
 		options.tournament.tournamentId.trim().length
@@ -50,22 +69,29 @@ export async function loadPickemsStatus(
 				: scope;
 
 	const normalizedCollection = collectionId?.trim().toLowerCase() || 'default';
-	const cacheKey = redisKey(
+	const [gamesVersion, pickemsVersion] = await getCacheDomainVersions([
+		{ domain: 'games', scopeParts: [normalizedCollection] },
+		{
+			domain: 'pickems',
+			scopeParts: [normalizedCollection, normalizedTournamentId?.trim().toLowerCase() ?? 'all']
+		}
+	]);
+	const cacheKey = createVersionedRedisKey(
 		'pickems',
+		`${gamesVersion}-${pickemsVersion}`,
 		'status',
 		normalizedCollection,
-		normalizedScope?.scope ?? 'all',
-		normalizedScope?.tournamentId ?? options?.tournament?.tournamentId ?? 'all',
-		normalizedScope?.tournamentStageId ?? 'all'
+		normalizeScopeKey(normalizedScope),
+		normalizedTournamentId ?? 'all'
 	);
 
 	if (redisAvailable) {
 		const cached = await redisGet<any>(cacheKey).catch(() => null);
 		if (cached) {
-			logCache('hit', cacheKey);
+			logCacheMetric('pickems', 'hit', cacheKey);
 			return cached;
 		}
-		logCache('miss', cacheKey);
+		logCacheMetric('pickems', 'miss', cacheKey);
 	}
 
 	const games = await loadGames(collectionId, normalizedScope);
@@ -100,7 +126,9 @@ export async function loadPickemsStatus(
 				console.warn('[pickems-status] Failed to set redis cache', err);
 			}
 		);
-		logCache('set', cacheKey, { ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS });
+		logCacheMetric('pickems', 'set', cacheKey, {
+			ttlSeconds: PICKEMS_STATUS_REDIS_TTL_SECONDS
+		});
 	}
 
 	return status;

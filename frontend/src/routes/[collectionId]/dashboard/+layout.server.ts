@@ -1,8 +1,16 @@
 import type { LayoutServerLoad } from './$types';
-import { loadPickupSeasons, loadStats, type StatsSection } from '$lib/server/stats-aggregator';
+import { loadPickupSeasons, loadStats } from '$lib/server/stats-aggregator';
+import type { StatsSection } from '$lib/server/stats-aggregator';
 import { parseDashboardScope } from './scope-filter';
+import { withPerfSpan } from '$lib/server/perf';
 
-export const load: LayoutServerLoad = async ({ params, parent, url }) => {
+export const load: LayoutServerLoad = async (event) =>
+	withPerfSpan('route.dashboard.layout', () => loadDashboardLayout(event), {
+		collectionId: event.params.collectionId ?? 'default',
+		path: event.url.pathname
+	});
+
+async function loadDashboardLayout({ params, parent, url }: Parameters<LayoutServerLoad>[0]) {
 	const parentData = await parent();
 	const isPickemsRoute = url.pathname.includes('/pickems');
 	const isMatchesRoute = url.pathname.includes('/matches');
@@ -28,7 +36,7 @@ export const load: LayoutServerLoad = async ({ params, parent, url }) => {
 		scope,
 		collectionId: params.collectionId ?? 'default'
 	};
-};
+}
 
 function getStatsSectionsForPath(pathname: string): readonly StatsSection[] {
 	if (pathname.includes('/players')) {

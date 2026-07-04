@@ -7,12 +7,18 @@ import { loadCollectionAssets } from '$lib/server/collection-assets';
 import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
 import { redisAvailable, redisMGet, redisSet } from '$lib/server/redis';
 import { createVersionedRedisKey, getCacheDomainVersion, logCacheMetric } from '$lib/server/cache';
+import { withPerfSpan } from '$lib/server/perf';
 
 const FALLBACK_NAME = 'Demo Collection';
 const COLLECTION_TTL_SECONDS = 30 * 60;
 const TOURNAMENTS_TTL_SECONDS = 15 * 60;
 
-export const load: LayoutServerLoad = async ({ params, locals }) => {
+export const load: LayoutServerLoad = async (event) =>
+	withPerfSpan('route.collection.layout', () => loadCollectionLayout(event), {
+		collectionId: event.params.collectionId ?? 'default'
+	});
+
+async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerLoad>[0]) {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
 	const hasCollectionAccess = session?.collections?.includes(collectionId) ?? false;
@@ -137,4 +143,4 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 	}
 
 	throw error(404, `Collection "${collectionId}" not found.`);
-};
+}

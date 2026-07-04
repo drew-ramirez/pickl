@@ -23,8 +23,6 @@ import {
 	determineWinningTeamIndices
 } from './stats/compute-utils';
 import { getStatsSnapshot, saveStatsSnapshot } from './mongo/stats-snapshots-repository';
-import { hasMongoConfiguration } from './mongo/client';
-import { listPickupSeasonCounts } from './mongo/games-repository';
 import type {
 	ChampionAccumulator,
 	PlayerAccumulator,
@@ -32,6 +30,8 @@ import type {
 } from './stats/internal-types';
 import { loadGames, sortGames } from './stats/loaders';
 import { redisAvailable, redisGet, redisSet } from './redis';
+import { hasMongoConfiguration } from './mongo/client';
+import { listPickupSeasonCounts } from './mongo/games-repository';
 import {
 	createVersionedRedisKey,
 	getCacheDomainVersion,
@@ -39,6 +39,7 @@ import {
 	normalizeCachePart,
 	normalizeScopeKey
 } from './cache';
+import { withPerfSpan } from './perf';
 export type {
 	ChampionAnalyticsEntry,
 	ChampionDetail,
@@ -233,7 +234,11 @@ export async function loadPickupSeasons(collectionId?: string): Promise<PickupSe
 		return pending;
 	}
 
-	const promise = buildPickupSeasons(collectionId);
+	const promise = withPerfSpan(
+		'stats.pickupSeasons.compute',
+		() => buildPickupSeasons(collectionId),
+		{ collectionId: normalizedCollectionId }
+	);
 	pickupSeasonsPromises.set(cacheKey, promise);
 
 	try {
@@ -727,8 +732,14 @@ export async function loadStats(
 
 	// Try persistent snapshot before computing
 	if (!forceRecompute) {
-		const snapshot = await getStatsSnapshot(normalizedCollectionId, snapshotScopeKey).catch(
-			() => null
+		const snapshot = await withPerfSpan(
+			'stats.snapshot.get',
+			() => getStatsSnapshot(normalizedCollectionId, snapshotScopeKey).catch(() => null),
+			{
+				collectionId: normalizedCollectionId,
+				scope: scopeKey,
+				section: sectionConfig.cacheSegment
+			}
 		);
 		if (snapshot && (!snapshot.expiresAt || snapshot.expiresAt.getTime() > Date.now())) {
 			if (useCache) {
@@ -743,7 +754,15 @@ export async function loadStats(
 		}
 	}
 
-	const computePromise = buildStats(collectionId, scope, sectionConfig.sections);
+	const computePromise = withPerfSpan(
+		'stats.compute',
+		() => buildStats(collectionId, scope, sectionConfig.sections),
+		{
+			collectionId: normalizedCollectionId,
+			scope: scopeKey,
+			section: sectionConfig.cacheSegment
+		}
+	);
 
 	if (useCache) {
 		statsCachePromises.set(cacheKey, computePromise);
