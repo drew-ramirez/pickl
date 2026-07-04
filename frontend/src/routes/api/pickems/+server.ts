@@ -4,7 +4,12 @@ import {
 	getPickEmTemplate,
 	getUserTournamentPickems
 } from '$lib/server/mongo/pickems-repository';
-import { getUserCollectionPermission } from '$lib/server/mongo/users-repository';
+import {
+	canSubmitPickems,
+	getPermissionUserForSession,
+	getUserCollectionPermission,
+	hasCollectionAccess as userHasCollectionAccess
+} from '$lib/server/mongo/users-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
 import type {
 	PickEmTemplateDocument,
@@ -30,9 +35,10 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		throw error(INVALID_REQUEST, 'collectionId and tournamentId are required.');
 	}
 
+	const permissionUser = await getPermissionUserForSession(session);
 	const hasCollectionAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
+		Boolean(permissionUser && userHasCollectionAccess(permissionUser, collectionId)) ||
+		Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 
 	if (!hasCollectionAccess) {
 		throw error(403, 'You do not have access to this collection.');
@@ -84,9 +90,8 @@ export const POST: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'collectionId and tournamentId are required.');
 	}
 
-	const permission = getUserCollectionPermission(session, payload.collectionId);
-
-	if (!permission || !(permission.canEditPickems || permission.isAdmin)) {
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser || !canSubmitPickems(permissionUser, payload.collectionId)) {
 		throw error(403, 'Collection pickems permission required.');
 	}
 

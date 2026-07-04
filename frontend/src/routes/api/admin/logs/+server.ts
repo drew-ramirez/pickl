@@ -2,17 +2,13 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listAdminLogs, getAdminLogOptions } from '$lib/server/mongo/admin-logs-repository';
-import { listAdminsForCollections } from '$lib/server/mongo/users-repository';
+import {
+	canViewCollectionAdminLogs,
+	getPermissionUserForSession,
+	listAdminsForCollections
+} from '$lib/server/mongo/users-repository';
 
 const WHITELIST_USER_IDS = new Set<string>(['138128674359738368']);
-
-const isSessionAdmin = (session: any): boolean => {
-	if (!session?.collectionPermissions || typeof session.collectionPermissions !== 'object')
-		return false;
-	return Object.values(session.collectionPermissions).some(
-		(entry: any) => entry && typeof entry === 'object' && entry.isAdmin
-	);
-};
 
 export const GET: RequestHandler = async (event) => {
 	if (!hasMongoConfiguration()) {
@@ -28,12 +24,13 @@ export const GET: RequestHandler = async (event) => {
 		return json({ error: 'Forbidden' }, { status: 403 });
 	}
 
-	if (!isSessionAdmin(session)) {
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser?.collectionPermissions) {
 		return json({ error: 'Forbidden' }, { status: 403 });
 	}
 
-	const adminCollections = Object.entries(session.collectionPermissions ?? {})
-		.filter(([, entry]) => entry?.isAdmin)
+	const adminCollections = Object.entries(permissionUser.collectionPermissions)
+		.filter(([id]) => canViewCollectionAdminLogs(permissionUser, id))
 		.map(([id]) => id);
 
 	if (!adminCollections.length) {

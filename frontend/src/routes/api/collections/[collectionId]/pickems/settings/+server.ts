@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { getPickEmTemplate, upsertPickEmTemplate } from '$lib/server/mongo/pickems-repository';
 import { createDefaultPickemTemplate } from '$lib/pickems/default-template';
-import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import { canManagePickems, getPermissionUserForSession } from '$lib/server/mongo/users-repository';
 import type { PickEmTemplateDocument } from '$lib/types/pickems';
 
 export const POST: RequestHandler = async (event) => {
@@ -13,8 +13,12 @@ export const POST: RequestHandler = async (event) => {
 
 	const collectionId = event.params.collectionId ?? 'default';
 	const session = event.locals.session;
-	if (!session || !isUserCollectionAdmin(session, collectionId)) {
-		throw error(403, 'Collection admin permissions are required.');
+	if (!session) {
+		throw error(401, 'Authentication required.');
+	}
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser || !canManagePickems(permissionUser, collectionId)) {
+		throw error(403, 'Collection manager permissions are required.');
 	}
 
 	let body: unknown;

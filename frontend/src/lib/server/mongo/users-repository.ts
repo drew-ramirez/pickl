@@ -16,13 +16,46 @@ import type {
 	KnockoutPickInput
 } from '$lib/types/pickems';
 
+export type CollectionRole = 'owner' | 'admin' | 'manager' | 'member';
+
 export interface CollectionPermission {
+	role?: CollectionRole;
 	isAdmin: boolean;
 	canEditPickems?: boolean;
 	canInvite?: boolean;
 }
 
 export type CollectionPermissionMap = Record<string, CollectionPermission>;
+
+export const COLLECTION_ROLES: CollectionRole[] = ['owner', 'admin', 'manager', 'member'];
+
+const ROLE_RANK: Record<CollectionRole, number> = {
+	member: 0,
+	manager: 1,
+	admin: 2,
+	owner: 3
+};
+
+export function isCollectionRole(value: unknown): value is CollectionRole {
+	return typeof value === 'string' && (COLLECTION_ROLES as readonly string[]).includes(value);
+}
+
+function roleFromPermission(permission: Record<string, unknown>): CollectionRole {
+	if (isCollectionRole(permission.role)) return permission.role;
+	if (permission.isAdmin === true) return 'admin';
+	if (permission.canInvite === true) return 'manager';
+	return 'member';
+}
+
+export function permissionForRole(role: CollectionRole): CollectionPermission {
+	const rank = ROLE_RANK[role];
+	return {
+		role,
+		isAdmin: rank >= ROLE_RANK.admin,
+		canEditPickems: true,
+		canInvite: rank >= ROLE_RANK.admin
+	};
+}
 
 export interface UserDocument extends Document {
 	userId: string;
@@ -55,9 +88,10 @@ export async function listAdminsForCollections(collectionIds: string[]) {
 	if (!collectionIds.length) return [];
 	const collection = await getUsersCollection();
 	const normalized = collectionIds.map((c) => c.trim()).filter(Boolean);
-	const permissionQueries = normalized.map((id) => ({
-		[`collectionPermissions.${id}.isAdmin`]: true
-	}));
+	const permissionQueries = normalized.flatMap((id) => [
+		{ [`collectionPermissions.${id}.role`]: { $in: ['owner', 'admin'] } },
+		{ [`collectionPermissions.${id}.isAdmin`]: true }
+	]);
 	const filter = { $or: permissionQueries };
 	const cursor = collection.find(filter, { projection: { userId: 1, username: 1 } });
 	const admins = await cursor.toArray();
@@ -124,30 +158,28 @@ export function normalizeCollectionPermissions(
 		const key = rawKey.trim();
 		if (!key.length || !permission || typeof permission !== 'object') continue;
 
-		const fallback = permission as {
-			isAdmin?: unknown;
-			canEditPickems?: unknown;
-			canInvite?: unknown;
-		};
-
-		const isAdmin =
-			typeof permission.isAdmin === 'boolean' ? permission.isAdmin : Boolean(fallback.isAdmin);
+		const fallback = permission as unknown as Record<string, unknown>;
+		const role = roleFromPermission(fallback);
+		const defaults = permissionForRole(role);
+		const legacyAdmin = typeof permission.isAdmin === 'boolean' ? permission.isAdmin : false;
+		const isAdmin = defaults.isAdmin || legacyAdmin;
 
 		const canEditPickems =
 			typeof permission.canEditPickems === 'boolean'
 				? permission.canEditPickems
 				: typeof fallback.canEditPickems === 'boolean'
 					? fallback.canEditPickems
-					: undefined;
+					: defaults.canEditPickems;
 
 		const canInvite =
 			typeof permission.canInvite === 'boolean'
 				? permission.canInvite
 				: typeof fallback.canInvite === 'boolean'
 					? fallback.canInvite
-					: undefined;
+					: defaults.canInvite;
 
 		sanitized[key] = {
+			role,
 			isAdmin,
 			...(canEditPickems === undefined ? {} : { canEditPickems }),
 			...(canInvite === undefined ? {} : { canInvite })
@@ -178,6 +210,13 @@ export async function getUserById(userId: string): Promise<UserDocument | null> 
 	const collection = await getUsersCollection();
 	const document = await collection.findOne({ userId });
 	return document ?? null;
+}
+
+export async function getPermissionUserForSession(
+	session: { userId: string } | null | undefined
+): Promise<UserDocument | null> {
+	if (!session?.userId) return null;
+	return getUserById(session.userId);
 }
 
 export function normalizeUserPickems(data?: UserPickems): UserPickems | undefined {
@@ -425,20 +464,25 @@ export async function setUserCollectionPermission(
 	const key = `collectionPermissions.${trimmedId}`;
 
 	if (!sanitized) {
-		await collection.updateOne(
-			{ userId },
-			{
-				$unset: { [key]: '' },
-				$set: { updatedAt: now }
-			}
-		);
+		await collection.updateOne({ userId }, {
+			$unset: { [key]: '' },
+			$pull: { collections: trimmedId },
+			$set: { updatedAt: now }
+		} as Document);
 		return null;
 	}
 
 	const setPayload: Record<string, unknown> = { [key]: sanitized };
 	setPayload.updatedAt = now;
 
-	await collection.updateOne({ userId }, { $set: setPayload }, { upsert: false });
+	await collection.updateOne(
+		{ userId },
+		{
+			$set: setPayload,
+			$addToSet: { collections: trimmedId }
+		},
+		{ upsert: false }
+	);
 
 	return sanitized;
 }
@@ -454,11 +498,226 @@ export function getUserCollectionPermission(
 	return raw ? (normalizeCollectionPermissions({ [trimmedId]: raw })[trimmedId] ?? null) : null;
 }
 
+export function getUserCollectionRole(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): CollectionRole | null {
+	const permission = getUserCollectionPermission(user, collectionId);
+	if (permission?.role) return permission.role;
+	const trimmedId = collectionId.trim();
+	if (
+		trimmedId.length &&
+		user &&
+		'collections' in user &&
+		Array.isArray(user.collections) &&
+		user.collections.includes(trimmedId)
+	) {
+		return 'member';
+	}
+	return null;
+}
+
+export function hasCollectionAccess(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	return Boolean(getUserCollectionRole(user, collectionId));
+}
+
+export function hasCollectionRoleAtLeast(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string,
+	minimumRole: CollectionRole
+): boolean {
+	const role = getUserCollectionRole(user, collectionId);
+	return Boolean(role && ROLE_RANK[role] >= ROLE_RANK[minimumRole]);
+}
+
 export function isUserCollectionAdmin(
 	user: Pick<UserDocument, 'collectionPermissions'> | null | undefined,
 	collectionId: string
 ): boolean {
-	return Boolean(getUserCollectionPermission(user, collectionId)?.isAdmin);
+	return hasCollectionRoleAtLeast(user, collectionId, 'admin');
+}
+
+export function canViewCollectionAdminLogs(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	return hasCollectionRoleAtLeast(user, collectionId, 'admin');
+}
+
+export function canManageCollectionMembers(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	return hasCollectionRoleAtLeast(user, collectionId, 'admin');
+}
+
+export function canManageMatches(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	return hasCollectionRoleAtLeast(user, collectionId, 'manager');
+}
+
+export function canManageTournaments(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	return hasCollectionRoleAtLeast(user, collectionId, 'manager');
+}
+
+export function canManagePickems(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	return hasCollectionRoleAtLeast(user, collectionId, 'manager');
+}
+
+export function canSubmitPickems(
+	user:
+		| Pick<UserDocument, 'collectionPermissions' | 'collections'>
+		| Pick<UserDocument, 'collectionPermissions'>
+		| null
+		| undefined,
+	collectionId: string
+): boolean {
+	const permission = getUserCollectionPermission(user, collectionId);
+	return hasCollectionAccess(user, collectionId) || Boolean(permission?.canEditPickems);
+}
+
+export function canAssignCollectionRole(params: {
+	actorRole: CollectionRole | null;
+	targetCurrentRole: CollectionRole | null;
+	nextRole: CollectionRole | null;
+}): boolean {
+	const { actorRole, targetCurrentRole, nextRole } = params;
+	if (!actorRole || ROLE_RANK[actorRole] < ROLE_RANK.admin) return false;
+	if (actorRole === 'owner') return true;
+	if (nextRole === 'owner') return false;
+	if (targetCurrentRole === 'owner') return false;
+	return nextRole === null || ROLE_RANK[nextRole] <= ROLE_RANK.admin;
+}
+
+export interface CollectionMemberSummary {
+	userId: string;
+	username: string;
+	displayName: string;
+	discriminator?: string | null;
+	avatar?: string | null;
+	email?: string | null;
+	role: CollectionRole;
+	createdAt?: Date;
+	updatedAt?: Date;
+	lastLoginAt?: Date;
+}
+
+function toCollectionMemberSummary(
+	user: WithId<UserDocument> | UserDocument,
+	collectionId: string
+): CollectionMemberSummary | null {
+	const role = getUserCollectionRole(user, collectionId);
+	if (!role) return null;
+	return {
+		userId: user.userId,
+		username: user.username,
+		displayName: user.globalName || user.username,
+		discriminator: user.discriminator ?? null,
+		avatar: user.avatar ?? null,
+		email: user.email ?? null,
+		role,
+		createdAt: user.createdAt,
+		updatedAt: user.updatedAt,
+		lastLoginAt: user.lastLoginAt
+	};
+}
+
+export async function listCollectionMembers(
+	collectionId: string
+): Promise<CollectionMemberSummary[]> {
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return [];
+	const collection = await getUsersCollection();
+	const permissionKey = `collectionPermissions.${trimmedId}`;
+	const cursor = collection
+		.find(
+			{
+				$or: [{ collections: trimmedId }, { [permissionKey]: { $exists: true } }]
+			},
+			{
+				projection: {
+					userId: 1,
+					username: 1,
+					globalName: 1,
+					discriminator: 1,
+					avatar: 1,
+					email: 1,
+					collections: 1,
+					collectionPermissions: 1,
+					createdAt: 1,
+					updatedAt: 1,
+					lastLoginAt: 1
+				}
+			}
+		)
+		.sort({ username: 1 });
+	const users = await cursor.toArray();
+	return users
+		.map((user) => toCollectionMemberSummary(user, trimmedId))
+		.filter((user): user is CollectionMemberSummary => Boolean(user));
+}
+
+export async function countCollectionOwners(collectionId: string): Promise<number> {
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return 0;
+	const collection = await getUsersCollection();
+	return collection.countDocuments({
+		[`collectionPermissions.${trimmedId}.role`]: 'owner'
+	});
+}
+
+export async function setUserCollectionRole(
+	userId: string,
+	collectionId: string,
+	role: CollectionRole | null
+): Promise<CollectionPermission | null> {
+	if (role === null) {
+		return setUserCollectionPermission(userId, collectionId, null);
+	}
+	return setUserCollectionPermission(userId, collectionId, permissionForRole(role));
 }
 
 function sanitizeStagePickInput(

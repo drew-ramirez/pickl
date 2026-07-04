@@ -11,7 +11,9 @@ import {
 } from '$lib/server/mongo/tournaments-repository';
 import {
 	getUserCollectionPermission,
-	isUserCollectionAdmin
+	getPermissionUserForSession,
+	canManageTournaments,
+	hasCollectionAccess
 } from '$lib/server/mongo/users-repository';
 import { hasAdminToken } from '$lib/server/auth/admin-token';
 import { logAdminAction } from '$lib/server/admin-logger';
@@ -29,9 +31,10 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const session = locals.session;
 
 	if (session) {
+		const permissionUser = await getPermissionUserForSession(session);
 		const hasAccess =
-			session.collections.includes(collectionId) ||
-			Boolean(getUserCollectionPermission(session, collectionId));
+			Boolean(permissionUser && hasCollectionAccess(permissionUser, collectionId)) ||
+			Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 
 		if (!hasAccess) {
 			throw error(403, 'You do not have access to this collection.');
@@ -192,8 +195,9 @@ export const POST: RequestHandler = async (event) => {
 		if (!session) {
 			throw error(401, 'Authentication required.');
 		}
-		if (!isUserCollectionAdmin(session, collectionId)) {
-			throw error(403, 'Collection admin permissions are required.');
+		const permissionUser = await getPermissionUserForSession(session);
+		if (!permissionUser || !canManageTournaments(permissionUser, collectionId)) {
+			throw error(403, 'Collection manager permissions are required.');
 		}
 	}
 

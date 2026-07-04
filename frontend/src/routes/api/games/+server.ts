@@ -8,7 +8,7 @@ import {
 	type UpsertGamePayload
 } from '$lib/server/mongo/games-repository';
 import { requireAdmin } from '$lib/server/api/admin-auth';
-import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import { canManageMatches, getPermissionUserForSession } from '$lib/server/mongo/users-repository';
 import { logAdminAction } from '$lib/server/admin-logger';
 import { invalidateStatsCache, loadStats } from '$lib/server/stats-aggregator';
 import { listTournaments } from '$lib/server/mongo/tournaments-repository';
@@ -90,6 +90,10 @@ export const POST: RequestHandler = async (event) => {
 	if (!session) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser) {
+		return json({ error: 'Unauthorized' }, { status: 401 });
+	}
 
 	const targetCollections = new Set<string>();
 	if (typeof payload.collectionId === 'string' && payload.collectionId.trim().length) {
@@ -113,7 +117,7 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	const unauthorized = Array.from(targetCollections).filter(
-		(id) => !isUserCollectionAdmin(session, id)
+		(id) => !canManageMatches(permissionUser, id)
 	);
 
 	if (unauthorized.length) {

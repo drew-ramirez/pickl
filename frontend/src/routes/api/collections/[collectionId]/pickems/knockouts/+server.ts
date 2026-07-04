@@ -1,7 +1,12 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getUserTournamentPickems, saveUserPickems } from '$lib/server/mongo/pickems-repository';
-import { getUserCollectionPermission } from '$lib/server/mongo/users-repository';
+import {
+	canSubmitPickems,
+	getPermissionUserForSession,
+	getUserCollectionPermission,
+	hasCollectionAccess as userHasCollectionAccess
+} from '$lib/server/mongo/users-repository';
 import type { SaveUserPickemsInput } from '$lib/types/pickems';
 
 const INVALID_REQUEST = 400;
@@ -18,9 +23,10 @@ export const GET: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'tournamentId is required.');
 	}
 
+	const permissionUser = await getPermissionUserForSession(session);
 	const hasAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
+		Boolean(permissionUser && userHasCollectionAccess(permissionUser, collectionId)) ||
+		Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 	if (!hasAccess) {
 		throw error(403, 'You do not have access to this collection.');
 	}
@@ -58,8 +64,8 @@ export const POST: RequestHandler = async (event) => {
 		throw error(INVALID_REQUEST, 'tournamentId is required.');
 	}
 
-	const permission = getUserCollectionPermission(session, collectionId);
-	if (!permission || !(permission.canEditPickems || permission.isAdmin)) {
+	const permissionUser = await getPermissionUserForSession(session);
+	if (!permissionUser || !canSubmitPickems(permissionUser, collectionId)) {
 		throw error(403, 'Collection pickems permission required.');
 	}
 

@@ -4,7 +4,17 @@ import { getCollectionById, upsertCollection } from '$lib/server/mongo/collectio
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listTournaments } from '$lib/server/mongo/tournaments-repository';
 import { loadCollectionAssets } from '$lib/server/collection-assets';
-import { isUserCollectionAdmin } from '$lib/server/mongo/users-repository';
+import {
+	canManageCollectionMembers,
+	canManageMatches,
+	canManagePickems,
+	canManageTournaments,
+	canViewCollectionAdminLogs,
+	getPermissionUserForSession,
+	getUserCollectionRole,
+	hasCollectionAccess as userHasCollectionAccess,
+	isUserCollectionAdmin
+} from '$lib/server/mongo/users-repository';
 import { redisAvailable, redisMGet, redisSet } from '$lib/server/redis';
 import { createVersionedRedisKey, getCacheDomainVersion, logCacheMetric } from '$lib/server/cache';
 import { withPerfSpan } from '$lib/server/perf';
@@ -21,8 +31,32 @@ export const load: LayoutServerLoad = async (event) =>
 async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerLoad>[0]) {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
-	const hasCollectionAccess = session?.collections?.includes(collectionId) ?? false;
-	const isCollectionAdmin = session ? isUserCollectionAdmin(session, collectionId) : false;
+	const permissionUser =
+		session && hasMongoConfiguration() ? await getPermissionUserForSession(session) : session;
+	const hasCollectionAccess = permissionUser
+		? userHasCollectionAccess(permissionUser, collectionId)
+		: false;
+	const isCollectionAdmin = permissionUser
+		? isUserCollectionAdmin(permissionUser, collectionId)
+		: false;
+	const collectionRole = permissionUser
+		? getUserCollectionRole(permissionUser, collectionId)
+		: null;
+	const capabilities = permissionUser
+		? {
+				canManageMatches: canManageMatches(permissionUser, collectionId),
+				canManageTournaments: canManageTournaments(permissionUser, collectionId),
+				canManagePickems: canManagePickems(permissionUser, collectionId),
+				canManageCollectionMembers: canManageCollectionMembers(permissionUser, collectionId),
+				canViewAdminLogs: canViewCollectionAdminLogs(permissionUser, collectionId)
+			}
+		: {
+				canManageMatches: false,
+				canManageTournaments: false,
+				canManagePickems: false,
+				canManageCollectionMembers: false,
+				canViewAdminLogs: false
+			};
 	const viewer = session
 		? {
 				id: session.userId,
@@ -32,7 +66,9 @@ async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerL
 				avatar: session.avatar ?? null,
 				collections: session.collections,
 				discriminator: session.discriminator ?? null,
-				isCollectionAdmin
+				isCollectionAdmin,
+				collectionRole,
+				capabilities
 			}
 		: null;
 

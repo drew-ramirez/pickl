@@ -3,7 +3,9 @@ import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import {
 	getUserCollectionPermission,
-	isUserCollectionAdmin
+	getPermissionUserForSession,
+	canManageTournaments,
+	hasCollectionAccess
 } from '$lib/server/mongo/users-repository';
 import { hasAdminToken } from '$lib/server/auth/admin-token';
 import {
@@ -92,13 +94,17 @@ const serializeResponse = (summary: BracketConfigSummary | null) =>
 			}
 		: null;
 
-const ensureCollectionAccess = (event: Parameters<RequestHandler>[0], collectionId: string) => {
+const ensureCollectionAccess = async (
+	event: Parameters<RequestHandler>[0],
+	collectionId: string
+) => {
 	const session = event.locals.session;
 	if (!session) return;
+	const permissionUser = await getPermissionUserForSession(session);
 
 	const hasAccess =
-		session.collections.includes(collectionId) ||
-		Boolean(getUserCollectionPermission(session, collectionId));
+		Boolean(permissionUser && hasCollectionAccess(permissionUser, collectionId)) ||
+		Boolean(permissionUser && getUserCollectionPermission(permissionUser, collectionId));
 
 	if (!hasAccess) {
 		throw error(403, 'You do not have access to this collection.');
@@ -123,7 +129,7 @@ export const GET: RequestHandler = async (event) => {
 		throw error(400, 'Tournament id is required.');
 	}
 
-	ensureCollectionAccess(event, collectionId);
+	await ensureCollectionAccess(event, collectionId);
 
 	const stageId = extractStageId(event.request);
 	const existing = await getFirstRoundConfig(collectionId, tournamentId, stageId);
@@ -223,8 +229,9 @@ export const POST: RequestHandler = async (event) => {
 		if (!session) {
 			throw error(401, 'Authentication required.');
 		}
-		if (!isUserCollectionAdmin(session, collectionId)) {
-			throw error(403, 'Collection admin permissions are required.');
+		const permissionUser = await getPermissionUserForSession(session);
+		if (!permissionUser || !canManageTournaments(permissionUser, collectionId)) {
+			throw error(403, 'Collection manager permissions are required.');
 		}
 	}
 
