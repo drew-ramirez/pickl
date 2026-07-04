@@ -32,6 +32,15 @@ function getStandingsCollectionName(): string {
 	return env.MONGODB_PICKEM_STANDINGS_COLLECTION || 'pickem_standings';
 }
 
+const PICKEM_TEMPLATE_INDEXES: IndexDescription[] = [
+	{
+		key: { collectionId: 1, tournamentId: 1 },
+		name: 'pickem_templates_collection_tournament',
+		unique: true
+	},
+	{ key: { updatedAt: -1 }, name: 'pickem_templates_updated_at' }
+];
+
 const PICKEM_SUBMISSION_INDEXES: IndexDescription[] = [
 	{
 		key: { collectionId: 1, tournamentId: 1, userId: 1 },
@@ -64,7 +73,32 @@ const PICKEM_STANDING_INDEXES: IndexDescription[] = [
 	}
 ];
 
+let pickemTemplateIndexesPromise: Promise<void> | null = null;
 let pickemIndexesPromise: Promise<void> | null = null;
+
+export async function ensurePickemTemplateIndexes(): Promise<void> {
+	if (!pickemTemplateIndexesPromise) {
+		pickemTemplateIndexesPromise = getDatabase()
+			.then((db) =>
+				db
+					.collection<PickEmTemplateMongoDocument>(getCollectionName())
+					.createIndexes(PICKEM_TEMPLATE_INDEXES)
+			)
+			.then(() => undefined)
+			.catch((error) => {
+				pickemTemplateIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return pickemTemplateIndexesPromise;
+}
+
+function schedulePickemTemplateIndexes(): void {
+	void ensurePickemTemplateIndexes().catch((error) => {
+		console.warn('[pickems-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
 
 export interface PickemSubmissionDocument extends Document {
 	collectionId: string;
@@ -108,6 +142,7 @@ interface PickemStandingDocument extends Document, Omit<PickemStanding, 'lastUpd
 
 async function getPickemTemplatesCollection(): Promise<Collection<PickEmTemplateMongoDocument>> {
 	const db = await getDatabase();
+	schedulePickemTemplateIndexes();
 	return db.collection<PickEmTemplateMongoDocument>(getCollectionName());
 }
 
@@ -191,8 +226,17 @@ export async function upsertPickEmTemplate(
 
 	if (result?.value) {
 		const { _id, ...rest } = result.value as WithId<PickEmTemplateMongoDocument>;
+		bumpCacheDomainVersionLater('pickems', [
+			template.collectionId.trim().toLowerCase(),
+			template.tournamentId.trim().toLowerCase()
+		]);
 		return rest;
 	}
+
+	bumpCacheDomainVersionLater('pickems', [
+		template.collectionId.trim().toLowerCase(),
+		template.tournamentId.trim().toLowerCase()
+	]);
 
 	return {
 		...template,

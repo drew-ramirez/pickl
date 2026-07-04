@@ -1,6 +1,14 @@
 import { env } from '$env/dynamic/private';
-import { ObjectId, type Collection, type Document, type Filter, type WithId } from 'mongodb';
+import {
+	ObjectId,
+	type Collection,
+	type Document,
+	type Filter,
+	type IndexDescription,
+	type WithId
+} from 'mongodb';
 import { getDatabase } from './client';
+import { bumpCacheDomainVersionLater } from '../cache';
 
 export interface CollectionDocument extends Document {
 	collectionId: string;
@@ -31,6 +39,41 @@ function getCollectionName(): string {
 	return env.MONGODB_COLLECTIONS_COLLECTION || 'collections';
 }
 
+const COLLECTION_INDEXES: IndexDescription[] = [
+	{ key: { collectionId: 1 }, name: 'collections_collection_id', unique: true },
+	{
+		key: { slug: 1 },
+		name: 'collections_slug',
+		unique: true,
+		partialFilterExpression: { slug: { $type: 'string' } }
+	},
+	{ key: { createdAt: -1, name: 1 }, name: 'collections_created_name' }
+];
+
+let collectionIndexesPromise: Promise<void> | null = null;
+
+export async function ensureCollectionIndexes(): Promise<void> {
+	if (!collectionIndexesPromise) {
+		collectionIndexesPromise = getDatabase()
+			.then((db) =>
+				db.collection<CollectionDocument>(getCollectionName()).createIndexes(COLLECTION_INDEXES)
+			)
+			.then(() => undefined)
+			.catch((error) => {
+				collectionIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return collectionIndexesPromise;
+}
+
+function scheduleCollectionIndexes(): void {
+	void ensureCollectionIndexes().catch((error) => {
+		console.warn('[collections-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
+
 function normalizeSegment(value: string): string {
 	return value
 		.trim()
@@ -41,6 +84,7 @@ function normalizeSegment(value: string): string {
 
 async function getCollectionsCollection(): Promise<Collection<CollectionDocument>> {
 	const db = await getDatabase();
+	scheduleCollectionIndexes();
 	return db.collection<CollectionDocument>(getCollectionName());
 }
 
@@ -103,6 +147,8 @@ export async function upsertCollection(
 		},
 		{ upsert: true }
 	);
+
+	bumpCacheDomainVersionLater('collection', [collectionId.trim().toLowerCase()]);
 
 	return {
 		collectionId,

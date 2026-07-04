@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
-import type { Collection, Document, WithId } from 'mongodb';
+import type { Collection, Document, IndexDescription, WithId } from 'mongodb';
 import { getDatabase } from './client';
+import { bumpCacheDomainVersionLater } from '../cache';
 import { enrichTournamentTeams, maybeRefreshTournamentTeams } from '$lib/server/riot/profile-sync';
 
 export type TournamentStageFormat =
@@ -99,6 +100,40 @@ function getCollectionName(): string {
 	return env.MONGODB_TOURNAMENTS_COLLECTION || 'tournaments';
 }
 
+const TOURNAMENT_INDEXES: IndexDescription[] = [
+	{
+		key: { collectionId: 1, tournamentId: 1 },
+		name: 'tournaments_collection_tournament',
+		unique: true
+	},
+	{ key: { collectionId: 1, createdAt: -1, name: 1 }, name: 'tournaments_collection_created' },
+	{ key: { collectionId: 1, slug: 1 }, name: 'tournaments_collection_slug' }
+];
+
+let tournamentIndexesPromise: Promise<void> | null = null;
+
+export async function ensureTournamentIndexes(): Promise<void> {
+	if (!tournamentIndexesPromise) {
+		tournamentIndexesPromise = getDatabase()
+			.then((db) =>
+				db.collection<TournamentDocument>(getCollectionName()).createIndexes(TOURNAMENT_INDEXES)
+			)
+			.then(() => undefined)
+			.catch((error) => {
+				tournamentIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return tournamentIndexesPromise;
+}
+
+function scheduleTournamentIndexes(): void {
+	void ensureTournamentIndexes().catch((error) => {
+		console.warn('[tournaments-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
+
 function normalizeSegment(value: string): string {
 	return value
 		.trim()
@@ -109,6 +144,7 @@ function normalizeSegment(value: string): string {
 
 async function getTournamentsCollection(): Promise<Collection<TournamentDocument>> {
 	const db = await getDatabase();
+	scheduleTournamentIndexes();
 	return db.collection<TournamentDocument>(getCollectionName());
 }
 
@@ -298,6 +334,9 @@ export async function upsertTournament(
 		},
 		{ upsert: true }
 	);
+
+	bumpCacheDomainVersionLater('collection', [collectionId.trim().toLowerCase()]);
+	bumpCacheDomainVersionLater('pickems', [collectionId.trim().toLowerCase(), tournamentId]);
 
 	return {
 		collectionId,

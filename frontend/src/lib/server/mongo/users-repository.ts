@@ -1,4 +1,4 @@
-import type { Collection, Document, WithId } from 'mongodb';
+import type { Collection, Document, IndexDescription, WithId } from 'mongodb';
 import { getDatabase } from './client';
 import type {
 	UserCollectionPickems,
@@ -68,8 +68,37 @@ function getCollectionName(): string {
 	return process.env.MONGODB_USERS_COLLECTION || 'users';
 }
 
+const USER_INDEXES: IndexDescription[] = [
+	{ key: { userId: 1 }, name: 'users_user_id', unique: true },
+	{ key: { collections: 1 }, name: 'users_collections' },
+	{ key: { 'collectionPermissions.$**': 1 }, name: 'users_collection_permissions' }
+];
+
+let userIndexesPromise: Promise<void> | null = null;
+
+export async function ensureUserIndexes(): Promise<void> {
+	if (!userIndexesPromise) {
+		userIndexesPromise = getDatabase()
+			.then((db) => db.collection<UserDocument>(getCollectionName()).createIndexes(USER_INDEXES))
+			.then(() => undefined)
+			.catch((error) => {
+				userIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return userIndexesPromise;
+}
+
+function scheduleUserIndexes(): void {
+	void ensureUserIndexes().catch((error) => {
+		console.warn('[users-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
+
 async function getUsersCollection(): Promise<Collection<UserDocument>> {
 	const db = await getDatabase();
+	scheduleUserIndexes();
 	return db.collection<UserDocument>(getCollectionName());
 }
 

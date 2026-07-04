@@ -35,7 +35,7 @@ export async function getMongoClient(): Promise<MongoClient> {
 		const client = new MongoClient(getUri(), {
 			serverApi: {
 				version: ServerApiVersion.v1,
-				strict: true,
+				strict: false,
 				deprecationErrors: true
 			}
 		});
