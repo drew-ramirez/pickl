@@ -121,6 +121,9 @@
 		if (Array.isArray(meta.collectionIds) && meta.collectionIds.length) {
 			parts.push(`collections:${meta.collectionIds.join(',')}`);
 		}
+		if (typeof meta.collectionId === 'string' && meta.collectionId.length) {
+			parts.push(`collection:${meta.collectionId}`);
+		}
 
 		return parts.length ? parts.join(' · ') : '—';
 	};

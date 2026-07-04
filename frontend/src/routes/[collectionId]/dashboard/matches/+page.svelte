@@ -21,6 +21,7 @@
 	const items = $derived(props.data.matches);
 	const page = $derived(props.data.page);
 	const limit = $derived(props.data.limit);
+	const total = $derived(props.data.total);
 	const nextCursor = $derived(props.data.nextCursor);
 	const hasMore = $derived(props.data.hasMore);
 	const cursor = $derived(props.data.cursor ?? null);
