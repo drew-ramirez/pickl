@@ -1,5 +1,4 @@
 import type { SessionPayload } from '$lib/server/auth/session';
-import type { UserPickems } from '$lib/types/pickems';
 
 declare global {
 	namespace App {
@@ -16,7 +15,6 @@ declare global {
 				email: string | null;
 				collections: string[];
 				discriminator: string | null;
-				pickems?: UserPickems;
 			} | null;
 		}
 	}
