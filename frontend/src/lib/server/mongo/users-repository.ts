@@ -583,7 +583,7 @@ function sanitizeCrystalBallAnswerInput(
 	};
 }
 
-function mergePickems(
+export function mergePickems(
 	existing: UserPickems,
 	payload: SaveUserPickemsInput,
 	timestamp: string
