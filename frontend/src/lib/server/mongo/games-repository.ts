@@ -1,11 +1,18 @@
 import { env } from '$env/dynamic/private';
-import { ObjectId, type Collection, type Document, type WithId } from 'mongodb';
+import {
+	ObjectId,
+	type Collection,
+	type Document,
+	type IndexDescription,
+	type WithId
+} from 'mongodb';
 import { getDatabase } from './client';
+import { bumpCacheDomainVersionLater } from '../cache';
 import {
 	buildGameFilter,
 	buildGameFilterConditions,
-	buildGameSearchFilter,
 	buildGameSearchPipeline,
+	buildGameSearchFilter,
 	normalizeSearchLimit,
 	type GameScope,
 	type GameScopeFilter,
@@ -116,6 +123,79 @@ export const MATCH_SUMMARY_PROJECTION: Document = {
 	'teams.players.misc': 1
 };
 
+export const STATS_GAME_PROJECTION: Document = {
+	slug: 1,
+	collectionId: 1,
+	leagueId: 1,
+	collectionIds: 1,
+	scope: 1,
+	tournamentId: 1,
+	tournamentStageId: 1,
+	meta: 1,
+	'teams.name': 1,
+	'teams.displayName': 1,
+	'teams.shortName': 1,
+	'teams.kills_deaths_assists': 1,
+	'teams.team_gold_earned_display': 1,
+	'teams.objectives_from_scoreboard_order': 1,
+	'teams.bans': 1,
+	'teams.players.summoner': 1,
+	'teams.players.champion': 1,
+	'teams.players.combat.kda': 1,
+	'teams.players.combat.first_blood': 1,
+	'teams.players.damage_dealt.total_to_champions': 1,
+	'teams.players.damage_dealt.total_damage_to_objectives': 1,
+	'teams.players.income_and_minions.gold_earned': 1,
+	'teams.players.income_and_minions.minions_killed': 1,
+	'teams.players.income_and_minions.neutral_minions_killed': 1,
+	'teams.players.vision.vision_score': 1,
+	'teams.players.vision.wards_placed': 1,
+	'teams.players.misc.towers_destroyed': 1,
+	'teams.players.misc.first_blood': 1,
+	'teams.players.misc.firstblood': 1
+};
+
+const GAME_INDEXES: IndexDescription[] = [
+	{
+		key: { collectionId: 1, createdAt: -1, _id: -1 },
+		name: 'games_collection_created'
+	},
+	{
+		key: {
+			collectionId: 1,
+			scope: 1,
+			tournamentId: 1,
+			tournamentStageId: 1,
+			createdAt: -1,
+			_id: -1
+		},
+		name: 'games_collection_scope_tournament_stage_created'
+	},
+	{
+		key: { collectionId: 1, tournamentId: 1, tournamentStageId: 1, createdAt: -1, _id: -1 },
+		name: 'games_collection_tournament_stage_created'
+	},
+	{
+		key: { collectionId: 1, slug: 1 },
+		name: 'games_collection_slug',
+		unique: true
+	},
+	{
+		key: { slug: 1 },
+		name: 'games_slug'
+	},
+	{
+		key: { collectionId: 1, scope: 1, tournamentId: 1, 'meta.date': -1, createdAt: -1, _id: -1 },
+		name: 'games_collection_scope_date'
+	},
+	{
+		key: { collectionId: 1, 'meta.date': -1, createdAt: -1, _id: -1 },
+		name: 'games_collection_meta_date'
+	}
+];
+
+let gameIndexesPromise: Promise<void> | null = null;
+
 function normalizeSegment(value: string): string {
 	return value
 		.trim()
@@ -168,6 +248,12 @@ function normalizeGameScope(game: Pick<GameDocument, 'scope' | 'tournamentId'>):
 		: 'pickup';
 }
 
+function bumpGameCacheForCollections(collectionIds: string[]): void {
+	for (const collectionId of collectionIds) {
+		bumpCacheDomainVersionLater('games', [collectionId]);
+	}
+}
+
 function deriveSlug(game: GameDocument): string | null {
 	const dateSegment = parseDate(game.meta?.date ?? null);
 	const teams = Array.isArray(game.teams) ? game.teams : [];
@@ -218,14 +304,39 @@ async function getGamesCollection(): Promise<Collection<GameDocument>> {
 	return db.collection<GameDocument>(getCollectionName());
 }
 
+export async function ensureGameIndexes(): Promise<void> {
+	if (!gameIndexesPromise) {
+		gameIndexesPromise = getGamesCollection()
+			.then((collection) => collection.createIndexes(GAME_INDEXES))
+			.then(() => undefined)
+			.catch((error) => {
+				gameIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return gameIndexesPromise;
+}
+
+function scheduleGameIndexes(): void {
+	void ensureGameIndexes().catch((error) => {
+		console.warn('[games-repository] Failed to ensure MongoDB indexes', error);
+	});
+}
+
 export async function listGames(
 	collectionId?: string,
-	scopeFilter?: GameScopeFilter
+	scopeFilter?: GameScopeFilter,
+	opts?: { projection?: Document }
 ): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
-	const filter = buildGameFilter(collectionId, scopeFilter);
+	scheduleGameIndexes();
 
-	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
+	const filter = buildGameFilter(collectionId, scopeFilter);
+	return collection
+		.find(filter, opts?.projection ? { projection: opts.projection } : undefined)
+		.sort({ createdAt: -1, _id: -1 })
+		.toArray();
 }
 
 export async function getGameBySlugOrId(
@@ -252,6 +363,7 @@ export async function getGameBySlugOrId(
 
 export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameResult> {
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
 	const now = new Date();
 	const slug = ensureSlug(game);
 	const collectionId = deriveCollectionId(game);
@@ -288,6 +400,8 @@ export async function upsertGame(game: UpsertGamePayload): Promise<UpsertGameRes
 		{ upsert: true }
 	);
 
+	bumpGameCacheForCollections([collectionId.trim().toLowerCase()]);
+
 	return {
 		slug,
 		upsertedId: result.upsertedId ? result.upsertedId.toString() : null,
@@ -304,6 +418,7 @@ export async function addCollectionToGame(
 	if (!collectionId && !scope) return;
 
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
 	const update: Record<string, unknown> = { $set: {} };
 
 	if (collectionId) {
@@ -315,6 +430,10 @@ export async function addCollectionToGame(
 	}
 
 	await collection.updateOne({ slug }, update);
+
+	if (collectionId) {
+		bumpGameCacheForCollections([collectionId.trim().toLowerCase()]);
+	}
 }
 
 // pagination helpers and paged list
@@ -324,6 +443,8 @@ export async function countGames(
 	scopeFilter?: GameScopeFilter
 ): Promise<number> {
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
+
 	const filter = buildGameFilter(collectionId, scopeFilter);
 	return collection.countDocuments(filter);
 }
@@ -331,13 +452,20 @@ export async function countGames(
 export async function listGamesOffset(
 	collectionId?: string,
 	scopeFilter?: GameScopeFilter,
-	opts?: { limit?: number; skip?: number }
+	opts?: { limit?: number; skip?: number; projection?: Document }
 ): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
 	const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
 	const skip = Math.max(0, opts?.skip ?? 0);
 	const filter = buildGameFilter(collectionId, scopeFilter);
-	return collection.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+
+	return collection
+		.find(filter, opts?.projection ? { projection: opts.projection } : undefined)
+		.sort({ createdAt: -1, _id: -1 })
+		.skip(skip)
+		.limit(limit)
+		.toArray();
 }
 
 export interface GameCursorValue {
@@ -443,6 +571,7 @@ export async function listGamesCursorPage(
 	opts?: ListGamesCursorPageOptions
 ): Promise<ListGamesCursorPageResult> {
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
 	const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
 	const skip = Math.max(0, opts?.skip ?? 0);
 	const cursor = decodeGameCursor(opts?.cursor);
@@ -467,6 +596,7 @@ export async function listGamesCursorPage(
 
 export async function searchGames(criteria: GameSearchCriteria): Promise<WithId<GameDocument>[]> {
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
 	const limit = normalizeSearchLimit(criteria.limit, 10, 25);
 
 	try {
@@ -502,6 +632,7 @@ export async function listPickupSeasonCounts(
 	collectionId?: string
 ): Promise<Array<{ id: string; label: string; games: number }>> {
 	const collection = await getGamesCollection();
+	scheduleGameIndexes();
 	const rows = await collection
 		.aggregate<{ _id: string; games: number }>(buildPickupSeasonCountsPipeline(collectionId))
 		.toArray();

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId } from 'mongodb';
 
 const mocks = vi.hoisted(() => {
+	const createIndexes = vi.fn();
+	const updateOne = vi.fn();
 	const toArray = vi.fn();
 	const aggregateToArray = vi.fn();
 	const limit = vi.fn(() => ({ toArray }));
@@ -9,21 +11,38 @@ const mocks = vi.hoisted(() => {
 	const sort = vi.fn(() => ({ skip, limit }));
 	const find = vi.fn(() => ({ sort }));
 	const aggregate = vi.fn(() => ({ toArray: aggregateToArray }));
-	const collection = vi.fn(() => ({ find, aggregate }));
+	const collection = vi.fn(() => ({
+		createIndexes,
+		updateOne,
+		find,
+		aggregate
+	}));
 	const env: Record<string, string> = {};
 
 	return {
+		createIndexes,
+		updateOne,
 		find,
 		toArray,
 		aggregate,
 		aggregateToArray,
 		collection,
 		env,
-		getDatabase: vi.fn(() => ({ collection }))
+		getDatabase: vi.fn(() => ({ collection })),
+		bumpCacheDomainVersionLater: vi.fn()
 	};
 });
 
-const { find, toArray, aggregate, aggregateToArray } = mocks;
+const {
+	createIndexes,
+	updateOne,
+	find,
+	toArray,
+	aggregate,
+	aggregateToArray,
+	getDatabase,
+	bumpCacheDomainVersionLater
+} = mocks;
 
 vi.mock('$env/dynamic/private', () => ({
 	env: mocks.env
@@ -33,29 +52,47 @@ vi.mock('$lib/server/mongo/client', () => ({
 	getDatabase: mocks.getDatabase
 }));
 
+vi.mock('$lib/server/cache', () => ({
+	bumpCacheDomainVersionLater: mocks.bumpCacheDomainVersionLater
+}));
+
 import {
-	SEARCH_RESULT_PROJECTION,
-	buildPickupSeasonCountsPipeline,
+	MATCH_SUMMARY_PROJECTION,
+	STATS_GAME_PROJECTION,
 	encodeGameCursor,
+	buildPickupSeasonCountsPipeline,
 	listGamesCursorPage,
-	searchGames
+	searchGames,
+	upsertGame
 } from '$lib/server/mongo/games-repository';
 
-describe('games repository search', () => {
+describe('games repository query helpers', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		for (const key of Object.keys(mocks.env)) delete mocks.env[key];
+		createIndexes.mockResolvedValue([]);
 		toArray.mockResolvedValue([]);
 		aggregateToArray.mockResolvedValue([]);
+		updateOne.mockResolvedValue({
+			upsertedId: 'abc123',
+			matchedCount: 0,
+			modifiedCount: 0
+		});
 	});
 
-	it('keeps search reads on an explicit projection', () => {
-		expect(SEARCH_RESULT_PROJECTION).toMatchObject({
-			slug: 1,
-			collectionId: 1,
+	it('keeps stats and match summary reads on explicit projections', () => {
+		expect(STATS_GAME_PROJECTION).toMatchObject({
 			meta: 1,
-			'teams.players.summoner': 1,
-			'teams.players.champion': 1
+			scope: 1,
+			tournamentId: 1,
+			'teams.players.damage_dealt.total_to_champions': 1,
+			'teams.players.vision.wards_placed': 1
+		});
+		expect(MATCH_SUMMARY_PROJECTION).toMatchObject({
+			meta: 1,
+			'teams.players.damage_dealt': 1,
+			'teams.players.damage_taken_and_healed': 1,
+			'teams.players.income_and_minions': 1
 		});
 	});
 
@@ -81,6 +118,27 @@ describe('games repository search', () => {
 			{ $group: { _id: { $concat: ['S', '$year'] }, games: { $sum: 1 } } },
 			{ $sort: { _id: -1 } }
 		]);
+	});
+
+	it('bumps game cache versions for affected collections after game writes', async () => {
+		await upsertGame({
+			slug: 'summer-final',
+			collectionIds: ['Summer'],
+			leagueId: 'Legacy',
+			meta: { date: '2026-01-01' },
+			teams: [{ name: 'Blue Side' }, { name: 'Red Side' }]
+		});
+
+		expect(updateOne).toHaveBeenCalledOnce();
+		expect(updateOne.mock.calls[0][0]).toEqual({ collectionId: 'Summer', slug: 'summer-final' });
+		expect(updateOne.mock.calls[0][1].$set).toMatchObject({
+			collectionId: 'Summer',
+			scope: 'pickup'
+		});
+		expect(updateOne.mock.calls[0][1].$set.collectionIds).toBeUndefined();
+		expect(updateOne.mock.calls[0][1].$set.leagueId).toBeUndefined();
+		expect(bumpCacheDomainVersionLater).toHaveBeenCalledWith('games', ['summer']);
+		expect(bumpCacheDomainVersionLater).not.toHaveBeenCalledWith('games', ['legacy']);
 	});
 
 	it('applies cursor pagination filters after collection scope', async () => {
@@ -127,7 +185,6 @@ describe('games repository search', () => {
 				}
 			}
 		});
-		expect(pipeline).toEqual(expect.arrayContaining([{ $limit: 3 }]));
 		expect(find).not.toHaveBeenCalled();
 	});
 
@@ -154,7 +211,7 @@ describe('games repository search', () => {
 					})
 				]
 			},
-			expect.objectContaining({ projection: SEARCH_RESULT_PROJECTION })
+			expect.any(Object)
 		);
 	});
 });

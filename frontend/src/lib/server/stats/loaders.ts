@@ -2,7 +2,12 @@ import { existsSync } from 'fs';
 import { readdir, readFile } from 'fs/promises';
 import path from 'path';
 import { hasMongoConfiguration } from '../mongo/client';
-import { listGames, type GameScope, type GameScopeFilter } from '../mongo/games-repository';
+import {
+	listGames,
+	STATS_GAME_PROJECTION,
+	type GameScope,
+	type GameScopeFilter
+} from '../mongo/games-repository';
 import {
 	isObject,
 	parseDuration,
@@ -18,8 +23,7 @@ function matchesScope(game: LoadedGame, filter?: StatsScopeFilter): boolean {
 	const seasonFilter = filter.inhouseSeason?.trim();
 
 	if (normalizedScope === 'pickup') {
-		const isPickup = game.scope === 'pickup' || (!game.tournamentId && !game.tournamentStageId);
-		if (!isPickup) return false;
+		if (game.scope !== 'pickup') return false;
 		if (seasonFilter) {
 			const season = deriveSeasonFromDate(game.meta.date);
 			return season === seasonFilter;
@@ -28,9 +32,7 @@ function matchesScope(game: LoadedGame, filter?: StatsScopeFilter): boolean {
 	}
 
 	if (normalizedScope === 'tournament') {
-		if (game.scope !== 'tournament' && !game.tournamentId) {
-			return false;
-		}
+		if (game.scope !== 'tournament') return false;
 	}
 
 	if (filter.tournamentId && game.tournamentId !== filter.tournamentId) {
@@ -123,7 +125,9 @@ async function loadGamesFromMongo(
 	scopeFilter?: GameScopeFilter
 ): Promise<LoadedGame[]> {
 	try {
-		const documents = await listGames(collectionId, scopeFilter);
+		const documents = await listGames(collectionId, scopeFilter, {
+			projection: STATS_GAME_PROJECTION
+		});
 		const games: LoadedGame[] = [];
 
 		for (const document of documents) {
@@ -142,6 +146,7 @@ async function loadGamesFromMongo(
 							: 'pickup';
 			const gameCollectionId =
 				collectionId ??
+				document.collectionId ??
 				(Array.isArray(document.collectionIds) && document.collectionIds.length
 					? (document.collectionIds[0] ?? null)
 					: null) ??

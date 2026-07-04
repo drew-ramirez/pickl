@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	let rosterPlayers: Array<{ name: string; teams: string; signatureChampion: string }> = [];
 	try {
-		const stats = await loadStats(collectionId);
+		const stats = await loadStats(collectionId, undefined, { sections: ['players'] });
 		if (Array.isArray(stats?.playerDetails)) {
 			rosterPlayers = stats.playerDetails.map((player) => ({
 				name: player.name,
