@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import type { ScreenshotEntry } from '../types';
-	import ModalShell from '$lib/components/system/ModalShell.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
+	import ScreenshotPreviewModal from './_components/upload/ScreenshotPreviewModal.svelte';
+	import ScreenshotSlot from './_components/upload/ScreenshotSlot.svelte';
+	import type { ScreenshotEntry } from '../types';
 
-	const p = $props<{
+	const props = $props<{
 		screenshots: Array<ScreenshotEntry | null>;
 	}>();
 
-	const screenshots = $derived(p.screenshots);
+	const screenshots = $derived(props.screenshots);
 
 	const dispatch = createEventDispatcher<{
 		setScreenshot: { index: number; entry: ScreenshotEntry };
@@ -99,27 +100,13 @@
 		target.value = '';
 	};
 
-	const handleDropzoneKey = (event: KeyboardEvent) => {
-		if (event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-		}
-	};
-
-	const handleBackdropKey = (event: KeyboardEvent) => {
-		if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-			closePreview();
-		}
-	};
-
-	// moved button -> need this
 	const clearAll = () => {
 		dispatch('clearAll');
 	};
 </script>
 
 <svelte:window
-	on:keydown={(event) => {
+	onkeydown={(event) => {
 		if (previewEntry && event.key === 'Escape') {
 			closePreview();
 		}
@@ -149,106 +136,21 @@
 
 		<div class="grid gap-4 md:grid-cols-2">
 			{#each slotLabels as label, index}
-				<div class="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/70">
-					<div class="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-						<div>
-							<p class="text-sm font-semibold text-zinc-100">{label}</p>
-							<p class="text-xs text-zinc-400">Drop or browse a single image</p>
-						</div>
-						{#if screenshots[index]}
-							<div class="flex items-center gap-2">
-								<button
-									type="button"
-									class="rounded-full border border-zinc-700 bg-zinc-900 p-1 text-zinc-300 transition hover:border-zinc-500"
-									aria-label={`Preview ${label}`}
-									onclick={() => openPreview(screenshots[index] as ScreenshotEntry)}
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-4 w-4"
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.8"
-									>
-										<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z" />
-										<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
-									</svg>
-								</button>
-								<button
-									type="button"
-									class="text-xs text-rose-600 hover:text-rose-700"
-									onclick={() => remove(index)}
-								>
-									Remove
-								</button>
-							</div>
-						{/if}
-					</div>
-
-					<div
-						class={`group relative mx-3 mb-3 flex h-[250px] items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-panel-muted)] transition ${
-							dropTarget === index ? 'border-[var(--color-accent)] bg-[rgba(156,106,255,0.12)]' : ''
-						}`}
-						role="button"
-						tabindex="0"
-						aria-label={`Drop screenshot for ${label}`}
-						ondragover={(event) => handleSlotDragOver(event, index)}
-						ondragleave={(event) => handleSlotDragLeave(event, index)}
-						ondrop={(event) => handleSlotDrop(event, index)}
-						onkeydown={handleDropzoneKey}
-					>
-						{#if screenshots[index]}
-							<img
-								src={(screenshots[index] as ScreenshotEntry).previewUrl}
-								alt={(screenshots[index] as ScreenshotEntry).name}
-								class="pointer-events-none absolute inset-0 h-full w-full object-cover"
-							/>
-							<button
-								type="button"
-								class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-950/0 text-zinc-200 opacity-0 transition group-hover:bg-zinc-950/70 group-hover:opacity-100"
-								onclick={() => openPreview(screenshots[index] as ScreenshotEntry)}
-							>
-								<span class="text-sm font-semibold">Click to preview</span>
-								<span class="truncate px-4 text-xs text-zinc-200/80">
-									{(screenshots[index] as ScreenshotEntry).name}
-								</span>
-							</button>
-						{:else}
-							<div class="pointer-events-none text-sm text-zinc-400">
-								<p>Drop image #{index + 1} here</p>
-								<p class="text-xs text-zinc-500">or use the Browse button above</p>
-							</div>
-						{/if}
-
-						<input
-							type="file"
-							accept="image/*"
-							class="hidden"
-							multiple
-							onchange={(event) => handleSlotFileInput(event, index)}
-						/>
-					</div>
-				</div>
+				<ScreenshotSlot
+					{label}
+					{index}
+					entry={screenshots[index]}
+					{dropTarget}
+					onFileInput={handleSlotFileInput}
+					onDragOver={handleSlotDragOver}
+					onDragLeave={handleSlotDragLeave}
+					onDrop={handleSlotDrop}
+					onPreview={openPreview}
+					onRemove={remove}
+				/>
 			{/each}
 		</div>
 	</div>
 </Panel>
 
-{#if previewEntry}
-	<ModalShell
-		open={Boolean(previewEntry)}
-		title="Screenshot preview"
-		onClose={closePreview}
-		class="max-w-5xl"
-	>
-		<div class="space-y-2">
-			<img
-				src={previewEntry.previewUrl}
-				alt={previewEntry.name}
-				class="max-h-[75vh] w-full rounded-lg border border-zinc-800 object-contain"
-			/>
-			<p class="truncate text-center text-sm text-zinc-300">{previewEntry.name}</p>
-		</div>
-	</ModalShell>
-{/if}
+<ScreenshotPreviewModal entry={previewEntry} onClose={closePreview} />
