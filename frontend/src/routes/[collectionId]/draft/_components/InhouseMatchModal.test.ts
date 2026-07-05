@@ -12,7 +12,12 @@ type ModalPlayer = Player & {
 	draftPoints: number;
 };
 
-function makePlayer(name: string, role: Role, rankBucket: RankBucket, draftPoints: number): ModalPlayer {
+function makePlayer(
+	name: string,
+	role: Role,
+	rankBucket: RankBucket,
+	draftPoints: number
+): ModalPlayer {
 	return {
 		timestamp: '',
 		twitchUsername: name,
@@ -60,9 +65,13 @@ describe('InhouseMatchModal', () => {
 			}
 		});
 
-		await expect.element(screen.getByRole('heading', { name: 'Get ready for next battle!' })).toBeVisible();
+		await expect
+			.element(screen.getByRole('heading', { name: 'Get ready for next battle!' }))
+			.toBeVisible();
 		await expect.element(screen.getByText('VS')).toBeVisible();
-		await expect.element(screen.getByRole('button', { name: /Select A Top for swap/ })).toBeVisible();
+		await expect
+			.element(screen.getByRole('button', { name: /Select A Top for swap/ }))
+			.toBeVisible();
 		expect(document.querySelector('.inhouse-match-modal__score')).toBeNull();
 		expect(document.querySelector('.modal-player__opgg')).toBeNull();
 		expect(document.querySelectorAll('.team-card')).toHaveLength(2);
