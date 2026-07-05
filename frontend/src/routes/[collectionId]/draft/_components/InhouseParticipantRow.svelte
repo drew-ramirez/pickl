@@ -45,15 +45,6 @@
 		return candidate.displayName || candidate.twitchUsername || candidate.riotId;
 	}
 
-	function isPlaceholderLobbyPlayer(candidate: DraftLobbyPlayer, rowIndex: number) {
-		const placeholder = `Player ${rowIndex + 1}`;
-		return candidate.displayName === placeholder || candidate.riotId === placeholder;
-	}
-
-	function inputValue(candidate: DraftLobbyPlayer, rowIndex: number) {
-		return isPlaceholderLobbyPlayer(candidate, rowIndex) ? '' : playerName(candidate);
-	}
-
 	function playerRankBucket(candidate: DraftLobbyPlayer): RankBucket {
 		return rankOptions.some((option: RankOption) => option.value === candidate.rankBucket)
 			? candidate.rankBucket
@@ -81,7 +72,7 @@
 				<input
 					id={`inhouse-player-${index}`}
 					type="text"
-					value={inputValue(player, index)}
+					value={playerName(player)}
 					placeholder={`Player ${index + 1}`}
 					disabled={!canEdit}
 					autocomplete="off"

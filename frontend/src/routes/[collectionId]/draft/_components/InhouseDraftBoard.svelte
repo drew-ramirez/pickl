@@ -173,7 +173,7 @@
 					player={lobby.players[index]}
 					{canEdit}
 					opggRegion={lobby.opggRegion}
-					rankOptions={rankOptions}
+					{rankOptions}
 					onNameCommit={props.onNameCommit}
 					onRemove={props.onRemovePlayer}
 					onRoleChange={props.onRoleChange}

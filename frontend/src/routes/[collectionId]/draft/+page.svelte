@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import DraftModeToggle from './_components/DraftModeToggle.svelte';
-	import InhouseDraftBoard from '$lib/components/draft/InhouseDraftBoard.svelte';
+	import InhouseDraftBoard from './_components/InhouseDraftBoard.svelte';
 	import InhouseMatchModal from '$lib/components/draft/InhouseMatchModal.svelte';
 	import SaveDraftTournamentModal from './_components/SaveDraftTournamentModal.svelte';
 	import TournamentDraftBoard from './_components/TournamentDraftBoard.svelte';
