@@ -10,7 +10,7 @@
 	import RoundColumn from './RoundColumn.svelte';
 	import SwissBucketColumn from './SwissBucketColumn.svelte';
 	import SwissSummaryColumn from './SwissSummaryColumn.svelte';
-	import ConnectorOverlay from './ConnectorOverlay.svelte';
+	import ConnectorOverlay from '$lib/components/bracket/ConnectorOverlay.svelte';
 	import { buildSwissColumns, type SwissColumn } from '$lib/utils/swissLayout';
 
 	export let editable = true;

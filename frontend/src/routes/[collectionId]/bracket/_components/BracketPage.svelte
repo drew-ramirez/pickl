@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import BracketPreview from '$lib/components/bracket/BracketPreview.svelte';
-	import BracketGuideCard from '$lib/components/bracket/BracketGuideCard.svelte';
-	import DraftBracketControls from '$lib/components/bracket/forms/DraftBracketControls.svelte';
-	import LiveBracketHero from '$lib/components/bracket/live/LiveBracketHero.svelte';
-	import SeedingModal from '$lib/components/bracket/SeedingModal.svelte';
+	import BracketPreview from './BracketPreview.svelte';
+	import BracketGuideCard from './BracketGuideCard.svelte';
+	import DraftBracketControls from './forms/DraftBracketControls.svelte';
+	import LiveBracketHero from './live/LiveBracketHero.svelte';
+	import SeedingModal from './SeedingModal.svelte';
 	import { setCollectionId, hasUnsavedResults, hasUnsavedRoundRules } from '$lib/stores/bracket';
 	import {
 		createLiveBracketController,
