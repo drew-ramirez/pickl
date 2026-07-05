@@ -1,12 +1,6 @@
 export type TeamSide = 'blue' | 'red';
 
-export type ObjectiveKey =
-	| 'towers'
-	| 'inhibitors'
-	| 'barons'
-	| 'dragons'
-	| 'heralds'
-	| 'grubs';
+export type ObjectiveKey = 'towers' | 'inhibitors' | 'barons' | 'dragons' | 'heralds' | 'grubs';
 
 export type TeamObjectives = Record<ObjectiveKey, string>;
 
@@ -39,3 +33,17 @@ export interface ScreenshotConfig {
 	blue_bans: string[];
 	red_bans: string[];
 }
+
+export type CollectionPlayer = {
+	name: string;
+	team?: string;
+};
+
+export type ChampionOption = {
+	displayName: string;
+};
+
+export type ObjectiveSlot = {
+	key: ObjectiveKey;
+	label: string;
+};
