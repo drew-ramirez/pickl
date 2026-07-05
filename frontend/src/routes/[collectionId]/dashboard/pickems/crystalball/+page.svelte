@@ -11,12 +11,7 @@
 		UserTournamentPickems
 	} from '$lib/types/pickems';
 	import type { PickemStanding } from '$lib/server/mongo/users-repository';
-	import {
-		PickemsHeader,
-		CrystalSection,
-		QuestionModal,
-		StandingsTable
-	} from '$lib/components/pickems';
+	import { PickemsHeader } from '$lib/components/pickems';
 	import {
 		buildSignature,
 		buildInitialCrystalAnswers,
@@ -25,6 +20,8 @@
 		buildTeamCatalogFromTournament,
 		type CrystalAnswerState
 	} from '$lib/utils/pickems';
+	import CrystalBallDashboard from './_components/CrystalBallDashboard.svelte';
+	import CrystalBallModalHost from './_components/CrystalBallModalHost.svelte';
 	import {
 		buildCrystalBallPayload,
 		getCrystalQuestionArtwork,
@@ -309,90 +306,32 @@
 	}
 </script>
 
-<svelte:window
-	onkeydown={(event) => {
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			closeModal();
-		}
-	}}
-/>
-
 <PickemsHeader {isSaving} {saveError} closeAt={autoCloseAt} locked={isPickemsLocked} {navLinks} />
 
-<section class="space-y-8">
-	{#if tournaments.length === 0}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-		>
-			no tournaments are attached to this collection yet. add a tournament to enable pick'ems.
-		</div>
-	{:else if !selectedTournamentId}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-		>
-			choose a tournament from the dropdown above to configure pick'ems.
-		</div>
-	{:else if !templateState}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-8 text-sm text-slate-400"
-		>
-			no pick'ems template is available for this tournament yet. create one to unlock the dashboard.
-		</div>
-	{:else}
-		{#if showLockedNotice}
-			<div
-				class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-6 py-4 text-sm text-rose-200"
-			>
-				Pick'Em submissions are locked
-				{#if lockedAtLabel}
-					<span> as of {lockedAtLabel}</span>
-				{/if}
-				.
-			</div>
-		{/if}
+<CrystalBallDashboard
+	tournamentCount={tournaments.length}
+	{selectedTournamentId}
+	hasTemplate={Boolean(templateState)}
+	{crystalSections}
+	{showLockedNotice}
+	{lockedAtLabel}
+	{showSignInNotice}
+	{viewerCanSubmit}
+	{canEdit}
+	{standings}
+	{getQuestionSummary}
+	{getQuestionArtwork}
+	onOpenQuestion={openQuestion}
+/>
 
-		{#if showSignInNotice}
-			<div
-				class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
-			>
-				Sign in to participate in Pick'ems and submit your predictions!
-			</div>
-		{/if}
-
-		{#each crystalSections as section}
-			<CrystalSection
-				{section}
-				{getQuestionSummary}
-				{canEdit}
-				disabledLabel={viewerCanSubmit ? 'Picks locked' : "Sign in to join Pick'ems"}
-				{getQuestionArtwork}
-				onOpenQuestion={openQuestion}
-			/>
-		{/each}
-
-		{#if standings.length}
-			<StandingsTable {standings} />
-		{:else}
-			<div
-				class="rounded-xl border border-slate-900/70 bg-slate-900/30 px-6 py-5 text-sm text-slate-400"
-			>
-				no standings have been recorded yet.
-			</div>
-		{/if}
-	{/if}
-</section>
-
-{#if activeQuestion}
-	<QuestionModal
-		{activeQuestion}
-		{modalAnswer}
-		{readOptions}
-		{toggleModalOption}
-		{closeModal}
-		{picker}
-		championCatalog={champions}
-		{playerCatalog}
-		{teamCatalog}
-	/>
-{/if}
+<CrystalBallModalHost
+	{activeQuestion}
+	{modalAnswer}
+	{readOptions}
+	{toggleModalOption}
+	{closeModal}
+	{picker}
+	championCatalog={champions}
+	{playerCatalog}
+	{teamCatalog}
+/>
