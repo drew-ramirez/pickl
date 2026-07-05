@@ -1,4 +1,4 @@
-<!-- src/lib/components/TeamCard.svelte -->
+<!-- Route-local draft team card. -->
 <script lang="ts">
 	import type { Player, Role } from '$lib/types/player';
 	import type { Team } from '$lib/utils/teams';

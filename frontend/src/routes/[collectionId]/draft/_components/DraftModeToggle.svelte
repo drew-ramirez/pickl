@@ -13,15 +13,6 @@
 </script>
 
 <div class={`draft-mode-toggle ${className}`} role="group" aria-label="Draft mode">
-	<span class="draft-mode-toggle__label">Mode</span>
-	<button
-		type="button"
-		class:active={activeMode === 'tournament'}
-		aria-pressed={activeMode === 'tournament'}
-		onclick={() => onChange('tournament')}
-	>
-		Tournament
-	</button>
 	<button
 		type="button"
 		class:active={activeMode === 'inhouse'}
@@ -30,12 +21,20 @@
 	>
 		Inhouse
 	</button>
+	<button
+		type="button"
+		class:active={activeMode === 'tournament'}
+		aria-pressed={activeMode === 'tournament'}
+		onclick={() => onChange('tournament')}
+	>
+		Tournament
+	</button>
 </div>
 
 <style>
 	.draft-mode-toggle {
 		display: grid;
-		grid-template-columns: auto 7.25rem 6.1rem;
+		grid-template-columns: 6.1rem 7.25rem;
 		align-items: center;
 		gap: 0.2rem;
 		width: max-content;
@@ -47,15 +46,6 @@
 		box-shadow:
 			inset 0 1px 0 rgba(255, 255, 255, 0.045),
 			0 8px 20px rgba(0, 0, 0, 0.14);
-	}
-
-	.draft-mode-toggle__label {
-		padding-inline: 0.5rem 0.65rem;
-		color: var(--text-muted);
-		font-size: 0.68rem;
-		font-weight: 900;
-		line-height: 1;
-		text-transform: uppercase;
 	}
 
 	.draft-mode-toggle button {
@@ -97,7 +87,7 @@
 
 	@media (max-width: 640px) {
 		.draft-mode-toggle {
-			grid-template-columns: minmax(3.2rem, auto) repeat(2, minmax(0, 1fr));
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 			width: 100%;
 		}
 

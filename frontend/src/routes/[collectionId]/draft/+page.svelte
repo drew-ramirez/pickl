@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
-	import DraftModeToggle from '$lib/components/draft/DraftModeToggle.svelte';
+	import DraftModeToggle from './_components/DraftModeToggle.svelte';
 	import InhouseDraftBoard from '$lib/components/draft/InhouseDraftBoard.svelte';
 	import InhouseMatchModal from '$lib/components/draft/InhouseMatchModal.svelte';
-	import SaveDraftTournamentModal from '$lib/components/draft/SaveDraftTournamentModal.svelte';
-	import TournamentDraftBoard from '$lib/components/draft/TournamentDraftBoard.svelte';
+	import SaveDraftTournamentModal from './_components/SaveDraftTournamentModal.svelte';
+	import TournamentDraftBoard from './_components/TournamentDraftBoard.svelte';
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Player, Role } from '$lib/types/player';

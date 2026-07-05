@@ -1,5 +1,5 @@
 <script lang="ts">
-	import TeamCard from '$lib/components/TeamCard.svelte';
+	import TeamCard from './TeamCard.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
 	import type { Player, Role } from '$lib/types/player';
 	import {
