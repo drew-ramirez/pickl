@@ -4,7 +4,7 @@
 	} from '$lib/components/system/ChipFilterInput.svelte';
 	import EmptyState from '$lib/components/system/EmptyState.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
-	import type { MatchOption } from '../shared/edit-match-helpers';
+	import type { MatchOption } from '../../shared/edit-match-helpers';
 
 	type FilterInputDetail = {
 		activeKey: FilterToken['key'] | null;

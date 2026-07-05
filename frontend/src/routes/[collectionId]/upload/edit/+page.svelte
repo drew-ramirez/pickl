@@ -8,8 +8,8 @@
 	import type { Token as FilterToken } from '$lib/components/system/ChipFilterInput.svelte';
 	import { champions } from '$lib/data/champions';
 	import { buildMatchSummary } from '$lib/utils/matches';
-	import ObjectivesEditor from './ObjectivesEditor.svelte';
-	import SearchRecentMatchPanel from './SearchRecentMatchPanel.svelte';
+	import ObjectivesEditor from './_components/ObjectivesEditor.svelte';
+	import SearchRecentMatchPanel from './_components/SearchRecentMatchPanel.svelte';
 	import {
 		buildMatchEditLog,
 		buildMatchEditPayload,

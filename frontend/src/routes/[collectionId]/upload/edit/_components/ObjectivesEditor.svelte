@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { TeamObjectives, TeamSide } from '../screenshot-import/types';
+	import type { TeamObjectives, TeamSide } from '../../screenshot-import/types';
 
 	const objectiveSlots: Array<{ key: keyof TeamObjectives; label: string }> = [
 		{ key: 'towers', label: 'Towers' },
