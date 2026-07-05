@@ -1,38 +1,36 @@
 <script lang="ts">
-	import ChampionIcon from '$lib/components/icons/ChampionIcon.svelte';
+	import { createEventDispatcher, onMount } from 'svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
+	import TeamConfigCard from './_components/config/TeamConfigCard.svelte';
 	import type {
+		ChampionOption,
+		CollectionPlayer,
+		ObjectiveKey,
+		ObjectiveSlot,
 		PlayerRow,
 		ScreenshotConfig,
-		TeamSide,
 		TeamObjectives,
-		ObjectiveKey
+		TeamSide
 	} from '../types';
-	import { createEventDispatcher } from 'svelte';
 
-	type CollectionPlayer = {
-		name: string;
-		team?: string;
-	};
-
-	const p = $props<{
+	const props = $props<{
 		players: PlayerRow[];
 		config: ScreenshotConfig;
 		teamNames: Record<TeamSide, string>;
 		teamOrder: TeamSide[];
-		champions: Array<{ displayName: string }>;
+		champions: ChampionOption[];
 		pendingChampionSwap: string | null;
 		pendingStatsSwap: string | null;
 		objectives: Record<TeamSide, TeamObjectives>;
 		collectionPlayers?: CollectionPlayer[];
 	}>();
 
-	const players = $derived(p.players);
-	const config = $derived(p.config);
-	const teamNames = $derived(p.teamNames);
-	const champions = $derived(p.champions);
-	const objectives = $derived(p.objectives);
-	const collectionPlayers = $derived(p.collectionPlayers ?? []);
+	const players = $derived(props.players);
+	const config = $derived(props.config);
+	const teamNames = $derived(props.teamNames);
+	const champions = $derived(props.champions);
+	const objectives = $derived(props.objectives);
+	const collectionPlayers = $derived(props.collectionPlayers ?? []);
 
 	const dispatch = createEventDispatcher<{
 		setTeam1Side: { side: 'Blue Side' | 'Red Side' };
@@ -51,7 +49,7 @@
 
 	let activeSearch = $state<string | null>(null);
 
-	const objectiveSlots: Array<{ key: ObjectiveKey; label: string }> = [
+	const objectiveSlots: ObjectiveSlot[] = [
 		{ key: 'towers', label: 'Towers' },
 		{ key: 'inhibitors', label: 'Inhibitors' },
 		{ key: 'barons', label: 'Barons' },
@@ -61,7 +59,6 @@
 	];
 
 	const teamRoster = (side: TeamSide) => players.filter((row: PlayerRow) => row.team === side);
-
 	const bansFor = (side: TeamSide) => (side === 'blue' ? config.blue_bans : config.red_bans);
 	const MIN_ROWS = 5;
 
@@ -77,11 +74,12 @@
 	const getChampionSuggestions = (query: string) => {
 		const q = normalize(query);
 		if (!q) return champions.slice(0, 10);
-		const starts = champions.filter((c: { displayName: string }) =>
-			normalize(c.displayName).startsWith(q)
+		const starts = champions.filter((champion: ChampionOption) =>
+			normalize(champion.displayName).startsWith(q)
 		);
 		const includes = champions.filter(
-			(c: { displayName: string }) => !starts.includes(c) && normalize(c.displayName).includes(q)
+			(champion: ChampionOption) =>
+				!starts.includes(champion) && normalize(champion.displayName).includes(q)
 		);
 		return [...starts, ...includes].slice(0, 10);
 	};
@@ -89,11 +87,11 @@
 	const getSummonerSuggestions = (query: string) => {
 		const q = normalize(query);
 		if (!q) return collectionPlayers;
-		const starts = collectionPlayers.filter((cp: CollectionPlayer) =>
-			normalize(cp.name).startsWith(q)
+		const starts = collectionPlayers.filter((player: CollectionPlayer) =>
+			normalize(player.name).startsWith(q)
 		);
 		const includes = collectionPlayers.filter(
-			(cp: CollectionPlayer) => !starts.includes(cp) && normalize(cp.name).includes(q)
+			(player: CollectionPlayer) => !starts.includes(player) && normalize(player.name).includes(q)
 		);
 		return [...starts, ...includes];
 	};
@@ -114,39 +112,32 @@
 		dispatch('updateObjective', { side, key, value });
 	};
 
-	const pickFirstChampion = (playerId: string, current: string) => {
-		const list = getChampionSuggestions(current);
-		if (!list.length) return false;
-		handlePlayerInput(playerId, 'champion', list[0].displayName);
-		activeSearch = null;
-		return true;
+	const openSearch = (id: string) => {
+		activeSearch = id;
 	};
 
-	const pickFirstSummoner = (playerId: string, current: string) => {
-		const list = getSummonerSuggestions(current);
-		if (!list.length) return false;
-		handlePlayerInput(playerId, 'summoner', list[0].name);
+	const closeSearch = () => {
 		activeSearch = null;
-		return true;
 	};
 
 	const pickSummoner = (playerId: string, suggestion: CollectionPlayer) => {
 		handlePlayerInput(playerId, 'summoner', suggestion.name);
-		activeSearch = null;
+		closeSearch();
 	};
 
-	if (typeof window !== 'undefined') {
-		window.addEventListener(
-			'click',
-			(event) => {
-				const target = event.target as HTMLElement;
-				if (!target.closest('[data-champsearch]')) {
-					activeSearch = null;
-				}
-			},
-			true
-		);
-	}
+	onMount(() => {
+		if (typeof window === 'undefined') return;
+
+		const closeOnOutsideClick = (event: MouseEvent) => {
+			const target = event.target as HTMLElement;
+			if (!target.closest('[data-champsearch]')) {
+				activeSearch = null;
+			}
+		};
+
+		window.addEventListener('click', closeOnOutsideClick, true);
+		return () => window.removeEventListener('click', closeOnOutsideClick, true);
+	});
 </script>
 
 <Panel
@@ -156,8 +147,9 @@
 >
 	<div class="mb-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 		<div class="space-y-1.5">
-			<div class="ui-label">Team 1 side</div>
+			<label for="team-1-side" class="ui-label">Team 1 side</label>
 			<select
+				id="team-1-side"
 				class="ui-input w-full md:w-[180px]"
 				value={config.team1_side}
 				onchange={(event) =>
@@ -177,283 +169,29 @@
 
 	<div class="grid gap-6 lg:grid-cols-2">
 		{#each orderedSides as side}
-			{@const roster = teamRoster(side)}
-			{@const bans = bansFor(side)}
-			{@const rows = rowsFor(side)}
 			{@const isTeam1 =
 				(config.team1_side === 'Blue Side' && side === 'blue') ||
 				(config.team1_side === 'Red Side' && side === 'red')}
-			<div
-				class="overflow-visible rounded-lg border border-zinc-800 bg-zinc-900/40"
-				data-player-count={collectionPlayers.length}
-			>
-				<div
-					class={`flex items-center justify-between gap-4 px-5 py-4 text-sm font-semibold ${side === 'blue' ? 'bg-cyan-500/10 text-cyan-100' : 'bg-rose-500/10 text-rose-100'}`}
-				>
-					<span class="flex items-center gap-1">
-						{teamNames[side]}
-						<span class="text-sm font-semibold">({isTeam1 ? 'Team 1' : 'Team 2'})</span>
-					</span>
-				</div>
-
-				<div class="px-5 pt-5">
-					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-						{#each objectiveSlots as obj}
-							<label class="flex flex-col gap-1 text-xs text-zinc-400">
-								<span>{obj.label}</span>
-								<input
-									type="number"
-									min="0"
-									class="ui-input h-7 text-xs"
-									value={objectives[side]?.[obj.key] ?? ''}
-									oninput={(event) =>
-										handleObjectiveInput(
-											side,
-											obj.key,
-											(event.currentTarget as HTMLInputElement).value
-										)}
-								/>
-							</label>
-						{/each}
-					</div>
-				</div>
-
-				<div class="px-5 pt-6 pb-5">
-					<div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-						<div class="space-y-4">
-							<div
-								class="grid grid-cols-[34px_minmax(0,1fr)] rounded-md bg-zinc-900/50 px-3 py-2 text-xs font-medium text-zinc-400"
-							>
-								<span class="text-center">#</span>
-								<span>Champion / Summoner</span>
-							</div>
-
-							{#each rows as rowIndex}
-								{@const player = roster[rowIndex]}
-								<div
-									class="relative grid gap-3 overflow-visible rounded-md border border-zinc-800/60 bg-zinc-950/20 px-3 py-2"
-									style="grid-template-columns: 34px minmax(0,1fr);"
-									data-champsearch
-								>
-									{#if player}
-										<div class="text-center text-xs font-semibold text-zinc-500">
-											{player.slot.toString().padStart(2, '0')}
-										</div>
-										<div class="flex min-w-0 items-center gap-3">
-											<ChampionIcon
-												champion={player.champion}
-												class="h-10 w-10 shrink-0"
-												imageClass="rounded-md"
-												placeholderClass="text-[10px]"
-											/>
-											<div class="flex w-full flex-col gap-1">
-												<input
-													type="text"
-													value={player.champion}
-													placeholder="Champion"
-													class="ui-input h-7 w-full text-xs"
-													onclick={(event) => {
-														event.stopPropagation();
-														activeSearch = player.id;
-													}}
-													oninput={(event) => {
-														handlePlayerInput(
-															player.id,
-															'champion',
-															(event.currentTarget as HTMLInputElement).value
-														);
-														activeSearch = player.id;
-													}}
-													onkeydown={(event) => {
-														if (activeSearch === player.id && event.key === 'Enter') {
-															const picked = pickFirstChampion(player.id, player.champion);
-															if (picked) {
-																event.preventDefault();
-															}
-														}
-													}}
-													onblur={() => {
-														if (activeSearch === player.id) {
-															activeSearch = null;
-														}
-													}}
-												/>
-
-												<input
-													type="text"
-													value={player.summoner}
-													placeholder="Summoner"
-													class="ui-input h-7 w-full text-xs"
-													onclick={(event) => {
-														event.stopPropagation();
-														activeSearch = `summoner-${player.id}`;
-													}}
-													oninput={(event) => {
-														handlePlayerInput(
-															player.id,
-															'summoner',
-															(event.currentTarget as HTMLInputElement).value
-														);
-														activeSearch = `summoner-${player.id}`;
-													}}
-													onkeydown={(event) => {
-														if (activeSearch === `summoner-${player.id}` && event.key === 'Enter') {
-															const picked = pickFirstSummoner(player.id, player.summoner);
-															if (picked) {
-																event.preventDefault();
-															}
-														}
-													}}
-													onblur={() => {
-														if (activeSearch === `summoner-${player.id}`) {
-															setTimeout(() => {
-																if (activeSearch === `summoner-${player.id}`) {
-																	activeSearch = null;
-																}
-															}, 80);
-														}
-													}}
-												/>
-											</div>
-										</div>
-
-										{#if activeSearch === player.id && getChampionSuggestions(player.champion).length}
-											<ul
-												class="scrollbar-theme absolute top-[46px] left-14 isolate z-[3000] max-h-60 w-[260px] overflow-auto rounded-md border border-zinc-700/80 bg-zinc-950"
-											>
-												{#each getChampionSuggestions(player.champion) as champ}
-													<li>
-														<button
-															type="button"
-															class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-zinc-800"
-															onclick={() => {
-																handlePlayerInput(player.id, 'champion', champ.displayName);
-																activeSearch = null;
-															}}
-														>
-															<ChampionIcon
-																champion={champ.displayName}
-																class="h-6 w-6 shrink-0"
-																imageClass="rounded"
-																placeholderClass="text-[9px]"
-															/>
-															<span>{champ.displayName}</span>
-														</button>
-													</li>
-												{/each}
-											</ul>
-										{/if}
-
-										{#if activeSearch === `summoner-${player.id}` && getSummonerSuggestions(player.summoner).length}
-											<ul
-												class="scrollbar-theme absolute top-[74px] left-14 isolate z-[3000] max-h-96 w-[280px] overflow-auto rounded-md border border-zinc-700/80 bg-zinc-950"
-											>
-												{#each getSummonerSuggestions(player.summoner) as sp}
-													<li>
-														<button
-															type="button"
-															class="flex w-full items-center justify-between gap-2 rounded px-2 py-1 hover:bg-zinc-800"
-															onclick={() => pickSummoner(player.id, sp)}
-														>
-															<span class="text-xs text-zinc-50">{sp.name}</span>
-															{#if sp.team}
-																<span
-																	class="rounded bg-zinc-900/70 px-1.5 py-0.5 text-[10px] text-zinc-300"
-																	>{sp.team}</span
-																>
-															{/if}
-														</button>
-													</li>
-												{/each}
-											</ul>
-										{/if}
-									{:else}
-										<div class="text-center text-xs font-semibold text-zinc-500">
-											{(rowIndex + 1).toString().padStart(2, '0')}
-										</div>
-										<div
-											class="flex items-center justify-center rounded-md border border-dashed border-zinc-800/40 text-xs text-zinc-500"
-										>
-											Empty slot
-										</div>
-									{/if}
-								</div>
-							{/each}
-						</div>
-
-						<div class="space-y-4">
-							<div class="rounded-md bg-zinc-900/50 px-3 py-2 text-xs font-medium text-zinc-400">
-								Bans
-							</div>
-							{#each rows as rowIndex}
-								{@const ban = bans[rowIndex] ?? ''}
-								<div class="relative" data-champsearch>
-									<div
-										class="flex min-h-[72px] items-center gap-3 rounded-md border border-zinc-800/60 bg-zinc-950/50 px-3 py-2"
-									>
-										<ChampionIcon
-											champion={ban}
-											class="h-8 w-8 shrink-0"
-											imageClass="rounded"
-											placeholderClass="text-[9px]"
-										/>
-										<input
-											type="text"
-											value={ban}
-											placeholder={`Ban ${rowIndex + 1}`}
-											class="ui-input h-7 w-full text-xs"
-											oninput={(event) =>
-												handleBanInput(
-													side,
-													rowIndex,
-													(event.currentTarget as HTMLInputElement).value
-												)}
-											onfocus={() => (activeSearch = `${side}-ban-${rowIndex}`)}
-											onkeydown={(event) => {
-												if (event.key === 'Enter') {
-													const list = getChampionSuggestions(ban);
-													if (list.length) {
-														handleBanInput(side, rowIndex, list[0].displayName);
-														activeSearch = null;
-														event.preventDefault();
-													}
-												}
-											}}
-										/>
-									</div>
-
-									{#if activeSearch === `${side}-ban-${rowIndex}` && getChampionSuggestions(ban).length}
-										<ul
-											class="scrollbar-theme absolute right-0 isolate z-[3000] mt-1 max-h-56 w-[220px] overflow-auto rounded-md border border-zinc-700/80 bg-zinc-950 p-1 text-xs"
-										>
-											{#each getChampionSuggestions(ban) as champ}
-												<li>
-													<button
-														type="button"
-														class="flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-zinc-800"
-														onclick={() => {
-															handleBanInput(side, rowIndex, champ.displayName);
-															activeSearch = null;
-														}}
-													>
-														<ChampionIcon
-															champion={champ.displayName}
-															class="h-5 w-5 shrink-0"
-															imageClass="rounded"
-															placeholderClass="text-[9px]"
-														/>
-														<span>{champ.displayName}</span>
-													</button>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</div>
-							{/each}
-						</div>
-					</div>
-				</div>
-			</div>
+			<TeamConfigCard
+				{side}
+				teamName={teamNames[side]}
+				{isTeam1}
+				roster={teamRoster(side)}
+				bans={bansFor(side)}
+				rows={rowsFor(side)}
+				objectives={objectives[side]}
+				{objectiveSlots}
+				{activeSearch}
+				collectionPlayerCount={collectionPlayers.length}
+				{getChampionSuggestions}
+				{getSummonerSuggestions}
+				onOpenSearch={openSearch}
+				onCloseSearch={closeSearch}
+				onUpdatePlayer={handlePlayerInput}
+				onUpdateBan={handleBanInput}
+				onUpdateObjective={handleObjectiveInput}
+				onPickSummoner={pickSummoner}
+			/>
 		{/each}
 	</div>
 </Panel>
