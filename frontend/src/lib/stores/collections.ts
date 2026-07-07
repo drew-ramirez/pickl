@@ -3,6 +3,7 @@ import { page } from '$app/stores';
 import { getContext } from 'svelte';
 import type { CollectionAssets } from '$lib/types/collection-assets';
 import { createEmptyCollectionAssets } from '$lib/types/collection-assets';
+import type { CollectionTheme } from '$lib/types/collection-theme';
 
 export type CollectionTournament = {
 	tournamentId: string;
@@ -19,6 +20,7 @@ export type CollectionContext = {
 	name: string;
 	tournaments: CollectionTournament[];
 	assets: CollectionAssets;
+	collectionTheme?: CollectionTheme | null;
 };
 
 export const collectionContextKey = Symbol('collectionContext');
@@ -40,7 +42,8 @@ export const useCollection = (): CollectionContext => {
 		id: fallbackId,
 		name: fallbackId,
 		tournaments: [],
-		assets: createEmptyCollectionAssets()
+		assets: createEmptyCollectionAssets(),
+		collectionTheme: null
 	};
 };
 

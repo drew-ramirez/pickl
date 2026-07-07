@@ -9,12 +9,14 @@ import {
 } from 'mongodb';
 import { getDatabase } from './client';
 import { bumpCacheDomainVersionLater } from '../cache';
+import { normalizeCollectionTheme, type CollectionTheme } from '$lib/types/collection-theme';
 
 export interface CollectionDocument extends Document {
 	collectionId: string;
 	name: string;
 	slug?: string | null;
 	description?: string | null;
+	collectionTheme?: CollectionTheme | null;
 	createdAt?: Date;
 	updatedAt?: Date;
 }
@@ -31,6 +33,7 @@ export interface CollectionSummary {
 	name: string;
 	description?: string | null;
 	slug?: string | null;
+	collectionTheme?: CollectionTheme | null;
 	createdAt?: Date;
 	updatedAt?: Date;
 }
@@ -88,6 +91,14 @@ async function getCollectionsCollection(): Promise<Collection<CollectionDocument
 	return db.collection<CollectionDocument>(getCollectionName());
 }
 
+function toCollectionSummary(document: WithId<CollectionDocument>): CollectionSummary {
+	const { _id, ...rest } = document;
+	return {
+		...rest,
+		collectionTheme: normalizeCollectionTheme(rest.collectionTheme) ?? null
+	};
+}
+
 export async function listCollections(
 	filter: Filter<CollectionDocument> = {}
 ): Promise<CollectionSummary[]> {
@@ -95,25 +106,21 @@ export async function listCollections(
 	const cursor = collection.find(filter).sort({ createdAt: -1, name: 1 });
 	const documents = (await cursor.toArray()) as WithId<CollectionDocument>[];
 
-	return documents.map(({ _id, ...rest }) => ({
-		...rest
-	}));
+	return documents.map(toCollectionSummary);
 }
 
 export async function getCollectionById(collectionId: string): Promise<CollectionSummary | null> {
 	const collection = await getCollectionsCollection();
 	const document = await collection.findOne({ collectionId });
 	if (!document) return null;
-	const { _id, ...rest } = document;
-	return rest;
+	return toCollectionSummary(document);
 }
 
 export async function getCollectionBySlug(slug: string): Promise<CollectionSummary | null> {
 	const collection = await getCollectionsCollection();
 	const document = await collection.findOne({ slug });
 	if (!document) return null;
-	const { _id, ...rest } = document;
-	return rest;
+	return toCollectionSummary(document);
 }
 
 export async function upsertCollection(
@@ -158,4 +165,33 @@ export async function upsertCollection(
 		createdAt: now,
 		updatedAt: now
 	};
+}
+
+export async function updateCollectionTheme(
+	collectionId: string,
+	collectionTheme: CollectionTheme | null
+): Promise<CollectionSummary | null> {
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return null;
+	const collection = await getCollectionsCollection();
+	const now = new Date();
+
+	const result = await collection.findOneAndUpdate(
+		{ collectionId: trimmedId },
+		{
+			$set: {
+				collectionTheme,
+				updatedAt: now
+			}
+		},
+		{ returnDocument: 'after' }
+	);
+
+	const document =
+		result && 'value' in result
+			? (result.value as WithId<CollectionDocument> | null)
+			: (result as WithId<CollectionDocument> | null);
+	if (!document) return null;
+	bumpCacheDomainVersionLater('collection', [trimmedId.toLowerCase()]);
+	return toCollectionSummary(document);
 }
