@@ -1,9 +1,15 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import CollectionBackgroundPickerModal from './_components/CollectionBackgroundPickerModal.svelte';
 	import { treatmentForArtMode } from '$lib/types/collection-theme';
+	import type { CollectionTheme } from '$lib/types/collection-theme';
 	import type { PageData } from './$types';
 
 	const props = $props<{ data: PageData }>();
-	const collectionTheme = $derived(props.data.collectionTheme ?? null);
+	let collectionTheme = $state<CollectionTheme | null>(props.data.collectionTheme ?? null);
+	let modalOpen = $state(false);
+	let saveError = $state<string | null>(null);
+	let pickerPreloadStarted = false;
 	const currentTreatment = $derived(
 		collectionTheme?.ambientTreatment ??
 			(collectionTheme ? treatmentForArtMode(collectionTheme.artMode) : 'full-scene')
@@ -12,6 +18,37 @@
 
 	function cssImage(url: string | null | undefined): string {
 		return url ? `url("${url}")` : 'none';
+	}
+
+	function preloadBackgroundPicker() {
+		if (pickerPreloadStarted) return;
+		pickerPreloadStarted = true;
+		void fetch('/api/riot/champions').catch(() => {
+			pickerPreloadStarted = false;
+		});
+	}
+
+	function openBackgroundPicker() {
+		preloadBackgroundPicker();
+		modalOpen = true;
+	}
+
+	async function saveTheme(theme: CollectionTheme) {
+		saveError = null;
+		const response = await fetch(
+			`/api/collections/${encodeURIComponent(props.data.collectionId)}/theme`,
+			{
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(theme)
+			}
+		);
+		const body = await response.json();
+		if (!response.ok) {
+			throw new Error(body?.error ?? 'Failed to save collection appearance.');
+		}
+		collectionTheme = body?.data?.collectionTheme ?? theme;
+		await invalidateAll();
 	}
 </script>
 
@@ -32,12 +69,18 @@
 				The selected art is used as subdued grayscale atmosphere behind the dashboard shell, with
 				dark overlays for readability.
 			</p>
-			<div class="mt-4 text-sm text-[var(--text-muted)]">
-				{#if collectionTheme}
-					<span class="font-semibold text-[var(--text-default)]">{collectionTheme.championName}</span>
-					<span>is currently using {collectionTheme.artMode === 'centered' ? 'centered champion art' : 'full scene art'}.</span>
-				{:else}
-					<span>No custom dashboard artwork is selected yet.</span>
+			<div class="mt-4 flex flex-wrap items-center gap-3">
+				<button
+					type="button"
+					class="ui-button"
+					onpointerenter={preloadBackgroundPicker}
+					onfocus={preloadBackgroundPicker}
+					onclick={openBackgroundPicker}
+				>
+					Change Background Art
+				</button>
+				{#if saveError}
+					<span class="text-sm font-semibold text-rose-300">{saveError}</span>
 				{/if}
 			</div>
 		</div>
@@ -100,6 +143,23 @@
 		</div>
 	</div>
 </section>
+
+<CollectionBackgroundPickerModal
+	open={modalOpen}
+	currentTheme={collectionTheme}
+	onClose={() => {
+		modalOpen = false;
+	}}
+	onSave={async (theme) => {
+		try {
+			await saveTheme(theme);
+			modalOpen = false;
+		} catch (error) {
+			saveError = error instanceof Error ? error.message : 'Failed to save collection appearance.';
+			throw error;
+		}
+	}}
+/>
 
 <style>
 	.appearance-preview {
