@@ -35,6 +35,7 @@
 			collection: {
 				collectionId: string;
 				name: string;
+				collectionTheme?: import('$lib/types/collection-theme').CollectionTheme | null;
 			};
 			tournaments: TournamentInfo[];
 			viewer?: {
@@ -70,7 +71,8 @@
 		id: data.collection.collectionId,
 		name: data.collection.name,
 		tournaments: data.tournaments,
-		assets: data.assets
+		assets: data.assets,
+		collectionTheme: data.collection.collectionTheme ?? null
 	});
 
 	const prefix = $derived(getCollectionPrefix($page.params.collectionId));
@@ -136,7 +138,10 @@
 	});
 </script>
 
-<CollectionWorkspaceShell contentClass="space-y-8">
+<CollectionWorkspaceShell
+	contentClass="space-y-8"
+	collectionTheme={data.collection.collectionTheme ?? null}
+>
 	<WorkspaceHeader {collectionName} {collectionRole}>
 		{#snippet toolbar()}
 			<div
