@@ -31,6 +31,10 @@ a {
 		linear-gradient(180deg, rgba(6, 6, 6, 0.96), rgba(0, 0, 0, 1) 18rem), var(--surface-page);
 }
 
+.collection-workspace.has-theme {
+	background: #05070d;
+}
+
 .collection-workspace__inner {
 	margin-inline: auto;
 	width: 100%;
@@ -59,15 +63,17 @@ a {
 	overflow: visible;
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-lg);
-	background: var(--gradient-card), var(--surface-panel);
+	background: var(--gradient-card), color-mix(in srgb, var(--surface-panel) 82%, transparent);
 	box-shadow: var(--shadow-panel);
+	backdrop-filter: blur(12px);
 }
 
 .ui-panel-muted {
 	overflow: visible;
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-lg);
-	background: var(--gradient-card), var(--surface-panel-muted);
+	background: var(--gradient-card), color-mix(in srgb, var(--surface-panel-muted) 84%, transparent);
+	backdrop-filter: blur(10px);
 }
 
 .ui-empty-state {

@@ -2,19 +2,12 @@
 	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 
 	const props = $props<{
-		lastUpdated: number;
 		total: number;
 		title?: string;
 		subtitle?: string;
 	}>();
 
-	const last = $derived(new Date(props.lastUpdated ?? Date.now()));
-	const title = $derived((props.title ?? 'Matches'));
-	const description = $derived(`Last Updated: ${fmt(last)}`);
-
-	function fmt(d: Date): string {
-		return `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
-	}
+	const title = $derived(props.title ?? 'Matches');
 </script>
 
-<PageHeader {title} {description} />
+<PageHeader {title} />

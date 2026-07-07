@@ -9,10 +9,8 @@ export function portal(node: HTMLElement) {
 
 	return {
 		destroy() {
-			if (placeholder.parentNode) {
-				placeholder.parentNode.insertBefore(node, placeholder);
-				placeholder.remove();
-			}
+			node.remove();
+			placeholder.remove();
 		}
 	};
 }

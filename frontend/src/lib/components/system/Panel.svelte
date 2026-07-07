@@ -60,3 +60,17 @@
 		{@render children?.()}
 	</div>
 </section>
+
+<style>
+	.dashboard-panel {
+		border-color: var(--border-default);
+		background: var(--gradient-card), color-mix(in srgb, var(--surface-panel) 88%, transparent);
+		box-shadow: var(--shadow-panel);
+		backdrop-filter: blur(12px);
+	}
+
+	.dashboard-panel :global(.section-header) {
+		border-bottom-color: var(--border-default);
+		background: var(--gradient-section-header), var(--surface-panel-muted);
+	}
+</style>

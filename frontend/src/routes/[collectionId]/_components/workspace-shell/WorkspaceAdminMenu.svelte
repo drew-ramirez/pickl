@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import { portal } from '$lib/components/system/portal';
 	import type { CollectionRole, WorkspaceAdminItem } from './workspace-shell-helpers';
 
@@ -113,7 +114,7 @@
 			onkeydown={onButtonKey}
 		>
 			Manage
-			<span aria-hidden="true" class="text-[10px] text-[var(--color-accent-soft)]">v</span>
+			<ChevronDown class="h-3 w-3 text-[var(--color-accent-soft)]" />
 		</button>
 
 		{#if open}

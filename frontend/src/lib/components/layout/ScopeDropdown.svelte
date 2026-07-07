@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher, onMount } from 'svelte';
+	import { tick } from 'svelte';
+	import { portal } from '$lib/components/system/portal';
 
 	export type ScopeOption = { type: 'option'; value: string; label: string };
 	export type ScopeGroup = { type: 'group'; label: string };
@@ -23,6 +25,8 @@
 
 	let open = $state(false);
 	let activeIdx = $state(0);
+	let buttonNode = $state<HTMLButtonElement | null>(null);
+	let menuStyle = $state('');
 
 	const labelFor = (v: string): string => {
 		for (const it of items) {
@@ -51,10 +55,26 @@
 	function openMenu() {
 		activeIdx = indexOf(value);
 		open = true;
+		void tick().then(updateMenuPosition);
 	}
 
 	function closeMenu() {
 		open = false;
+	}
+
+	function updateMenuPosition() {
+		if (!open || !buttonNode || typeof window === 'undefined') return;
+
+		const rect = buttonNode.getBoundingClientRect();
+		const top = Math.round(rect.bottom + 6);
+		const right = Math.max(Math.round(window.innerWidth - rect.right), 16);
+		menuStyle = [
+			'position: fixed',
+			`top: ${top}px`,
+			`right: ${right}px`,
+			'z-index: 5000',
+			`max-height: min(24rem, calc(100vh - ${top + 16}px))`
+		].join('; ');
 	}
 
 	function choose(v: string) {
@@ -99,12 +119,15 @@
 	});
 </script>
 
+<svelte:window onresize={updateMenuPosition} onscroll={updateMenuPosition} />
+
 <!-- high z-index on the container so this stacking context sits above the stats content -->
 <div class="relative" data-popover="scope-dropdown" style="z-index: 2000;">
 	<button
+		bind:this={buttonNode}
 		type="button"
-		class={`inline-flex min-h-9 items-center gap-2 rounded-[5px] border border-[rgba(156,106,255,0.42)] bg-[var(--surface-accent-muted)]
-			px-3 py-2 text-sm font-semibold text-white hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)] hover:text-black
+		class={`inline-flex min-h-9 max-w-[min(22rem,calc(100vw-2rem))] items-center gap-2 rounded-[5px] border border-[rgba(156,106,255,0.42)] bg-[var(--surface-accent-muted)]
+			px-3 py-2 text-sm font-semibold text-white hover:border-[rgba(99,102,241,0.88)] hover:text-[rgb(165,180,252)]
 			focus:outline-none ${buttonClass}`}
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -113,7 +136,7 @@
 		onclick={() => (open ? closeMenu() : openMenu())}
 		onkeydown={onButtonKey}
 	>
-		{labelFor(value)}
+		<span class="min-w-0 truncate">{labelFor(value)}</span>
 		<svg
 			class="-mr-1 h-4 w-4 text-[var(--text-subtle)]"
 			viewBox="0 0 20 20"
@@ -126,14 +149,16 @@
 
 	{#if open}
 		<div
+			use:portal
 			id="scope-listbox"
+			data-popover="scope-dropdown"
 			role="listbox"
 			tabindex="0"
 			onkeydown={onListKey}
-			class={`scrollbar-theme absolute right-0 mt-1 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-auto rounded-[8px]
+			class={`scrollbar-theme w-80 max-w-[calc(100vw-2rem)] overflow-auto rounded-[8px]
 				border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] shadow-xl ${menuClass}`}
 			aria-activedescendant={`scope-opt-${activeIdx}`}
-			style="z-index: 2100;"
+			style={menuStyle}
 		>
 			{#each items as it, i (it.type === 'option' ? it.value : it.label)}
 				{#if it.type === 'group'}
