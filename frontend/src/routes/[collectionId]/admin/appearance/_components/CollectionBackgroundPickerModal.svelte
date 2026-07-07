@@ -402,3 +402,276 @@
 		</button>
 	{/snippet}
 </ModalShell>
+
+<style>
+	.theme-preview {
+		position: relative;
+		min-height: 20rem;
+		overflow: hidden;
+		border: 1px solid var(--border-default);
+		border-radius: 8px;
+		background: #05070d;
+	}
+
+	.theme-preview__ambient-full,
+	.theme-preview__ghost,
+	.theme-preview__wash {
+		position: absolute;
+		pointer-events: none;
+	}
+
+	.theme-preview__ambient-full {
+		inset: 0;
+		background:
+			linear-gradient(
+				90deg,
+				rgba(5, 7, 13, 0.48) 0%,
+				rgba(5, 7, 13, 0.32) 16%,
+				rgba(5, 7, 13, 0.46) 34%,
+				rgba(5, 7, 13, 0.5) 66%,
+				rgba(5, 7, 13, 0.32) 84%,
+				rgba(5, 7, 13, 0.48) 100%
+			),
+			linear-gradient(180deg, rgba(5, 7, 13, 0.02), rgba(5, 7, 13, 0.58)), var(--preview-ambient);
+		background-position: center;
+		background-size: cover;
+		filter: grayscale(85%) saturate(45%) contrast(110%) blur(1px);
+		opacity: 0.74;
+	}
+
+	.theme-preview__ghost {
+		top: 3rem;
+		bottom: 0;
+		width: 42%;
+		background-image: var(--preview-ambient);
+		background-repeat: no-repeat;
+		background-position: center top;
+		background-size: auto 18rem;
+		filter: grayscale(100%) saturate(35%) contrast(110%) blur(1px);
+		opacity: 0.42;
+	}
+
+	.theme-preview__ghost-left {
+		left: -3rem;
+		mask-image: linear-gradient(90deg, black 0%, black 58%, transparent 100%);
+		-webkit-mask-image: linear-gradient(90deg, black 0%, black 58%, transparent 100%);
+	}
+
+	.theme-preview__ghost-right {
+		right: -3rem;
+		transform: scaleX(-1);
+		mask-image: linear-gradient(90deg, black 0%, black 58%, transparent 100%);
+		-webkit-mask-image: linear-gradient(90deg, black 0%, black 58%, transparent 100%);
+	}
+
+	.theme-preview__wash {
+		inset: 0;
+		z-index: 1;
+		background:
+			radial-gradient(ellipse at 50% 4%, rgba(139, 92, 246, 0.08), transparent 42%),
+			rgba(5, 7, 13, 0.1);
+	}
+
+	.theme-preview__meta {
+		position: relative;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin: 1rem 1rem 0;
+	}
+
+	.theme-preview__meta img {
+		height: 2.5rem;
+		width: 2.5rem;
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		border-radius: 6px;
+		object-fit: cover;
+	}
+
+	.theme-preview__meta p {
+		color: var(--text-default);
+		font-size: 0.9rem;
+		font-weight: 800;
+	}
+
+	.theme-preview__meta span {
+		color: var(--text-muted);
+		font-size: 0.75rem;
+	}
+
+	.theme-preview__hero,
+	.theme-preview__panel {
+		position: relative;
+		z-index: 2;
+		margin: 1rem;
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		border-radius: 8px;
+	}
+
+	.theme-preview__hero {
+		isolation: isolate;
+		display: flex;
+		min-height: 9.5rem;
+		align-items: end;
+		overflow: visible;
+		padding: 1rem;
+		background: #05070d;
+	}
+
+	.theme-preview__hero-art,
+	.theme-preview__hero-edge-wash,
+	.theme-preview__hero-fade {
+		position: absolute;
+		pointer-events: none;
+	}
+
+	.theme-preview__hero-art {
+		top: 0;
+		left: 50%;
+		width: 100%;
+		height: calc(100% + 4rem);
+		transform: translateX(-50%);
+		background-image: var(--preview-hero);
+		background-repeat: no-repeat;
+	}
+
+	.theme-preview__hero-backdrop {
+		z-index: -4;
+		background-position: var(--preview-hero-position, center 36%);
+		background-size: cover;
+		filter: blur(8px) saturate(0.7) brightness(0.38);
+		opacity: 0.12;
+		transform: translateX(-50%) scale(1.08);
+		mask-image: radial-gradient(
+			ellipse 96% 80% at 50% 24%,
+			rgba(0, 0, 0, 0.7) 0%,
+			rgba(0, 0, 0, 0.38) 42%,
+			rgba(0, 0, 0, 0.12) 64%,
+			transparent 86%
+		);
+		-webkit-mask-image: radial-gradient(
+			ellipse 96% 80% at 50% 24%,
+			rgba(0, 0, 0, 0.7) 0%,
+			rgba(0, 0, 0, 0.38) 42%,
+			rgba(0, 0, 0, 0.12) 64%,
+			transparent 86%
+		);
+	}
+
+	.theme-preview__hero-focus {
+		z-index: -3;
+		background-position: center 26%;
+		background-size: max(38rem, 108%) auto;
+		filter: saturate(1.05) contrast(1.02);
+		opacity: 0.96;
+		mask-image: radial-gradient(
+			ellipse 50% 62% at 50% 27%,
+			black 0%,
+			black 30%,
+			rgba(0, 0, 0, 0.6) 44%,
+			rgba(0, 0, 0, 0.22) 58%,
+			transparent 74%
+		);
+		-webkit-mask-image: radial-gradient(
+			ellipse 50% 62% at 50% 27%,
+			black 0%,
+			black 30%,
+			rgba(0, 0, 0, 0.6) 44%,
+			rgba(0, 0, 0, 0.22) 58%,
+			transparent 74%
+		);
+	}
+
+	.theme-preview--centered .theme-preview__hero-focus {
+		background-position: center 25%;
+		background-size: max(32rem, 92%) auto;
+	}
+
+	.theme-preview__hero-edge-wash {
+		top: 0;
+		left: 50%;
+		z-index: -1;
+		width: 100%;
+		height: calc(100% + 2rem);
+		transform: translateX(-50%);
+		background:
+			radial-gradient(
+				ellipse 58% 50% at 50% 24%,
+				rgba(5, 7, 13, 0) 0%,
+				rgba(5, 7, 13, 0.04) 36%,
+				rgba(5, 7, 13, 0.18) 64%,
+				rgba(5, 7, 13, 0.32) 100%
+			),
+			linear-gradient(
+				90deg,
+				rgba(5, 7, 13, 0.48) 0%,
+				rgba(5, 7, 13, 0.24) 10%,
+				rgba(5, 7, 13, 0.08) 34%,
+				rgba(5, 7, 13, 0.08) 66%,
+				rgba(5, 7, 13, 0.24) 90%,
+				rgba(5, 7, 13, 0.48) 100%
+			),
+			linear-gradient(
+				180deg,
+				rgba(5, 7, 13, 0.02) 0%,
+				rgba(5, 7, 13, 0.06) 28%,
+				rgba(5, 7, 13, 0.18) 78%,
+				rgba(5, 7, 13, 0.24) 100%
+			);
+		mask-image: linear-gradient(180deg, black 0%, rgba(0, 0, 0, 0.78) 58%, transparent 100%);
+		-webkit-mask-image: linear-gradient(
+			180deg,
+			black 0%,
+			rgba(0, 0, 0, 0.78) 58%,
+			transparent 100%
+		);
+	}
+
+	.theme-preview__hero-fade {
+		bottom: -2.25rem;
+		left: 50%;
+		z-index: -2;
+		width: 100%;
+		height: 4.5rem;
+		transform: translateX(-50%);
+		background:
+			radial-gradient(
+				ellipse 70% 55% at 50% 0%,
+				rgba(5, 7, 13, 0) 0%,
+				rgba(5, 7, 13, 0.18) 38%,
+				rgba(5, 7, 13, 0.34) 68%,
+				rgba(5, 7, 13, 0.42) 100%
+			),
+			linear-gradient(
+				180deg,
+				rgba(5, 7, 13, 0) 0%,
+				rgba(5, 7, 13, 0.2) 54%,
+				rgba(5, 7, 13, 0.34) 100%
+			);
+		mask-image: linear-gradient(180deg, black 0%, rgba(0, 0, 0, 0.7) 48%, transparent 100%);
+		-webkit-mask-image: linear-gradient(180deg, black 0%, rgba(0, 0, 0, 0.7) 48%, transparent 100%);
+	}
+
+	.theme-preview__hero-copy {
+		position: relative;
+		z-index: 1;
+	}
+
+	.theme-preview__hero p {
+		color: white;
+		font-size: 1.1rem;
+		font-weight: 800;
+	}
+
+	.theme-preview__hero span {
+		color: var(--text-muted);
+		font-size: 0.85rem;
+	}
+
+	.theme-preview__panel {
+		height: 6.5rem;
+		background: rgba(13, 17, 29, 0.78);
+		backdrop-filter: blur(12px);
+	}
+</style>
