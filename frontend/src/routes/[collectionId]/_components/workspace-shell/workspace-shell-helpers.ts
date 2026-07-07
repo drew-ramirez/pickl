@@ -50,6 +50,64 @@ export const DEFAULT_WORKSPACE_CAPABILITIES: WorkspaceCapabilities = {
 export const ALL_SCOPE_OPTION: ScopeOption = { value: 'all', label: 'All Games' };
 export const INHOUSE_ONLY_OPTION: ScopeOption = { value: 'inhouse-only', label: 'All Customs' };
 
+type StageFormat = NonNullable<StageInfo['format']>;
+
+function inferStageFormat(
+	stage: Pick<StageInfo, 'name' | 'format'> & Partial<Pick<StageInfo, 'stageId'>>
+): StageFormat {
+	const explicitFormat = stage.format?.trim() as StageFormat | undefined;
+	if (explicitFormat && explicitFormat !== 'custom') return explicitFormat;
+
+	const text = `${stage.stageId ?? ''} ${stage.name ?? ''}`.toLowerCase();
+	if (text.includes('swiss')) return 'swiss';
+	if (text.includes('round-robin') || text.includes('round robin') || text.includes('group')) {
+		return 'round-robin';
+	}
+	if (
+		text.includes('double') ||
+		text.includes('upper') ||
+		text.includes('lower') ||
+		text.includes('grand final')
+	) {
+		return 'double-elim';
+	}
+	if (
+		text.includes('single') ||
+		text.includes('knockout') ||
+		text.includes('playoff') ||
+		text.includes('bracket') ||
+		text.includes('quarter') ||
+		text.includes('semi') ||
+		text.includes('final')
+	) {
+		return 'single-elim';
+	}
+	if (text.includes('pickup') || text.includes('inhouse')) return 'pickup';
+
+	return explicitFormat ?? 'custom';
+}
+
+export function formatStageLabel(
+	stage: Pick<StageInfo, 'name' | 'format'> & Partial<Pick<StageInfo, 'stageId'>>
+): string {
+	switch (inferStageFormat(stage)) {
+		case 'single-elim':
+			return 'Single Elimination';
+		case 'double-elim':
+			return 'Double Elimination';
+		case 'swiss':
+			return 'Swiss';
+		case 'round-robin':
+			return 'Round Robin';
+		case 'pickup':
+		case 'pickup-season':
+			return 'Inhouse';
+		case 'custom':
+		default:
+			return 'Custom';
+	}
+}
+
 export function getCollectionPrefix(collectionId: string | null | undefined): string {
 	return collectionId ? `/${collectionId}` : '';
 }
@@ -141,10 +199,9 @@ export function buildAdminMenuItems(
 	const items: WorkspaceAdminItem[] = [];
 	if (capabilities.canManageMatches) {
 		items.push({ href: `${prefix}/upload/screenshot-import`, label: 'Upload Match Data' });
-		items.push({ href: `${prefix}/upload/queue`, label: 'Parser Queue' });
 	}
 	if (capabilities.canManageCollectionMembers) {
-		items.push({ href: `${prefix}/admin/members`, label: 'Members' });
+		items.push({ href: `${prefix}/admin/appearance`, label: 'Collection Admin' });
 	}
 	if (capabilities.canViewAdminLogs) {
 		items.push({ href: `${prefix}/admin/logs`, label: 'Admin Logs' });
@@ -178,7 +235,7 @@ export function buildInhouseScopes(
 			const format = stage.format ?? '';
 			if (format.startsWith('pickup') || format === 'round-robin') {
 				const value = `inhouse:${tournament.tournamentId}:${stage.stageId}`;
-				addInhouse(value, stage.name);
+				addInhouse(value, `${tournament.name} - ${formatStageLabel(stage)}`);
 			}
 		}
 	}
@@ -194,7 +251,7 @@ export function buildTournamentScopes(tournaments: TournamentInfo[]): ScopeOptio
 			: [{ stageId: 'main', name: 'Main Stage' }];
 		for (const stage of stages) {
 			const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
-			scopes.push({ value, label: `${tournament.name} - ${stage.name}` });
+			scopes.push({ value, label: `${tournament.name} - ${formatStageLabel(stage)}` });
 		}
 	}
 	return scopes;

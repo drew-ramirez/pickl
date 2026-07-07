@@ -3,9 +3,12 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import CollectionWorkspaceShell from '$lib/components/layout/CollectionWorkspaceShell.svelte';
+	import ScopeDropdown from '$lib/components/layout/ScopeDropdown.svelte';
+	import SettingsCog from '$lib/components/icons/SettingsCog.svelte';
 	import TabNav from '$lib/components/system/TabNav.svelte';
 	import PickemsSettingsModal from '$lib/components/pickems/PickemsSettingsModal.svelte';
 	import { collectionContextKey } from '$lib/stores/collections';
+	import { buildPickemsNavLinks } from '$lib/utils/pickems-nav';
 	import DashboardScopeToolbar from './_components/workspace-shell/DashboardScopeToolbar.svelte';
 	import WorkspaceAdminMenu from './_components/workspace-shell/WorkspaceAdminMenu.svelte';
 	import WorkspaceHeader from './_components/workspace-shell/WorkspaceHeader.svelte';
@@ -26,6 +29,7 @@
 		type CollectionRole,
 		type PickemsPageData,
 		type PickupSeason,
+		type ScopeItem,
 		type TournamentInfo,
 		type WorkspaceCapabilities
 	} from './_components/workspace-shell/workspace-shell-helpers';
@@ -57,7 +61,7 @@
 	}>();
 
 	const collectionName = data.collection.name ?? data.collection.collectionId;
-	const tournaments = data.tournaments ?? [];
+	const tournaments: TournamentInfo[] = data.tournaments ?? [];
 	const viewer = $derived(($page.data as any)?.viewer ?? data.viewer ?? null);
 	const collectionRole = $derived((viewer?.collectionRole ?? null) as CollectionRole | null);
 	const capabilities = $derived(viewer?.capabilities ?? DEFAULT_WORKSPACE_CAPABILITIES);
@@ -76,28 +80,134 @@
 	});
 
 	const prefix = $derived(getCollectionPrefix($page.params.collectionId));
+	const currentPath = $derived($page.url.pathname);
 	const currentScope = $derived(getCurrentScope($page.url.searchParams));
-	const isDashboardRoute = $derived(isDashboardPath($page.url.pathname, prefix));
-	const isPickemsRoute = $derived(isPickemsPath($page.url.pathname));
+	const isDashboardRoute = $derived(isDashboardPath(currentPath, prefix));
+	const isPickemsRoute = $derived(isPickemsPath(currentPath));
 	const workspaceNavItems = $derived(
 		buildWorkspaceNavItems(prefix, currentScope, tournaments).map((tab) => ({
 			label: tab.label,
 			href: tab.href,
-			active: isWorkspaceNavActive(tab.href, $page.url.pathname)
+			active: isWorkspaceNavActive(tab.href, currentPath)
 		}))
 	);
 	const showAdminMenu = $derived(canUseAdminMenu(capabilities));
 	const adminMenuItems = $derived(buildAdminMenuItems(prefix, capabilities));
-	const isAdminMenuActive = $derived(isAdminNavActive(prefix, $page.url.pathname));
+	const isAdminMenuActive = $derived(isAdminNavActive(prefix, currentPath));
 	const inhouseScopes = $derived(buildInhouseScopes(tournaments, pickupSeasons));
 	const tournamentScopes = $derived(buildTournamentScopes(tournaments));
 	const scopeItems = $derived(buildScopeItems(inhouseScopes, tournamentScopes));
+	const isBracketLiveRoute = $derived(Boolean(prefix) && currentPath === `${prefix}/bracket/live`);
+	const showBracketToolbar = $derived(isBracketLiveRoute && tournaments.length > 0);
+	const currentBracketTournamentId = $derived(
+		$page.url.searchParams.get('tournamentId') ?? tournaments[0]?.tournamentId ?? ''
+	);
+	const bracketTournamentItems = $derived.by((): ScopeItem[] => [
+		{ type: 'group', label: 'Tournament' },
+		...tournaments.map((tournament) => ({
+			type: 'option' as const,
+			value: tournament.tournamentId,
+			label: tournament.name
+		}))
+	]);
+	const secondaryNavItems = $derived.by(() => {
+		if (!prefix) return [];
+
+		if (isPickemsPath(currentPath)) {
+			return buildPickemsNavLinks(currentPath, $page.url.search ?? '');
+		}
+
+		if (currentPath === `${prefix}/draft` || currentPath.startsWith(`${prefix}/draft/`)) {
+			const activeMode =
+				$page.url.searchParams.get('mode') === 'tournament' ? 'tournament' : 'inhouse';
+			return [
+				{
+					label: 'Inhouses',
+					href: `${prefix}/draft?mode=inhouse`,
+					active: activeMode === 'inhouse'
+				},
+				{
+					label: 'Tournament',
+					href: `${prefix}/draft?mode=tournament`,
+					active: activeMode === 'tournament'
+				}
+			];
+		}
+
+		if (currentPath === `${prefix}/bracket` || currentPath.startsWith(`${prefix}/bracket/`)) {
+			const tournamentId = $page.url.searchParams.get('tournamentId');
+			const liveSearch = tournamentId ? `?${new URLSearchParams({ tournamentId }).toString()}` : '';
+			return [
+				{
+					label: 'Live Brackets',
+					href: `${prefix}/bracket/live${liveSearch}`,
+					active: currentPath.endsWith('/live')
+				},
+				{
+					label: 'Simulator',
+					href: `${prefix}/bracket`,
+					active: !currentPath.endsWith('/live')
+				}
+			];
+		}
+
+		if (currentPath === `${prefix}/upload` || currentPath.startsWith(`${prefix}/upload/`)) {
+			const links = [
+				{ href: `${prefix}/upload/screenshot-import`, label: 'Screenshot Import' },
+				{ href: `${prefix}/upload/queue`, label: 'Parser Queue' },
+				{ href: `${prefix}/upload/edit`, label: 'Edit' }
+			];
+			return links.map((link) => ({
+				...link,
+				active: currentPath === link.href || currentPath.startsWith(`${link.href}/`)
+			}));
+		}
+
+		if (currentPath === `${prefix}/admin` || currentPath.startsWith(`${prefix}/admin/`)) {
+			return [
+				capabilities.canManageCollectionMembers
+					? { href: `${prefix}/admin/appearance`, label: 'Appearance' }
+					: null,
+				capabilities.canManageCollectionMembers
+					? { href: `${prefix}/admin/members`, label: 'Members' }
+					: null,
+				capabilities.canViewAdminLogs ? { href: `${prefix}/admin/logs`, label: 'Logs' } : null,
+				capabilities.canManageTournaments
+					? { href: `${prefix}/bracket/live`, label: 'Brackets' }
+					: null,
+				capabilities.canManagePickems
+					? { href: `${prefix}/dashboard/pickems`, label: "Pick'Ems" }
+					: null
+			]
+				.filter(Boolean)
+				.map((item) => ({
+					...item!,
+					active: currentPath === item!.href || currentPath.startsWith(`${item!.href}/`)
+				}));
+		}
+
+		return [];
+	});
 
 	function navigateToScope(selected: string) {
 		const url = new URL($page.url);
 		if (!selected || selected === 'all') url.searchParams.delete('scope');
 		else url.searchParams.set('scope', selected);
 		goto(`${url.pathname}${url.search}`, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	function navigateToBracketTournament(selected: string) {
+		if (!prefix || !selected) return;
+
+		const url = new URL($page.url);
+		url.pathname = `${prefix}/bracket/live`;
+		url.searchParams.set('tournamentId', selected);
+		goto(`${url.pathname}${url.search}`, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	function openBracketSettings() {
+		if (typeof window === 'undefined') return;
+		window.dispatchEvent(new CustomEvent('bracket:open-settings'));
 	}
 
 	const pickemsMeta = $derived(
@@ -142,34 +252,73 @@
 	contentClass="space-y-8"
 	collectionTheme={data.collection.collectionTheme ?? null}
 >
-	<WorkspaceHeader {collectionName} {collectionRole}>
-		{#snippet toolbar()}
-			<div
-				class="flex min-h-12 flex-wrap items-end gap-x-6 gap-y-3 border-b border-[var(--border-default)]"
-			>
-				<TabNav items={workspaceNavItems} />
+	{#snippet header()}
+		<WorkspaceHeader {collectionName}>
+			{#snippet toolbar()}
+				<div class="flex flex-col gap-3">
+					<div
+						class="flex min-h-12 flex-wrap items-end gap-x-6 gap-y-3 border-b border-[var(--border-default)]"
+					>
+						<TabNav items={workspaceNavItems} />
 
-				<WorkspaceAdminMenu
-					items={adminMenuItems}
-					active={isAdminMenuActive}
-					enabled={showAdminMenu}
-				/>
+						<WorkspaceAdminMenu
+							items={adminMenuItems}
+							active={isAdminMenuActive}
+							enabled={showAdminMenu}
+							{collectionRole}
+						/>
+					</div>
 
-				{#if isDashboardRoute}
-					<DashboardScopeToolbar
-						{scopeItems}
-						{currentScope}
-						{pickemsMeta}
-						canManagePickems={capabilities.canManagePickems}
-						onChooseScope={navigateToScope}
-						onOpenPickemsSettings={() => {
-							showPickemsSettings = true;
-						}}
-					/>
-				{/if}
-			</div>
-		{/snippet}
-	</WorkspaceHeader>
+					{#if secondaryNavItems.length || isDashboardRoute || showBracketToolbar}
+						<div class="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+							{#if secondaryNavItems.length}
+								<TabNav items={secondaryNavItems} />
+							{:else}
+								<div class="min-h-10 flex-1" aria-hidden="true"></div>
+							{/if}
+
+							{#if isDashboardRoute}
+								<DashboardScopeToolbar
+									{scopeItems}
+									{currentScope}
+									{pickemsMeta}
+									canManagePickems={capabilities.canManagePickems}
+									onChooseScope={navigateToScope}
+									onOpenPickemsSettings={() => {
+										showPickemsSettings = true;
+									}}
+								/>
+							{:else if showBracketToolbar}
+								<div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+									<span class="text-sm font-medium text-[var(--text-muted)]">View</span>
+									<ScopeDropdown
+										label="Tournament"
+										items={bracketTournamentItems}
+										value={currentBracketTournamentId}
+										buttonClass="border-[var(--border-strong)] text-[var(--text-default)]"
+										menuClass="border-[var(--border-default)] [&_div]:normal-case [&_div]:font-semibold [&_div]:text-[var(--text-subtle)] [&_button]:text-[var(--text-default)]"
+										on:select={({ detail }) => navigateToBracketTournament(detail.value)}
+									/>
+
+									{#if capabilities.canManageTournaments}
+										<button
+											type="button"
+											class="ui-button gap-2"
+											aria-label="Bracket settings"
+											onclick={openBracketSettings}
+										>
+											<SettingsCog class="h-3.5 w-3.5" />
+											<span class="whitespace-nowrap">Settings</span>
+										</button>
+									{/if}
+								</div>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			{/snippet}
+		</WorkspaceHeader>
+	{/snippet}
 
 	{@render children?.()}
 </CollectionWorkspaceShell>

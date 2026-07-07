@@ -20,10 +20,10 @@
 	const onOpenPickemsSettings = $derived(props.onOpenPickemsSettings);
 </script>
 
-<div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 pb-2">
-	<span class="text-sm font-medium text-[var(--text-muted)]">Season</span>
+<div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
+	<span class="text-sm font-medium text-[var(--text-muted)]">Category</span>
 	<ScopeDropdown
-		label="Season"
+		label="Category"
 		items={scopeItems}
 		value={currentScope}
 		buttonClass="border-[var(--border-strong)] text-[var(--text-default)]"
