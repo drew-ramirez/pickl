@@ -14,4 +14,10 @@ export interface Player {
 	availableDuringSchedule: boolean;
 	wantsCaptain: boolean;
 	notes?: string;
+	puuid?: string | null;
+	profileIconId?: number | null;
+	summonerName?: string | null;
+	tagLine?: string | null;
+	platformId?: string | null;
+	accountRegion?: string | null;
 }
