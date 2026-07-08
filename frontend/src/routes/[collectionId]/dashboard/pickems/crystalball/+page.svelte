@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
 	import type { PageData } from './$types';
-	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import { champions } from '$lib/data/champions';
 	import type {
 		CrystalBallQuestionTemplate,
@@ -35,10 +33,6 @@
 	} from './_components/crystalball-helpers';
 
 	type TournamentInfo = NonNullable<PageData['tournaments']>[number];
-
-	const pathname = $derived($page.url.pathname);
-	const search = $derived($page.url.search ?? '');
-	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
 
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
@@ -306,7 +300,7 @@
 	}
 </script>
 
-<PickemsHeader {isSaving} {saveError} closeAt={autoCloseAt} locked={isPickemsLocked} {navLinks} />
+<PickemsHeader {isSaving} {saveError} closeAt={autoCloseAt} locked={isPickemsLocked} />
 
 <CrystalBallDashboard
 	tournamentCount={tournaments.length}

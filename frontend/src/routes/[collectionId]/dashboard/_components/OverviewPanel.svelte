@@ -11,11 +11,7 @@
 	}>();
 </script>
 
-<Panel
-	title={`${props.collectionName} Overview`}
-	description="Current collection summary"
-	accent="purple"
->
+<Panel title={`${props.collectionName} Overview`} accent="purple" class="dashboard-panel">
 	{#if props.overviewMetrics.length}
 		<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 			{#each props.overviewMetrics as metric}

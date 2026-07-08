@@ -1,16 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { KnockoutBracket, PickemsHeader, PickemsNoticeStack } from '$lib/components/pickems';
-	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { KnockoutMatchSnapshot } from '$lib/types/knockouts';
 	import type { PageData } from './$types';
 
 	const props = $props<{ data: PageData }>();
 	const data = props.data;
-
-	const pathname = $derived($page.url.pathname);
-	const search = $derived($page.url.search ?? '');
-	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
 
 	const selectedTournament = data.selectedTournament ?? null;
 	const autoCloseAt = data.template?.autoCloseAt ?? null;
@@ -138,7 +133,7 @@
 	}
 </script>
 
-<PickemsHeader closeAt={autoCloseAt} {locked} {isSaving} {saveError} {navLinks} />
+<PickemsHeader closeAt={autoCloseAt} {locked} {isSaving} {saveError} />
 
 {#if bracket}
 	<PickemsNoticeStack showLockedNotice={locked} {lockedAtLabel} {showSignInNotice} />

@@ -10,7 +10,6 @@
 	import {
 		getHeadToHeadTeams,
 		getSideComparisonCards,
-		teamPerformanceDescription,
 		teamSelectionKey,
 		type TeamSummary
 	} from './dashboard-helpers';
@@ -22,7 +21,6 @@
 		onSelectTeam: (key: string) => void;
 	}>();
 
-	const description = $derived(teamPerformanceDescription(props.teamSummaries));
 	const headToHeadTeams = $derived(
 		getHeadToHeadTeams(props.teamSummaries, props.showTournamentLabels)
 	);
@@ -36,7 +34,7 @@
 	);
 </script>
 
-<Panel title="Team Performance" {description} accent="blue" bodyClass="p-5">
+<Panel title="Team Performance" accent="blue" class="dashboard-panel" bodyClass="p-5">
 	{#if props.teamSummaries.length}
 		{#if props.teamSummaries.length === 2}
 			{@const leftTeam = headToHeadTeams[0]}

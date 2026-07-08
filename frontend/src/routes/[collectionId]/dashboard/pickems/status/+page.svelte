@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
-	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import PickemsStatusSection from './_components/PickemsStatusSection.svelte';
 	import type { PageData } from './$types';
 
@@ -19,10 +17,6 @@
 
 	const props = $props<{ data: PageData }>();
 	const data = $derived(props.data);
-
-	const pathname = $derived($page.url.pathname);
-	const search = $derived($page.url.search ?? '');
-	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
 
 	const status = $derived(data.status);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
@@ -145,7 +139,7 @@
 	);
 </script>
 
-<PickemsHeader closeAt={autoCloseAt} {locked} isSaving={false} saveError={null} {navLinks} />
+<PickemsHeader closeAt={autoCloseAt} {locked} isSaving={false} saveError={null} />
 
 {#if !status}
 	<p class="ui-empty-state mt-6">No status data available.</p>

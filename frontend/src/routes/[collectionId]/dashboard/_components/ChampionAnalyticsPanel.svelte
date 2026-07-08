@@ -9,11 +9,7 @@
 	}>();
 </script>
 
-<Panel
-	title="Pick and Ban Champion Analytics"
-	description="Top pick, ban, presence, and win-rate trends."
-	accent="gold"
->
+<Panel title="Pick and Ban Champion Analytics" accent="gold" class="dashboard-panel">
 	{#if props.championAnalytics.length}
 		<div class="overflow-x-auto">
 			<table class="ui-table">

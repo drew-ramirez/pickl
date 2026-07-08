@@ -12,11 +12,7 @@
 	}>();
 </script>
 
-<Panel
-	title="Player Highlights"
-	description="Leading players across KDA, damage, CS, vision, and champion selection."
-	accent="green"
->
+<Panel title="Player Highlights" accent="green" class="dashboard-panel">
 	{#if props.playerHighlights.length}
 		<div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
 			{#each props.playerHighlights as player}

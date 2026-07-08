@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { MatchSummary } from '$lib/types/matches';
-	import MatchesHeader from '$lib/components/matches/MatchesHeader.svelte';
 	import MatchesListRow from '$lib/components/matches/MatchesListRow.svelte';
 	import { afterNavigate } from '$app/navigation';
 
@@ -21,7 +20,6 @@
 	const items = $derived(props.data.matches);
 	const page = $derived(props.data.page);
 	const limit = $derived(props.data.limit);
-	const total = $derived(props.data.total);
 	const nextCursor = $derived(props.data.nextCursor);
 	const hasMore = $derived(props.data.hasMore);
 	const cursor = $derived(props.data.cursor ?? null);
@@ -41,8 +39,6 @@
 </script>
 
 <section id="top" class="space-y-6">
-	<MatchesHeader lastUpdated={props.data.fetchedAt} {total} />
-
 	{#if items.length}
 		<div class="space-y-4">
 			{#each items as m}

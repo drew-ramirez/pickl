@@ -2,7 +2,6 @@
 	import { page } from '$app/stores';
 	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
 	import Pagination from '$lib/components/system/Pagination.svelte';
-	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
 	import type { PageData } from './$types';
 
 	type StandingEntry = NonNullable<PageData['standings']>[number];
@@ -19,10 +18,6 @@
 	const data = $derived(props.data);
 	let liveData = $state<LiveLeaderboardResponse | null>(null);
 	let liveRequestId = 0;
-
-	const pathname = $derived($page.url.pathname);
-	const search = $derived($page.url.search ?? '');
-	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
 
 	const selectedTournament = $derived(data.selectedTournament ?? null);
 	const autoCloseAt = $derived(data.template?.autoCloseAt ?? null);
@@ -81,7 +76,7 @@
 	}
 </script>
 
-<PickemsHeader closeAt={autoCloseAt} locked={false} isSaving={false} saveError={null} {navLinks} />
+<PickemsHeader closeAt={autoCloseAt} locked={false} isSaving={false} saveError={null} />
 
 {#if !selectedTournament}
 	<div class="ui-empty-state">

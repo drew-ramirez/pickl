@@ -166,8 +166,3 @@ export function getSideComparisonCards(headToHeadTeams: TeamSummary[]) {
 		)
 	];
 }
-
-export const teamPerformanceDescription = (teamSummaries: TeamSummary[]) =>
-	teamSummaries.length === 2
-		? 'How Blue and Red side perform in the current inhouse season.'
-		: 'Compact leaderboard with selected-team roster detail.';

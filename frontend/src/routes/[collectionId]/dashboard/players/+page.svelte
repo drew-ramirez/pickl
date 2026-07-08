@@ -106,10 +106,6 @@
 </script>
 
 <section class="space-y-6">
-	<header class="space-y-2">
-		<h2 class="text-2xl font-semibold text-zinc-100">Player Analytics</h2>
-	</header>
-
 	{#if players.length}
 		{#if playerSpotlights.length}
 			<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
@@ -117,7 +113,9 @@
 					<article
 						class={`relative min-h-[7.25rem] overflow-hidden rounded-[8px] border px-4 py-3 ${cardClasses(card.tone)}`}
 					>
-						<div class="relative z-10 flex min-h-[5.75rem] max-w-[calc(100%-6rem)] flex-col justify-between">
+						<div
+							class="relative z-10 flex min-h-[5.75rem] max-w-[calc(100%-6rem)] flex-col justify-between"
+						>
 							<p class="text-xs font-bold text-[var(--color-accent-soft)] uppercase">
 								{card.label}
 							</p>
