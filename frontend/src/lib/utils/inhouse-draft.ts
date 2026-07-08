@@ -111,12 +111,52 @@ export const opggRegionOptions = [
 	{ value: 'vn', label: 'VN2' }
 ];
 
-export const defaultDraftLobbyState = (): DraftLobbyState => ({
-	players: [],
-	rankPoints: { ...defaultRankPoints },
-	opggRegion: 'na',
-	participantCount: 10
-});
+export function createPlaceholderLobbyPlayer(
+	index: number,
+	rankPoints: Record<RankBucket, number> = defaultRankPoints
+): DraftLobbyPlayer {
+	const displayName = `Player ${index + 1}`;
+	const rankBucket: RankBucket = 'Silver';
+	return {
+		timestamp: '',
+		twitchUsername: displayName,
+		riotId: displayName,
+		peakRank: rankBucket,
+		lastRank: rankBucket,
+		primaryRole: 'N/A',
+		secondaryRole: 'N/A',
+		playerType: 'Primary Player',
+		availableDuringSchedule: true,
+		wantsCaptain: false,
+		lobbyId: `placeholder-${index + 1}`,
+		displayName,
+		source: 'lobby',
+		rankBucket,
+		draftPoints: rankPoints[rankBucket] ?? defaultRankPoints[rankBucket],
+		matchedRiotId: null
+	};
+}
+
+export function fillLobbyPlayers(
+	players: DraftLobbyPlayer[],
+	participantCount: InhouseParticipantCount,
+	rankPoints: Record<RankBucket, number> = defaultRankPoints
+): DraftLobbyPlayer[] {
+	return Array.from({ length: participantCount }, (_, index) => {
+		return players[index] ?? createPlaceholderLobbyPlayer(index, rankPoints);
+	});
+}
+
+export const defaultDraftLobbyState = (): DraftLobbyState => {
+	const rankPoints = { ...defaultRankPoints };
+	const participantCount = 10;
+	return {
+		players: fillLobbyPlayers([], participantCount, rankPoints),
+		rankPoints,
+		opggRegion: 'na',
+		participantCount
+	};
+};
 
 export function sanitizeLobbyText(value: string): string {
 	return String(value ?? '')

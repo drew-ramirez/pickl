@@ -9,14 +9,15 @@
 	} from '$lib/stores/bracket';
 	import { derived, get } from 'svelte/store';
 	import { onMount, tick } from 'svelte';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 
 	type FormatId = 'single' | 'double' | 'swiss';
 	const teamCaps: Record<FormatId, number> = { single: 16, double: 8, swiss: 16 };
 
 	const formats: Array<{ id: FormatId; label: string }> = [
-		{ id: 'single', label: 'Single Elimination' },
-		{ id: 'double', label: 'Double Elimination' },
-		{ id: 'swiss', label: 'Swiss Stage' }
+		{ id: 'single', label: 'Single Elim' },
+		{ id: 'double', label: 'Double Elim' },
+		{ id: 'swiss', label: 'Swiss' }
 	];
 
 	const series = [
@@ -131,124 +132,126 @@
 	});
 </script>
 
-<div class="surface-card space-y-4 p-5">
-	{#if showAdvanced}
-		<div class="flex flex-wrap items-center gap-3">
-			<div
-				class="flex items-center gap-1 rounded-md border border-[rgba(185,185,185,0.2)] bg-black/30 p-1"
-			>
-				{#each formats as f}
+{#if showAdvanced || $maxRounds > 0}
+	<div class="surface-card p-5">
+		<div class="flex flex-wrap items-center gap-4">
+			{#if showAdvanced}
+				<div
+					class="flex items-center gap-1 rounded-md border border-[rgba(185,185,185,0.2)] bg-black/30 p-1"
+				>
+					{#each formats as f}
+						<button
+							type="button"
+							onclick={() => onFormat(f.id)}
+							class={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+								format === f.id
+									? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-black shadow-[0_0_12px_rgba(97,1,255,0.3)]'
+									: 'border-transparent text-white/60 hover:border-[var(--border-strong)] hover:text-white'
+							}`}
+						>
+							{f.label}
+						</button>
+					{/each}
+				</div>
+
+				<div class="hidden h-6 w-px bg-[var(--border-default)] sm:block" aria-hidden="true"></div>
+
+				<div class="flex items-center gap-3">
+					<label class="flex items-center gap-2 text-xs font-semibold text-white/60">
+						<span>Teams</span>
+						<input
+							type="range"
+							min={MIN_TEAMS}
+							max={maxTeams}
+							step="1"
+							bind:value={teams}
+							oninput={(e: Event) =>
+								onTeams(Number.parseInt((e.target as HTMLInputElement).value, 10))}
+							class="team-slider h-1 w-48 appearance-none"
+						/>
+					</label>
+					<span
+						class="rounded-md border border-[rgba(156,106,255,0.32)] bg-black/35 px-2 py-1 text-xs text-white tabular-nums"
+					>
+						{teams}
+					</span>
 					<button
 						type="button"
-						onclick={() => onFormat(f.id)}
-						class={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-							format === f.id
-								? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-black shadow-[0_0_12px_rgba(97,1,255,0.3)]'
-								: 'border-transparent text-white/60 hover:border-[var(--border-strong)] hover:text-white'
-						}`}
+						onclick={shuffleTeams}
+						class="rounded-md border border-[rgba(156,106,255,0.32)] bg-[var(--surface-accent-muted)] px-3 py-1 text-xs font-semibold text-white hover:border-[var(--color-accent)]"
 					>
-						{f.label}
+						Shuffle
 					</button>
-				{/each}
-			</div>
+				</div>
+			{/if}
 
-			<div class="hidden h-6 w-px bg-[var(--border-default)] sm:block" aria-hidden="true"></div>
+			{#if showAdvanced && $maxRounds > 0}
+				<div class="hidden h-6 w-px bg-[var(--border-default)] sm:block" aria-hidden="true"></div>
+			{/if}
 
-			<div class="flex items-center gap-3">
-				<label class="flex items-center gap-2 text-xs font-semibold text-white/60">
-					<span>Teams</span>
-					<input
-						type="range"
-						min={MIN_TEAMS}
-						max={maxTeams}
-						step="1"
-						bind:value={teams}
-						oninput={(e: Event) =>
-							onTeams(Number.parseInt((e.target as HTMLInputElement).value, 10))}
-						class="team-slider h-1 w-48 appearance-none"
-					/>
-				</label>
-				<span
-					class="rounded-md border border-[rgba(156,106,255,0.32)] bg-black/35 px-2 py-1 text-xs text-white tabular-nums"
+			{#if $maxRounds > 0}
+				<div
+					class={`flex min-w-0 flex-wrap items-center gap-3 ${showAdvanced ? 'lg:ml-auto' : ''}`}
 				>
-					{teams}
-				</span>
-				<button
-					type="button"
-					onclick={shuffleTeams}
-					class="rounded-md border border-[rgba(156,106,255,0.32)] bg-[var(--surface-accent-muted)] px-3 py-1 text-xs font-semibold text-white hover:border-[var(--color-accent)]"
-				>
-					Shuffle
-				</button>
-			</div>
-		</div>
-	{/if}
+					<span class="text-xs font-semibold text-[var(--color-accent)]"> Round Rules </span>
 
-	<div class="pt-3">
-		{#if $maxRounds > 0}
-			<div class="flex flex-wrap items-center gap-3">
-				<span class="text-xs font-semibold text-[var(--color-accent)]"> Round Rules </span>
+					{#each Array.from({ length: $maxRounds }) as _, i}
+						{#key i}
+							<div class="flex items-center gap-2" data-popover={`round-${i + 1}`}>
+								<span class="text-xs font-semibold text-white">Round {i + 1}</span>
 
-				{#each Array.from({ length: $maxRounds }) as _, i}
-					{#key i}
-						<div class="flex items-center gap-2" data-popover={`round-${i + 1}`}>
-							<span class="text-xs font-semibold text-white">Round {i + 1}</span>
-
-							<div class="relative">
-								<button
-									id={`rr-trigger-${i + 1}`}
-									type="button"
-									class="inline-flex items-center gap-2 rounded-md border border-[rgba(156,106,255,0.32)] bg-black/35 px-2 py-1 text-xs font-semibold text-white hover:border-[var(--color-accent)]"
-									aria-haspopup="listbox"
-									aria-expanded={!!rrOpen[i + 1]}
-									aria-controls={`rr-listbox-${i + 1}`}
-									onclick={() => (rrOpen[i + 1] ? closeRR(i + 1) : openRRAndFocus(i + 1))}
-									onkeydown={(e) => onRRButtonKey(i + 1, e)}
-								>
-									{labelById[($config.bestOfByRound[i + 1] ?? $config.seriesDefault) as SeriesId]}
-									<span class="text-[var(--color-accent-soft)]">v</span>
-								</button>
-
-								{#if rrOpen[i + 1]}
-									<div
-										id={`rr-listbox-${i + 1}`}
-										role="listbox"
-										tabindex="-1"
-										onkeydown={(e) => onRRListKey(i + 1, e)}
-										class="scrollbar-theme absolute z-[3000] mt-1 max-h-60 w-40 overflow-auto rounded-md border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] shadow-xl"
-										aria-activedescendant={`rr-${i + 1}-${series[rrActiveIdx[i + 1] ?? 0].id}`}
+								<div class="relative">
+									<button
+										id={`rr-trigger-${i + 1}`}
+										type="button"
+										class="inline-flex items-center gap-2 rounded-md border border-[rgba(156,106,255,0.32)] bg-black/35 px-2 py-1 text-xs font-semibold text-white hover:border-[var(--color-accent)]"
+										aria-haspopup="listbox"
+										aria-expanded={!!rrOpen[i + 1]}
+										aria-controls={`rr-listbox-${i + 1}`}
+										onclick={() => (rrOpen[i + 1] ? closeRR(i + 1) : openRRAndFocus(i + 1))}
+										onkeydown={(e) => onRRButtonKey(i + 1, e)}
 									>
-										{#each series as s, j}
-											<button
-												id={`rr-${i + 1}-${s.id}`}
-												role="option"
-												type="button"
-												aria-selected={$config.bestOfByRound[i + 1] === s.id}
-												class={`block w-full cursor-pointer px-3 py-2 text-left text-xs ${
-													(rrActiveIdx[i + 1] ?? 0) === j
-														? 'bg-[var(--surface-accent-muted)] text-[var(--color-accent)]'
-														: 'text-white/75 hover:bg-[var(--surface-accent-muted)] hover:text-white'
-												} ${$config.bestOfByRound[i + 1] === s.id ? 'font-semibold' : ''}`}
-												onmouseenter={() => (rrActiveIdx[i + 1] = j)}
-												onclick={() => chooseRR(i + 1, s.id)}
-											>
-												{s.label}
-											</button>
-										{/each}
-									</div>
-								{/if}
+										{labelById[($config.bestOfByRound[i + 1] ?? $config.seriesDefault) as SeriesId]}
+										<ChevronDown class="h-3 w-3 text-[var(--color-accent-soft)]" />
+									</button>
+
+									{#if rrOpen[i + 1]}
+										<div
+											id={`rr-listbox-${i + 1}`}
+											role="listbox"
+											tabindex="-1"
+											onkeydown={(e) => onRRListKey(i + 1, e)}
+											class="scrollbar-theme absolute z-[3000] mt-1 max-h-60 w-40 overflow-auto rounded-md border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] shadow-xl"
+											aria-activedescendant={`rr-${i + 1}-${series[rrActiveIdx[i + 1] ?? 0].id}`}
+										>
+											{#each series as s, j}
+												<button
+													id={`rr-${i + 1}-${s.id}`}
+													role="option"
+													type="button"
+													aria-selected={$config.bestOfByRound[i + 1] === s.id}
+													class={`block w-full cursor-pointer px-3 py-2 text-left text-xs ${
+														(rrActiveIdx[i + 1] ?? 0) === j
+															? 'bg-[var(--surface-accent-muted)] text-[var(--color-accent)]'
+															: 'text-white/75 hover:bg-[var(--surface-accent-muted)] hover:text-white'
+													} ${$config.bestOfByRound[i + 1] === s.id ? 'font-semibold' : ''}`}
+													onmouseenter={() => (rrActiveIdx[i + 1] = j)}
+													onclick={() => chooseRR(i + 1, s.id)}
+												>
+													{s.label}
+												</button>
+											{/each}
+										</div>
+									{/if}
+								</div>
 							</div>
-						</div>
-					{/key}
-				{/each}
-			</div>
-		{:else}
-			<p class="text-xs text-[var(--text-muted)]">
-				Swiss stages use the default series length for every pairing.
-			</p>
-		{/if}
+						{/key}
+					{/each}
+				</div>
+			{/if}
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
 	.team-slider {

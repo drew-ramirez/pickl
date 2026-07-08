@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
 	import { get } from 'svelte/store';
-	import DraftModeToggle from './_components/DraftModeToggle.svelte';
 	import InhouseDraftBoard from './_components/InhouseDraftBoard.svelte';
 	import InhouseMatchModal from './_components/InhouseMatchModal.svelte';
 	import SaveDraftTournamentModal from './_components/SaveDraftTournamentModal.svelte';
 	import TournamentDraftBoard from './_components/TournamentDraftBoard.svelte';
-	import PageHeader from '$lib/components/layout/PageHeader.svelte';
 	import { createShareController } from '$lib/controllers/share-controller';
 	import type { Player, Role } from '$lib/types/player';
 	import { coreRoles } from '$lib/utils/teams';
@@ -103,6 +102,9 @@
 
 	onMount(() => {
 		start();
+		if (get(draftMode) !== requestedDraftMode) {
+			setDraftMode(requestedDraftMode);
+		}
 		connectToDraftStream();
 		return () => {
 			eventSource?.close();
@@ -131,6 +133,7 @@
 	let inhouseCopyStatus = '';
 	let inhouseCopyTimer: ReturnType<typeof setTimeout> | null = null;
 	let localDraftModeOverride: DraftMode | null = null;
+	let requestedDraftMode: DraftMode = 'inhouse';
 	let inhouseBalanceVariation = 0;
 
 	$: allTeamsFilled =
@@ -139,11 +142,21 @@
 		$teams.length > 0 &&
 		$teams.every((team) => coreRoles.every((role) => Boolean(team.slots[role])));
 
+	$: requestedDraftMode =
+		$page.url.searchParams.get('mode') === 'tournament' ? 'tournament' : 'inhouse';
 	$: draftedTeamCount = $teams.length;
 	$: canEditDraft = isCollectionAdmin && $mode === 'admin';
 	$: activeDraftMode = canEditDraft ? $draftMode : (localDraftModeOverride ?? $draftMode);
+	$: canEditInhouse = activeDraftMode === 'inhouse';
 	$: if (canEditDraft && localDraftModeOverride) {
 		localDraftModeOverride = null;
+	}
+	$: if (canEditDraft && $draftMode !== requestedDraftMode) {
+		setDraftMode(requestedDraftMode);
+		void broadcastDraftBoard();
+	}
+	$: if (!canEditDraft && localDraftModeOverride !== requestedDraftMode) {
+		localDraftModeOverride = requestedDraftMode;
 	}
 	$: canManageTournamentTeams = canEditDraft && $draftMode === 'tournament';
 	$: lobbyUniqueCount = new Set($lobby.players.map((player) => lobbyIdentityKey(player.riotId)))
@@ -285,75 +298,74 @@
 	}
 
 	function setInhousePlayerRole(lobbyId: string, role: Role) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		setLobbyPlayerPrimaryRole(lobbyId, role);
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function setInhousePlayerRank(lobbyId: string, rankBucket: InhouseRankBucket) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		setLobbyPlayerRank(lobbyId, rankBucket);
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function updateInhouseRankPoint(rankBucket: InhouseRankBucket, points: number) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		setRankPoint(rankBucket, points);
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function updateInhouseParticipantCount(count: InhouseParticipantCount) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		setLobbyParticipantCount(count);
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function updateInhouseRegion(region: string) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		setOpggRegion(region);
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function resetInhousePositions() {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		resetLobbyPlayerRoles();
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function resetInhouseLevels() {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		resetLobbyPlayerLevels();
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function removeInhousePlayer(lobbyId: string) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		removeLobbyPlayer(lobbyId);
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function updateInhousePlayerName(index: number, value: string) {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		const trimmed = sanitizeLobbyText(value);
-		const nextValue = trimmed === `Player ${index + 1}` ? '' : trimmed;
-		setLobbyPlayerNameAt(index, nextValue);
+		setLobbyPlayerNameAt(index, trimmed);
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function applyLocalInhouseBalance(variation: number) {
@@ -425,30 +437,20 @@
 		}, 1800);
 	}
 
-	function changeDraftMode(nextMode: DraftMode) {
-		if (!canEditDraft) {
-			localDraftModeOverride = nextMode;
-			return;
-		}
-
-		setDraftMode(nextMode);
-		void broadcastDraftBoard();
-	}
-
 	function importLobbyPlayers() {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		importLobbyText(lobbyImportText);
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function clearInhouseLobby() {
-		if (!canEditDraft) return;
+		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
 		clearLobbyPlayers();
 		lobbyImportText = '';
 		showInhouseMatchModal = false;
-		void broadcastDraftBoard();
+		if (canEditDraft) void broadcastDraftBoard();
 	}
 
 	function addDraftTeam() {
@@ -468,6 +470,12 @@
 	}
 
 	function resetDraftBoard() {
+		if (activeDraftMode === 'inhouse') {
+			if (!canEditInhouse) return;
+			resetTeams();
+			showInhouseMatchModal = false;
+			return;
+		}
 		if (!canEditDraft) return;
 		resetTeams();
 		showInhouseMatchModal = false;
@@ -534,20 +542,7 @@
 	}
 </script>
 
-{#snippet draftHeaderActions()}
-	<DraftModeToggle activeMode={activeDraftMode} onChange={changeDraftMode} />
-{/snippet}
-
 <section class="draft-page-shell" class:inhouse-shell={activeDraftMode === 'inhouse'}>
-	<PageHeader
-		title="Draft Board"
-		description={activeDraftMode === 'inhouse'
-			? 'Tune an inhouse lobby and generate a balanced match.'
-			: 'Drag players into roster slots and refine via filters.'}
-		actionsAlign="end"
-		actions={draftHeaderActions}
-	/>
-
 	{#if activeDraftMode === 'tournament'}
 		<TournamentDraftBoard
 			teams={$teams}
@@ -574,7 +569,7 @@
 	{:else}
 		<InhouseDraftBoard
 			lobby={$lobby}
-			canEdit={canEditDraft}
+			canEdit={canEditInhouse}
 			showImport={showLobbyImport}
 			importText={lobbyImportText}
 			rankOptions={visibleRankBucketOptions}
