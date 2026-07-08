@@ -15,6 +15,7 @@
 		"test:components": "vitest run --config vitest.components.config.ts",
 		"bench:routes": "tsx scripts/benchmark-routes.ts",
 		"parser:worker": "tsx scripts/parser-worker.ts",
+		"mongo:cleanup-tiewhytcs": "tsx scripts/cleanup-tiewhytcs-production.ts",
 		"mongo:reset": "tsx scripts/mongodb-production-reset.ts",
 		"mongo:assign-owner": "tsx scripts/assign-collection-owner.ts",
 		"mongo:seed-benchmark": "tsx scripts/seed-benchmark-data.ts",
