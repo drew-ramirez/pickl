@@ -35,11 +35,13 @@ import { listPickupSeasonCounts } from './mongo/games-repository';
 import {
 	createVersionedRedisKey,
 	getCacheDomainVersion,
+	getCacheDomainVersions,
 	logCacheMetric,
 	normalizeCachePart,
 	normalizeScopeKey
 } from './cache';
 import { withPerfSpan } from './perf';
+import { loadCollectionPlayerIdentityResolver } from './collection-players/identity-resolver';
 export type {
 	ChampionAnalyticsEntry,
 	ChampionDetail,
@@ -128,7 +130,7 @@ function createStatsCacheKey(
 	collectionId?: string,
 	scope?: StatsScopeFilter,
 	cacheSegment = 'full',
-	version = 0
+	version: number | string = 0
 ): CacheKey {
 	return `${version}::${normalizeCollectionId(collectionId)}::${createScopeCacheKey(scope)}::${cacheSegment}`;
 }
@@ -679,7 +681,11 @@ export async function loadStats(
 	const useCache = isCacheActive();
 	const normalizedCollectionId = normalizeCollectionId(collectionId);
 	const scopeKey = createScopeCacheKey(scope);
-	const cacheVersion = await getCacheDomainVersion('games', [normalizedCollectionId]);
+	const [gamesVersion, collectionVersion] = await getCacheDomainVersions([
+		{ domain: 'games', scopeParts: [normalizedCollectionId] },
+		{ domain: 'collection', scopeParts: [normalizedCollectionId] }
+	]);
+	const cacheVersion = `${gamesVersion}.${collectionVersion}`;
 	const cacheKey = createStatsCacheKey(
 		collectionId,
 		scope,
@@ -862,6 +868,10 @@ async function buildStats(
 
 	const totalGames = games.length;
 	const resolvedCollectionId = collectionId ?? games[0]?.collectionId ?? 'default';
+	const playerIdentityResolver =
+		needsTeamSummaries || needsPlayerAccumulators
+			? await loadCollectionPlayerIdentityResolver(resolvedCollectionId)
+			: null;
 	let sourceSummary: StatsPageData['sourceSummary'];
 	const stageCounts = new Map<
 		string,
@@ -1061,7 +1071,9 @@ async function buildStats(
 
 			if (needsTeamSummaries || needsPlayerAccumulators || needsChampionAccumulators) {
 				for (const player of teamPlayers) {
-					const name = player.summoner ?? 'Unknown Summoner';
+					const rawName = player.summoner ?? 'Unknown Summoner';
+					const resolvedIdentity = playerIdentityResolver?.resolve(rawName);
+					const name = resolvedIdentity?.displayName ?? rawName;
 					const champion = player.champion ?? 'Unknown Champion';
 					const {
 						kills: playerKills,
