@@ -3,6 +3,7 @@
 	import { getFirstRoundMatchups, setFirstRoundMatchups } from '$lib/stores/bracket';
 	import { saveBracketConfig } from '$lib/utils/bracket-config-api';
 	import type { LiveTournamentSummary } from '$lib/controllers/live-bracket-controller';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ModalShell from '$lib/components/system/ModalShell.svelte';
 
 	const dispatch = createEventDispatcher();
@@ -219,7 +220,7 @@
 										onclick={() => toggleSeedSelect(index, 'a')}
 									>
 										<span>{seedingTeamOptions.find((o) => o.id === match.a)?.name ?? match.a}</span>
-										<span class="text-[var(--color-accent-soft)]">v</span>
+										<ChevronDown class="h-3 w-3 text-[var(--color-accent-soft)]" />
 									</button>
 
 									{#if openSeedSelect && openSeedSelect.index === index && openSeedSelect.side === 'a'}
@@ -266,7 +267,7 @@
 										onclick={() => toggleSeedSelect(index, 'b')}
 									>
 										<span>{seedingTeamOptions.find((o) => o.id === match.b)?.name ?? match.b}</span>
-										<span class="text-[var(--color-accent-soft)]">v</span>
+										<ChevronDown class="h-3 w-3 text-[var(--color-accent-soft)]" />
 									</button>
 
 									{#if openSeedSelect && openSeedSelect.index === index && openSeedSelect.side === 'b'}

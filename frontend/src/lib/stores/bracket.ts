@@ -284,6 +284,26 @@ export function setTeamCount(n: number) {
 	build(get(bracket).format);
 }
 
+export function setSimulatorTeamNames(names: string[]) {
+	const current = get(bracket);
+	const cap = current.format === 'double' ? 8 : 16;
+	const count = Math.max(4, Math.min(cap, names.length || current.teams.length || 8));
+	const teams = Array.from({ length: count }).map((_, index) => {
+		const existing = current.teams[index];
+		const name = names[index]?.trim() || existing?.name || `Team ${index + 1}`;
+		return {
+			id: existing?.id ?? `t${index + 1}`,
+			name,
+			seed: index + 1,
+			logoUrl: existing?.logoUrl
+		};
+	});
+	bracket.update((value) => ({ ...value, teams }));
+	firstRoundOverrides = new Map();
+	persistOverrides();
+	build(current.format);
+}
+
 export function shuffleTeams() {
 	const b = get(bracket);
 	const a = [...b.teams];

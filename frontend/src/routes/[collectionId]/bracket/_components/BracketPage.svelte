@@ -2,16 +2,14 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import BracketPreview from './BracketPreview.svelte';
-	import BracketGuideCard from './BracketGuideCard.svelte';
 	import DraftBracketControls from './forms/DraftBracketControls.svelte';
-	import LiveBracketHero from './live/LiveBracketHero.svelte';
 	import SeedingModal from './SeedingModal.svelte';
+	import SimulatorTeamEditor from './SimulatorTeamEditor.svelte';
 	import { setCollectionId, hasUnsavedResults, hasUnsavedRoundRules } from '$lib/stores/bracket';
 	import {
 		createLiveBracketController,
 		type LiveTournamentSummary
 	} from '$lib/controllers/live-bracket-controller';
-	import { getProfileIconUrl } from '$lib/utils/riot-assets';
 
 	type IncomingTournament =
 		| LiveTournamentSummary
@@ -48,30 +46,6 @@
 	type BracketTab = 'simulator' | 'live';
 	let activeTab = $state<BracketTab>('live');
 
-	const bracketTabs = (): Array<{
-		id: BracketTab;
-		label: string;
-		href: string;
-		disabled?: boolean;
-		tooltip?: string;
-	}> => {
-		const baseHref = `/${collectionId}/bracket`;
-		const tournamentParam = $page.url.searchParams.get('tournamentId');
-		const liveHref = tournamentParam
-			? `${baseHref}/live?tournamentId=${tournamentParam}`
-			: `${baseHref}/live`;
-		return [
-			{ id: 'live' as BracketTab, label: 'Live Brackets', href: liveHref },
-			{
-				id: 'simulator' as BracketTab,
-				label: 'Simulator',
-				href: baseHref,
-				disabled: true,
-				tooltip: 'Refining simulator WIP'
-			}
-		];
-	};
-
 	const computeTab = (): BracketTab =>
 		$page.url.pathname.endsWith('/live') ? 'live' : 'simulator';
 
@@ -81,11 +55,6 @@
 			activeTab = next;
 		}
 	});
-
-	const setTab = (tab: BracketTab) => {
-		if (tab === 'simulator') return;
-		activeTab = tab;
-	};
 
 	const live = createLiveBracketController({
 		collectionId,
@@ -105,15 +74,17 @@
 
 	let saveStatus = $state<'idle' | 'success' | 'error'>('idle');
 
-	let currentTournamentId = $state<string | null>(null);
 	let currentStageId = $state<string | null>(null);
 	let activeTournament = $state<LiveTournamentSummary | null>(null);
-	let featuredTournamentIcon = $state<string | null>(null);
 
 	let seedingModalOpen = $state(false);
 
 	onMount(() => {
 		loadTournaments();
+
+		const handleOpenSettings = () => openSeedingModal();
+		window.addEventListener('bracket:open-settings', handleOpenSettings);
+		return () => window.removeEventListener('bracket:open-settings', handleOpenSettings);
 	});
 
 	let autoSelected = $state(false);
@@ -147,10 +118,6 @@
 	});
 
 	$effect(() => {
-		currentTournamentId = $selectedTournamentId;
-	});
-
-	$effect(() => {
 		const list = $tournaments;
 		const selTid = $selectedTournamentId;
 		const selSid = $selectedStageId;
@@ -170,30 +137,7 @@
 
 		activeTournament = t;
 		currentStageId = selSid ?? t?.stages?.[0]?.stageId ?? null;
-		const tournament = t;
-		let iconUrl: string | null = null;
-
-		if (tournament?.teams?.length) {
-			for (const team of tournament.teams) {
-				if (!team?.players?.length) continue;
-				for (const player of team.players) {
-					const iconId = player?.profileIconId;
-					if (typeof iconId === 'number' && Number.isFinite(iconId)) {
-						iconUrl = getProfileIconUrl(iconId);
-						break;
-					}
-				}
-				if (iconUrl) break;
-			}
-		}
-
-		featuredTournamentIcon = iconUrl;
 	});
-
-	function handleTournamentChange(event: Event) {
-		const value = (event.target as HTMLSelectElement).value;
-		selectTournament(value.length ? value : null);
-	}
 
 	function openSeedingModal() {
 		seedingModalOpen = true;
@@ -225,23 +169,11 @@
 </script>
 
 <section class="w-full space-y-8">
-	<LiveBracketHero
-		tabs={bracketTabs()}
-		{activeTab}
-		onSetTab={setTab}
-		{isCollectionAdmin}
-		{currentTournamentId}
-		tournaments={$tournaments}
-		onTournamentChange={handleTournamentChange}
-		showTournamentSelect={activeTab === 'live'}
-		on:configure={openSeedingModal}
-	/>
-
 	{#if activeTab === 'simulator'}
 		<div class="space-y-6">
 			<DraftBracketControls />
-			<BracketPreview editable={isCollectionAdmin} />
-			<BracketGuideCard />
+			<BracketPreview editable={true} />
+			<SimulatorTeamEditor tournaments={normalizedTournaments} />
 		</div>
 	{:else}
 		{#if isCollectionAdmin}
