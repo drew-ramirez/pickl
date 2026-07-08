@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { formatStageLabel } from '../../../../../_components/workspace-shell/workspace-shell-helpers';
+
 	type TournamentOption = {
 		tournamentId: string;
 		name: string;
-		stages?: Array<{ stageId: string; name: string }>;
+		stages?: Array<{ stageId: string; name: string; format?: string }>;
 	};
 
 	const props = $props<{
@@ -38,7 +40,21 @@
 	const selectedTournament = $derived(
 		tournaments.find((t: TournamentOption) => t.tournamentId === saveTournamentId) ?? null
 	);
-	const stageOptions = $derived(selectedTournament?.stages ?? []);
+	const stageOptions = $derived<NonNullable<TournamentOption['stages']>>(
+		selectedTournament?.stages ?? []
+	);
+	const selectedStage = $derived(
+		stageOptions.find((stage) => stage.stageId === saveTournamentStage) ?? null
+	);
+	const finalNamePreview = $derived(
+		saveScope === 'tournament'
+			? selectedTournament && selectedStage
+				? `${selectedTournament.name} - ${formatStageLabel(selectedStage)}`
+				: 'Select a tournament and bracket type'
+			: saveSlug.trim().length
+				? `Inhouse - ${saveSlug.trim()}`
+				: 'Inhouse match'
+	);
 </script>
 
 <div
@@ -46,7 +62,7 @@
 >
 	<div class="space-y-3">
 		<div class="space-y-1">
-			<label for="save-scope" class="text-[10px] font-semibold text-zinc-500">Season</label>
+			<label for="save-scope" class="text-[10px] font-semibold text-zinc-500">Category</label>
 			<select
 				id="save-scope"
 				class="ui-input w-full"
@@ -94,7 +110,9 @@
 			</select>
 		</div>
 		<div class="space-y-1">
-			<label for="save-stage" class="text-[10px] font-semibold text-zinc-500">Stage</label>
+			<label for="save-stage" class="text-[10px] font-semibold text-zinc-500">
+				Bracket Type
+			</label>
 			<select
 				id="save-stage"
 				class="ui-input w-full disabled:opacity-60"
@@ -104,9 +122,13 @@
 			>
 				<option value="">{stageOptions.length ? 'Select stage' : 'No stages'}</option>
 				{#each stageOptions as stage}
-					<option value={stage.stageId}>{stage.name}</option>
+					<option value={stage.stageId}>{formatStageLabel(stage)}</option>
 				{/each}
 			</select>
+		</div>
+		<div class="rounded-[8px] border border-[var(--border-default)] bg-black/25 px-3 py-2">
+			<p class="text-[10px] font-semibold text-zinc-500 uppercase">Saved as</p>
+			<p class="mt-1 text-sm font-semibold text-[var(--text-default)]">{finalNamePreview}</p>
 		</div>
 	</div>
 

@@ -4,10 +4,11 @@
 	import EditableMatchStats from '$lib/components/matches/EditableMatchStats.svelte';
 	import AssignmentToolbar from './_components/verify/AssignmentToolbar.svelte';
 	import FirstBloodSelect from './_components/verify/FirstBloodSelect.svelte';
+	import ObjectivesVerifyPanel from './_components/verify/ObjectivesVerifyPanel.svelte';
 	import PayloadPreviewPanel from './_components/verify/PayloadPreviewPanel.svelte';
 	import SaveGamePanel from './_components/verify/SaveGamePanel.svelte';
 	import TeamDisplayNameFields from './_components/verify/TeamDisplayNameFields.svelte';
-	import type { PlayerRow, TeamSide } from '../types';
+	import type { ObjectiveKey, PlayerRow, TeamObjectives, TeamSide } from '../types';
 	import type { PlayerLine, TeamSummary } from '$lib/types/matches';
 
 	const props = $props<{
@@ -21,11 +22,12 @@
 		exportPreview: string;
 		copyFeedback: string;
 		teamDisplayNames: Record<TeamSide, string>;
+		teamObjectives: Record<TeamSide, TeamObjectives>;
 		team1Side: 'Blue Side' | 'Red Side';
 		tournaments?: Array<{
 			tournamentId: string;
 			name: string;
-			stages?: Array<{ stageId: string; name: string }>;
+			stages?: Array<{ stageId: string; name: string; format?: string }>;
 		}>;
 		firstBloodId: string | null;
 		saveScope: 'pickup' | 'tournament';
@@ -46,6 +48,7 @@
 	const exportPreview = $derived(props.exportPreview ?? '');
 	const copyFeedback = $derived(props.copyFeedback ?? '');
 	const teamDisplayNames = $derived(props.teamDisplayNames);
+	const teamObjectives = $derived(props.teamObjectives);
 	const tournaments = $derived(props.tournaments ?? []);
 	const firstBloodId = $derived(props.firstBloodId ?? null);
 	const saveScope = $derived(props.saveScope);
@@ -64,6 +67,7 @@
 		setScope: { scope: 'pickup' | 'tournament' };
 		setFirstBlood: { id: string | null };
 		setTeamDisplayName: { side: TeamSide; value: string };
+		setObjective: { side: TeamSide; key: ObjectiveKey; value: string };
 		setTournamentId: { value: string };
 		setTournamentStage: { value: string };
 		setSlug: { value: string };
@@ -89,6 +93,8 @@
 	const setFirstBlood = (id: string | null) => dispatch('setFirstBlood', { id });
 	const setTeamDisplayName = (side: TeamSide, value: string) =>
 		dispatch('setTeamDisplayName', { side, value });
+	const setObjective = (side: TeamSide, key: ObjectiveKey, value: string) =>
+		dispatch('setObjective', { side, key, value });
 	const setTournamentId = (value: string) => dispatch('setTournamentId', { value });
 	const setTournamentStage = (value: string) => dispatch('setTournamentStage', { value });
 	const setSlug = (value: string) => dispatch('setSlug', { value });
@@ -111,6 +117,8 @@
 		/>
 		<FirstBloodSelect {players} {firstBloodId} onSetFirstBlood={setFirstBlood} />
 	</div>
+
+	<ObjectivesVerifyPanel objectives={teamObjectives} onChange={setObjective} />
 
 	<div class="mt-6">
 		{#if editableTeams}
