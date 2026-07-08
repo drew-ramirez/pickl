@@ -1,14 +1,57 @@
 <script lang="ts">
 	import CollectionWorkspaceShell from '$lib/components/layout/CollectionWorkspaceShell.svelte';
+	import type { CollectionTheme } from '$lib/types/collection-theme';
+	import type { PageData } from './$types';
 
-	export let data: {
-		collections: Array<{ collectionId: string; name: string }>;
-		viewer: { id: string; username: string | null; primaryCollection: string | null } | null;
+	type LandingCollection = {
+		collectionId: string;
+		name: string;
+		collectionTheme?: CollectionTheme | null;
 	};
 
-	const collections = data.collections ?? [];
+	type CollectionSlot =
+		| {
+				kind: 'collection';
+				collection: LandingCollection;
+				imageStyle: string | null;
+				hasImage: boolean;
+		  }
+		| {
+				kind: 'empty';
+				key: string;
+		  }
+		| {
+				kind: 'create';
+				key: string;
+		  };
 
-	const features = [
+	type FeatureTone = 'info' | 'success' | 'warning';
+
+	let { data }: { data: PageData } = $props();
+
+	const MAX_REAL_COLLECTIONS = 2;
+	const collections = $derived((data.collections ?? []) as LandingCollection[]);
+	const visibleCollections = $derived(collections.slice(0, MAX_REAL_COLLECTIONS));
+	const collectionSlots = $derived.by((): CollectionSlot[] => {
+		const slots = visibleCollections.map((collection): CollectionSlot => {
+			const imageStyle = getThemeImageStyle(collection.collectionTheme);
+			return {
+				kind: 'collection',
+				collection,
+				imageStyle,
+				hasImage: Boolean(imageStyle)
+			};
+		});
+
+		for (let index = slots.length; index < MAX_REAL_COLLECTIONS; index += 1) {
+			slots.push({ kind: 'empty', key: `empty-${index}` });
+		}
+
+		slots.push({ kind: 'create', key: 'create-collection' });
+		return slots;
+	});
+
+	const features: Array<{ title: string; description: string; tone: FeatureTone }> = [
 		{
 			title: "Tournament Pick'Ems",
 			description: "Pick'Em templates that score themselves off match results.",
@@ -16,109 +59,145 @@
 		},
 		{
 			title: 'Control Every Stage',
-			description: 'Draftboards, bracket simulators, and match logistics in one collection workspace.',
+			description:
+				'Draftboards, bracket simulators, and match logistics in one collection workspace.',
 			tone: 'success'
 		},
 		{
 			title: 'Showcase Your Community',
-			description: 'Share collections populated with stats from your community inhouses and tournaments.',
+			description:
+				'Share collections populated with stats from your community inhouses and tournaments.',
 			tone: 'warning'
 		}
 	];
+
+	function escapeCssUrl(value: string): string {
+		return value.replace(/["\\]/g, '\\$&');
+	}
+
+	function getThemeImageStyle(theme: CollectionTheme | null | undefined): string | null {
+		const imageUrl = theme?.heroImageUrl ?? theme?.ambientImageUrl ?? null;
+		if (!imageUrl) return null;
+
+		const position = theme?.heroImageUrl
+			? (theme.heroPosition ?? 'center 36%')
+			: (theme?.ambientPosition ?? 'center');
+		return `--collection-card-image: url("${escapeCssUrl(imageUrl)}"); --collection-card-position: ${position};`;
+	}
+
+	function slotKey(slot: CollectionSlot): string {
+		if (slot.kind === 'collection') return `collection-${slot.collection.collectionId}`;
+		return slot.key;
+	}
 </script>
 
 <CollectionWorkspaceShell contentClass="space-y-0">
 	<div class="landing-command-center">
-		<section class="command-stage" aria-labelledby="landing-title">
-			<div class="hero-copy">
-				<h1 id="landing-title" aria-label="Predictions Insights Collection Kit for League of Legends">
+		<section class="landing-hero-grid" aria-labelledby="landing-title">
+			<div class="identity-column">
+				<h1
+					id="landing-title"
+					class="identity-title"
+					aria-label="Predictions Insights Collection Kit for League of Legends"
+				>
 					<span><strong>P</strong>redictions</span>
 					<span><strong>I</strong>nsights</span>
 					<span><strong>C</strong>ollection</span>
 					<span><strong>K</strong>it <em>for</em></span>
 					<span class="title-league-line"><strong>L</strong>eague <em>of Legends</em></span>
 				</h1>
-				<p class="hero-description">
+				<p class="identity-copy">
 					Cultivate your community through inhouses, season-long leagues, tournament Pick'Ems,
 					curated brackets, and draft tools.
 				</p>
 			</div>
 
-			<section id="collections" class="collection-dock" aria-labelledby="collections-title">
-				<div class="collection-dock__header">
-					<div>
-						<p class="section-kicker">Public Collections</p>
-						<h2 id="collections-title">Open an existing collection</h2>
+			<div class="hero-card-column">
+				<section id="collections" class="collection-row" aria-labelledby="collections-title">
+					<div class="row-heading">
+						<div>
+							<p class="section-kicker">Public Collections</p>
+							<h2 id="collections-title">Open a collection's dashboard</h2>
+						</div>
 					</div>
-					{#if collections.length}
-						<span class="collection-count">{collections.length} collections</span>
-					{/if}
-				</div>
 
-				<div class="collection-viewport" role="region" aria-label="Public collection list">
-					{#if collections.length}
-						<div class="collection-grid">
-							{#each collections as collection}
+					<div class="collection-grid">
+						{#each collectionSlots as slot (slotKey(slot))}
+							{#if slot.kind === 'collection'}
 								<a
-									class="collection-tile"
-									href={`/${collection.collectionId}/dashboard`}
-									aria-label={`Open dashboard for ${collection.name}`}
+									class={`collection-card collection-card--collection ${
+										slot.hasImage ? 'collection-card--image' : ''
+									}`}
+									href={`/${slot.collection.collectionId}/dashboard`}
+									style={slot.imageStyle ?? undefined}
+									aria-label={`Open dashboard for ${slot.collection.name}`}
 								>
-									<h3>{collection.name}</h3>
-									<span class="collection-chip">{collection.collectionId}</span>
-
-									<span class="tile-action">
-										Open dashboard
-										<svg class="tile-action__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-											<path
-												d="M4 10h10.5M10.5 5.5 15 10l-4.5 4.5"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-										</svg>
+									<span class="collection-card__badge">{slot.collection.collectionId}</span>
+									<span class="collection-card__body">
+										<h3>{slot.collection.name}</h3>
+										<span class="collection-card__action">Open dashboard</span>
 									</span>
 								</a>
-							{/each}
-						</div>
-					{:else}
-						<div class="empty-collection" role="status">
-							<div>
-								<p class="empty-collection__title">No public collections yet</p>
-								<p class="empty-collection__body">
-									Create or publish a collection to make it visible here.
-								</p>
-							</div>
-						</div>
-					{/if}
-				</div>
-
-				<div class="create-collection-placeholder" aria-label="Create a collection coming soon">
-					<div>
-						<p class="section-kicker">Create a Collection</p>
-						<h3>Start a new collection for your inhouses</h3>
+							{:else if slot.kind === 'empty'}
+								<article class="collection-card collection-card--empty">
+									<span class="collection-card__badge">Slot open</span>
+									<span class="collection-card__body">
+										<h3>No collection published</h3>
+										<p>Published community workspaces will appear here.</p>
+									</span>
+								</article>
+							{:else}
+								<article class="collection-card collection-card--create">
+									<span class="collection-card__badge">Create</span>
+									<span class="collection-card__body">
+										<h3>Start a new collection</h3>
+										<button class="placeholder-action" type="button" disabled>Coming soon</button>
+									</span>
+								</article>
+							{/if}
+						{/each}
 					</div>
-					<button class="placeholder-action" type="button" disabled>Coming soon</button>
-				</div>
-			</section>
+				</section>
+
+				<section class="feature-row" aria-label="PickL features">
+					<div class="feature-grid">
+						{#each features as feature}
+							<article class={`feature-card feature-card--${feature.tone}`}>
+								<span class="feature-card__accent" aria-hidden="true"></span>
+								<h3>{feature.title}</h3>
+								<p>{feature.description}</p>
+							</article>
+						{/each}
+					</div>
+				</section>
+			</div>
 		</section>
 
-		<section class="feature-band" aria-labelledby="feature-band-title">
-			<div class="feature-band__intro">
-				<p class="section-kicker">PickL kit</p>
-				<h2 id="feature-band-title">Built for inhousing communities and self-ran tournaments</h2>
+		<section class="action-preview" aria-labelledby="action-preview-title">
+			<div class="action-preview__copy">
+				<p class="section-kicker">Product Preview</p>
+				<h2 id="action-preview-title">See PickL in action</h2>
+				<p>Dashboard showcase placeholder while the final sample workspace is prepared.</p>
 			</div>
-
-			<div class="feature-grid">
-				{#each features as feature}
-					<article class={`feature-card feature-card--${feature.tone}`}>
-						<div>
-							<h3>{feature.title}</h3>
-							<p>{feature.description}</p>
-						</div>
-					</article>
-				{/each}
+			<div class="preview-board" aria-hidden="true">
+				<div class="preview-main">
+					<span class="preview-bar preview-bar--wide"></span>
+					<span class="preview-bar"></span>
+					<span class="preview-track">
+						<span></span>
+					</span>
+					<span class="preview-track preview-track--info">
+						<span></span>
+					</span>
+					<span class="preview-track preview-track--success">
+						<span></span>
+					</span>
+				</div>
+				<div class="preview-side">
+					<span></span>
+					<span></span>
+					<span></span>
+				</div>
 			</div>
 		</section>
 	</div>
