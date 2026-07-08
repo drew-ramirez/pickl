@@ -4,6 +4,7 @@
 	import { page } from '$app/stores';
 	import { browser } from '$app/environment';
 	import amumusquare from '$lib/assets/amumusquare.webp';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import AppFooter from '$lib/components/layout/AppFooter.svelte';
 
 	const { children, data } = $props();
@@ -139,7 +140,7 @@
 						aria-label="Open {currentCollectionName()} dashboard"
 					>
 						<span class="max-w-[12rem] truncate sm:max-w-[18rem]">{currentCollectionName()}</span>
-						<span class="text-[10px] text-[var(--text-subtle)]" aria-hidden="true">v</span>
+						<ChevronDown class="h-3 w-3 text-[var(--text-subtle)]" />
 					</a>
 				{/if}
 			</div>
