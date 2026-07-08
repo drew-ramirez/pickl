@@ -3,29 +3,67 @@ import type {
 	TournamentTeamDocument,
 	TournamentTeamPlayer
 } from '$lib/server/mongo/tournaments-repository';
+import {
+	DEFAULT_RIOT_PLATFORM_ID,
+	accountRoutingRegionForPlatform,
+	formatRiotId,
+	normalizeRiotPlatformId,
+	type RiotAccountRegion,
+	type RiotPlatformId
+} from '$lib/types/collection-player';
 
 const RIOT_API_KEY = env.RIOT_API_KEY ?? null;
-const RIOT_ACCOUNT_REGION = env.RIOT_ACCOUNT_REGION?.trim() || 'americas';
-const RIOT_SUMMONER_PLATFORM = env.RIOT_SUMMONER_PLATFORM?.trim() || 'na1';
+const DEFAULT_SUMMONER_PLATFORM =
+	normalizeRiotPlatformId(env.RIOT_SUMMONER_PLATFORM) ?? DEFAULT_RIOT_PLATFORM_ID;
+const RIOT_ACCOUNT_REGION = normalizeAccountRegion(env.RIOT_ACCOUNT_REGION);
 const PROFILE_TTL_MS = Number(env.RIOT_PROFILE_TTL_MS ?? 1000 * 60 * 60 * 12); //12 hours
 // remember switch the default back to something like 1000 * 60 * 60 * 12 (12h) or longer to avoid hammering the riot api
 
-type RiotAccountResponse = {
+export type RiotAccountResponse = {
 	puuid: string;
 	gameName?: string;
 	tagLine?: string;
 };
 
-type RiotSummonerResponse = {
+export type RiotSummonerResponse = {
 	profileIconId: number;
 };
+
+export type ResolvedRiotProfile = {
+	puuid: string;
+	riotId: string;
+	gameName: string;
+	tagLine: string;
+	platformId: RiotPlatformId;
+	accountRegion: RiotAccountRegion;
+	profileIconId: number | null;
+};
+
+function normalizeAccountRegion(value: unknown): RiotAccountRegion | null {
+	if (typeof value !== 'string') return null;
+	const normalized = value.trim().toLowerCase();
+	return normalized === 'americas' ||
+		normalized === 'asia' ||
+		normalized === 'europe' ||
+		normalized === 'sea'
+		? normalized
+		: null;
+}
+
+export function riotProfileApiConfigured(): boolean {
+	return Boolean(RIOT_API_KEY);
+}
+
+export function defaultRiotProfilePlatform(): RiotPlatformId {
+	return DEFAULT_SUMMONER_PLATFORM;
+}
 
 function isFresh(lastSyncedAt?: Date | null): boolean {
 	if (!lastSyncedAt) return false;
 	return Date.now() - lastSyncedAt.getTime() < PROFILE_TTL_MS;
 }
 
-function splitRiotId(riotId: string | null): { gameName: string; tagLine: string } | null {
+export function splitRiotId(riotId: string | null): { gameName: string; tagLine: string } | null {
 	if (!riotId) return null;
 	const parts = riotId.split('#');
 	if (parts.length !== 2) return null;
@@ -34,12 +72,13 @@ function splitRiotId(riotId: string | null): { gameName: string; tagLine: string
 	return { gameName, tagLine };
 }
 
-async function fetchAccount(
+export async function fetchRiotAccountByRiotId(
 	gameName: string,
-	tagLine: string
+	tagLine: string,
+	accountRegion: RiotAccountRegion
 ): Promise<RiotAccountResponse | null> {
 	if (!RIOT_API_KEY) return null;
-	const url = `https://${RIOT_ACCOUNT_REGION}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(
+	const url = `https://${accountRegion}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(
 		gameName
 	)}/${encodeURIComponent(tagLine)}`;
 	const response = await fetch(url, {
@@ -51,9 +90,12 @@ async function fetchAccount(
 	return payload;
 }
 
-async function fetchSummoner(puuid: string): Promise<RiotSummonerResponse | null> {
+export async function fetchRiotSummonerByPuuid(
+	puuid: string,
+	platformId: RiotPlatformId
+): Promise<RiotSummonerResponse | null> {
 	if (!RIOT_API_KEY) return null;
-	const url = `https://${RIOT_SUMMONER_PLATFORM}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(
+	const url = `https://${platformId.toLowerCase()}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(
 		puuid
 	)}`;
 	const response = await fetch(url, {
@@ -70,6 +112,39 @@ async function fetchSummoner(puuid: string): Promise<RiotSummonerResponse | null
 	return payload;
 }
 
+export async function resolveRiotProfileByRiotId(params: {
+	gameName: string;
+	tagLine: string;
+	platformId?: RiotPlatformId | string | null;
+}): Promise<ResolvedRiotProfile | null> {
+	if (!RIOT_API_KEY) return null;
+
+	const platformId = normalizeRiotPlatformId(params.platformId) ?? DEFAULT_SUMMONER_PLATFORM;
+	const accountRegion =
+		RIOT_ACCOUNT_REGION && !params.platformId
+			? RIOT_ACCOUNT_REGION
+			: accountRoutingRegionForPlatform(platformId);
+	const account = await fetchRiotAccountByRiotId(params.gameName, params.tagLine, accountRegion);
+	if (!account?.puuid) return null;
+
+	const gameName = account.gameName?.trim() || params.gameName.trim();
+	const tagLine = account.tagLine?.trim() || params.tagLine.trim();
+	const summoner = await fetchRiotSummonerByPuuid(account.puuid, platformId);
+
+	return {
+		puuid: account.puuid,
+		riotId: formatRiotId(gameName, tagLine),
+		gameName,
+		tagLine,
+		platformId,
+		accountRegion,
+		profileIconId:
+			typeof summoner?.profileIconId === 'number' && Number.isFinite(summoner.profileIconId)
+				? summoner.profileIconId
+				: null
+	};
+}
+
 async function enrichPlayer(player: TournamentTeamPlayer): Promise<TournamentTeamPlayer> {
 	if (!RIOT_API_KEY) return player;
 
@@ -82,24 +157,20 @@ async function enrichPlayer(player: TournamentTeamPlayer): Promise<TournamentTea
 
 	try {
 		//console.info('[riot profile sync] refreshing player', { riotId: player.riotId });
-		const account = await fetchAccount(riotIdParts.gameName, riotIdParts.tagLine);
-		if (!account?.puuid) {
+		const profileData = await resolveRiotProfileByRiotId({
+			gameName: riotIdParts.gameName,
+			tagLine: riotIdParts.tagLine,
+			platformId: DEFAULT_SUMMONER_PLATFORM
+		});
+		if (!profileData?.puuid) {
 			//console.warn('[riot profile sync] account not found', { riotId: player.riotId });
 			return { ...profile, lastSyncedAt: new Date() };
 		}
 
-		profile.puuid = account.puuid;
-		profile.summonerName = account.gameName ?? player.summonerName ?? null;
-		profile.tagLine = account.tagLine ?? player.tagLine ?? null;
-
-		const summoner = await fetchSummoner(account.puuid);
-		if (summoner?.profileIconId !== undefined) {
-			profile.profileIconId = summoner.profileIconId;
-			//console.info('[riot profile sync] applied icon', {
-			//	riotId: player.riotId,
-			//	profileIconId: summoner.profileIconId
-			//});
-		}
+		profile.puuid = profileData.puuid;
+		profile.summonerName = profileData.gameName ?? player.summonerName ?? null;
+		profile.tagLine = profileData.tagLine ?? player.tagLine ?? null;
+		profile.profileIconId = profileData.profileIconId ?? player.profileIconId ?? null;
 
 		profile.lastSyncedAt = new Date();
 		return profile;
