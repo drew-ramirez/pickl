@@ -5,10 +5,13 @@
 	import Info from '@lucide/svelte/icons/info';
 	import {
 		COLLECTION_PLAYER_PLATFORM_OPTIONS,
+		COLLECTION_PLAYER_RANK_OPTIONS,
 		DEFAULT_RIOT_PLATFORM_ID,
 		type CollectionPlayerJson,
 		type RiotPlatformId
 	} from '$lib/types/collection-player';
+	import RoleIcon from '$lib/components/draft/RoleIcon.svelte';
+	import type { Role } from '$lib/types/player';
 	import { formatRiotIdForDisplay } from '$lib/utils/riot-links';
 	import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import type { PageData } from './$types';
@@ -33,6 +36,8 @@
 	const riotLinkHelp = 'Add a Riot ID when this name should match uploads and draft tools.';
 	const accessHelp =
 		'Add a Discord username only when this person needs Manager+ collection permissions. They get the role after logging in with Discord.';
+	const peakRankHelp = 'Use this to override/autoset their skill level for draft boards and inhouse balance.';
+	const rolesHelp = 'Pick the roles they usually play. Multiple roles can be active.';
 
 	const accessRoleOptions: Array<{ value: CollectionRole; label: string }> = [
 		{ value: 'owner', label: 'Owner' },
@@ -40,6 +45,8 @@
 		{ value: 'manager', label: 'Manager' },
 		{ value: 'member', label: 'Member' }
 	];
+
+	const playerRoleOptions: Role[] = ['N/A', 'Top', 'Jungle', 'Middle', 'Bot', 'Support'];
 
 	const roleRank: Record<CollectionRole, number> = {
 		member: 0,
@@ -72,6 +79,35 @@
 			return { label: 'Discord pending', tone: 'neutral' as const, icon: Info };
 		}
 		return { label: 'Needs Riot ID', tone: 'danger' as const, icon: AlertCircle };
+	}
+
+	function rowPeakRank(row: PersonRow) {
+		return row.player?.peakRank ?? row.peakRank ?? 'Unranked';
+	}
+
+	function playerRoles(row: PersonRow): Role[] {
+		const roles: Role[] = [];
+		for (const role of [
+			row.player?.primaryRole ?? row.primaryRole,
+			row.player?.secondaryRole ?? row.secondaryRole
+		]) {
+			if (!role || role === 'N/A' || roles.includes(role)) continue;
+			roles.push(role);
+		}
+		return roles;
+	}
+
+	function togglePlayerRole(row: PersonRow, role: Role) {
+		if (!row.preferenceKey || role === 'N/A') return;
+		const current = playerRoles(row);
+		const next = current.includes(role)
+			? current.filter((selectedRole) => selectedRole !== role)
+			: [...current.slice(-1), role];
+
+		void updatePreference(row, {
+			primaryRole: next[0] ?? 'N/A',
+			secondaryRole: next[1] ?? 'N/A'
+		});
 	}
 
 	function canAssign(row: PersonRow, nextRole: CollectionRole) {
@@ -151,6 +187,22 @@
 		});
 	}
 
+	function replaceRowLocalPreferences(
+		key: string,
+		preference: { peakRank?: string | null; primaryRole?: Role | null; secondaryRole?: Role | null }
+	) {
+		people = people.map((row) =>
+			row.key === key
+				? {
+						...row,
+						peakRank: preference.peakRank ?? row.peakRank ?? 'Unranked',
+						primaryRole: preference.primaryRole ?? row.primaryRole ?? 'N/A',
+						secondaryRole: preference.secondaryRole ?? row.secondaryRole ?? 'N/A'
+					}
+				: row
+		);
+	}
+
 	async function setAccessRole(row: PersonRow, role: CollectionRole) {
 		if (!row.userId || row.accessRole === role || !canAssign(row, role)) return;
 
@@ -215,6 +267,71 @@
 		}
 	}
 
+	async function updatePreference(
+		row: PersonRow,
+		patch: Partial<{
+			peakRank: string | null;
+			lastRank: string | null;
+			primaryRole: Role;
+			secondaryRole: Role;
+			discordUserId: string | null;
+		}>,
+		options: { reload?: boolean } = {}
+	) {
+		const player = row.player;
+		if ((!player && !row.preferenceKey) || savingKey) return;
+
+		savingKey = `prefs:${row.key}`;
+		setRowMessage(row.key, '');
+
+		try {
+			const response = player
+				? await fetch(
+						`/api/collections/${encodeURIComponent(props.data.collectionId)}/players/${encodeURIComponent(
+							player.puuid
+						)}/preferences`,
+						{
+							method: 'PATCH',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify(patch)
+						}
+					)
+				: await fetch(
+						`/api/collections/${encodeURIComponent(props.data.collectionId)}/members/preferences`,
+						{
+							method: 'PATCH',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({
+								subjectKey: row.preferenceKey,
+								displayName: row.localName || row.displayName,
+								...patch
+							})
+						}
+					);
+			const body = await response.json();
+			if (!response.ok) {
+				throw new Error(body?.error ?? 'Failed to update player preferences.');
+			}
+			if (player && body?.data?.player) {
+				replaceRowPlayer(player.puuid, body.data.player);
+			}
+			if (body?.data?.preference) {
+				replaceRowLocalPreferences(row.key, body.data.preference);
+			}
+			setRowMessage(row.key, 'Saved');
+			if (options.reload) {
+				await invalidateAll();
+			}
+		} catch (err) {
+			setRowError(
+				row.key,
+				err instanceof Error ? err.message : 'Failed to update player preferences.'
+			);
+		} finally {
+			savingKey = null;
+		}
+	}
+
 	async function linkPerson(row: PersonRow) {
 		const form = linkForm(row);
 		if (!form.riotId.trim() || savingKey) return;
@@ -233,7 +350,7 @@
 						platformId: form.platformId,
 						localName: row.localName || row.displayName,
 						discordUserId: row.userId,
-						peakRank: row.player?.peakRank ?? row.peakRank ?? 'Unranked',
+						peakRank: rowPeakRank(row),
 						primaryRole: row.primaryRole,
 						secondaryRole: row.secondaryRole
 					})
@@ -281,7 +398,7 @@
 			</span>
 			<span>
 				Access
-				<span class="help-tooltip help-tooltip--right">
+				<span class="help-tooltip">
 					<button
 						type="button"
 						class="help-icon"
@@ -292,6 +409,38 @@
 					</button>
 					<span id="access-help" class="help-tooltip__bubble" role="tooltip">
 						{accessHelp}
+					</span>
+				</span>
+			</span>
+			<span>
+				Peak Rank
+				<span class="help-tooltip help-tooltip--right">
+					<button
+						type="button"
+						class="help-icon"
+						aria-label="Peak rank help"
+						aria-describedby="peak-rank-help"
+					>
+						<Info size={15} strokeWidth={2.3} />
+					</button>
+					<span id="peak-rank-help" class="help-tooltip__bubble" role="tooltip">
+						{peakRankHelp}
+					</span>
+				</span>
+			</span>
+			<span>
+				Roles
+				<span class="help-tooltip help-tooltip--right">
+					<button
+						type="button"
+						class="help-icon"
+						aria-label="Role help"
+						aria-describedby="roles-help"
+					>
+						<Info size={15} strokeWidth={2.3} />
+					</button>
+					<span id="roles-help" class="help-tooltip__bubble" role="tooltip">
+						{rolesHelp}
 					</span>
 				</span>
 			</span>
@@ -454,6 +603,63 @@
 									>
 										{savingKey === `discord:${row.key}` ? 'Saving...' : 'Grant'}
 									</button>
+								</div>
+							{/if}
+						</div>
+
+						<div class="member-cell member-rank-cell">
+							{#if row.preferenceKey}
+								<div class="member-stack-control">
+									<label class="sr-only" for={`peak-rank-${row.key}`}
+										>Peak rank for {personName(row)}</label
+									>
+									<select
+										id={`peak-rank-${row.key}`}
+										class="member-input member-input--rank"
+										value={rowPeakRank(row)}
+										disabled={!props.data.canManagePlayerRegistry ||
+											savingKey === `prefs:${row.key}`}
+										onchange={(event) =>
+											updatePreference(row, {
+												peakRank: (event.currentTarget as HTMLSelectElement).value
+											})}
+									>
+										{#each COLLECTION_PLAYER_RANK_OPTIONS as rank}
+											<option value={rank}>{rank}</option>
+										{/each}
+									</select>
+									{#if !row.player}
+										<span class="member-cell-note">No Riot ID linked</span>
+									{/if}
+								</div>
+							{/if}
+						</div>
+
+						<div class="member-cell member-roles-cell">
+							{#if row.preferenceKey}
+								<div class="member-stack-control">
+									<div
+										class="member-role-buttons"
+										role="group"
+										aria-label={`Roles for ${personName(row)}`}
+									>
+										{#each playerRoleOptions.filter((role) => role !== 'N/A') as role}
+											<button
+												type="button"
+												class:active={playerRoles(row).includes(role)}
+												aria-pressed={playerRoles(row).includes(role)}
+												disabled={!props.data.canManagePlayerRegistry ||
+													savingKey === `prefs:${row.key}`}
+												aria-label={`${role} role for ${personName(row)}`}
+												onclick={() => togglePlayerRole(row, role)}
+											>
+												<RoleIcon {role} class="member-role-icon" />
+											</button>
+										{/each}
+									</div>
+									{#if !row.player}
+										<span class="member-cell-note">Saved locally until linked</span>
+									{/if}
 								</div>
 							{/if}
 						</div>
