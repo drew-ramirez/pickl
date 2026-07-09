@@ -14,7 +14,8 @@ import {
 	applyPendingCollectionPermissionsForDiscordUser,
 	getUserById,
 	normalizeCollectionPermissions,
-	upsertDiscordUser
+	upsertDiscordUser,
+	type UserDocument
 } from '$lib/server/mongo/users-repository';
 
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
@@ -112,45 +113,73 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 	}
 
 	const existingSession = decodeSession(cookies.get(getSessionCookieName()));
-	const existingUser = await getUserById(user.id);
 	const desiredCollection = (stateRecord.metadata?.collectionId as string | undefined) ?? null;
-	const mergedCollections = new Set<string>([
-		...(existingUser?.collections ?? []),
-		...(existingSession?.collections ?? [])
-	]);
-	if (desiredCollection) mergedCollections.add(desiredCollection);
 	const defaultCollectionId = 'TiewhyTCS';
-	// TODO: support dynamic default permissions once multi-collection onboarding is built.
-	mergedCollections.add(defaultCollectionId);
+	let mongoUnavailable = false;
+	let userRecord: UserDocument;
 
-	const mergedPermissions = normalizeCollectionPermissions({
-		...(existingSession?.collectionPermissions ?? {}),
-		...(existingUser?.collectionPermissions ?? {})
-	});
+	try {
+		const existingUser = await getUserById(user.id);
+		const mergedCollections = new Set<string>([
+			...(existingUser?.collections ?? []),
+			...(existingSession?.collections ?? [])
+		]);
+		if (desiredCollection) mergedCollections.add(desiredCollection);
+		// TODO: support dynamic default permissions once multi-collection onboarding is built.
+		mergedCollections.add(defaultCollectionId);
 
-	if (!mergedPermissions[defaultCollectionId]) {
-		mergedPermissions[defaultCollectionId] = {
-			role: 'member',
-			isAdmin: false,
-			canEditPickems: true,
-			canInvite: false
+		const mergedPermissions = normalizeCollectionPermissions({
+			...(existingSession?.collectionPermissions ?? {}),
+			...(existingUser?.collectionPermissions ?? {})
+		});
+
+		if (!mergedPermissions[defaultCollectionId]) {
+			mergedPermissions[defaultCollectionId] = {
+				role: 'member',
+				isAdmin: false,
+				canEditPickems: true,
+				canInvite: false
+			};
+		}
+
+		userRecord = await upsertDiscordUser({
+			userId: user.id,
+			username: user.username,
+			discriminator: user.discriminator ?? null,
+			globalName: user.global_name ?? null,
+			avatar: user.avatar ?? null,
+			email: user.email ?? null,
+			collections: Array.from(mergedCollections),
+			collectionPermissions: Object.keys(mergedPermissions).length ? mergedPermissions : undefined
+		});
+		userRecord =
+			(await applyPendingCollectionPermissionsForDiscordUser(
+				userRecord.userId,
+				userRecord.username
+			)) ?? userRecord;
+	} catch (error) {
+		mongoUnavailable = true;
+		console.warn('[auth] MongoDB unavailable while saving Discord session', error);
+		userRecord = {
+			userId: user.id,
+			username: user.username,
+			discriminator: user.discriminator ?? null,
+			globalName: user.global_name ?? null,
+			avatar: user.avatar ?? null,
+			email: user.email ?? null,
+			collections: [defaultCollectionId],
+			collectionPermissions: {
+				[defaultCollectionId]: {
+					role: 'member',
+					isAdmin: false,
+					canEditPickems: true,
+					canInvite: false
+				}
+			},
+			createdAt: new Date(),
+			updatedAt: new Date()
 		};
 	}
-	let userRecord = await upsertDiscordUser({
-		userId: user.id,
-		username: user.username,
-		discriminator: user.discriminator ?? null,
-		globalName: user.global_name ?? null,
-		avatar: user.avatar ?? null,
-		email: user.email ?? null,
-		collections: Array.from(mergedCollections),
-		collectionPermissions: Object.keys(mergedPermissions).length ? mergedPermissions : undefined
-	});
-	userRecord =
-		(await applyPendingCollectionPermissionsForDiscordUser(
-			userRecord.userId,
-			userRecord.username
-		)) ?? userRecord;
 
 	const sessionPayload = createSessionPayload({
 		userId: userRecord.userId,
@@ -175,5 +204,5 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 				? `/${desiredCollection}/dashboard`
 				: '/';
 
-	throw redirect(303, redirectTo);
+	throw redirect(303, mongoUnavailable ? '/?auth=mongo-unavailable' : redirectTo);
 };
