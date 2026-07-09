@@ -1,16 +1,40 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import AlertCircle from '@lucide/svelte/icons/alert-circle';
+	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+	import Info from '@lucide/svelte/icons/info';
+	import {
+		COLLECTION_PLAYER_PLATFORM_OPTIONS,
+		DEFAULT_RIOT_PLATFORM_ID,
+		type CollectionPlayerJson,
+		type RiotPlatformId
+	} from '$lib/types/collection-player';
+	import { formatRiotIdForDisplay } from '$lib/utils/riot-links';
+	import { getProfileIconUrl } from '$lib/utils/riot-assets';
 	import type { PageData } from './$types';
 
 	type CollectionRole = 'owner' | 'admin' | 'manager' | 'member';
-	type Member = PageData['members'][number];
+	type PersonRow = PageData['people'][number];
+	type LinkForm = { riotId: string; platformId: RiotPlatformId };
+	type DiscordGrantForm = { username: string; role: CollectionRole };
 
 	const props = $props<{ data: PageData }>();
-	let members = $state<Member[]>(props.data.members);
-	let savingUserId = $state<string | null>(null);
+	let people = $state<PersonRow[]>(props.data.people ?? []);
+	let savingKey = $state<string | null>(null);
 	let rowErrors = $state<Record<string, string>>({});
 	let rowMessages = $state<Record<string, string>>({});
+	let linkForms = $state<Record<string, LinkForm>>({});
+	let discordForms = $state<Record<string, DiscordGrantForm>>({});
 
-	const roleOptions: Array<{ value: CollectionRole; label: string }> = [
+	$effect(() => {
+		people = props.data.people ?? [];
+	});
+
+	const riotLinkHelp = 'Add a Riot ID when this name should match uploads and draft tools.';
+	const accessHelp =
+		'Add a Discord username only when this person needs Manager+ collection permissions. They get the role after logging in with Discord.';
+
+	const accessRoleOptions: Array<{ value: CollectionRole; label: string }> = [
 		{ value: 'owner', label: 'Owner' },
 		{ value: 'admin', label: 'Admin' },
 		{ value: 'manager', label: 'Manager' },
@@ -24,25 +48,119 @@
 		owner: 3
 	};
 
-	const viewerRole = $derived((props.data.viewer.role ?? 'member') as CollectionRole);
-	const canAssign = (member: Member, nextRole: CollectionRole) => {
+	const viewerRole = $derived((props.data.viewerRole ?? 'member') as CollectionRole);
+
+	function personName(row: PersonRow) {
+		return row.displayName || row.player?.riotId || row.localName || 'Unknown';
+	}
+
+	function personInitial(row: PersonRow) {
+		return personName(row).trim().charAt(0).toUpperCase() || '?';
+	}
+
+	function rowStatus(row: PersonRow) {
+		if (rowErrors[row.key]) {
+			return { label: rowErrors[row.key], tone: 'danger' as const, icon: AlertCircle };
+		}
+		if (rowMessages[row.key]) {
+			return { label: rowMessages[row.key], tone: 'success' as const, icon: CheckCircle2 };
+		}
+		if (row.player) {
+			return { label: 'Riot linked', tone: 'success' as const, icon: CheckCircle2 };
+		}
+		if (row.kind === 'pending') {
+			return { label: 'Discord pending', tone: 'neutral' as const, icon: Info };
+		}
+		return { label: 'Needs Riot ID', tone: 'danger' as const, icon: AlertCircle };
+	}
+
+	function canAssign(row: PersonRow, nextRole: CollectionRole) {
+		if (!props.data.canManageAccessRoles || !row.accessRole) return false;
 		if (viewerRole === 'owner') return true;
 		if (viewerRole !== 'admin') return false;
-		if (member.role === 'owner') return false;
+		if (row.accessRole === 'owner') return false;
 		return nextRole !== 'owner' && roleRank[nextRole] <= roleRank.admin;
-	};
+	}
 
-	async function setRole(member: Member, role: CollectionRole) {
-		if (member.role === role || !canAssign(member, role)) return;
+	function canGrant(row: PersonRow, nextRole: CollectionRole) {
+		if (!props.data.canManageAccessRoles) return false;
+		if (viewerRole === 'owner') return true;
+		if (viewerRole !== 'admin') return false;
+		if (row.accessRole === 'owner') return false;
+		return nextRole !== 'owner' && roleRank[nextRole] <= roleRank.admin;
+	}
 
-		savingUserId = member.userId;
-		rowErrors = { ...rowErrors, [member.userId]: '' };
-		rowMessages = { ...rowMessages, [member.userId]: '' };
+	function linkForm(row: PersonRow): LinkForm {
+		return linkForms[row.key] ?? { riotId: '', platformId: DEFAULT_RIOT_PLATFORM_ID };
+	}
+
+	function setLinkForm(row: PersonRow, patch: Partial<LinkForm>) {
+		linkForms = {
+			...linkForms,
+			[row.key]: {
+				...linkForm(row),
+				...patch
+			}
+		};
+	}
+
+	function defaultDiscordGrantForm(row: PersonRow): DiscordGrantForm {
+		return {
+			username: row.pendingUsername ?? '',
+			role: (row.accessRole as CollectionRole | null) ?? 'member'
+		};
+	}
+
+	function discordForm(row: PersonRow): DiscordGrantForm {
+		return discordForms[row.key] ?? defaultDiscordGrantForm(row);
+	}
+
+	function setDiscordForm(row: PersonRow, patch: Partial<DiscordGrantForm>) {
+		discordForms = {
+			...discordForms,
+			[row.key]: {
+				...discordForm(row),
+				...patch
+			}
+		};
+	}
+
+	function setRowMessage(key: string, message: string) {
+		rowMessages = { ...rowMessages, [key]: message };
+		rowErrors = { ...rowErrors, [key]: '' };
+	}
+
+	function setRowError(key: string, message: string) {
+		rowErrors = { ...rowErrors, [key]: message };
+		rowMessages = { ...rowMessages, [key]: '' };
+	}
+
+	function replaceRowPlayer(puuid: string, player: CollectionPlayerJson) {
+		people = people.map((row) => {
+			if (row.player?.puuid === puuid) {
+				return {
+					...row,
+					player,
+					peakRank: player.peakRank ?? row.peakRank,
+					primaryRole: player.primaryRole ?? row.primaryRole,
+					secondaryRole: player.secondaryRole ?? row.secondaryRole,
+					displayName: row.kind === 'riot' ? player.riotId : row.displayName
+				};
+			}
+			return row;
+		});
+	}
+
+	async function setAccessRole(row: PersonRow, role: CollectionRole) {
+		if (!row.userId || row.accessRole === role || !canAssign(row, role)) return;
+
+		savingKey = `role:${row.key}`;
+		setRowMessage(row.key, '');
 
 		try {
 			const response = await fetch(
 				`/api/collections/${encodeURIComponent(props.data.collectionId)}/members/${encodeURIComponent(
-					member.userId
+					row.userId
 				)}/role`,
 				{
 					method: 'PUT',
@@ -52,96 +170,296 @@
 			);
 			const body = await response.json();
 			if (!response.ok) {
-				throw new Error(body?.error ?? 'Failed to update role.');
+				throw new Error(body?.error ?? 'Failed to update access role.');
 			}
-			members = members.map((entry) =>
-				entry.userId === member.userId ? { ...entry, role } : entry
+			people = people.map((entry) =>
+				entry.key === row.key ? { ...entry, accessRole: role } : entry
 			);
-			rowMessages = { ...rowMessages, [member.userId]: 'Updated' };
+			setRowMessage(row.key, 'Saved');
 		} catch (err) {
-			rowErrors = {
-				...rowErrors,
-				[member.userId]: err instanceof Error ? err.message : 'Failed to update role.'
-			};
+			setRowError(row.key, err instanceof Error ? err.message : 'Failed to update access role.');
 		} finally {
-			savingUserId = null;
+			savingKey = null;
+		}
+	}
+
+	async function grantDiscordAccess(row: PersonRow) {
+		const form = discordForm(row);
+		if (!form.username.trim() || savingKey || !canGrant(row, form.role)) return;
+
+		savingKey = `discord:${row.key}`;
+		setRowMessage(row.key, '');
+
+		try {
+			const response = await fetch(
+				`/api/collections/${encodeURIComponent(props.data.collectionId)}/members/pending`,
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						username: form.username,
+						role: form.role
+					})
+				}
+			);
+			const body = await response.json();
+			if (!response.ok) {
+				throw new Error(body?.error ?? 'Failed to save Discord access.');
+			}
+			setRowMessage(row.key, body?.data?.status === 'applied' ? 'Access saved' : 'Access pending');
+			await invalidateAll();
+		} catch (err) {
+			setRowError(row.key, err instanceof Error ? err.message : 'Failed to save Discord access.');
+		} finally {
+			savingKey = null;
+		}
+	}
+
+	async function linkPerson(row: PersonRow) {
+		const form = linkForm(row);
+		if (!form.riotId.trim() || savingKey) return;
+
+		savingKey = `link:${row.key}`;
+		setRowMessage(row.key, '');
+
+		try {
+			const response = await fetch(
+				`/api/collections/${encodeURIComponent(props.data.collectionId)}/players/link`,
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						riotId: form.riotId,
+						platformId: form.platformId,
+						localName: row.localName || row.displayName,
+						discordUserId: row.userId,
+						peakRank: row.player?.peakRank ?? row.peakRank ?? 'Unranked',
+						primaryRole: row.primaryRole,
+						secondaryRole: row.secondaryRole
+					})
+				}
+			);
+			const body = await response.json();
+			if (!response.ok) {
+				throw new Error(body?.error ?? 'Failed to link Riot ID.');
+			}
+			setRowMessage(row.key, 'Linked');
+			linkForms = {
+				...linkForms,
+				[row.key]: { riotId: '', platformId: form.platformId }
+			};
+			await invalidateAll();
+		} catch (err) {
+			setRowError(row.key, err instanceof Error ? err.message : 'Failed to link Riot ID.');
+		} finally {
+			savingKey = null;
 		}
 	}
 </script>
 
-<section class="space-y-5">
-	<header class="section-header flex flex-col gap-2">
-		<p class="text-xs font-semibold tracking-wide text-[var(--text-subtle)] uppercase">
-			Collection Admin
-		</p>
-		<div>
-			<h1 class="text-2xl font-semibold text-[var(--text-default)]">Members</h1>
-			<p class="text-sm text-[var(--text-muted)]">
-				Manage collection access for people who have joined this workspace.
-			</p>
-		</div>
-	</header>
+<section class="members-page" aria-label="Collection members">
+	<h1 class="sr-only">Members</h1>
 
-	<div class="overflow-hidden rounded-[8px] border border-[var(--border-default)]">
-		<table class="min-w-full divide-y divide-[var(--border-default)] text-sm">
-			<thead
-				class="bg-[var(--surface-panel-muted)] text-left text-xs text-[var(--text-subtle)] uppercase"
-			>
-				<tr>
-					<th class="px-4 py-3 font-semibold">User</th>
-					<th class="px-4 py-3 font-semibold">Role</th>
-					<th class="px-4 py-3 font-semibold">Last Login</th>
-					<th class="px-4 py-3 font-semibold">Status</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-[var(--border-default)] bg-[var(--surface-panel)]">
-				{#each members as member (member.userId)}
-					<tr>
-						<td class="px-4 py-3">
-							<div class="font-medium text-[var(--text-default)]">{member.displayName}</div>
-							<div class="text-xs text-[var(--text-muted)]">{member.username}</div>
-						</td>
-						<td class="px-4 py-3">
-							<label class="sr-only" for={`role-${member.userId}`}
-								>Role for {member.displayName}</label
-							>
-							<select
-								id={`role-${member.userId}`}
-								class="ui-input min-w-36"
-								value={member.role}
-								disabled={savingUserId === member.userId}
-								onchange={(event) =>
-									setRole(
-										member,
-										(event.currentTarget as HTMLSelectElement).value as CollectionRole
-									)}
-							>
-								{#each roleOptions as option}
-									<option value={option.value} disabled={!canAssign(member, option.value)}>
-										{option.label}
-									</option>
-								{/each}
-							</select>
-						</td>
-						<td class="px-4 py-3 text-[var(--text-muted)]">
-							{member.lastLoginAt ? new Date(member.lastLoginAt).toLocaleString() : 'Never'}
-						</td>
-						<td class="px-4 py-3">
-							{#if savingUserId === member.userId}
-								<span class="text-xs font-semibold text-[var(--text-muted)]">Saving...</span>
-							{:else if rowErrors[member.userId]}
-								<span class="text-xs font-semibold text-rose-300">{rowErrors[member.userId]}</span>
-							{:else if rowMessages[member.userId]}
-								<span class="text-xs font-semibold text-emerald-300">
-									{rowMessages[member.userId]}
-								</span>
+	<section class="member-registry" aria-label="Collection people registry">
+		<div class="member-grid member-grid--head">
+			<span>Person</span>
+			<span>
+				Riot Link
+				<span class="help-tooltip">
+					<button
+						type="button"
+						class="help-icon"
+						aria-label="Riot link help"
+						aria-describedby="riot-link-help"
+					>
+						<Info size={15} strokeWidth={2.3} />
+					</button>
+					<span id="riot-link-help" class="help-tooltip__bubble" role="tooltip">
+						{riotLinkHelp}
+					</span>
+				</span>
+			</span>
+			<span>
+				Access
+				<span class="help-tooltip help-tooltip--right">
+					<button
+						type="button"
+						class="help-icon"
+						aria-label="Access help"
+						aria-describedby="access-help"
+					>
+						<Info size={15} strokeWidth={2.3} />
+					</button>
+					<span id="access-help" class="help-tooltip__bubble" role="tooltip">
+						{accessHelp}
+					</span>
+				</span>
+			</span>
+		</div>
+
+		{#if people.length === 0}
+			<div class="member-empty">No members or player names found.</div>
+		{:else}
+			<div class="member-list">
+				{#each people as row (row.key)}
+					{@const status = rowStatus(row)}
+					{@const StatusIcon = status.icon}
+					<article class="member-grid member-row">
+						<div class="member-person-cell">
+							{#if row.player?.profileIconId}
+								<img
+									class="member-avatar"
+									src={getProfileIconUrl(row.player.profileIconId)}
+									alt=""
+								/>
 							{:else}
-								<span class="text-xs text-[var(--text-subtle)]">Ready</span>
+								<div class="member-avatar member-avatar--initial" aria-hidden="true">
+									{personInitial(row)}
+								</div>
 							{/if}
-						</td>
-					</tr>
+
+							<div class="member-person-copy">
+								<div class="member-name-line">
+									<p>{personName(row)}</p>
+									<span class={`member-status member-status--${status.tone}`}>
+										<StatusIcon size={13} strokeWidth={2.4} />
+										{status.label}
+									</span>
+								</div>
+							</div>
+						</div>
+
+						<div class="member-cell">
+							{#if row.player}
+								<div class="linked-riot">
+									<p>{formatRiotIdForDisplay(row.player.riotId)}</p>
+								</div>
+							{:else}
+								<div class="riot-link-form">
+									<label class="sr-only" for={`riot-link-${row.key}`}>Riot ID</label>
+									<input
+										id={`riot-link-${row.key}`}
+										class="member-input"
+										value={linkForm(row).riotId}
+										placeholder="Game Name#TAG"
+										autocomplete="off"
+										spellcheck="false"
+										disabled={!props.data.canManagePlayerRegistry ||
+											savingKey === `link:${row.key}`}
+										oninput={(event) =>
+											setLinkForm(row, {
+												riotId: (event.currentTarget as HTMLInputElement).value
+											})}
+									/>
+									<label class="sr-only" for={`riot-platform-${row.key}`}>Region</label>
+									<select
+										id={`riot-platform-${row.key}`}
+										class="member-input member-input--region"
+										value={linkForm(row).platformId}
+										disabled={!props.data.canManagePlayerRegistry ||
+											savingKey === `link:${row.key}`}
+										onchange={(event) =>
+											setLinkForm(row, {
+												platformId: (event.currentTarget as HTMLSelectElement)
+													.value as RiotPlatformId
+											})}
+									>
+										{#each COLLECTION_PLAYER_PLATFORM_OPTIONS as option}
+											<option value={option.value}>{option.value}</option>
+										{/each}
+									</select>
+									<button
+										type="button"
+										class="member-action"
+										disabled={!props.data.canManagePlayerRegistry ||
+											savingKey === `link:${row.key}` ||
+											!linkForm(row).riotId.trim()}
+										onclick={() => linkPerson(row)}
+									>
+										{savingKey === `link:${row.key}` ? 'Linking...' : 'Link'}
+									</button>
+								</div>
+							{/if}
+						</div>
+
+						<div class="member-cell">
+							{#if row.userId && row.accessRole}
+								<label class="sr-only" for={`access-role-${row.key}`}
+									>Access role for {personName(row)}</label
+								>
+								<select
+									id={`access-role-${row.key}`}
+									class="member-input"
+									value={row.accessRole}
+									disabled={!props.data.canManageAccessRoles || savingKey === `role:${row.key}`}
+									onchange={(event) =>
+										setAccessRole(
+											row,
+											(event.currentTarget as HTMLSelectElement).value as CollectionRole
+										)}
+								>
+									{#each accessRoleOptions as option}
+										<option value={option.value} disabled={!canAssign(row, option.value)}>
+											{option.label}
+										</option>
+									{/each}
+								</select>
+							{:else}
+								<div class="discord-grant-form">
+									<label class="sr-only" for={`discord-username-${row.key}`}
+										>Discord username for {personName(row)}</label
+									>
+									<input
+										id={`discord-username-${row.key}`}
+										class="member-input"
+										value={discordForm(row).username}
+										placeholder="Discord username"
+										autocomplete="off"
+										spellcheck="false"
+										disabled={!props.data.canManageAccessRoles ||
+											savingKey === `discord:${row.key}`}
+										oninput={(event) =>
+											setDiscordForm(row, {
+												username: (event.currentTarget as HTMLInputElement).value
+											})}
+									/>
+									<label class="sr-only" for={`discord-role-${row.key}`}
+										>Discord access role for {personName(row)}</label
+									>
+									<select
+										id={`discord-role-${row.key}`}
+										class="member-input member-input--role"
+										value={discordForm(row).role}
+										disabled={!props.data.canManageAccessRoles ||
+											savingKey === `discord:${row.key}`}
+										onchange={(event) =>
+											setDiscordForm(row, {
+												role: (event.currentTarget as HTMLSelectElement).value as CollectionRole
+											})}
+									>
+										{#each accessRoleOptions as option}
+											<option value={option.value} disabled={!canGrant(row, option.value)}>
+												{option.label}
+											</option>
+										{/each}
+									</select>
+									<button
+										type="button"
+										class="member-action"
+										disabled={!props.data.canManageAccessRoles ||
+											savingKey === `discord:${row.key}` ||
+											!discordForm(row).username.trim() ||
+											!canGrant(row, discordForm(row).role)}
+										onclick={() => grantDiscordAccess(row)}
+									>
+										{savingKey === `discord:${row.key}` ? 'Saving...' : 'Grant'}
+									</button>
+								</div>
+							{/if}
+						</div>
+					</article>
 				{/each}
-			</tbody>
-		</table>
-	</div>
+			</div>
+		{/if}
+	</section>
 </section>
