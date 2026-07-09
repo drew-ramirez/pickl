@@ -1,6 +1,5 @@
 // $lib/controllers/share-controller.ts
 import { derived, get, writable } from 'svelte/store';
-import { players } from '$lib/data/players';
 import type { Player, PlayerType, Role } from '$lib/types/player';
 import {
 	balanceInhouseTeams,
@@ -55,6 +54,8 @@ type ShareControllerOptions = {
 	tournamentId?: string | null;
 	tournamentStageId?: string | null;
 	isAdmin?: boolean;
+	importedPlayers?: Player[];
+	initialDraftMode?: DraftMode;
 };
 
 type ShareController = ReturnType<typeof createShareController>;
@@ -230,19 +231,64 @@ const serpentineOrder = (size: number): number[] => {
 	return order.slice(0, size);
 };
 
+export function mergeDraftPlayerPool(
+	basePlayers: Player[],
+	importedPlayers: Player[] = []
+): Player[] {
+	const byKey = new Map<string, Player>();
+
+	for (const player of basePlayers) {
+		if (!player.riotId) continue;
+		byKey.set(lobbyIdentityKey(player.riotId), {
+			...player,
+			riotId: normalizeRiotId(player.riotId)
+		});
+	}
+
+	for (const player of importedPlayers) {
+		if (!player.riotId) continue;
+		const key = lobbyIdentityKey(player.riotId);
+		const existing = byKey.get(key);
+		if (!existing) {
+			byKey.set(key, { ...player, riotId: normalizeRiotId(player.riotId) });
+			continue;
+		}
+
+		byKey.set(key, {
+			...existing,
+			riotId: normalizeRiotId(player.riotId),
+			puuid: player.puuid ?? existing.puuid ?? null,
+			profileIconId: player.profileIconId ?? existing.profileIconId ?? null,
+			summonerName: player.summonerName ?? existing.summonerName ?? null,
+			tagLine: player.tagLine ?? existing.tagLine ?? null,
+			platformId: player.platformId ?? existing.platformId ?? null,
+			accountRegion: player.accountRegion ?? existing.accountRegion ?? null
+		});
+	}
+
+	return [...byKey.values()];
+}
+
 export const createShareController = (options?: ShareControllerOptions) => {
 	const collectionId = options?.collectionId ?? 'default';
+	const players = mergeDraftPlayerPool([], options?.importedPlayers ?? []);
 	const playerByRiotId = new Map(
 		players.map((player) => [lobbyIdentityKey(player.riotId), player] as const)
 	);
+	const initialDraftMode: DraftMode =
+		options?.initialDraftMode === 'inhouse' ? 'inhouse' : 'tournament';
+	const initialTournamentTeams = buildInitialTeams(options);
+	const initialInhouseTeams = inhouseTeams();
 
-	const teams = writable<Team[]>(buildInitialTeams(options));
+	const teams = writable<Team[]>(
+		initialDraftMode === 'inhouse' ? initialInhouseTeams : initialTournamentTeams
+	);
 	const settings = writable<DraftSettings>(sanitizeSettings());
-	const draftMode = writable<DraftMode>('tournament');
+	const draftMode = writable<DraftMode>(initialDraftMode);
 	const lobby = writable<DraftLobbyState>(defaultDraftLobbyState());
 	const balanceSummary = writable<InhouseBalanceResult | null>(null);
-	let tournamentTeamsCache = buildInitialTeams(options);
-	let inhouseTeamsCache = inhouseTeams();
+	let tournamentTeamsCache = initialTournamentTeams;
+	let inhouseTeamsCache = initialInhouseTeams;
 	const canAdmin = options?.isAdmin ?? true;
 	const mode = writable<Mode>(canAdmin ? 'admin' : 'viewer');
 	const tournamentId = writable<string | null>(options?.tournamentId ?? null);
@@ -874,6 +920,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		tournamentId,
 		tournamentStageId,
 		exportJson,
+		playerPool: players,
 		filteredPlayers,
 		assignedIds,
 		start,

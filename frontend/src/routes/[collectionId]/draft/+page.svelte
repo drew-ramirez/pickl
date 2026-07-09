@@ -45,9 +45,15 @@
 					role: string;
 					riotId: string | null;
 					twitchUsername: string | null;
+					puuid?: string | null;
+					profileIconId?: number | null;
+					summonerName?: string | null;
+					tagLine?: string | null;
 				}>;
 			}>;
 		}>;
+		importedPlayers?: Player[];
+		initialDraftMode?: DraftMode;
 		viewer?: { isCollectionAdmin?: boolean };
 	};
 
@@ -56,7 +62,9 @@
 
 	const share = createShareController({
 		collectionId,
-		isAdmin: isCollectionAdmin
+		isAdmin: isCollectionAdmin,
+		importedPlayers: data.importedPlayers ?? [],
+		initialDraftMode: data.initialDraftMode ?? 'inhouse'
 	});
 
 	const {
@@ -133,7 +141,7 @@
 	let inhouseCopyStatus = '';
 	let inhouseCopyTimer: ReturnType<typeof setTimeout> | null = null;
 	let localDraftModeOverride: DraftMode | null = null;
-	let requestedDraftMode: DraftMode = 'inhouse';
+	let requestedDraftMode: DraftMode = data.initialDraftMode ?? 'inhouse';
 	let inhouseBalanceVariation = 0;
 
 	$: allTeamsFilled =
@@ -291,7 +299,13 @@
 				source: player.source,
 				rankBucket: player.rankBucket,
 				draftPoints: player.draftPoints,
-				matchedRiotId: player.matchedRiotId
+				matchedRiotId: player.matchedRiotId,
+				puuid: player.puuid ?? null,
+				profileIconId: player.profileIconId ?? null,
+				summonerName: player.summonerName ?? null,
+				tagLine: player.tagLine ?? null,
+				platformId: player.platformId ?? null,
+				accountRegion: player.accountRegion ?? null
 			})
 		);
 		dt.setData('text/plain', player.riotId);
