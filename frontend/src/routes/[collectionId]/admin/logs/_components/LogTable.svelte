@@ -17,24 +17,30 @@
 	const onOpenDetails = $derived(props.onOpenDetails);
 </script>
 
-<div
-	class="overflow-hidden rounded-xl border border-slate-800/70 bg-slate-950/70 shadow-lg shadow-slate-950/40"
->
-	<div class="overflow-x-auto">
-		<table class="min-w-full table-fixed divide-y divide-slate-800/80 text-left">
-			<thead class="bg-slate-900/60 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+<section class="ui-panel overflow-hidden" aria-label="Admin log entries">
+	<div
+		class="section-header flex flex-wrap items-center gap-3 border-b border-[var(--border-default)] px-4 py-3"
+	>
+		<h2 class="text-sm font-semibold text-[var(--text-default)]">Recent Activity</h2>
+	</div>
+
+	<div class="scrollbar-theme overflow-x-auto">
+		<table
+			class="w-full min-w-[920px] table-fixed divide-y divide-[var(--border-default)] text-left"
+		>
+			<thead class="text-xs font-semibold text-[var(--text-subtle)] uppercase">
 				<tr>
-					<th scope="col" class="w-[18%] px-4 py-2">Time</th>
-					<th scope="col" class="w-[18%] px-4 py-2">Action</th>
-					<th scope="col" class="w-[18%] px-4 py-2">Actor</th>
-					<th scope="col" class="w-[18%] px-4 py-2">Resource</th>
-					<th scope="col" class="w-[28%] px-4 py-2">Meta</th>
+					<th scope="col" class="w-[18%] px-4 py-3 font-semibold">Time</th>
+					<th scope="col" class="w-[16%] px-4 py-3 font-semibold">Action</th>
+					<th scope="col" class="w-[20%] px-4 py-3 font-semibold">Actor</th>
+					<th scope="col" class="w-[20%] px-4 py-3 font-semibold">Resource</th>
+					<th scope="col" class="w-[26%] px-4 py-3 font-semibold">Meta</th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-slate-900/80">
+			<tbody class="divide-y divide-[var(--border-default)]">
 				{#if logs.length === 0}
 					<tr>
-						<td colspan="5" class="px-4 py-6 text-sm text-slate-400">
+						<td colspan="5" class="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
 							{loading ? 'Loading logs...' : 'No logs found.'}
 						</td>
 					</tr>
@@ -46,4 +52,4 @@
 			</tbody>
 		</table>
 	</div>
-</div>
+</section>

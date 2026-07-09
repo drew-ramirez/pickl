@@ -52,15 +52,14 @@
 	});
 </script>
 
-<section class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8">
-	<div>
-		<p class="text-xs font-semibold tracking-[0.35em] text-slate-500 uppercase">Admin</p>
-		<h1 class="text-2xl font-semibold text-slate-50">Logs</h1>
-		<p class="text-sm text-slate-400">Action history for admin-only operations.</p>
-	</div>
+<section class="space-y-6">
+	<h1 class="sr-only">Logs</h1>
 
 	{#if errorMessage}
-		<p class="rounded-md border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+		<p
+			class="rounded-[8px] border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200"
+			role="alert"
+		>
 			{errorMessage}
 		</p>
 	{/if}
@@ -77,7 +76,7 @@
 		<div class="flex justify-center">
 			<button
 				type="button"
-				class="rounded-md border border-slate-700 bg-slate-900/80 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-slate-500 disabled:opacity-60"
+				class="ui-button ui-button--ghost"
 				onclick={() => fetchLogs(nextCursor)}
 				disabled={loading}
 			>

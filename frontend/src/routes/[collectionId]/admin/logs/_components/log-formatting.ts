@@ -11,6 +11,9 @@ export type LogEntry = {
 };
 
 export type LogChangeItem = string | { field: string; before: unknown; after: unknown };
+export type DisplayLogChange =
+	| { type: 'diff'; field: string; before: string; after: string }
+	| { type: 'note'; text: string };
 
 export type GroupedLogDetails = {
 	name: string;
@@ -56,8 +59,62 @@ export function formatLogDate(value?: string): string {
 	return value ? new Date(value).toLocaleString() : '--';
 }
 
+export function formatLogChange(item: LogChangeItem): DisplayLogChange {
+	if (typeof item !== 'string') {
+		return {
+			type: 'diff',
+			field: item.field,
+			before: formatMetaValue(item.before),
+			after: formatMetaValue(item.after)
+		};
+	}
+
+	const match = item.match(/^(.*?)\s+(.+?)\s*->\s*(.+)$/);
+	if (!match) {
+		return { type: 'note', text: item };
+	}
+
+	return {
+		type: 'diff',
+		field: match[1],
+		before: match[2],
+		after: match[3]
+	};
+}
+
 export function formatLogResource(log: LogEntry): string {
 	return log.resourceId ?? log.resourceType ?? '--';
+}
+
+function formatMetaValue(value: unknown): string {
+	if (value === null || value === undefined) return '--';
+	if (typeof value === 'string') return value.length ? value : '--';
+	if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+		return String(value);
+	}
+	if (value instanceof Date) return value.toLocaleString();
+	if (Array.isArray(value)) {
+		return (
+			value
+				.map(formatMetaValue)
+				.filter((part) => part !== '--')
+				.join(' vs ') || '--'
+		);
+	}
+	if (typeof value === 'object') {
+		const record = value as Record<string, unknown>;
+		if (typeof record.$oid === 'string') return record.$oid;
+		if (typeof record.toString === 'function') {
+			const stringValue = record.toString();
+			if (stringValue && stringValue !== '[object Object]') return stringValue;
+		}
+		return (
+			Object.entries(record)
+				.map(([key, item]) => `${key}: ${formatMetaValue(item)}`)
+				.join(', ') || '--'
+		);
+	}
+	return String(value);
 }
 
 export function renderMeta(meta: Record<string, unknown> | undefined, action?: string): string {

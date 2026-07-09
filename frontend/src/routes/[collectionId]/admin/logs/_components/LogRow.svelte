@@ -27,25 +27,43 @@
 	}
 </script>
 
-<tr class="text-xs text-slate-200">
+<tr
+	class="group text-sm text-[var(--text-default)] transition hover:bg-[var(--surface-panel-muted)]/55"
+>
 	<td class="max-w-0 px-4 py-3 align-top">
-		<span class="block truncate">{formatLogDate(log.createdAt)}</span>
+		<time
+			class="block truncate text-xs text-[var(--text-muted)]"
+			datetime={log.createdAt}
+			title={formatLogDate(log.createdAt)}
+		>
+			{formatLogDate(log.createdAt)}
+		</time>
 	</td>
-	<td class="max-w-0 px-4 py-3 align-top font-semibold text-slate-100">
-		<span class="block truncate">{log.action}</span>
+	<td class="max-w-0 px-4 py-3 align-top font-semibold text-[var(--text-default)]">
+		<span class="block truncate" title={log.action}>{log.action}</span>
 	</td>
 	<td class="max-w-0 px-4 py-3 align-top">
-		<span class="block truncate">{log.actorName ?? log.actorId}</span>
+		<span
+			class="block truncate font-medium text-[var(--text-default)]"
+			title={log.actorName ?? log.actorId}
+		>
+			{log.actorName ?? log.actorId}
+		</span>
 	</td>
 	<td class="max-w-0 px-4 py-3 align-top">
-		<span class="block truncate">{formatLogResource(log)}</span>
+		<span
+			class="block truncate font-medium text-[var(--text-default)]"
+			title={formatLogResource(log)}
+		>
+			{formatLogResource(log)}
+		</span>
 	</td>
-	<td class="px-4 py-3 align-top text-slate-400">
+	<td class="px-4 py-3 align-top text-[var(--text-muted)]">
 		<div class="flex min-w-0 items-center gap-2">
-			<span class="truncate">{metaSummary}</span>
+			<span class="truncate" title={metaSummary}>{metaSummary}</span>
 			<button
 				type="button"
-				class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-700/70 bg-slate-900/70 text-[10px] text-slate-200 hover:border-slate-500"
+				class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-control)] text-[10px] text-[var(--text-muted)] transition hover:border-[rgba(205,211,248,0.42)] hover:text-[var(--text-default)]"
 				title={hasEditDetails ? 'View edit changes' : 'View full metadata'}
 				aria-label={hasEditDetails
 					? `View edit changes for ${formatLogResource(log)}`
@@ -73,9 +91,13 @@
 
 {#if expanded}
 	<tr>
-		<td colspan="5" class="px-4 pb-3 text-xs text-slate-200">
-			<div class="rounded border border-slate-800/80 bg-slate-900/70 p-3 leading-snug">
-				{metaSummary}
+		<td colspan="5" class="px-4 pt-0 pb-3 text-xs text-[var(--text-muted)]">
+			<div
+				class="box-border w-full max-w-full min-w-0 overflow-hidden rounded-[6px] bg-[rgba(205,211,248,0.065)] px-3 py-2.5 leading-snug text-[var(--text-default)] shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
+			>
+				<span class="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap">
+					{metaSummary}
+				</span>
 			</div>
 		</td>
 	</tr>

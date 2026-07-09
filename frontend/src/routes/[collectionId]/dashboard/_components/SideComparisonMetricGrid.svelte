@@ -22,10 +22,8 @@
 			<p class="text-[11px] font-semibold text-[var(--text-subtle)]">{card.label}</p>
 			<div class="mt-3 grid grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-stretch gap-3">
 				<div
-					class={`min-w-0 rounded-[6px] border-l-2 px-3 py-2 ${
-						card.leader === 'left'
-							? 'border-[var(--color-info)] bg-[rgba(19,165,255,0.06)]'
-							: 'border-transparent bg-black/12'
+					class={`min-w-0 rounded-[6px] px-3 py-2 ${
+						card.leader === 'left' ? 'bg-[rgba(19,165,255,0.06)]' : 'bg-black/12'
 					}`}
 				>
 					<p class="truncate text-[11px] font-semibold text-[var(--color-info)]">
@@ -35,10 +33,8 @@
 				</div>
 				<div class="bg-[var(--border-default)]" aria-hidden="true"></div>
 				<div
-					class={`min-w-0 rounded-[6px] border-r-2 px-3 py-2 text-right ${
-						card.leader === 'right'
-							? 'border-[var(--color-danger)] bg-[rgba(255,0,72,0.055)]'
-							: 'border-transparent bg-black/12'
+					class={`min-w-0 rounded-[6px] px-3 py-2 text-right ${
+						card.leader === 'right' ? 'bg-[rgba(255,0,72,0.055)]' : 'bg-black/12'
 					}`}
 				>
 					<p class="truncate text-[11px] font-semibold text-[var(--color-danger)]">

@@ -8,8 +8,6 @@ import {
 	listAdminsForCollections
 } from '$lib/server/mongo/users-repository';
 
-const WHITELIST_USER_IDS = new Set<string>(['138128674359738368']);
-
 export const GET: RequestHandler = async (event) => {
 	if (!hasMongoConfiguration()) {
 		return json({ error: 'MongoDB is not configured' }, { status: 503 });
@@ -18,10 +16,6 @@ export const GET: RequestHandler = async (event) => {
 	const session = event.locals.session;
 	if (!session) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
-	}
-
-	if (!WHITELIST_USER_IDS.has(session.userId)) {
-		return json({ error: 'Forbidden' }, { status: 403 });
 	}
 
 	const permissionUser = await getPermissionUserForSession(session);

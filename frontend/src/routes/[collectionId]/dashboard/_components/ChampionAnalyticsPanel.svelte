@@ -28,9 +28,6 @@
 						<tr>
 							<th class="font-medium text-[var(--text-default)]">
 								<div class="flex items-center gap-3">
-									<span
-										class={`h-2.5 w-2.5 rounded-full ${entry.hot ? 'bg-[var(--color-info)]' : 'bg-[var(--surface-panel-strong)]'}`}
-									></span>
 									<ChampionIcon
 										champion={entry.champion}
 										class="h-9 w-9 shrink-0 border-[var(--border-default)] bg-[var(--surface-panel-strong)]"
