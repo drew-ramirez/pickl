@@ -168,7 +168,7 @@ export function buildWorkspaceNavItems(
 		{ href: buildDashboardHref(prefix, currentScope, '/champions'), label: 'Champions' },
 		{ href: buildDashboardHref(prefix, currentScope, '/matches'), label: 'Matches' },
 		{ href: buildDashboardHref(prefix, currentScope, '/pickems', pickemsScope), label: "Pick'Ems" },
-		{ href: `${prefix}/draft`, label: 'Draft Board' },
+		{ href: `${prefix}/draft?mode=inhouse`, label: 'Draft Board' },
 		{ href: `${prefix}/bracket`, label: 'Bracket' }
 	];
 }
@@ -200,11 +200,29 @@ export function buildAdminMenuItems(
 	if (capabilities.canManageMatches) {
 		items.push({ href: `${prefix}/upload/screenshot-import`, label: 'Upload Match Data' });
 	}
+	items.push(...buildManageNavItems(prefix, capabilities));
+	return items;
+}
+
+export function buildManageNavItems(
+	prefix: string,
+	capabilities: WorkspaceCapabilities
+): WorkspaceAdminItem[] {
+	const items: WorkspaceAdminItem[] = [];
 	if (capabilities.canManageCollectionMembers) {
-		items.push({ href: `${prefix}/admin/appearance`, label: 'Collection Admin' });
+		items.push({ href: `${prefix}/admin/members`, label: 'Members' });
+	}
+	if (capabilities.canManageMatches) {
+		items.push({ href: `${prefix}/admin/players`, label: 'Import Players' });
+	}
+	if (capabilities.canManageCollectionMembers) {
+		items.push({ href: `${prefix}/admin/appearance`, label: 'Appearance' });
+	}
+	if (capabilities.canManageTournaments || capabilities.canManagePickems) {
+		items.push({ href: `${prefix}/admin/tournaments`, label: 'Tournaments' });
 	}
 	if (capabilities.canViewAdminLogs) {
-		items.push({ href: `${prefix}/admin/logs`, label: 'Admin Logs' });
+		items.push({ href: `${prefix}/admin/logs`, label: 'Logs' });
 	}
 	return items;
 }

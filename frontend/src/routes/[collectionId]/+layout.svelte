@@ -16,6 +16,7 @@
 		DEFAULT_WORKSPACE_CAPABILITIES,
 		buildAdminMenuItems,
 		buildInhouseScopes,
+		buildManageNavItems,
 		buildScopeItems,
 		buildTournamentScopes,
 		buildWorkspaceNavItems,
@@ -34,6 +35,19 @@
 		type WorkspaceCapabilities
 	} from './_components/workspace-shell/workspace-shell-helpers';
 
+	type WorkspaceViewer = {
+		id: string;
+		username: string;
+		globalName: string | null;
+		email: string | null;
+		avatar: string | null;
+		discriminator: string | null;
+		collections: string[];
+		isCollectionAdmin?: boolean;
+		collectionRole?: CollectionRole | null;
+		capabilities?: WorkspaceCapabilities;
+	};
+
 	const { data, children } = $props<{
 		data: {
 			collection: {
@@ -42,27 +56,25 @@
 				collectionTheme?: import('$lib/types/collection-theme').CollectionTheme | null;
 			};
 			tournaments: TournamentInfo[];
-			viewer?: {
-				id: string;
-				username: string;
-				globalName: string | null;
-				email: string | null;
-				avatar: string | null;
-				discriminator: string | null;
-				collections: string[];
-				isCollectionAdmin?: boolean;
-				collectionRole?: CollectionRole | null;
-				capabilities?: WorkspaceCapabilities;
-			} | null;
+			viewer?: WorkspaceViewer | null;
 			hasCollectionAccess?: boolean;
 			isCollectionAdmin?: boolean;
 			assets: import('$lib/types/collection-assets').CollectionAssets;
 		};
 	}>();
 
+	function hasWorkspaceCapabilities(candidate: unknown): candidate is WorkspaceViewer {
+		if (!candidate || typeof candidate !== 'object') return false;
+		const capabilities = (candidate as { capabilities?: unknown }).capabilities;
+		return Boolean(capabilities && typeof capabilities === 'object');
+	}
+
 	const collectionName = data.collection.name ?? data.collection.collectionId;
 	const tournaments: TournamentInfo[] = data.tournaments ?? [];
-	const viewer = $derived(($page.data as any)?.viewer ?? data.viewer ?? null);
+	const pageViewer = $derived((($page.data as { viewer?: unknown })?.viewer ?? null) as unknown);
+	const viewer = $derived(
+		hasWorkspaceCapabilities(pageViewer) ? pageViewer : (data.viewer ?? null)
+	);
 	const collectionRole = $derived((viewer?.collectionRole ?? null) as CollectionRole | null);
 	const capabilities = $derived(viewer?.capabilities ?? DEFAULT_WORKSPACE_CAPABILITIES);
 	const pickupSeasons = $derived((($page.data as any)?.pickupSeasons ?? []) as PickupSeason[]);
@@ -139,14 +151,14 @@
 			const liveSearch = tournamentId ? `?${new URLSearchParams({ tournamentId }).toString()}` : '';
 			return [
 				{
-					label: 'Live Brackets',
-					href: `${prefix}/bracket/live${liveSearch}`,
-					active: currentPath.endsWith('/live')
-				},
-				{
 					label: 'Simulator',
 					href: `${prefix}/bracket`,
 					active: !currentPath.endsWith('/live')
+				},
+				{
+					label: 'Live Brackets',
+					href: `${prefix}/bracket/live${liveSearch}`,
+					active: currentPath.endsWith('/live')
 				}
 			];
 		}
@@ -164,26 +176,10 @@
 		}
 
 		if (currentPath === `${prefix}/admin` || currentPath.startsWith(`${prefix}/admin/`)) {
-			return [
-				capabilities.canManageCollectionMembers
-					? { href: `${prefix}/admin/appearance`, label: 'Appearance' }
-					: null,
-				capabilities.canManageCollectionMembers
-					? { href: `${prefix}/admin/members`, label: 'Members' }
-					: null,
-				capabilities.canViewAdminLogs ? { href: `${prefix}/admin/logs`, label: 'Logs' } : null,
-				capabilities.canManageTournaments
-					? { href: `${prefix}/bracket/live`, label: 'Brackets' }
-					: null,
-				capabilities.canManagePickems
-					? { href: `${prefix}/dashboard/pickems`, label: "Pick'Ems" }
-					: null
-			]
-				.filter(Boolean)
-				.map((item) => ({
-					...item!,
-					active: currentPath === item!.href || currentPath.startsWith(`${item!.href}/`)
-				}));
+			return buildManageNavItems(prefix, capabilities).map((item) => ({
+				...item,
+				active: currentPath === item.href || currentPath.startsWith(`${item.href}/`)
+			}));
 		}
 
 		return [];
