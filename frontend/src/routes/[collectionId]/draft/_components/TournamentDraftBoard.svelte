@@ -1,11 +1,15 @@
 <script lang="ts">
+	import FunnelX from '@lucide/svelte/icons/funnel-x';
+	import RankIcon from '$lib/components/draft/RankIcon.svelte';
+	import RoleIcon from '$lib/components/draft/RoleIcon.svelte';
 	import TeamCard from './TeamCard.svelte';
 	import Panel from '$lib/components/system/Panel.svelte';
 	import type { Player, Role } from '$lib/types/player';
 	import {
-		assignedCount,
 		canonicalRank,
 		captainOf,
+		draftPlayerDisplayName,
+		rankAbbreviation,
 		rankBadgeClasses,
 		rankFilterOptions,
 		type RankFilter
@@ -15,64 +19,148 @@
 
 	type DraftSettingsSubset = {
 		searchTerm: string;
-		roleFilter: Role | 'All';
 	};
 
 	const props = $props<{
 		teams: Team[];
 		players: Player[];
+		playerPool: Player[];
 		settings: DraftSettingsSubset;
 		canEdit: boolean;
 		canSaveTournament: boolean;
-		rankSelected: RankFilter;
+		selectedRoles: Role[];
+		selectedRanks: RankFilter[];
 		onAddTeam: () => void;
 		onRemoveLastTeam: () => void;
 		onRemoveTeam: (index: number) => void;
-		onAutoBalance: () => void;
+		onRenameTeam: (index: number, value: string) => void;
 		onReset: () => void;
 		onSave: () => void;
 		onAssign: (teamIndex: number, role: Role, player: Player | null) => void;
 		onSearchChange: (value: string) => void;
-		onRoleChange: (role: Role | 'All') => void;
-		onRankChange: (rank: RankFilter) => void;
+		onRoleChange: (roles: Role[]) => void;
+		onRankChange: (ranks: RankFilter[]) => void;
 		onDragStart: (player: Player, event: DragEvent) => void;
 	}>();
 
 	const teams = $derived(props.teams);
 	const players = $derived(props.players);
+	const playerPool = $derived(props.playerPool);
 	const settings = $derived(props.settings);
 	const canEdit = $derived(props.canEdit);
 	const canSaveTournament = $derived(props.canSaveTournament);
-	const rankSelected = $derived(props.rankSelected);
-	const displayPlayers = $derived(
-		rankSelected === 'All'
-			? players
-			: players.filter(
-					(player: Player) => canonicalRank(player.peakRank ?? player.lastRank) === rankSelected
-				)
+	const roleFilterOptions = coreRoles;
+	const rankCheckboxOptions = rankFilterOptions.filter((rank) => rank !== 'All');
+	const selectedRoles = $derived(
+		roleFilterOptions.filter((role) => props.selectedRoles.includes(role))
 	);
-
-	function handleRoleChange(event: Event) {
-		props.onRoleChange((event.target as HTMLSelectElement).value as Role | 'All');
-	}
-
-	function handleRankChange(event: Event) {
-		const value = (event.target as HTMLSelectElement).value as RankFilter;
-		props.onRankChange(rankFilterOptions.includes(value) ? value : 'All');
-	}
+	const selectedRanks = $derived(
+		rankCheckboxOptions.filter((rank) => props.selectedRanks.includes(rank))
+	);
+	const activeFilterCount = $derived(selectedRoles.length + selectedRanks.length);
+	const displayPlayers = $derived(
+		players
+			.filter((player: Player) =>
+				selectedRoles.length === 0
+					? true
+					: selectedRoles.some(
+							(role) => player.primaryRole === role || player.secondaryRole === role
+						)
+			)
+			.filter((player: Player) =>
+				selectedRanks.length === 0
+					? true
+					: selectedRanks.some((rank) => rank === canonicalRank(player.peakRank ?? player.lastRank))
+			)
+	);
 
 	function handleSearchInput(event: Event) {
 		props.onSearchChange((event.target as HTMLInputElement).value);
+	}
+
+	function roleFilterSummary(roles: Role[]) {
+		if (!roles.length) return 'All Roles';
+		if (roles.length <= 2) return roles.join(' + ');
+		return `${roles.length} roles`;
+	}
+
+	function rankFilterSummary(ranks: RankFilter[]) {
+		if (!ranks.length) return 'All';
+		if (ranks.length <= 2) return ranks.map((rank) => rankAbbreviation(rank)).join(' + ');
+		return `${ranks.length} ranks`;
+	}
+
+	function handleRoleToggle(role: Role, event: Event) {
+		const checked = (event.currentTarget as HTMLInputElement).checked;
+		const next = checked
+			? [...selectedRoles, role]
+			: selectedRoles.filter((selectedRole) => selectedRole !== role);
+
+		const unique = new Set(next);
+		props.onRoleChange(roleFilterOptions.filter((option) => unique.has(option)));
+	}
+
+	function handleRankToggle(rank: RankFilter, event: Event) {
+		const checked = (event.currentTarget as HTMLInputElement).checked;
+		const next = checked
+			? [...selectedRanks, rank]
+			: selectedRanks.filter((selectedRank) => selectedRank !== rank);
+
+		const unique = new Set(next);
+		props.onRankChange(rankCheckboxOptions.filter((option) => unique.has(option)));
+	}
+
+	function resetFilters() {
+		props.onRoleChange([]);
+		props.onRankChange([]);
+	}
+
+	function roleCheckboxId(role: Role) {
+		return `draft-role-filter-${role.toLowerCase()}`;
+	}
+
+	function rankCheckboxId(rank: RankFilter) {
+		return `draft-rank-filter-${rank.toLowerCase()}`;
+	}
+
+	function playerVisibleRoles(player: Player) {
+		const roles: Role[] = [];
+		for (const role of [player.primaryRole, player.secondaryRole]) {
+			if (!role || role === 'N/A' || !coreRoles.includes(role) || roles.includes(role)) continue;
+			roles.push(role);
+		}
+		return roles;
+	}
+
+	function playerRoleLabel(player: Player) {
+		const roles = playerVisibleRoles(player);
+		return roles.length ? roles.join(' - ') : 'No role';
+	}
+
+	function defaultTeamName(index: number) {
+		return `Team ${index + 1}`;
+	}
+
+	function teamNameInputValue(team: Team, index: number) {
+		const fallback = defaultTeamName(index);
+		return team.name?.trim().toLowerCase() === fallback.toLowerCase() ? '' : team.name;
+	}
+
+	function commitTeamName(index: number, event: Event) {
+		props.onRenameTeam(index, (event.currentTarget as HTMLInputElement).value);
+	}
+
+	function handleTeamNameKeydown(index: number, event: KeyboardEvent) {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		commitTeamName(index, event);
+		(event.currentTarget as HTMLInputElement).blur();
 	}
 </script>
 
 <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
 	<section class="min-w-0 space-y-4">
-		<div class="flex flex-wrap items-end justify-between gap-3">
-			<div>
-				<p class="text-xs font-semibold text-[var(--color-accent)]">Draft board</p>
-			</div>
-
+		<div class="flex flex-wrap items-center justify-end gap-3">
 			<div class="flex flex-wrap items-center justify-end gap-2">
 				<div class="flex flex-wrap items-center gap-2 rounded-[8px] bg-black/20 p-1">
 					<button
@@ -92,14 +180,6 @@
 						title={canEdit ? 'Remove last team' : 'Sign in as collection admin to edit teams'}
 					>
 						Remove Last
-					</button>
-					<button
-						type="button"
-						class="inline-flex h-8 items-center rounded-[5px] border border-[rgba(185,185,185,0.2)] bg-[var(--surface-card)] px-3 text-xs font-semibold text-white/70 transition hover:border-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-						onclick={props.onAutoBalance}
-						disabled={!canEdit || teams.length === 0}
-					>
-						Auto-Balance
 					</button>
 					<button
 						type="button"
@@ -124,26 +204,31 @@
 			</div>
 		</div>
 
-		<section class="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+		<section class="draft-team-grid">
 			{#each teams as team, index}
 				{@const captain = captainOf(team)}
 				{@const multiSearchUrl = toOpggMultiUrl(team)}
-				<article
-					class="surface-card flex min-h-[14rem] flex-col p-3 transition hover:border-[rgba(156,106,255,0.42)]"
-				>
+				<article class="draft-team-card surface-card">
 					<header class="mb-3 flex items-start justify-between gap-3">
-						<div class="min-w-0">
-							<div class="flex items-center gap-2">
-								<h2 class="truncate text-sm font-semibold text-white">{team.name}</h2>
-								<span class="text-[11px] font-semibold text-white/38">
-									{assignedCount(team)}/{coreRoles.length}
-								</span>
-							</div>
+						<div class="min-w-0 flex-1">
+							<label class="team-name-field">
+								<span class="sr-only">Team {index + 1} name</span>
+								<input
+									type="text"
+									value={teamNameInputValue(team, index)}
+									placeholder={defaultTeamName(index)}
+									disabled={!canEdit}
+									autocomplete="off"
+									spellcheck="false"
+									onblur={(event) => commitTeamName(index, event)}
+									onkeydown={(event) => handleTeamNameKeydown(index, event)}
+								/>
+							</label>
 							<p class="mt-1 truncate text-xs text-[var(--text-muted)]">
 								Captain:
 								<span class="font-semibold text-[var(--color-accent-soft)]">
 									{#if captain}
-										{captain.twitchUsername || captain.riotId}
+										{draftPlayerDisplayName(captain)}
 									{:else}
 										Unassigned
 									{/if}
@@ -212,6 +297,7 @@
 
 					<TeamCard
 						{team}
+						suggestions={playerPool}
 						compact
 						shell={false}
 						readOnly={!canEdit}
@@ -223,44 +309,111 @@
 	</section>
 
 	<aside class="min-w-0 xl:sticky xl:top-24 xl:self-start">
-		<Panel
-			title="Player Pool"
-			description="Filter, drag, and assign players without leaving the board."
-			accent="purple"
-			bodyClass="p-4"
-		>
-			<form class="grid gap-3">
-				<label class="ui-label">
-					Search
+		<Panel title="Player Pool" accent="purple" bodyClass="p-4">
+			<form class="player-pool-controls">
+				<label class="player-search-field">
+					<span class="sr-only">Search player pool</span>
 					<input
 						class="ui-input w-full"
 						type="search"
-						placeholder="Twitch or Riot ID"
+						placeholder="Riot ID"
 						value={settings.searchTerm}
 						oninput={handleSearchInput}
+						aria-label="Search player pool by Riot ID"
 					/>
 				</label>
 
-				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-					<label class="ui-label">
-						Primary Role
-						<select class="ui-input w-full" value={settings.roleFilter} onchange={handleRoleChange}>
-							<option value="All">All Roles</option>
-							<option value="Top">Top</option>
-							<option value="Jungle">Jungle</option>
-							<option value="Middle">Middle</option>
-							<option value="Bot">Bot</option>
-							<option value="Support">Support</option>
-						</select>
-					</label>
-					<label class="ui-label">
-						Rank
-						<select class="ui-input w-full" value={rankSelected} onchange={handleRankChange}>
-							{#each rankFilterOptions as rank}
-								<option value={rank}>{rank === 'All' ? 'All Ranks' : rank}</option>
+				<div class="filter-toolbar" aria-label="Player pool filters">
+					<span class="filter-count">Filters ({activeFilterCount})</span>
+
+					<details class="filter-menu">
+						<summary aria-label={`Role filters: ${roleFilterSummary(selectedRoles)}`}>
+							<span class="filter-menu__label">Role</span>
+							<strong class="filter-menu__value">
+								{#if selectedRoles.length === 0}
+									All Roles
+								{:else if selectedRoles.length <= 2}
+									<span class="filter-summary-icons" aria-hidden="true">
+										{#each selectedRoles as role}
+											<span class="filter-summary-icon filter-summary-icon--role" title={role}>
+												<RoleIcon {role} />
+											</span>
+										{/each}
+									</span>
+								{:else}
+									{selectedRoles.length} roles
+								{/if}
+							</strong>
+							<span class="filter-menu__chevron" aria-hidden="true"></span>
+						</summary>
+						<div class="filter-popover" role="group" aria-label="Role filters">
+							{#each roleFilterOptions as role}
+								<label class="filter-option" for={roleCheckboxId(role)}>
+									<input
+										id={roleCheckboxId(role)}
+										type="checkbox"
+										checked={selectedRoles.includes(role)}
+										aria-label={`Role ${role}`}
+										onchange={(event) => handleRoleToggle(role, event)}
+									/>
+									<span class="filter-role-icon" aria-hidden="true">
+										<RoleIcon {role} />
+									</span>
+									<span>{role}</span>
+								</label>
 							{/each}
-						</select>
-					</label>
+						</div>
+					</details>
+
+					<details class="filter-menu filter-menu--rank">
+						<summary aria-label={`Rank filters: ${rankFilterSummary(selectedRanks)}`}>
+							<span class="filter-menu__label">Rank</span>
+							<strong class="filter-menu__value">
+								{#if selectedRanks.length === 0}
+									All
+								{:else if selectedRanks.length <= 2}
+									<span class="filter-summary-icons" aria-hidden="true">
+										{#each selectedRanks as rank}
+											<span class="filter-summary-icon filter-summary-icon--rank" title={rank}>
+												<RankIcon {rank} />
+											</span>
+										{/each}
+									</span>
+								{:else}
+									{selectedRanks.length} ranks
+								{/if}
+							</strong>
+							<span class="filter-menu__chevron" aria-hidden="true"></span>
+						</summary>
+						<div class="filter-popover" role="group" aria-label="Rank filters">
+							{#each rankCheckboxOptions as rank}
+								<label class="filter-option filter-option--rank" for={rankCheckboxId(rank)}>
+									<input
+										id={rankCheckboxId(rank)}
+										type="checkbox"
+										checked={selectedRanks.includes(rank)}
+										aria-label={`Rank ${rank}`}
+										onchange={(event) => handleRankToggle(rank, event)}
+									/>
+									<span class="filter-rank-icon" title={rank} aria-hidden="true">
+										<RankIcon {rank} />
+									</span>
+									<span class="sr-only">{rankAbbreviation(rank)}</span>
+								</label>
+							{/each}
+						</div>
+					</details>
+
+					<button
+						type="button"
+						class="filter-reset"
+						disabled={activeFilterCount === 0}
+						onclick={resetFilters}
+						aria-label="Reset player pool filters"
+						title="Reset player pool filters"
+					>
+						<FunnelX size={15} strokeWidth={2.25} />
+					</button>
 				</div>
 			</form>
 
@@ -278,71 +431,75 @@
 			{#if displayPlayers.length === 0}
 				<p class="ui-empty-state mt-4 px-4 py-6">No players match the current filters.</p>
 			{:else}
-				<ul class="scrollbar-theme mt-4 max-h-[46rem] space-y-2 overflow-y-auto pr-1">
+				<ul class="player-pool-list scrollbar-theme">
 					{#each displayPlayers as player}
 						{@const opggUrl = toOpggUrl(player.riotId)}
+						{@const visibleRoles = playerVisibleRoles(player)}
+						{@const playerName = draftPlayerDisplayName(player)}
 						<li>
-							<button
-								type="button"
-								class="group relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] border border-[rgba(185,185,185,0.16)] bg-black/28 px-3 py-2 text-left transition hover:border-[var(--color-accent)] hover:bg-[rgba(156,106,255,0.08)] focus:outline-none"
-								aria-label="Drag {player.twitchUsername || player.riotId}"
+							<div
+								role="group"
+								class="player-pool-card"
+								aria-label="Drag {playerName}"
+								title="Drag {playerName}"
 								draggable="true"
 								ondragstart={(event) => props.onDragStart(player, event)}
 							>
-								<div class="min-w-0">
-									<p class="truncate text-sm font-semibold text-white">
-										{player.twitchUsername || player.riotId}
+								<div class="player-pool-card__main">
+									<p class="player-pool-card__name">
+										{playerName}
 									</p>
-									<p class="truncate text-xs text-white/45">{player.riotId}</p>
-									<p class="mt-1 truncate text-xs text-[var(--color-accent-soft)]">
-										{player.primaryRole}
-										{#if player.secondaryRole && player.secondaryRole !== 'N/A'}
-											- {player.secondaryRole}
+									<div class="player-pool-card__meta">
+										<p class="player-pool-card__roles" aria-label={playerRoleLabel(player)}>
+											{#each visibleRoles as role}
+												<span class="player-role-chip" title={role} aria-hidden="true">
+													<RoleIcon {role} />
+												</span>
+											{/each}
+										</p>
+										{#if opggUrl}
+											<a
+												class="player-pool-opgg"
+												href={opggUrl}
+												target="_blank"
+												rel="noopener noreferrer"
+												aria-label="Open OP.GG for {playerName}"
+												draggable="false"
+												onmousedown={(event) => event.stopPropagation()}
+												onclick={(event) => event.stopPropagation()}
+												ondragstart={(event) => event.stopPropagation()}
+											>
+												<svg
+													width="11"
+													height="11"
+													viewBox="0 0 24 24"
+													fill="none"
+													aria-hidden="true"
+												>
+													<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+													<path
+														d="M20 20L16.65 16.65"
+														stroke="currentColor"
+														stroke-width="2"
+														stroke-linecap="round"
+													/>
+												</svg>
+											</a>
 										{/if}
-									</p>
+									</div>
 								</div>
 
-								<div class="flex shrink-0 flex-col items-end gap-2">
-									{#if player.peakRank}
-										<span
-											class={`rounded-[4px] border bg-black/65 px-1.5 py-[1px] text-[10px] ${rankBadgeClasses(
-												player.peakRank
-											)}`}
-										>
-											{player.peakRank}
-										</span>
-									{/if}
-									{#if opggUrl}
-										<a
-											class="inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[rgba(156,106,255,0.35)] bg-[var(--surface-accent-muted)] text-white/70 hover:border-[var(--color-accent)] hover:text-white"
-											href={opggUrl}
-											target="_blank"
-											rel="noopener noreferrer"
-											aria-label="Open OP.GG for {player.riotId}"
-											draggable="false"
-											onmousedown={(event) => event.stopPropagation()}
-											onclick={(event) => event.stopPropagation()}
-											ondragstart={(event) => event.stopPropagation()}
-										>
-											<svg
-												width="12"
-												height="12"
-												viewBox="0 0 24 24"
-												fill="none"
-												aria-hidden="true"
-											>
-												<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-												<path
-													d="M20 20L16.65 16.65"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-												/>
-											</svg>
-										</a>
-									{/if}
-								</div>
-							</button>
+								{#if player.peakRank}
+									<span
+										class={`player-rank-badge ${rankBadgeClasses(player.peakRank)}`}
+										title={player.peakRank}
+										aria-label={player.peakRank}
+									>
+										<RankIcon rank={player.peakRank} />
+										<span class="sr-only">{rankAbbreviation(player.peakRank)}</span>
+									</span>
+								{/if}
+							</div>
 						</li>
 					{/each}
 				</ul>

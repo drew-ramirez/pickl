@@ -21,6 +21,7 @@
 	import {
 		assignedCount,
 		buildTournamentTeamsPayload,
+		draftPlayerDisplayName,
 		normalizeStageId,
 		sanitizeName,
 		type RankFilter
@@ -69,23 +70,22 @@
 
 	const {
 		teams,
-		filteredPlayers,
 		settings,
 		draftMode,
 		lobby,
 		balanceSummary,
 		mode,
+		assignedIds,
 
 		// team actions
 		assignToSlot,
 		resetTeams,
 		addTeam,
 		removeTeam,
-		autoBalance,
+		renameTeam,
 
 		// controller filters (rank handled locally below)
 		setSearchTerm,
-		setRoleFilter,
 		setDraftMode,
 		importLobbyText,
 		toggleLobbyPlayerRole,
@@ -103,6 +103,7 @@
 
 		start
 	} = share;
+	const playerPool = share.playerPool;
 
 	const visibleRankBucketOptions = rankBucketOptions.filter(
 		(option) => option.value !== 'Unranked'
@@ -254,10 +255,24 @@
 		}
 	}
 
-	let rankSelected: RankFilter = 'All';
+	let roleSelected: Role[] = [];
+	let rankSelected: RankFilter[] = [];
 
-	function setTournamentRankFilter(rank: RankFilter) {
-		rankSelected = rank;
+	$: tournamentAvailablePlayers = playerPool
+		.filter((player) => !$assignedIds.has(lobbyIdentityKey(player.riotId)))
+		.filter((player) =>
+			[draftPlayerDisplayName(player), player.riotId]
+				.join(' ')
+				.toLowerCase()
+				.includes($settings.searchTerm.toLowerCase())
+		);
+
+	function setTournamentRoleFilters(roles: Role[]) {
+		roleSelected = roles;
+	}
+
+	function setTournamentRankFilters(ranks: RankFilter[]) {
+		rankSelected = ranks;
 	}
 
 	function setTournamentStageFormat(value: string) {
@@ -480,6 +495,13 @@
 		void broadcastDraftBoard();
 	}
 
+	function renameDraftTeam(index: number, value: string) {
+		if (!canManageTournamentTeams) return;
+		const fallback = `Team ${index + 1}`;
+		renameTeam(index, sanitizeName(value) || fallback);
+		void broadcastDraftBoard();
+	}
+
 	function removeLastDraftTeam() {
 		removeDraftTeam(Math.max(0, $teams.length - 1));
 	}
@@ -523,10 +545,6 @@
 			showInhouseMatchModal = result.ok;
 			return;
 		}
-
-		if (!canEditDraft || $teams.length === 0) return;
-		autoBalance();
-		void broadcastDraftBoard();
 	}
 
 	let eventSource: EventSource | null = null;
@@ -561,15 +579,17 @@
 	{#if activeDraftMode === 'tournament'}
 		<TournamentDraftBoard
 			teams={$teams}
-			players={$filteredPlayers}
+			players={tournamentAvailablePlayers}
+			{playerPool}
 			settings={$settings}
 			canEdit={canEditDraft}
 			canSaveTournament={allTeamsFilled}
-			{rankSelected}
+			selectedRoles={roleSelected}
+			selectedRanks={rankSelected}
 			onAddTeam={addDraftTeam}
 			onRemoveLastTeam={removeLastDraftTeam}
 			onRemoveTeam={removeDraftTeam}
-			onAutoBalance={autoBalanceDraftBoard}
+			onRenameTeam={renameDraftTeam}
 			onReset={resetDraftBoard}
 			onSave={openSaveDraftModal}
 			onAssign={(teamIndex, role, player) => {
@@ -577,8 +597,8 @@
 				void broadcastDraftBoard();
 			}}
 			onSearchChange={setSearchTerm}
-			onRoleChange={setRoleFilter}
-			onRankChange={setTournamentRankFilter}
+			onRoleChange={setTournamentRoleFilters}
+			onRankChange={setTournamentRankFilters}
 			onDragStart={dragStart}
 		/>
 	{:else}
