@@ -1,0 +1,17 @@
+services:
+  pickl-web:
+    container_name: pickl-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pickl-web:latest
+    restart: unless-stopped
+    env_file:
+      - ${PICKL_WEB_ENV_FILE:-/opt/pickl/web.env}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      ORIGIN: https://pickl.lol
+    ports:
+      - '127.0.0.1:3000:3000'

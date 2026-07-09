@@ -1,0 +1,14 @@
+node_modules
+build
+.svelte-kit
+.vercel
+.wrangler
+.vitest-attachments
+.tmp
+storybook-static
+storybook.*.log
+npm-debug.log*
+.env
+.env.*
+Dockerfile
+.dockerignore
