@@ -119,12 +119,37 @@ export function buildTournamentTeamsPayload(teams: Team[]) {
 				return {
 					role,
 					riotId: riotId && riotId.length ? riotId : null,
-					twitchUsername: twitchUsername && twitchUsername.length ? twitchUsername : null
+					twitchUsername: twitchUsername && twitchUsername.length ? twitchUsername : null,
+					puuid:
+						typeof player.puuid === 'string' && player.puuid.trim().length
+							? player.puuid.trim()
+							: null,
+					summonerName:
+						typeof player.summonerName === 'string' && player.summonerName.trim().length
+							? player.summonerName.trim()
+							: null,
+					tagLine:
+						typeof player.tagLine === 'string' && player.tagLine.trim().length
+							? player.tagLine.trim()
+							: null,
+					profileIconId:
+						typeof player.profileIconId === 'number' && Number.isFinite(player.profileIconId)
+							? player.profileIconId
+							: null
 				};
 			})
 			.filter(
-				(player): player is { role: Role; riotId: string | null; twitchUsername: string | null } =>
-					Boolean(player)
+				(
+					player
+				): player is {
+					role: Role;
+					riotId: string | null;
+					twitchUsername: string | null;
+					puuid: string | null;
+					summonerName: string | null;
+					tagLine: string | null;
+					profileIconId: number | null;
+				} => Boolean(player)
 			)
 	}));
 }

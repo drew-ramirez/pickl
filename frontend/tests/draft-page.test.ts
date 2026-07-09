@@ -58,7 +58,11 @@ describe('draft page helpers', () => {
 		team.slots.Top = player({
 			riotId: ' Top Player#NA1 ',
 			twitchUsername: ' TopUser ',
-			primaryRole: 'Top'
+			primaryRole: 'Top',
+			puuid: 'puuid-top',
+			summonerName: 'Top Player',
+			tagLine: 'NA1',
+			profileIconId: 456
 		});
 		team.slots.Jungle = player({
 			riotId: '   ',
@@ -71,8 +75,24 @@ describe('draft page helpers', () => {
 				id: 'team-1',
 				name: 'Team One',
 				players: [
-					{ role: 'Top', riotId: 'Top Player#NA1', twitchUsername: 'TopUser' },
-					{ role: 'Jungle', riotId: null, twitchUsername: null }
+					{
+						role: 'Top',
+						riotId: 'Top Player#NA1',
+						twitchUsername: 'TopUser',
+						puuid: 'puuid-top',
+						summonerName: 'Top Player',
+						tagLine: 'NA1',
+						profileIconId: 456
+					},
+					{
+						role: 'Jungle',
+						riotId: null,
+						twitchUsername: null,
+						puuid: null,
+						summonerName: null,
+						tagLine: null,
+						profileIconId: null
+					}
 				]
 			}
 		]);
