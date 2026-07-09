@@ -28,6 +28,14 @@ export const load: LayoutServerLoad = async (event) =>
 		collectionId: event.params.collectionId ?? 'default'
 	});
 
+function createFallbackCollection(collectionId: string) {
+	return {
+		collectionId,
+		name: collectionId === 'default' ? FALLBACK_NAME : collectionId,
+		collectionTheme: null
+	};
+}
+
 async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerLoad>[0]) {
 	const collectionId = params.collectionId ?? 'default';
 	const session = locals.session;
@@ -84,10 +92,7 @@ async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerL
 
 	if (!hasMongoConfiguration()) {
 		return {
-			collection: {
-				collectionId,
-				name: collectionId === 'default' ? FALLBACK_NAME : collectionId
-			},
+			collection: createFallbackCollection(collectionId),
 			tournaments: [],
 			viewer,
 			hasCollectionAccess,
@@ -120,9 +125,34 @@ async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerL
 		logCacheMetric('collection', 'miss', tournamentsKey);
 	}
 
-	const existing = await getCollectionById(collectionId);
+	let existing: Awaited<ReturnType<typeof getCollectionById>> | null = null;
+	try {
+		existing = await getCollectionById(collectionId);
+	} catch (error) {
+		console.warn('[collections] Failed to load collection metadata from MongoDB', {
+			collectionId,
+			error
+		});
+		return {
+			collection: createFallbackCollection(collectionId),
+			tournaments: [],
+			viewer,
+			hasCollectionAccess,
+			isCollectionAdmin,
+			assets
+		};
+	}
+
 	if (existing) {
-		const tournaments = await listTournaments(collectionId);
+		let tournaments: Awaited<ReturnType<typeof listTournaments>> = [];
+		try {
+			tournaments = await listTournaments(collectionId);
+		} catch (error) {
+			console.warn('[collections] Failed to load tournaments from MongoDB', {
+				collectionId,
+				error
+			});
+		}
 
 		if (redisAvailable) {
 			void redisSet(metaKey, existing, { ttlSeconds: COLLECTION_TTL_SECONDS }).catch((err) =>
@@ -149,11 +179,25 @@ async function loadCollectionLayout({ params, locals }: Parameters<LayoutServerL
 
 	if (collectionId === 'default') {
 		// Auto-provision a default collection the first time it is accessed.
-		const created = await upsertCollection({
-			collectionId: 'default',
-			name: FALLBACK_NAME
-		});
-		const tournaments = await listTournaments('default');
+		let created: Awaited<ReturnType<typeof upsertCollection>>;
+		let tournaments: Awaited<ReturnType<typeof listTournaments>> = [];
+		try {
+			created = await upsertCollection({
+				collectionId: 'default',
+				name: FALLBACK_NAME
+			});
+			tournaments = await listTournaments('default');
+		} catch (error) {
+			console.warn('[collections] Failed to provision default collection in MongoDB', error);
+			return {
+				collection: createFallbackCollection(collectionId),
+				tournaments,
+				viewer,
+				hasCollectionAccess,
+				isCollectionAdmin,
+				assets
+			};
+		}
 
 		if (redisAvailable) {
 			void redisSet(metaKey, created, { ttlSeconds: COLLECTION_TTL_SECONDS }).catch((err) =>

@@ -19,12 +19,16 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 
 	let collections: LandingCollection[] = [];
 	if (hasMongoConfiguration()) {
-		const listed = await listCollections();
-		collections = listed.map(({ collectionId, name, collectionTheme }) => ({
-			collectionId,
-			name,
-			collectionTheme: collectionTheme ?? null
-		}));
+		try {
+			const listed = await listCollections();
+			collections = listed.map(({ collectionId, name, collectionTheme }) => ({
+				collectionId,
+				name,
+				collectionTheme: collectionTheme ?? null
+			}));
+		} catch (error) {
+			console.warn('[landing] Failed to load collections from MongoDB', error);
+		}
 	}
 
 	return {
