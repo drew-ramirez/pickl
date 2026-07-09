@@ -1,6 +1,7 @@
 // $lib/controllers/share-controller.ts
 import { derived, get, writable } from 'svelte/store';
 import type { Player, PlayerType, Role } from '$lib/types/player';
+import { createManualDraftPlayer } from '$lib/utils/draft-page';
 import {
 	balanceInhouseTeams,
 	createManualLobbyPlayer,
@@ -343,12 +344,14 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const resolvePlayer = (
 		riotId: string | null | undefined,
-		lobbyPlayers = get(lobby).players
+		lobbyPlayers = get(lobby).players,
+		role: Role = 'N/A'
 	): Player | null => {
 		if (!riotId) return null;
-		const key = lobbyIdentityKey(riotId);
+		const normalizedRiotId = normalizeRiotId(riotId);
+		const key = lobbyIdentityKey(normalizedRiotId);
 		const lobbyPlayer = lobbyPlayers.find((player) => lobbyIdentityKey(player.riotId) === key);
-		return lobbyPlayer ?? playerByRiotId.get(key) ?? null;
+		return lobbyPlayer ?? playerByRiotId.get(key) ?? createManualDraftPlayer(normalizedRiotId, role);
 	};
 
 	const hydratePersistedTeams = (
@@ -364,7 +367,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 			for (const [role, riotId] of Object.entries(team.slots ?? {})) {
 				if (role in base.slots) {
-					base.slots[role as Role] = resolvePlayer(riotId, lobbyPlayers);
+					base.slots[role as Role] = resolvePlayer(riotId, lobbyPlayers, role as Role);
 				}
 			}
 
