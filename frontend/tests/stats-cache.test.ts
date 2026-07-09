@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 	loadGames: vi.fn()
 }));
 
-const { redisGet, redisSet, getStatsSnapshot, saveStatsSnapshot, loadGames } = mocks;
+const { redisGet, redisMGet, redisSet, getStatsSnapshot, saveStatsSnapshot, loadGames } = mocks;
 
 vi.mock('$lib/server/redis', () => ({
 	redisAvailable: true,
@@ -137,6 +137,7 @@ describe('stats cache behavior', () => {
 		invalidateStatsCache();
 		clearCacheVersionMemoForTests();
 		redisSet.mockResolvedValue(true);
+		redisMGet.mockResolvedValue([]);
 		saveStatsSnapshot.mockResolvedValue(undefined);
 		loadGames.mockResolvedValue([loadedGame()]);
 	});
@@ -159,6 +160,7 @@ describe('stats cache behavior', () => {
 	});
 
 	it('uses Redis for partial section stats', async () => {
+		redisMGet.mockResolvedValue([7, 7]);
 		redisGet.mockImplementation(async (key: string) => {
 			if (key.includes(':version:')) return 7;
 			if (key.includes(':stats:') && key.includes('sections~3aplayers')) {
@@ -175,6 +177,7 @@ describe('stats cache behavior', () => {
 	});
 
 	it('uses versioned Mongo snapshots for partial section stats after Redis misses', async () => {
+		redisMGet.mockResolvedValue([9, 9]);
 		redisGet.mockImplementation(async (key: string) => {
 			if (key.includes(':version:')) return 9;
 			return null;
@@ -190,11 +193,12 @@ describe('stats cache behavior', () => {
 		expect(loadGames).not.toHaveBeenCalled();
 		expect(getStatsSnapshot).toHaveBeenCalledWith(
 			'tcs',
-			'scope=all|section=sections~3aplayers|version=9'
+			'scope=all|section=sections~3aplayers|version=9.9'
 		);
 	});
 
 	it('saves computed partial section stats to versioned Mongo snapshots', async () => {
+		redisMGet.mockResolvedValue([11, 11]);
 		redisGet.mockImplementation(async (key: string) => {
 			if (key.includes(':version:')) return 11;
 			return null;
@@ -207,7 +211,7 @@ describe('stats cache behavior', () => {
 		expect(saveStatsSnapshot).toHaveBeenCalledWith(
 			expect.objectContaining({
 				collectionId: 'tcs',
-				scopeKey: 'scope=all|section=sections~3aplayers|version=11'
+				scopeKey: 'scope=all|section=sections~3aplayers|version=11.11'
 			})
 		);
 	});

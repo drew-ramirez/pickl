@@ -155,11 +155,33 @@ const sanitizePayload = (input: unknown): UpsertTournamentPayload | null => {
 						playerCandidate.twitchUsername.trim().length
 							? playerCandidate.twitchUsername.trim()
 							: null;
+					const puuid =
+						typeof playerCandidate.puuid === 'string' && playerCandidate.puuid.trim().length
+							? playerCandidate.puuid.trim()
+							: null;
+					const summonerName =
+						typeof playerCandidate.summonerName === 'string' &&
+						playerCandidate.summonerName.trim().length
+							? playerCandidate.summonerName.trim()
+							: null;
+					const tagLine =
+						typeof playerCandidate.tagLine === 'string' && playerCandidate.tagLine.trim().length
+							? playerCandidate.tagLine.trim()
+							: null;
+					const profileIconId =
+						typeof playerCandidate.profileIconId === 'number' &&
+						Number.isFinite(playerCandidate.profileIconId)
+							? Math.max(0, Math.trunc(playerCandidate.profileIconId))
+							: null;
 
 					players.push({
 						role,
 						riotId,
-						twitchUsername
+						twitchUsername,
+						puuid,
+						summonerName,
+						tagLine,
+						profileIconId
 					});
 				}
 			}

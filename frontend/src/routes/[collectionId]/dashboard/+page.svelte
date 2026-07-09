@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import type { StatsPageData } from '$lib/server/stats-aggregator';
-	import ChampionAnalyticsPanel from './ChampionAnalyticsPanel.svelte';
-	import OverviewPanel from './OverviewPanel.svelte';
-	import PlayerHighlightsPanel from './PlayerHighlightsPanel.svelte';
-	import TeamPerformancePanel from './TeamPerformancePanel.svelte';
-	import { teamSelectionKey } from './dashboard-helpers';
+	import ChampionAnalyticsPanel from './_components/ChampionAnalyticsPanel.svelte';
+	import OverviewPanel from './_components/OverviewPanel.svelte';
+	import PlayerHighlightsPanel from './_components/PlayerHighlightsPanel.svelte';
+	import TeamPerformancePanel from './_components/TeamPerformancePanel.svelte';
+	import { teamSelectionKey } from './_components/dashboard-helpers';
 
 	const { data } = $props<{
 		data: {

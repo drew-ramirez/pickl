@@ -21,6 +21,12 @@ export function normalizeRiotIdForLink(riotId: string): string {
 	return tag ? `${name}#${tag}` : name;
 }
 
+export function formatRiotIdForDisplay(riotId: string | null | undefined): string {
+	const { name, tag } = splitRiotId(riotId ?? '');
+	if (!name) return '';
+	return tag ? `${name} #${tag}` : name;
+}
+
 export function toOpggUrl(riotId: string, region = 'na') {
 	const { name, tag } = splitRiotId(riotId);
 	if (!name || !tag) return null;

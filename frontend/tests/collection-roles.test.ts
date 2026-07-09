@@ -14,6 +14,7 @@ import {
 	canSubmitPickems,
 	canViewCollectionAdminLogs,
 	getUserCollectionRole,
+	normalizeDiscordUsername,
 	normalizeCollectionPermissions,
 	permissionForRole
 } from '../src/lib/server/mongo/users-repository';
@@ -82,5 +83,11 @@ describe('collection roles', () => {
 				nextRole: 'admin'
 			})
 		).toBe(false);
+	});
+
+	it('normalizes Discord usernames for pending collection grants', () => {
+		expect(normalizeDiscordUsername(' @Arker#1234 ')).toBe('arker');
+		expect(normalizeDiscordUsername('lets_roll_drew')).toBe('lets_roll_drew');
+		expect(normalizeDiscordUsername('   ')).toBeNull();
 	});
 });

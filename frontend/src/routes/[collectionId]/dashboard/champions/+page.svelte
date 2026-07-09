@@ -49,14 +49,16 @@
 
 	const bestChampionBy = (
 		score: (champion: ChampionDetail & { banRate?: string; banRateValue?: number }) => number,
-		filter: (champion: ChampionDetail & { banRate?: string; banRateValue?: number }) => boolean = () =>
-			true
+		filter: (
+			champion: ChampionDetail & { banRate?: string; banRateValue?: number }
+		) => boolean = () => true
 	) =>
 		gridChampions.reduce<(ChampionDetail & { banRate?: string; banRateValue?: number }) | null>(
 			(best, champion) => {
 				if (!filter(champion)) return best;
 				const championScore = score(champion);
-				if (!Number.isFinite(championScore) && championScore !== Number.POSITIVE_INFINITY) return best;
+				if (!Number.isFinite(championScore) && championScore !== Number.POSITIVE_INFINITY)
+					return best;
 				if (!best) return champion;
 				return championScore > score(best) ? champion : best;
 			},
@@ -86,10 +88,7 @@
 			(champion) => percentToNumber(champion.winRate),
 			hasReliableSample
 		);
-		const bestKda = bestChampionBy(
-			(champion) => parseKdaValue(champion.kda),
-			hasReliableSample
-		);
+		const bestKda = bestChampionBy((champion) => parseKdaValue(champion.kda), hasReliableSample);
 		const cards: ChampionSpotlight[] = [];
 
 		if (mostPicked) {
@@ -134,10 +133,6 @@
 </script>
 
 <section class="space-y-6">
-	<header class="space-y-2">
-		<h2 class="text-2xl font-semibold text-zinc-100">Champion Analytics</h2>
-	</header>
-
 	{#if champions.length}
 		{#if championSpotlights.length}
 			<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
@@ -145,7 +140,9 @@
 					<article
 						class={`relative min-h-[7.25rem] overflow-hidden rounded-[8px] border px-4 py-3 ${cardClasses(card.tone)}`}
 					>
-						<div class="relative z-10 flex min-h-[5.75rem] max-w-[calc(100%-6rem)] flex-col justify-between">
+						<div
+							class="relative z-10 flex min-h-[5.75rem] max-w-[calc(100%-6rem)] flex-col justify-between"
+						>
 							<p class="text-xs font-bold text-[var(--color-accent-soft)] uppercase">
 								{card.label}
 							</p>
@@ -160,7 +157,7 @@
 						<div class="absolute top-1/2 right-4 h-20 w-20 -translate-y-1/2 opacity-90">
 							<ChampionIcon
 								champion={card.champion.champion}
-								class="h-full w-full rounded-[8px] border border-black/35 bg-zinc-950/70 [border-radius:8px]"
+								class="h-full w-full [border-radius:8px] rounded-[8px] border border-black/35 bg-zinc-950/70"
 								imageClass="object-cover"
 								framed={false}
 							/>

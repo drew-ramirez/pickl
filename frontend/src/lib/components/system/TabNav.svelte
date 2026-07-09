@@ -22,11 +22,11 @@
 	const dispatch = createEventDispatcher<{ select: { item: TabNavItem } }>();
 
 	const underlineBaseClasses =
-		'relative inline-flex min-h-10 items-center justify-center border-b-2 border-transparent px-0.5 py-2 text-sm transition';
+		'relative inline-flex min-h-10 items-center justify-center border-b-2 [border-bottom-color:transparent] px-0.5 py-2 text-sm transition';
 	const underlineActiveClasses =
-		'border-[var(--color-accent)] font-semibold text-[var(--text-default)]';
+		'font-bold text-[var(--color-accent)] [border-bottom-color:var(--color-accent)]';
 	const underlineInactiveClasses =
-		'text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-default)]';
+		'font-bold text-[rgba(226,232,255,0.86)] hover:text-[rgb(216,204,255)] hover:[border-bottom-color:rgba(99,102,241,0.88)]';
 	const pillBaseClasses =
 		'inline-flex min-h-10 items-center justify-center rounded-[5px] border px-4 py-2 text-sm transition';
 	const pillActiveClasses =
@@ -36,9 +36,7 @@
 	const disabledClasses = 'pointer-events-none cursor-not-allowed opacity-45';
 
 	const baseClasses = $derived(variant === 'pills' ? pillBaseClasses : underlineBaseClasses);
-	const activeClasses = $derived(
-		variant === 'pills' ? pillActiveClasses : underlineActiveClasses
-	);
+	const activeClasses = $derived(variant === 'pills' ? pillActiveClasses : underlineActiveClasses);
 	const inactiveClasses = $derived(
 		variant === 'pills' ? pillInactiveClasses : underlineInactiveClasses
 	);

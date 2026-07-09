@@ -1,5 +1,5 @@
 <script lang="ts">
-	import BracketPage from './BracketPage.svelte';
+	import BracketPage from './_components/BracketPage.svelte';
 
 	type IncomingTournament = {
 		tournamentId: string;

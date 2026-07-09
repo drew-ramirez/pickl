@@ -4,6 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
 import {
 	GridFSBucket,
 	MongoClient,
@@ -18,7 +19,7 @@ import { safeParserError } from '../src/lib/server/parser-input';
 
 type ParserJobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
 
-type ParserJobFile = {
+export type ParserJobFile = {
 	fileId: ObjectId;
 	slot: number;
 	name: string;
@@ -43,8 +44,23 @@ const {
 	MONGODB_PARSE_JOB_FILES_BUCKET = 'parse_job_files'
 } = process.env;
 
+const MIN_PARSER_TIMEOUT_MS = 60_000;
+const DEFAULT_PARSER_TIMEOUT_MS = 1000 * 60 * 12;
+
+export function parserTimeoutMsFromEnv(value: string | undefined): number {
+	const parsed = Number(value ?? DEFAULT_PARSER_TIMEOUT_MS);
+	return Math.max(
+		MIN_PARSER_TIMEOUT_MS,
+		Number.isFinite(parsed) ? parsed : DEFAULT_PARSER_TIMEOUT_MS
+	);
+}
+
+const parserTimeoutMs = parserTimeoutMsFromEnv(process.env.PARSER_WORKER_TIMEOUT_MS);
 const pollMs = Math.max(1000, Number(process.env.PARSER_WORKER_POLL_MS ?? 3000));
-const lockMs = Math.max(30_000, Number(process.env.PARSER_WORKER_LOCK_MS ?? 1000 * 60 * 5));
+const lockMs = Math.max(
+	30_000,
+	Number(process.env.PARSER_WORKER_LOCK_MS ?? parserTimeoutMs + 60_000)
+);
 const maxAttempts = Math.max(1, Number(process.env.PARSER_WORKER_MAX_ATTEMPTS ?? 3));
 const once = process.argv.includes('--once');
 
@@ -55,9 +71,12 @@ function requireMongoUri(): string {
 	return MONGODB_URI.trim();
 }
 
-function fileNameForSlot(file: ParserJobFile): string {
+const parserPageNamesBySlot = ['scoreboard', 'stats1', 'stats2', 'stats3'] as const;
+
+export function fileNameForSlot(file: ParserJobFile): string {
 	const ext = path.extname(file.name) || '.png';
-	return `${String(file.slot).padStart(2, '0')}${ext}`;
+	const pageName = parserPageNamesBySlot[file.slot] ?? String(file.slot).padStart(2, '0');
+	return `${pageName}${ext}`;
 }
 
 function unwrapFindOneAndUpdateResult<T>(result: T | { value?: T | null } | null): T | null {
@@ -167,7 +186,7 @@ async function runJob(
 		await mkdir(imagesDir, { recursive: true });
 		await downloadFiles(bucket, job, imagesDir);
 		await writeFile(configPath, JSON.stringify(job.config, null, 2), 'utf-8');
-		await runParserCli({ imagesDir, configPath, outPath });
+		await runParserCli({ imagesDir, configPath, outPath, timeoutMs: parserTimeoutMs });
 		const output = JSON.parse(await readFile(outPath, 'utf-8')) as Record<string, unknown>;
 		await markSucceeded(collection, job, output);
 		console.info(`[parser-worker] completed job ${job._id.toString()}`);
@@ -219,7 +238,9 @@ async function main() {
 	}
 }
 
-main().catch((error) => {
-	console.error('[parser-worker] stopped:', error instanceof Error ? error.message : error);
-	process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main().catch((error) => {
+		console.error('[parser-worker] stopped:', error instanceof Error ? error.message : error);
+		process.exitCode = 1;
+	});
+}

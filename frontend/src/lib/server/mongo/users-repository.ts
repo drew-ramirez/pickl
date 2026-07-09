@@ -69,7 +69,17 @@ export interface UserDocument extends Document {
 	pickems?: UserPickems;
 	createdAt?: Date;
 	updatedAt?: Date;
-	lastLoginAt?: Date;
+}
+
+export interface PendingCollectionMemberDocument extends Document {
+	collectionId: string;
+	username: string;
+	normalizedUsername: string;
+	role: CollectionRole;
+	createdBy?: string | null;
+	createdByName?: string | null;
+	createdAt?: Date;
+	updatedAt?: Date;
 }
 
 export interface UpsertDiscordUserPayload {
@@ -102,13 +112,27 @@ function getCollectionName(): string {
 	return process.env.MONGODB_USERS_COLLECTION || 'users';
 }
 
+function getPendingCollectionMembersName(): string {
+	return process.env.MONGODB_PENDING_COLLECTION_MEMBERS_COLLECTION || 'pending_collection_members';
+}
+
 const USER_INDEXES: IndexDescription[] = [
 	{ key: { userId: 1 }, name: 'users_user_id', unique: true },
 	{ key: { collections: 1 }, name: 'users_collections' },
 	{ key: { 'collectionPermissions.$**': 1 }, name: 'users_collection_permissions' }
 ];
 
+const PENDING_COLLECTION_MEMBER_INDEXES: IndexDescription[] = [
+	{
+		key: { collectionId: 1, normalizedUsername: 1 },
+		name: 'pending_members_collection_username',
+		unique: true
+	},
+	{ key: { normalizedUsername: 1 }, name: 'pending_members_username' }
+];
+
 let userIndexesPromise: Promise<void> | null = null;
+let pendingCollectionMemberIndexesPromise: Promise<void> | null = null;
 
 export async function ensureUserIndexes(): Promise<void> {
 	if (!userIndexesPromise) {
@@ -130,10 +154,42 @@ function scheduleUserIndexes(): void {
 	});
 }
 
+export async function ensurePendingCollectionMemberIndexes(): Promise<void> {
+	if (!pendingCollectionMemberIndexesPromise) {
+		pendingCollectionMemberIndexesPromise = getDatabase()
+			.then((db) =>
+				db
+					.collection<PendingCollectionMemberDocument>(getPendingCollectionMembersName())
+					.createIndexes(PENDING_COLLECTION_MEMBER_INDEXES)
+			)
+			.then(() => undefined)
+			.catch((error) => {
+				pendingCollectionMemberIndexesPromise = null;
+				throw error;
+			});
+	}
+
+	return pendingCollectionMemberIndexesPromise;
+}
+
+function schedulePendingCollectionMemberIndexes(): void {
+	void ensurePendingCollectionMemberIndexes().catch((error) => {
+		console.warn('[users-repository] Failed to ensure pending member indexes', error);
+	});
+}
+
 async function getUsersCollection(): Promise<Collection<UserDocument>> {
 	const db = await getDatabase();
 	scheduleUserIndexes();
 	return db.collection<UserDocument>(getCollectionName());
+}
+
+async function getPendingCollectionMembersCollection(): Promise<
+	Collection<PendingCollectionMemberDocument>
+> {
+	const db = await getDatabase();
+	schedulePendingCollectionMemberIndexes();
+	return db.collection<PendingCollectionMemberDocument>(getPendingCollectionMembersName());
 }
 
 function normalizeCollections(collections: string[] | undefined): string[] {
@@ -145,6 +201,26 @@ function normalizeCollections(collections: string[] | undefined): string[] {
 				.map((value) => value.trim())
 		)
 	);
+}
+
+function stripLegacyDiscordDiscriminator(username: string): string {
+	return username.replace(/#\d{4}$/u, '');
+}
+
+export function normalizeDiscordUsername(value: unknown): string | null {
+	if (typeof value !== 'string') return null;
+	const trimmed = stripLegacyDiscordDiscriminator(value.trim().replace(/^@+/u, '')).trim();
+	return trimmed.length ? trimmed.toLowerCase() : null;
+}
+
+function displayDiscordUsername(value: unknown): string | null {
+	if (typeof value !== 'string') return null;
+	const trimmed = stripLegacyDiscordDiscriminator(value.trim().replace(/^@+/u, '')).trim();
+	return trimmed.length ? trimmed : null;
+}
+
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function normalizeCollectionPermissions(
@@ -209,6 +285,16 @@ export interface PickemStanding {
 export async function getUserById(userId: string): Promise<UserDocument | null> {
 	const collection = await getUsersCollection();
 	const document = await collection.findOne({ userId });
+	return document ?? null;
+}
+
+export async function getUserByDiscordUsername(username: string): Promise<UserDocument | null> {
+	const normalizedUsername = normalizeDiscordUsername(username);
+	if (!normalizedUsername) return null;
+	const collection = await getUsersCollection();
+	const document = await collection.findOne({
+		username: { $regex: `^${escapeRegExp(normalizedUsername)}$`, $options: 'i' }
+	});
 	return document ?? null;
 }
 
@@ -401,8 +487,7 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 			avatar: payload.avatar ?? null,
 			email: payload.email ?? null,
 			collections,
-			updatedAt: now,
-			lastLoginAt: now
+			updatedAt: now
 		},
 		$setOnInsert: {
 			userId: payload.userId,
@@ -433,8 +518,7 @@ export async function upsertDiscordUser(payload: UpsertDiscordUserPayload): Prom
 		collections,
 		collectionPermissions: collectionPermissions === undefined ? undefined : collectionPermissions,
 		createdAt: now,
-		updatedAt: now,
-		lastLoginAt: now
+		updatedAt: now
 	};
 }
 
@@ -642,7 +726,17 @@ export interface CollectionMemberSummary {
 	role: CollectionRole;
 	createdAt?: Date;
 	updatedAt?: Date;
-	lastLoginAt?: Date;
+}
+
+export interface PendingCollectionMemberSummary {
+	collectionId: string;
+	username: string;
+	normalizedUsername: string;
+	role: CollectionRole;
+	createdBy?: string | null;
+	createdByName?: string | null;
+	createdAt?: Date;
+	updatedAt?: Date;
 }
 
 function toCollectionMemberSummary(
@@ -660,8 +754,7 @@ function toCollectionMemberSummary(
 		email: user.email ?? null,
 		role,
 		createdAt: user.createdAt,
-		updatedAt: user.updatedAt,
-		lastLoginAt: user.lastLoginAt
+		updatedAt: user.updatedAt
 	};
 }
 
@@ -688,8 +781,7 @@ export async function listCollectionMembers(
 					collections: 1,
 					collectionPermissions: 1,
 					createdAt: 1,
-					updatedAt: 1,
-					lastLoginAt: 1
+					updatedAt: 1
 				}
 			}
 		)
@@ -698,6 +790,121 @@ export async function listCollectionMembers(
 	return users
 		.map((user) => toCollectionMemberSummary(user, trimmedId))
 		.filter((user): user is CollectionMemberSummary => Boolean(user));
+}
+
+function toPendingCollectionMemberSummary(
+	document: WithId<PendingCollectionMemberDocument> | PendingCollectionMemberDocument
+): PendingCollectionMemberSummary {
+	return {
+		collectionId: document.collectionId,
+		username: document.username,
+		normalizedUsername: document.normalizedUsername,
+		role: document.role,
+		createdBy: document.createdBy ?? null,
+		createdByName: document.createdByName ?? null,
+		createdAt: document.createdAt,
+		updatedAt: document.updatedAt
+	};
+}
+
+export async function listPendingCollectionMembers(
+	collectionId: string
+): Promise<PendingCollectionMemberSummary[]> {
+	const trimmedId = collectionId.trim();
+	if (!trimmedId.length) return [];
+	const collection = await getPendingCollectionMembersCollection();
+	const documents = await collection
+		.find({ collectionId: trimmedId })
+		.sort({ username: 1 })
+		.toArray();
+	return documents.map(toPendingCollectionMemberSummary);
+}
+
+export async function upsertPendingCollectionMemberByUsername(input: {
+	collectionId: string;
+	username: string;
+	role: CollectionRole;
+	createdBy?: string | null;
+	createdByName?: string | null;
+}): Promise<PendingCollectionMemberSummary | null> {
+	const collectionId = input.collectionId.trim();
+	const username = displayDiscordUsername(input.username);
+	const normalizedUsername = normalizeDiscordUsername(input.username);
+	if (!collectionId || !username || !normalizedUsername) return null;
+
+	const collection = await getPendingCollectionMembersCollection();
+	const now = new Date();
+	await collection.updateOne(
+		{ collectionId, normalizedUsername },
+		{
+			$set: {
+				collectionId,
+				username,
+				normalizedUsername,
+				role: input.role,
+				createdBy: input.createdBy ?? null,
+				createdByName: input.createdByName ?? null,
+				updatedAt: now
+			},
+			$setOnInsert: { createdAt: now }
+		},
+		{ upsert: true }
+	);
+
+	const document = await collection.findOne({ collectionId, normalizedUsername });
+	return document ? toPendingCollectionMemberSummary(document) : null;
+}
+
+function higherCollectionRole(a: CollectionRole | null, b: CollectionRole): CollectionRole {
+	return a && ROLE_RANK[a] >= ROLE_RANK[b] ? a : b;
+}
+
+export async function applyPendingCollectionPermissionsForDiscordUser(
+	userId: string,
+	username: string
+): Promise<UserDocument | null> {
+	const normalizedUsername = normalizeDiscordUsername(username);
+	if (!normalizedUsername) return getUserById(userId);
+
+	const [usersCollection, pendingCollection] = await Promise.all([
+		getUsersCollection(),
+		getPendingCollectionMembersCollection()
+	]);
+	const pending = await pendingCollection.find({ normalizedUsername }).toArray();
+	if (!pending.length) return getUserById(userId);
+
+	const existingUser = await usersCollection.findOne({ userId });
+	if (!existingUser) return null;
+
+	const collections = new Set(normalizeCollections(existingUser.collections));
+	const collectionPermissions = normalizeCollectionPermissions(existingUser.collectionPermissions);
+
+	for (const pendingGrant of pending) {
+		const collectionId = pendingGrant.collectionId.trim();
+		if (!collectionId) continue;
+		const currentRole = getUserCollectionRole(
+			{ collections: Array.from(collections), collectionPermissions },
+			collectionId
+		);
+		const nextRole = higherCollectionRole(currentRole, pendingGrant.role);
+		collections.add(collectionId);
+		collectionPermissions[collectionId] = permissionForRole(nextRole);
+	}
+
+	const now = new Date();
+	await usersCollection.updateOne(
+		{ userId },
+		{
+			$set: {
+				collections: Array.from(collections),
+				collectionPermissions,
+				updatedAt: now
+			}
+		}
+	);
+	await pendingCollection.deleteMany({ normalizedUsername });
+
+	return getUserById(userId);
 }
 
 export async function countCollectionOwners(collectionId: string): Promise<number> {

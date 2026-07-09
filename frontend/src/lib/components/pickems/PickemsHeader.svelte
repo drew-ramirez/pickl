@@ -1,22 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import TabNav from '$lib/components/system/TabNav.svelte';
 
-	// destructure from $props(); no generics
-	type NavLink = {
-		label: string;
-		href: string;
-		active?: boolean;
-		disabled?: boolean;
-	};
-
-	const {
-		isSaving,
-		saveError,
-		closeAt = null,
-		locked = false,
-		navLinks = [] as NavLink[]
-	} = $props();
+	const { isSaving, saveError, closeAt = null, locked = false } = $props();
 
 	let now = $state(Date.now());
 
@@ -56,29 +41,14 @@
 	);
 </script>
 
-<header class="space-y-3">
-	<div class="space-y-1">
-		<h2 class="text-2xl font-semibold text-[var(--text-default)]">Pick'Ems</h2>
-	</div>
-
-	{#if navLinks?.length}
-		<TabNav
-			items={navLinks.map((link) => ({
-				label: link.label,
-				href: link.href,
-				active: Boolean(link.active),
-				disabled: Boolean(link.disabled)
-			}))}
-		/>
-	{/if}
-
-	{#if saveError}
-		<p class="text-xs text-rose-600">Failed to save. Changes will retry automatically.</p>
-	{:else if isSaving}
-		<p class="text-xs text-[var(--text-muted)]">Saving...</p>
-	{:else if countdownLabel}
-		<p class={`text-xs ${isLocked ? 'text-rose-600' : 'text-emerald-700'}`}>{countdownLabel}</p>
-	{:else}
-		<p class="text-xs text-[var(--text-muted)]">No deadline has been set.</p>
-	{/if}
-</header>
+{#if saveError || isSaving || countdownLabel}
+	<header>
+		{#if saveError}
+			<p class="text-xs text-rose-600">Failed to save. Changes will retry automatically.</p>
+		{:else if isSaving}
+			<p class="text-xs text-[var(--text-muted)]">Saving...</p>
+		{:else if countdownLabel}
+			<p class={`text-xs ${isLocked ? 'text-rose-600' : 'text-emerald-700'}`}>{countdownLabel}</p>
+		{/if}
+	</header>
+{/if}

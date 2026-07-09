@@ -2,11 +2,13 @@ import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 const CACHE_CONTROL = 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000';
+const CDN_CACHE_CONTROL = 'public, max-age=604800, stale-while-revalidate=2592000';
 const UPSTREAM_TIMEOUT_MS = 6_000;
 const SEGMENT_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const PROFILE_ICON_PATTERN = /^\d{1,6}$/;
 const CHAMPION_VARIANTS = new Set(['square', 'tile', 'loading', 'icon', 'splash']);
 const CHAMPION_ART_KINDS = new Set(['splash-tile', 'splash-centered', 'loadscreen']);
+const CDRAGON_IMAGE_PATTERN = /^assets\/characters\/[a-z0-9/_-]+\.(?:jpg|jpeg|png|webp)$/;
 
 const LOADSCREEN_NEEDS_ZERO = new Set([
 	'ahri',
@@ -96,6 +98,14 @@ const resolveUpstream = (parts: string[]): string => {
 		return `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/characters/${slug}/skins/base/images/${slug}_${filenameKind}_${skinIndex}.jpg`;
 	}
 
+	if (type === 'cdragon') {
+		const assetPath = parts.slice(1).join('/');
+		if (!CDRAGON_IMAGE_PATTERN.test(assetPath)) {
+			throw error(400, 'Invalid CommunityDragon asset path.');
+		}
+		return `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/${assetPath}`;
+	}
+
 	throw error(404, 'Riot asset not found.');
 };
 
@@ -126,6 +136,8 @@ export const GET: RequestHandler = async ({ params, fetch }) => {
 
 	const headers = new Headers({
 		'cache-control': CACHE_CONTROL,
+		'cdn-cache-control': CDN_CACHE_CONTROL,
+		'cloudflare-cdn-cache-control': CDN_CACHE_CONTROL,
 		'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream',
 		'x-content-type-options': 'nosniff'
 	});

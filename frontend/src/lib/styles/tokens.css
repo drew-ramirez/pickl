@@ -46,7 +46,7 @@
 	--space-page-y-wide: 2rem;
 
 	--shadow-accent: 0 0 18px rgba(97, 1, 255, 0.34);
-	--shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+	--shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 	--shadow-modal: 0 24px 80px rgba(0, 0, 0, 0.55);
 
 	--gradient-card: linear-gradient(

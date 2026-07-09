@@ -11,6 +11,7 @@ import {
 } from '$lib/server/auth/session';
 import { error, redirect } from '@sveltejs/kit';
 import {
+	applyPendingCollectionPermissionsForDiscordUser,
 	getUserById,
 	normalizeCollectionPermissions,
 	upsertDiscordUser
@@ -135,7 +136,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 			canInvite: false
 		};
 	}
-	const userRecord = await upsertDiscordUser({
+	let userRecord = await upsertDiscordUser({
 		userId: user.id,
 		username: user.username,
 		discriminator: user.discriminator ?? null,
@@ -145,6 +146,11 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
 		collections: Array.from(mergedCollections),
 		collectionPermissions: Object.keys(mergedPermissions).length ? mergedPermissions : undefined
 	});
+	userRecord =
+		(await applyPendingCollectionPermissionsForDiscordUser(
+			userRecord.userId,
+			userRecord.username
+		)) ?? userRecord;
 
 	const sessionPayload = createSessionPayload({
 		userId: userRecord.userId,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hydrateFromParser } from '../src/routes/[collectionId]/upload/screenshot-import/parser-hydration';
 import { buildScreenshotGamePayload } from '../src/routes/[collectionId]/upload/screenshot-import/payload';
+import { buildSummonerSuggestions } from '../src/routes/[collectionId]/upload/screenshot-import/suggestions';
 import type {
 	PlayerRow,
 	TeamObjectives,
@@ -110,5 +111,52 @@ describe('screenshot import helpers', () => {
 		expect(payload?.sources.at(-1)).toEqual({ type: 'upload', reference: 'screenshot-import' });
 		expect(payload?.teams[0].displayName).toBe('Blue Team');
 		expect(payload?.teams[0].objectives_from_scoreboard_order).toEqual([2, 1, 0, 3, 0, 4]);
+	});
+
+	it('merges imported collection players into summoner suggestions', () => {
+		const suggestions = buildSummonerSuggestions({
+			statPlayers: [
+				{ name: 'Stat Player', teams: 'Blue Team' },
+				{ name: 'Imported Player', teams: 'Existing Team' }
+			],
+			importedPlayers: [
+				{
+					collectionId: 'summer',
+					puuid: 'puuid-imported',
+					riotId: 'Imported Player#NA1',
+					gameName: 'Imported Player',
+					tagLine: 'NA1',
+					platformId: 'NA1',
+					accountRegion: 'americas',
+					profileIconId: 123
+				},
+				{
+					collectionId: 'summer',
+					puuid: 'puuid-zero-games',
+					riotId: 'Zero Games#EUW',
+					gameName: 'Zero Games',
+					tagLine: 'EUW',
+					platformId: 'EUW1',
+					accountRegion: 'europe',
+					profileIconId: 456
+				}
+			]
+		});
+
+		expect(suggestions).toEqual([
+			{
+				name: 'Imported Player',
+				team: 'Imported Player#NA1 - NA1',
+				riotId: 'Imported Player#NA1',
+				platformId: 'NA1'
+			},
+			{
+				name: 'Zero Games',
+				team: 'Zero Games#EUW - EUW1',
+				riotId: 'Zero Games#EUW',
+				platformId: 'EUW1'
+			},
+			{ name: 'Stat Player', team: 'Blue Team' }
+		]);
 	});
 });

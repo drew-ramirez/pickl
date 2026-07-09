@@ -1,24 +1,20 @@
 <script lang="ts">
 	import { page } from '$app/stores';
-	import PickemsHeader from '$lib/components/pickems/PickemsHeader.svelte';
-	import KnockoutBracket from '$lib/components/pickems/KnockoutBracket.svelte';
-	import { buildPickemsNavLinks, type PickemsNavLink } from '$lib/utils/pickems-nav';
+	import { KnockoutBracket, PickemsHeader, PickemsNoticeStack } from '$lib/components/pickems';
 	import type { KnockoutMatchSnapshot } from '$lib/types/knockouts';
 	import type { PageData } from './$types';
 
 	const props = $props<{ data: PageData }>();
 	const data = props.data;
 
-	const pathname = $derived($page.url.pathname);
-	const search = $derived($page.url.search ?? '');
-	const navLinks = $derived<PickemsNavLink[]>(buildPickemsNavLinks(pathname, search));
-
 	const selectedTournament = data.selectedTournament ?? null;
 	const autoCloseAt = data.template?.autoCloseAt ?? null;
 	const locked = Boolean(data.locked);
+	const lockedAtLabel = autoCloseAt ? new Date(autoCloseAt).toLocaleString() : null;
 	const bracket = data.bracket ?? null;
 	const viewer = data.viewer ?? null;
 	const viewerCanSubmit = $derived(Boolean(viewer));
+	const showSignInNotice = $derived(!viewerCanSubmit);
 	const loginHref = $derived(() => {
 		const params = new URLSearchParams();
 		if (data.collectionId) params.set('collectionId', data.collectionId);
@@ -137,22 +133,11 @@
 	}
 </script>
 
-<PickemsHeader
-	closeAt={autoCloseAt}
-	{locked}
-	{isSaving}
-	{saveError}
-	{navLinks}
-/>
+<PickemsHeader closeAt={autoCloseAt} {locked} {isSaving} {saveError} />
 
 {#if bracket}
-	{#if !viewerCanSubmit}
-		<div
-			class="rounded-xl border border-slate-900/70 bg-amber-500/10 px-6 py-4 text-sm text-amber-200"
-		>
-			Sign in to participate in Pick'ems and submit your predictions!
-		</div>
-	{/if}
+	<PickemsNoticeStack showLockedNotice={locked} {lockedAtLabel} {showSignInNotice} />
+
 	<div class="space-y-4">
 		<KnockoutBracket
 			matches={bracket.matches}
@@ -191,12 +176,6 @@
 					</button>
 				{/if}
 			</div>
-		{:else}
-			<p
-				class="rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-center text-sm text-zinc-300"
-			>
-				Pickems for this tournament are locked.
-			</p>
 		{/if}
 	</div>
 {:else}

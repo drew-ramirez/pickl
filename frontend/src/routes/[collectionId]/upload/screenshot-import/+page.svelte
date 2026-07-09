@@ -491,6 +491,23 @@
 	const hydrateParserState = (payload: Record<string, any>) =>
 		hydrateFromParser({ payload, uuid, currentTeamObjectives: teamObjectives });
 
+	const deriveFirstBloodId = (hydrated: HydratedParserState) => {
+		for (const player of hydrated.players) {
+			const assignment = hydrated.assignments[player.id];
+			const combat = assignment?.combat ?? {};
+			const misc = assignment?.misc ?? {};
+			if (
+				combat.firstblood === true ||
+				combat.first_blood === true ||
+				misc.firstblood === true ||
+				misc.first_blood === true
+			) {
+				return player.id;
+			}
+		}
+		return null;
+	};
+
 	const applyHydratedState = (hydrated: HydratedParserState) => {
 		players = hydrated.players;
 		teamNames = hydrated.teamNames;
@@ -499,7 +516,7 @@
 		pendingStatsSwap = null;
 		playerStatAssignments = hydrated.assignments;
 		teamObjectives = hydrated.objectives;
-		firstBloodId = null;
+		firstBloodId = deriveFirstBloodId(hydrated);
 	};
 
 	const applyOverridesToPayload = (basePayload: Record<string, any>) => {
@@ -740,6 +757,7 @@
 			{teamNames}
 			team1Side={config.team1_side}
 			{teamDisplayNames}
+			{teamObjectives}
 			teamOrder={TEAM_ORDER}
 			{exportPreview}
 			{copyFeedback}
@@ -764,6 +782,7 @@
 			on:setFirstBlood={({ detail }) => setFirstBlood(detail.id)}
 			on:setScope={({ detail }) => applyScope(detail.scope)}
 			on:setTeamDisplayName={({ detail }) => applyTeamDisplayName(detail.side, detail.value)}
+			on:setObjective={({ detail }) => updateObjective(detail.side, detail.key, detail.value)}
 			on:setTournamentId={({ detail }) => applyTournament(detail.value)}
 			on:setTournamentStage={({ detail }) => applyStage(detail.value)}
 			on:setSlug={({ detail }) => (saveSlug = detail.value)}

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import { createShareController } from '../src/lib/controllers/share-controller';
+import {
+	createShareController,
+	mergeDraftPlayerPool
+} from '../src/lib/controllers/share-controller';
 import { samplePlayers } from '../src/lib/testing/fixtures/esports';
 import type { Player, Role } from '../src/lib/types/player';
 import {
@@ -248,6 +251,20 @@ describe('balanceInhouseTeams', () => {
 });
 
 describe('inhouse draft controller mode switching', () => {
+	it('can initialize directly in inhouse mode for draft?mode=inhouse', () => {
+		const controller = createShareController({ isAdmin: true, initialDraftMode: 'inhouse' });
+
+		expect(get(controller.draftMode)).toBe('inhouse');
+		expect(get(controller.teams).map((team) => team.name)).toEqual(['Blue Side', 'Red Side']);
+	});
+
+	it('does not seed the draft player pool with fixture players', () => {
+		const controller = createShareController({ isAdmin: true });
+
+		expect(controller.playerPool).toEqual([]);
+		expect(get(controller.filteredPlayers)).toEqual([]);
+	});
+
 	it('preserves tournament teams while editing the inhouse board', () => {
 		const controller = createShareController({ isAdmin: true });
 		controller.addTeam('Stream Team');
@@ -283,5 +300,127 @@ describe('inhouse draft controller mode switching', () => {
 
 		controller.setLobbyPlayerNameAt(6, 'Ignored');
 		expect(get(controller.lobby).players).toHaveLength(6);
+	});
+
+	it('toggles multiple inhouse roles for one lobby player', () => {
+		const controller = createShareController({ isAdmin: true, initialDraftMode: 'inhouse' });
+		const lobbyId = get(controller.lobby).players[0].lobbyId;
+
+		controller.toggleLobbyPlayerRole(lobbyId, 'Top');
+		controller.toggleLobbyPlayerRole(lobbyId, 'Jungle');
+
+		let player = get(controller.lobby).players[0];
+		expect(player.roles).toEqual(['Top', 'Jungle']);
+		expect(player.primaryRole).toBe('Top');
+		expect(player.secondaryRole).toBe('Jungle');
+
+		controller.toggleLobbyPlayerRole(lobbyId, 'Top');
+
+		player = get(controller.lobby).players[0];
+		expect(player.roles).toEqual(['Jungle']);
+		expect(player.primaryRole).toBe('Jungle');
+		expect(player.secondaryRole).toBe('N/A');
+	});
+
+	it('injects imported players into the draft pool and inhouse lobby matching', () => {
+		const imported: Player = {
+			timestamp: '',
+			twitchUsername: 'Imported Hero',
+			riotId: 'Imported Hero#NA1',
+			peakRank: 'Unranked',
+			lastRank: 'Unranked',
+			primaryRole: 'N/A',
+			secondaryRole: 'N/A',
+			playerType: 'Primary Player',
+			availableDuringSchedule: true,
+			wantsCaptain: false,
+			puuid: 'puuid-imported',
+			profileIconId: 777,
+			summonerName: 'Imported Hero',
+			tagLine: 'NA1'
+		};
+
+		const controller = createShareController({ isAdmin: true, importedPlayers: [imported] });
+		expect(
+			get(controller.filteredPlayers).some((player) => player.puuid === 'puuid-imported')
+		).toBe(true);
+
+		controller.setDraftMode('inhouse');
+		controller.importLobbyText('Imported Hero joined the lobby');
+
+		expect(get(controller.lobby).players[0]).toMatchObject({
+			source: 'known',
+			riotId: 'Imported Hero#NA1',
+			puuid: 'puuid-imported',
+			profileIconId: 777
+		});
+	});
+
+	it('keeps an imported collection player assigned after a tournament snapshot', () => {
+		const imported: Player = {
+			timestamp: '',
+			twitchUsername: 'Tree Otter',
+			riotId: 'Tree Otter#3500',
+			peakRank: 'Unranked',
+			lastRank: 'Unranked',
+			primaryRole: 'Top',
+			secondaryRole: 'N/A',
+			playerType: 'Primary Player',
+			availableDuringSchedule: true,
+			wantsCaptain: false,
+			puuid: 'tree-otter-puuid',
+			profileIconId: 29,
+			summonerName: 'Tree Otter',
+			tagLine: '3500'
+		};
+		const controller = createShareController({ isAdmin: true, importedPlayers: [imported] });
+
+		controller.assignToSlot(0, 'Top', imported);
+		expect(get(controller.teams)[0].slots.Top).toMatchObject({
+			riotId: 'Tree Otter#3500',
+			puuid: 'tree-otter-puuid'
+		});
+
+		controller.applyDraftSnapshot({
+			teams: [{ id: 'team-1', name: 'Team 1', slots: { Top: 'Tree Otter#3500' } }]
+		});
+
+		expect(get(controller.teams)[0].slots.Top).toMatchObject({
+			riotId: 'Tree Otter#3500',
+			puuid: 'tree-otter-puuid'
+		});
+	});
+});
+
+describe('mergeDraftPlayerPool', () => {
+	it('keeps static role/rank data while adding imported Riot profile fields', () => {
+		const staticPlayer = {
+			...samplePlayers[0],
+			riotId: 'Shared Name #NA1',
+			primaryRole: 'Middle' as Role,
+			peakRank: 'Master'
+		};
+		const imported = {
+			...staticPlayer,
+			twitchUsername: 'Shared Name',
+			riotId: 'Shared Name#NA1',
+			peakRank: 'Unranked',
+			primaryRole: 'N/A' as Role,
+			puuid: 'shared-puuid',
+			profileIconId: 321,
+			summonerName: 'Shared Name',
+			tagLine: 'NA1'
+		};
+
+		const merged = mergeDraftPlayerPool([staticPlayer], [imported]);
+
+		expect(merged).toHaveLength(1);
+		expect(merged[0]).toMatchObject({
+			riotId: 'Shared Name#NA1',
+			primaryRole: 'Middle',
+			peakRank: 'Master',
+			puuid: 'shared-puuid',
+			profileIconId: 321
+		});
 	});
 });

@@ -21,6 +21,10 @@
 	const parserRunning = $derived(p.parserRunning);
 	const parserError = $derived(p.parserError);
 	const parserJob = $derived(p.parserJob ?? null);
+	const canQueueParser = $derived(
+		!parserRunning &&
+			(!parserJob || parserJob.status === 'failed' || parserJob.status === 'canceled')
+	);
 
 	const dispatch = createEventDispatcher<{
 		run: void;
@@ -46,16 +50,19 @@
 
 <Panel
 	title="Run screenshot parser"
-	description="This uploads the four screenshots and the config above. Review and export the payload in Step 4."
+	description="Queue the configured screenshots once, then review the parser result in Step 4."
 	bodyClass="space-y-4"
 >
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<p class="text-sm text-zinc-400">
-			Queued jobs can continue processing while you submit another game.
+			Parser jobs continue processing in the background. Start another game only after this job is
+			reviewed or cleared.
 		</p>
-		<button type="button" class="ui-button" disabled={parserRunning} onclick={runParser}>
-			{parserRunning ? 'Queueing...' : 'Queue parser job'}
-		</button>
+		{#if canQueueParser || parserRunning}
+			<button type="button" class="ui-button" disabled={parserRunning} onclick={runParser}>
+				{parserRunning ? 'Queueing...' : parserJob ? 'Retry parser job' : 'Queue parser job'}
+			</button>
+		{/if}
 	</div>
 
 	{#if parserRunning || parserJob?.status === 'queued' || parserJob?.status === 'running'}

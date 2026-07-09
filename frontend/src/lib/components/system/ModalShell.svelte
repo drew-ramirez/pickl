@@ -73,7 +73,7 @@
 				</button>
 			</header>
 
-			<div class="px-5 py-5">
+			<div class="min-h-0 overflow-auto px-5 py-5">
 				{@render children?.()}
 			</div>
 
