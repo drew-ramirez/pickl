@@ -2,7 +2,7 @@ import { env } from '$env/dynamic/private';
 import type { Collection, Document, IndexDescription, WithId } from 'mongodb';
 import { getDatabase } from './client';
 import { bumpCacheDomainVersionLater } from '../cache';
-import { enrichTournamentTeams, maybeRefreshTournamentTeams } from '$lib/server/riot/profile-sync';
+import { enrichTournamentTeams } from '$lib/server/riot/profile-sync';
 
 export type TournamentStageFormat =
 	| 'swiss'
@@ -255,17 +255,6 @@ export async function listTournaments(collectionId: string): Promise<TournamentS
 	const collection = await getTournamentsCollection();
 	const cursor = collection.find({ collectionId }).sort({ createdAt: -1, name: 1 });
 	const documents = (await cursor.toArray()) as WithId<TournamentDocument>[];
-
-	for (const document of documents) {
-		if (!document.teams?.length) continue;
-		const { teams, updated } = await maybeRefreshTournamentTeams(document.teams);
-		if (updated) {
-			const now = new Date();
-			await collection.updateOne({ _id: document._id }, { $set: { teams, updatedAt: now } });
-			document.teams = teams;
-			document.updatedAt = now;
-		}
-	}
 
 	return documents.map(({ _id, stages, teams, ...rest }) => ({
 		...rest,
