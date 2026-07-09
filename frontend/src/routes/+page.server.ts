@@ -12,9 +12,8 @@ type LandingCollection = {
 export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	const session = locals.session;
 
-	// Cache the prerendered marketing page at the edge for a day.
 	setHeaders({
-		'cache-control': 'public, s-maxage=86400, immutable'
+		'cache-control': 'no-store'
 	});
 
 	let collections: LandingCollection[] = [];

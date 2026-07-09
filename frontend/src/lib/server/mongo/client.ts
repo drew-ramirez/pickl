@@ -38,9 +38,9 @@ export function hasMongoConfiguration(): boolean {
 export async function getMongoClient(): Promise<MongoClient> {
 	if (!globalMongo[CLIENT_PROMISE_KEY]) {
 		const client = new MongoClient(getUri(), {
-			serverSelectionTimeoutMS: getTimeoutMs('MONGODB_SERVER_SELECTION_TIMEOUT_MS', 4_000),
-			connectTimeoutMS: getTimeoutMs('MONGODB_CONNECT_TIMEOUT_MS', 4_000),
-			socketTimeoutMS: getTimeoutMs('MONGODB_SOCKET_TIMEOUT_MS', 10_000),
+			serverSelectionTimeoutMS: getTimeoutMs('MONGODB_SERVER_SELECTION_TIMEOUT_MS', 12_000),
+			connectTimeoutMS: getTimeoutMs('MONGODB_CONNECT_TIMEOUT_MS', 12_000),
+			socketTimeoutMS: getTimeoutMs('MONGODB_SOCKET_TIMEOUT_MS', 20_000),
 			serverApi: {
 				version: ServerApiVersion.v1,
 				strict: false,
