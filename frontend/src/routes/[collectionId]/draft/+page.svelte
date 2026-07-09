@@ -88,7 +88,7 @@
 		setRoleFilter,
 		setDraftMode,
 		importLobbyText,
-		setLobbyPlayerPrimaryRole,
+		toggleLobbyPlayerRole,
 		setLobbyPlayerRank,
 		setLobbyPlayerNameAt,
 		setLobbyParticipantCount,
@@ -290,6 +290,7 @@
 				lastRank: player.lastRank,
 				primaryRole: player.primaryRole,
 				secondaryRole: player.secondaryRole,
+				roles: player.roles ?? [],
 				playerType: player.playerType ?? 'Primary Player',
 				availableDuringSchedule: player.availableDuringSchedule ?? true,
 				// include wantsCaptain so the drop target can read it if needed
@@ -314,7 +315,7 @@
 	function setInhousePlayerRole(lobbyId: string, role: Role) {
 		if (!canEditInhouse) return;
 		inhouseBalanceVariation = 0;
-		setLobbyPlayerPrimaryRole(lobbyId, role);
+		toggleLobbyPlayerRole(lobbyId, role);
 		showInhouseMatchModal = false;
 		if (canEditDraft) void broadcastDraftBoard();
 	}

@@ -91,6 +91,38 @@ export const defaultRankPoints = Object.fromEntries(
 	rankBucketOptions.map((option) => [option.value, option.defaultPoints])
 ) as Record<RankBucket, number>;
 
+export function normalizeLobbyRoles(
+	values: unknown,
+	fallback: Array<Role | null | undefined> = []
+) {
+	const candidates = Array.isArray(values) ? values : fallback;
+	const roles: Role[] = [];
+
+	for (const value of candidates) {
+		if (!coreRoles.includes(value as Role)) continue;
+		const role = value as Role;
+		if (!roles.includes(role)) roles.push(role);
+	}
+
+	return roles;
+}
+
+export function lobbyPlayerRoles(
+	player: Pick<Player, 'primaryRole' | 'secondaryRole'> & { roles?: unknown }
+): Role[] {
+	return normalizeLobbyRoles(player.roles, [player.primaryRole, player.secondaryRole]);
+}
+
+export function withLobbyRoles<T extends Player>(player: T, roles: Role[]): T {
+	const normalized = normalizeLobbyRoles(roles);
+	return {
+		...player,
+		roles: normalized,
+		primaryRole: normalized[0] ?? 'N/A',
+		secondaryRole: normalized[1] ?? 'N/A'
+	};
+}
+
 export const opggRegionOptions = [
 	{ value: 'na', label: 'NA1' },
 	{ value: 'br', label: 'BR1' },
@@ -125,6 +157,7 @@ export function createPlaceholderLobbyPlayer(
 		lastRank: rankBucket,
 		primaryRole: 'N/A',
 		secondaryRole: 'N/A',
+		roles: [],
 		playerType: 'Primary Player',
 		availableDuringSchedule: true,
 		wantsCaptain: false,
@@ -258,14 +291,17 @@ function createLobbyPlayer(
 				lastRank: rankBucket,
 				primaryRole: 'N/A',
 				secondaryRole: 'N/A',
+				roles: [],
 				playerType: 'Primary Player',
 				availableDuringSchedule: true,
 				wantsCaptain: false
 			};
 
+	const withRoles = withLobbyRoles(base, lobbyPlayerRoles(base));
+
 	return {
-		...base,
-		lobbyId: lobbyIdentityKey(base.riotId || displayName),
+		...withRoles,
+		lobbyId: lobbyIdentityKey(withRoles.riotId || displayName),
 		displayName,
 		source: knownPlayer ? 'known' : 'lobby',
 		rankBucket,
@@ -318,9 +354,9 @@ function pointTotal(players: DraftLobbyPlayer[]): number {
 }
 
 function rolePenalty(player: DraftLobbyPlayer, role: Role): number {
-	if (player.primaryRole === role) return 0;
-	if (player.secondaryRole === role) return 1;
-	if (player.primaryRole === 'N/A' && player.secondaryRole === 'N/A') return 3;
+	const roles = lobbyPlayerRoles(player);
+	if (roles.includes(role)) return 0;
+	if (!roles.length) return 3;
 	return 4;
 }
 

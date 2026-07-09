@@ -10,6 +10,7 @@ export interface Player {
 	lastRank: string;
 	primaryRole: Role;
 	secondaryRole: Role;
+	roles?: Role[];
 	playerType: PlayerType;
 	availableDuringSchedule: boolean;
 	wantsCaptain: boolean;

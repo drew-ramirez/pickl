@@ -1,7 +1,9 @@
 <script lang="ts">
+	import RoleIcon from '$lib/components/draft/RoleIcon.svelte';
 	import type { Role } from '$lib/types/player';
 	import { coreRoles } from '$lib/utils/teams';
 	import type { DraftLobbyPlayer, RankBucket } from '$lib/utils/inhouse-draft';
+	import { lobbyPlayerRoles } from '$lib/utils/inhouse-draft';
 	import { toOpggUrl } from '$lib/utils/riot-links';
 
 	type RankOption = {
@@ -32,23 +34,35 @@
 	const onRoleChange = $derived(props.onRoleChange);
 	const onRankChange = $derived(props.onRankChange);
 
-	const roleShortLabels: Record<Role, string> = {
-		Top: 'T',
-		Jungle: 'J',
-		Middle: 'M',
-		Bot: 'B',
-		Support: 'S',
-		'N/A': 'N/A'
-	};
-
 	function playerName(candidate: DraftLobbyPlayer) {
 		return candidate.displayName || candidate.twitchUsername || candidate.riotId;
+	}
+
+	function defaultPlayerName() {
+		return `Player ${index + 1}`;
+	}
+
+	function isPlaceholderPlayer(candidate: DraftLobbyPlayer) {
+		const fallback = defaultPlayerName();
+		return candidate.lobbyId === `placeholder-${index + 1}` && playerName(candidate) === fallback;
+	}
+
+	function playerInputValue(candidate: DraftLobbyPlayer) {
+		return isPlaceholderPlayer(candidate) ? '' : playerName(candidate);
+	}
+
+	function playerLabel(candidate: DraftLobbyPlayer) {
+		return playerInputValue(candidate) || defaultPlayerName();
 	}
 
 	function playerRankBucket(candidate: DraftLobbyPlayer): RankBucket {
 		return rankOptions.some((option: RankOption) => option.value === candidate.rankBucket)
 			? candidate.rankBucket
 			: 'Unranked';
+	}
+
+	function playerHasRole(candidate: DraftLobbyPlayer, role: Role) {
+		return lobbyPlayerRoles(candidate).includes(role);
 	}
 
 	function commit(event: Event) {
@@ -72,8 +86,8 @@
 				<input
 					id={`inhouse-player-${index}`}
 					type="text"
-					value={playerName(player)}
-					placeholder={`Player ${index + 1}`}
+					value={playerInputValue(player)}
+					placeholder={defaultPlayerName()}
 					disabled={!canEdit}
 					autocomplete="off"
 					spellcheck="false"
@@ -87,14 +101,14 @@
 						href={opggUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						aria-label={`Open OP.GG for ${player.riotId}`}
+						aria-label={`Open OP.GG for ${playerLabel(player)}`}
 					>
 						OP
 					</a>
 				{/if}
 				<button
 					type="button"
-					aria-label={`Remove ${playerName(player)}`}
+					aria-label={`Remove ${playerLabel(player)}`}
 					disabled={!canEdit}
 					onclick={() => onRemove(player.lobbyId)}
 				>
@@ -110,19 +124,21 @@
 		<div
 			class="inhouse-role-tiles"
 			role="group"
-			aria-label={`Primary position for ${playerName(player)}`}
+			aria-label={`Positions for ${playerLabel(player)}`}
 		>
 			{#each coreRoles as role}
 				<button
 					type="button"
-					class:active={player.primaryRole === role}
-					class:secondary={player.secondaryRole === role}
-					aria-pressed={player.primaryRole === role}
+					class:active={playerHasRole(player, role)}
+					aria-pressed={playerHasRole(player, role)}
+					aria-label={`${role} position`}
 					disabled={!canEdit}
-					title={`${role} primary`}
+					title={`${role} position`}
 					onclick={() => onRoleChange(player.lobbyId, role)}
 				>
-					{roleShortLabels[role]}
+					<span class="inhouse-role-icon" aria-hidden="true">
+						<RoleIcon {role} />
+					</span>
 				</button>
 			{/each}
 		</div>
@@ -130,13 +146,14 @@
 		<div
 			class="inhouse-rank-tiles"
 			role="group"
-			aria-label={`Rank bucket for ${playerName(player)}`}
+			aria-label={`Rank bucket for ${playerLabel(player)}`}
 		>
 			{#each rankOptions as option}
 				<button
 					type="button"
 					class:active={playerRankBucket(player) === option.value}
 					aria-pressed={playerRankBucket(player) === option.value}
+					aria-label={option.label}
 					disabled={!canEdit}
 					title={option.label}
 					onclick={() => onRankChange(player.lobbyId, option.value)}
@@ -158,7 +175,7 @@
 					id={`inhouse-player-${index}`}
 					type="text"
 					value=""
-					placeholder={`Player ${index + 1}`}
+					placeholder={defaultPlayerName()}
 					disabled={!canEdit}
 					autocomplete="off"
 					spellcheck="false"
@@ -172,13 +189,19 @@
 
 		<div class="inhouse-role-tiles" aria-hidden="true">
 			{#each coreRoles as role}
-				<button type="button" disabled>{roleShortLabels[role]}</button>
+				<button type="button" disabled title={role}>
+					<span class="inhouse-role-icon">
+						<RoleIcon {role} />
+					</span>
+				</button>
 			{/each}
 		</div>
 
 		<div class="inhouse-rank-tiles" aria-hidden="true">
 			{#each rankOptions as option}
-				<button type="button" disabled>{option.shortLabel}</button>
+				<button type="button" disabled title={option.label}>
+					{option.shortLabel}
+				</button>
 			{/each}
 		</div>
 	</article>
@@ -342,15 +365,25 @@
 		line-height: 1;
 	}
 
-	.inhouse-rank-tiles button {
-		background: rgba(244, 247, 251, 0.98);
-		color: #243040;
-		font-size: 0.9rem;
+	.inhouse-role-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
 	}
 
-	.inhouse-role-tiles button.secondary {
-		border-color: rgba(245, 193, 93, 0.4);
-		color: #ffd986;
+	.inhouse-role-icon {
+		width: 1.2rem;
+		height: 1.2rem;
+	}
+
+	.inhouse-rank-tiles button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		background: rgba(244, 247, 251, 0.98);
+		color: #243040;
+		font-size: 0.82rem;
 	}
 
 	.inhouse-role-tiles button.active,
@@ -359,6 +392,10 @@
 		background: var(--color-accent);
 		color: #000000;
 		box-shadow: var(--shadow-accent);
+	}
+
+	.inhouse-role-tiles button.active :global(.draft-role-icon) {
+		filter: brightness(0);
 	}
 
 	.inhouse-player-tools button:disabled,

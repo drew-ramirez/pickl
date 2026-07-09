@@ -1,7 +1,9 @@
 <script lang="ts">
+	import RankIcon from '$lib/components/draft/RankIcon.svelte';
+	import RoleIcon from '$lib/components/draft/RoleIcon.svelte';
 	import type { Player, Role } from '$lib/types/player';
 	import { coreRoles, type Team } from '$lib/utils/teams';
-	import { rankBucketOptions, type RankBucket } from '$lib/utils/inhouse-draft';
+	import { lobbyPlayerRoles, rankBucketOptions, type RankBucket } from '$lib/utils/inhouse-draft';
 	import { toOpggMultiUrl } from '$lib/utils/riot-links';
 
 	type ModalPlayer = Player &
@@ -31,15 +33,6 @@
 	const copyStatus = $derived(props.copyStatus);
 	let selectedSwap = $state<MatchSwapTarget | null>(null);
 
-	const roleShortLabels: Record<Role, string> = {
-		Top: 'T',
-		Jungle: 'J',
-		Middle: 'M',
-		Bot: 'B',
-		Support: 'S',
-		'N/A': 'N/A'
-	};
-
 	function asModalPlayer(player: unknown): ModalPlayer | null {
 		if (!player || typeof player !== 'object') return null;
 		return player as ModalPlayer;
@@ -63,6 +56,10 @@
 		return Number.isFinite(points) ? points : 0;
 	}
 
+	function playerRankLabel(rankLabel: string, player: ModalPlayer) {
+		return `${rankLabel}, ${playerDraftPoints(player)} points`;
+	}
+
 	function teamPointTotal(team?: Team) {
 		if (!team) return 0;
 		return coreRoles.reduce(
@@ -73,7 +70,7 @@
 
 	function visibleRoleTiles(player: ModalPlayer | null, assignedRole: Role) {
 		const roles: Role[] = [];
-		for (const role of [assignedRole, player?.primaryRole, player?.secondaryRole]) {
+		for (const role of [assignedRole, ...(player ? lobbyPlayerRoles(player) : [])]) {
 			if (!role || role === 'N/A' || !coreRoles.includes(role) || roles.includes(role)) continue;
 			roles.push(role);
 		}
@@ -171,16 +168,34 @@
 									>
 										{#if player}
 											{#each visibleRoleTiles(player, role) as visibleRole}
-												<span class:assigned={visibleRole === role}>
-													{roleShortLabels[visibleRole]}
+												<span
+													class:assigned={visibleRole === role}
+													title={visibleRole}
+													aria-hidden="true"
+												>
+													<RoleIcon role={visibleRole} />
 												</span>
 											{/each}
 										{:else}
-											<span class="is-empty">{roleShortLabels[role]}</span>
+											<span class="is-empty" title={role} aria-hidden="true">
+												<RoleIcon {role} />
+											</span>
 										{/if}
 									</span>
-									<em class="modal-player__rank">
-										{player ? `${rankOption.shortLabel} (${playerDraftPoints(player)})` : '--'}
+									<em
+										class="modal-player__rank"
+										aria-label={player
+											? playerRankLabel(rankOption.label, player)
+											: 'Open rank slot'}
+									>
+										{#if player}
+											<span class="modal-player__rank-icon" aria-hidden="true">
+												<RankIcon rank={bucket} />
+											</span>
+											<span>{playerDraftPoints(player)}</span>
+										{:else}
+											--
+										{/if}
 									</em>
 								</button>
 							</div>
@@ -190,7 +205,9 @@
 					<footer class="team-card__footer">
 						<div class="team-card__roles" aria-label={`${team.name} assigned roles`}>
 							{#each coreRoles as role}
-								<span class:active={Boolean(team.slots[role])}>{roleShortLabels[role]}</span>
+								<span class:active={Boolean(team.slots[role])} title={role} aria-hidden="true">
+									<RoleIcon {role} />
+								</span>
 							{/each}
 						</div>
 						<strong>{teamPointTotal(team)}</strong>
@@ -427,6 +444,17 @@
 		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 	}
 
+	.modal-player__roles span :global(.draft-role-icon),
+	.team-card__roles span :global(.draft-role-icon) {
+		width: 1.08rem;
+		height: 1.08rem;
+	}
+
+	.modal-player__roles span.assigned :global(.draft-role-icon),
+	.team-card__roles span.active :global(.draft-role-icon) {
+		filter: brightness(0);
+	}
+
 	.modal-player__roles span:not(.assigned) {
 		border-color: color-mix(in srgb, var(--color-accent) 42%, transparent);
 		background: var(--surface-accent-muted);
@@ -464,19 +492,28 @@
 	.modal-player__rank {
 		display: inline-flex;
 		height: 2.15rem;
-		min-width: 4.7rem;
+		min-width: 4.25rem;
 		align-items: center;
 		justify-content: center;
+		gap: 0.28rem;
 		border: 1px solid rgba(0, 0, 0, 0.14);
 		border-radius: 5px;
 		background: var(--match-rank-bg);
-		padding: 0 0.42rem;
+		padding: 0 0.34rem;
 		color: var(--match-rank-text);
 		font-size: 0.82rem;
 		font-style: normal;
 		font-weight: 900;
 		line-height: 1;
 		white-space: nowrap;
+	}
+
+	.modal-player__rank-icon {
+		display: inline-flex;
+		width: 1.45rem;
+		height: 1.45rem;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.team-card__opgg,

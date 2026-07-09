@@ -4,14 +4,19 @@ import type { Player, PlayerType, Role } from '$lib/types/player';
 import {
 	balanceInhouseTeams,
 	createManualLobbyPlayer,
+	createPlaceholderLobbyPlayer,
 	defaultDraftLobbyState,
 	defaultRankPoints,
+	fillLobbyPlayers,
+	lobbyPlayerRoles,
 	lobbyIdentityKey,
 	normalizeRiotId,
+	normalizeLobbyRoles,
 	parseInhouseLobbyText,
 	rankBucketForPlayer,
 	rankBucketValues,
 	sanitizeInhouseParticipantCount,
+	withLobbyRoles,
 	type DraftLobbyPlayer,
 	type DraftLobbyState,
 	type DraftMode,
@@ -175,6 +180,7 @@ const sanitizeLobbyState = (value?: DraftLobbyState | null): DraftLobbyState => 
 					...player,
 					riotId: normalizeRiotId(player.riotId),
 					lobbyId: player.lobbyId || lobbyIdentityKey(player.riotId),
+					roles: lobbyPlayerRoles(player),
 					rankBucket: rankBucketValues.includes(player.rankBucket) ? player.rankBucket : 'Unranked',
 					draftPoints: Number.isFinite(player.draftPoints)
 						? Math.min(99, Math.max(0, Math.round(player.draftPoints)))
@@ -184,7 +190,7 @@ const sanitizeLobbyState = (value?: DraftLobbyState | null): DraftLobbyState => 
 		: [];
 
 	return {
-		players,
+		players: fillLobbyPlayers(players, participantCount, rankPoints),
 		rankPoints,
 		opggRegion: value?.opggRegion?.trim() || defaults.opggRegion,
 		participantCount: participantCount ?? defaults.participantCount
@@ -297,6 +303,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	let isHydrating = false;
 	let hasLoaded = false;
 	let persistTimer: ReturnType<typeof setTimeout> | null = null;
+	const canEditPersistedDraft = () => canAdmin && get(mode) === 'admin';
+	const canEditLobbyDraft = () => get(draftMode) === 'inhouse' || canEditPersistedDraft();
 
 	const assignedIds = derived(teams, ($teams) => {
 		const ids = new Set<string>();
@@ -501,7 +509,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const assignToSlot = (teamIndex: number, role: Role, player: Player | null) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditPersistedDraft()) return;
 
 		teams.update((current) =>
 			current.map((team, index) => {
@@ -544,7 +552,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const resetTeams = () => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		teams.set(get(draftMode) === 'inhouse' ? inhouseTeams() : buildInitialTeams(options));
 		balanceSummary.set(null);
 	};
@@ -566,7 +574,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	// ---- new team management -------------------------------------------------
 	const addTeam = (name?: string) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditPersistedDraft()) return;
 		teams.update((arr) => {
 			const nextNumber = nextAvailableTeamNumber(arr);
 			const nextName = name ?? `Team ${nextNumber}`;
@@ -577,7 +585,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const removeTeam = (index: number) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditPersistedDraft()) return;
 		teams.update((arr) => {
 			if (arr.length <= 1) return arr;
 			return arr.filter((_, i) => i !== index);
@@ -585,7 +593,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const renameTeam = (index: number, nextName: string) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditPersistedDraft()) return;
 		teams.update((arr) => {
 			const copy = arr.slice();
 			if (copy[index]) copy[index] = { ...copy[index], name: nextName || copy[index].name };
@@ -652,7 +660,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const importLobbyText = (text: string) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		lobby.update((current) => {
 			const parsed = parseInhouseLobbyText(text, players, current.rankPoints).slice(
 				0,
@@ -662,24 +670,27 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				current.players.map((player) => [lobbyIdentityKey(player.riotId), player] as const)
 			);
 
+			const nextPlayers = parsed.map((player) => {
+				const existing =
+					existingByKey.get(lobbyIdentityKey(player.riotId)) ??
+					(player.matchedRiotId
+						? existingByKey.get(lobbyIdentityKey(player.matchedRiotId))
+						: undefined);
+				if (!existing) return player;
+				return {
+					...player,
+					primaryRole: existing.primaryRole,
+					secondaryRole: existing.secondaryRole,
+					roles: lobbyPlayerRoles(existing),
+					rankBucket: existing.rankBucket,
+					draftPoints: existing.draftPoints,
+					wantsCaptain: existing.wantsCaptain
+				};
+			});
+
 			return {
 				...current,
-				players: parsed.map((player) => {
-					const existing =
-						existingByKey.get(lobbyIdentityKey(player.riotId)) ??
-						(player.matchedRiotId
-							? existingByKey.get(lobbyIdentityKey(player.matchedRiotId))
-							: undefined);
-					if (!existing) return player;
-					return {
-						...player,
-						primaryRole: existing.primaryRole,
-						secondaryRole: existing.secondaryRole,
-						rankBucket: existing.rankBucket,
-						draftPoints: existing.draftPoints,
-						wantsCaptain: existing.wantsCaptain
-					};
-				})
+				players: fillLobbyPlayers(nextPlayers, current.participantCount, current.rankPoints)
 			};
 		});
 		balanceSummary.set(null);
@@ -689,7 +700,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		lobbyId: string,
 		update: (player: DraftLobbyPlayer, state: DraftLobbyState) => DraftLobbyPlayer
 	) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		lobby.update((current) => ({
 			...current,
 			players: current.players.map((player) =>
@@ -701,12 +712,30 @@ export const createShareController = (options?: ShareControllerOptions) => {
 
 	const setLobbyPlayerPrimaryRole = (lobbyId: string, role: Role) => {
 		if (!validRoles.includes(role)) return;
-		updateLobbyPlayer(lobbyId, (player) => ({ ...player, primaryRole: role }));
+		updateLobbyPlayer(lobbyId, (player) => withLobbyRoles(player, role === 'N/A' ? [] : [role]));
 	};
 
 	const setLobbyPlayerSecondaryRole = (lobbyId: string, role: Role) => {
 		if (!validRoles.includes(role)) return;
-		updateLobbyPlayer(lobbyId, (player) => ({ ...player, secondaryRole: role }));
+		updateLobbyPlayer(lobbyId, (player) => {
+			const roles = lobbyPlayerRoles(player);
+			const primary = roles[0] ?? (player.primaryRole !== 'N/A' ? player.primaryRole : null);
+			return withLobbyRoles(
+				player,
+				normalizeLobbyRoles(role === 'N/A' ? [primary] : [primary, role])
+			);
+		});
+	};
+
+	const toggleLobbyPlayerRole = (lobbyId: string, role: Role) => {
+		if (!coreRoles.includes(role)) return;
+		updateLobbyPlayer(lobbyId, (player) => {
+			const roles = lobbyPlayerRoles(player);
+			const next = roles.includes(role)
+				? roles.filter((selectedRole) => selectedRole !== role)
+				: [...roles, role];
+			return withLobbyRoles(player, next);
+		});
 	};
 
 	const setLobbyPlayerRank = (lobbyId: string, rankBucket: InhouseRankBucket) => {
@@ -721,7 +750,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const setLobbyPlayerNameAt = (index: number, name: string) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		const participantCount = get(lobby).participantCount;
 		if (!Number.isInteger(index) || index < 0 || index >= participantCount) return;
 		lobby.update((current) => {
@@ -730,14 +759,18 @@ export const createShareController = (options?: ShareControllerOptions) => {
 			const nextPlayer = createManualLobbyPlayer(name, current.rankPoints);
 
 			if (!nextPlayer) {
-				if (!existing) return current;
-				players.splice(index, 1);
-				return { ...current, players };
+				players[index] = createPlaceholderLobbyPlayer(index, current.rankPoints);
+				return {
+					...current,
+					players: fillLobbyPlayers(players, current.participantCount, current.rankPoints)
+				};
 			}
 
 			if (existing) {
-				nextPlayer.primaryRole = existing.primaryRole;
-				nextPlayer.secondaryRole = existing.secondaryRole;
+				const roles = lobbyPlayerRoles(existing);
+				nextPlayer.primaryRole = roles[0] ?? 'N/A';
+				nextPlayer.secondaryRole = roles[1] ?? 'N/A';
+				nextPlayer.roles = roles;
 				nextPlayer.rankBucket = existing.rankBucket;
 				nextPlayer.peakRank = existing.rankBucket;
 				nextPlayer.lastRank = existing.rankBucket;
@@ -746,18 +779,21 @@ export const createShareController = (options?: ShareControllerOptions) => {
 			}
 
 			players[index] = nextPlayer;
-			return { ...current, players };
+			return {
+				...current,
+				players: fillLobbyPlayers(players, current.participantCount, current.rankPoints)
+			};
 		});
 		balanceSummary.set(null);
 	};
 
 	const setLobbyParticipantCount = (count: InhouseParticipantCount) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		const participantCount = sanitizeInhouseParticipantCount(count);
 		lobby.update((current) => ({
 			...current,
 			participantCount,
-			players: current.players.slice(0, participantCount)
+			players: fillLobbyPlayers(current.players, participantCount, current.rankPoints)
 		}));
 		teams.set(inhouseTeams());
 		balanceSummary.set(null);
@@ -771,23 +807,30 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const removeLobbyPlayer = (lobbyId: string) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		lobby.update((current) => ({
 			...current,
-			players: current.players.filter((player) => player.lobbyId !== lobbyId)
+			players: current.players.map((player, index) =>
+				player.lobbyId === lobbyId
+					? createPlaceholderLobbyPlayer(index, current.rankPoints)
+					: player
+			)
 		}));
 		balanceSummary.set(null);
 	};
 
 	const clearLobbyPlayers = () => {
-		if (!canAdmin || get(mode) !== 'admin') return;
-		lobby.update((current) => ({ ...current, players: [] }));
+		if (!canEditLobbyDraft()) return;
+		lobby.update((current) => ({
+			...current,
+			players: fillLobbyPlayers([], current.participantCount, current.rankPoints)
+		}));
 		teams.set(inhouseTeams());
 		balanceSummary.set(null);
 	};
 
 	const resetLobbyPlayerRoles = () => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		lobby.update((current) => ({
 			...current,
 			players: current.players.map((player) => {
@@ -796,18 +839,15 @@ export const createShareController = (options?: ShareControllerOptions) => {
 						? playerByRiotId.get(lobbyIdentityKey(player.matchedRiotId))
 						: playerByRiotId.get(lobbyIdentityKey(player.riotId));
 
-				return {
-					...player,
-					primaryRole: knownPlayer?.primaryRole ?? 'N/A',
-					secondaryRole: knownPlayer?.secondaryRole ?? 'N/A'
-				};
+				const roles = knownPlayer ? lobbyPlayerRoles(knownPlayer) : [];
+				return withLobbyRoles(player, roles);
 			})
 		}));
 		balanceSummary.set(null);
 	};
 
 	const resetLobbyPlayerLevels = () => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		lobby.update((current) => {
 			const rankPoints = { ...defaultRankPoints };
 
@@ -819,7 +859,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 						player.matchedRiotId != null
 							? playerByRiotId.get(lobbyIdentityKey(player.matchedRiotId))
 							: playerByRiotId.get(lobbyIdentityKey(player.riotId));
-					const rankBucket = knownPlayer ? rankBucketForPlayer(knownPlayer) : 'Unranked';
+					const rankBucket = knownPlayer ? rankBucketForPlayer(knownPlayer) : 'Silver';
 
 					return {
 						...player,
@@ -852,7 +892,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 	};
 
 	const setOpggRegion = (value: string) => {
-		if (!canAdmin || get(mode) !== 'admin') return;
+		if (!canEditLobbyDraft()) return;
 		lobby.update((current) => ({ ...current, opggRegion: value.trim() || 'na' }));
 	};
 
@@ -927,8 +967,6 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		resetTeams,
 		assignToSlot,
 		autoBalance: () => {
-			if (!canAdmin || get(mode) !== 'admin') return;
-
 			if (get(draftMode) === 'inhouse') {
 				const currentLobby = get(lobby);
 				const result = balanceInhouseTeams(currentLobby.players, {
@@ -940,6 +978,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
 				}
 				return;
 			}
+
+			if (!canEditPersistedDraft()) return;
 
 			teams.update((current) => {
 				if (!current.length) return current;
@@ -1015,6 +1055,7 @@ export const createShareController = (options?: ShareControllerOptions) => {
 		importLobbyText,
 		setLobbyPlayerPrimaryRole,
 		setLobbyPlayerSecondaryRole,
+		toggleLobbyPlayerRole,
 		setLobbyPlayerRank,
 		setLobbyPlayerNameAt,
 		setLobbyParticipantCount,

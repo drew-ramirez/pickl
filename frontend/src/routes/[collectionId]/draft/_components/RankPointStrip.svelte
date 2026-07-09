@@ -25,7 +25,9 @@
 	<div class="inhouse-rank-strip__grid" role="group" aria-label="Rank point presets">
 		{#each options as option}
 			<label>
-				<span>{option.shortLabel}</span>
+				<span class="rank-point-label" title={option.label} aria-hidden="true">
+					{option.shortLabel}
+				</span>
 				<input
 					type="number"
 					min="0"
@@ -72,14 +74,17 @@
 		gap: 0.2rem;
 	}
 
-	.inhouse-rank-strip label span {
-		overflow: hidden;
-		color: var(--text-default);
+	.rank-point-label {
+		display: inline-flex;
+		min-width: 1.55rem;
+		height: 1.35rem;
+		align-items: center;
+		justify-content: center;
+		justify-self: center;
+		color: var(--text-muted);
 		font-size: 0.72rem;
-		font-weight: 900;
-		text-align: center;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		font-weight: 950;
+		line-height: 1;
 	}
 
 	.inhouse-rank-strip input {
@@ -88,12 +93,22 @@
 		border: 1px solid rgba(255, 255, 255, 0.2);
 		border-radius: 5px;
 		background: #f4f7fb;
-		padding: 0 0.2rem;
+		padding: 0;
 		color: #17202d;
 		font: inherit;
 		font-size: 0.95rem;
 		font-weight: 900;
+		line-height: 1;
 		text-align: center;
+		text-align-last: center;
+		appearance: textfield;
+		-moz-appearance: textfield;
+	}
+
+	.inhouse-rank-strip input::-webkit-inner-spin-button,
+	.inhouse-rank-strip input::-webkit-outer-spin-button {
+		margin: 0;
+		-webkit-appearance: none;
 	}
 
 	.inhouse-rank-strip input:focus {

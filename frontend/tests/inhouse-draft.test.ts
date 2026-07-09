@@ -302,6 +302,26 @@ describe('inhouse draft controller mode switching', () => {
 		expect(get(controller.lobby).players).toHaveLength(6);
 	});
 
+	it('toggles multiple inhouse roles for one lobby player', () => {
+		const controller = createShareController({ isAdmin: true, initialDraftMode: 'inhouse' });
+		const lobbyId = get(controller.lobby).players[0].lobbyId;
+
+		controller.toggleLobbyPlayerRole(lobbyId, 'Top');
+		controller.toggleLobbyPlayerRole(lobbyId, 'Jungle');
+
+		let player = get(controller.lobby).players[0];
+		expect(player.roles).toEqual(['Top', 'Jungle']);
+		expect(player.primaryRole).toBe('Top');
+		expect(player.secondaryRole).toBe('Jungle');
+
+		controller.toggleLobbyPlayerRole(lobbyId, 'Top');
+
+		player = get(controller.lobby).players[0];
+		expect(player.roles).toEqual(['Jungle']);
+		expect(player.primaryRole).toBe('Jungle');
+		expect(player.secondaryRole).toBe('N/A');
+	});
+
 	it('injects imported players into the draft pool and inhouse lobby matching', () => {
 		const imported: Player = {
 			timestamp: '',
