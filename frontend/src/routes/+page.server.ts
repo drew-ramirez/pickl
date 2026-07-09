@@ -3,8 +3,6 @@ import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import { listCollections } from '$lib/server/mongo/collections-repository';
 import type { CollectionTheme } from '$lib/types/collection-theme';
 
-export const prerender = true;
-
 type LandingCollection = {
 	collectionId: string;
 	name: string;
