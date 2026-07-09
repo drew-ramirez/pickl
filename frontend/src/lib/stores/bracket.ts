@@ -6,7 +6,8 @@ import type {
 	Match,
 	SeriesId,
 	Team,
-	SlotRef
+	SlotRef,
+	SwissState
 } from '$lib/types/bracket';
 import { generateSingle } from '$lib/utils/bracket-engine/single';
 import { generateDouble } from '$lib/utils/bracket-engine/double';
@@ -78,6 +79,23 @@ function setPendingResult(matchId: string, aScore: number, bScore: number) {
 
 function cloneScore(src: MatchScore | undefined): MatchScore | undefined {
 	return src ? { a: src.a, b: src.b } : undefined;
+}
+
+function cloneMatchResult(src: Match['result']): Match['result'] {
+	return src ? { ...src } : undefined;
+}
+
+function cloneSwissState(state: SwissState): SwissState {
+	return {
+		...state,
+		pairings: state.pairings.map((match) => ({ ...match, result: cloneMatchResult(match.result) })),
+		standings: state.standings.map((row) => ({ ...row })),
+		history: Object.fromEntries(
+			Object.entries(state.history).map(([teamId, opponents]) => [teamId, new Set(opponents)])
+		),
+		advanced: state.advanced ? [...state.advanced] : undefined,
+		eliminated: state.eliminated ? [...state.eliminated] : undefined
+	};
 }
 
 function syncResultsDirty() {
@@ -164,14 +182,17 @@ function applyResultToBracket(matchId: string, aScore: number, bScore: number): 
 		if (b.format === 'swiss' && b.swiss) {
 			const idx = b.swiss.pairings.findIndex((x) => x.id === matchId);
 			if (idx !== -1) {
-				reportSwiss(b.swiss, updatedMatch);
-				const allDone = b.swiss.pairings.every((x) => x.result);
-				if (allDone && b.swiss.round < b.swiss.maxRounds) {
-					b.swiss.round += 1;
-					const next = pairSwiss(b.swiss, get(config));
+				const nextSwiss = cloneSwissState(b.swiss);
+				nextSwiss.pairings[idx] = updatedMatch;
+				swissState = reportSwiss(nextSwiss, updatedMatch);
+				const allDone = swissState.pairings.every((x) => x.result);
+				if (allDone && swissState.round < swissState.maxRounds) {
+					swissState = { ...swissState, round: swissState.round + 1 };
+					const next = pairSwiss(swissState, get(config));
 					swissState = next;
 					return { ...b, matches: next.pairings, swiss: next };
 				}
+				return { ...b, matches, swiss: swissState };
 			}
 		}
 		return { ...b, matches, swiss: swissState };

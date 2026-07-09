@@ -44,7 +44,7 @@
 	});
 
 	type BracketTab = 'simulator' | 'live';
-	let activeTab = $state<BracketTab>('live');
+	let activeTab = $state<BracketTab>('simulator');
 
 	const computeTab = (): BracketTab =>
 		$page.url.pathname.endsWith('/live') ? 'live' : 'simulator';
@@ -78,6 +78,7 @@
 	let activeTournament = $state<LiveTournamentSummary | null>(null);
 
 	let seedingModalOpen = $state(false);
+	let openedSeedingForTournament = $state<string | null>(null);
 
 	onMount(() => {
 		loadTournaments();
@@ -137,6 +138,19 @@
 
 		activeTournament = t;
 		currentStageId = selSid ?? t?.stages?.[0]?.stageId ?? null;
+	});
+
+	$effect(() => {
+		const shouldOpenSeeding = $page.url.searchParams.get('settings') === 'seeding';
+		if (!shouldOpenSeeding) {
+			openedSeedingForTournament = null;
+			return;
+		}
+		if (activeTab !== 'live' || !activeTournament?.tournamentId) return;
+		if (openedSeedingForTournament === activeTournament.tournamentId) return;
+
+		openedSeedingForTournament = activeTournament.tournamentId;
+		seedingModalOpen = true;
 	});
 
 	function openSeedingModal() {
