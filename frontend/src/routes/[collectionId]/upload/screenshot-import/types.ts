@@ -37,6 +37,8 @@ export interface ScreenshotConfig {
 export type CollectionPlayer = {
 	name: string;
 	team?: string;
+	riotId?: string;
+	platformId?: string;
 };
 
 export type ChampionOption = {
