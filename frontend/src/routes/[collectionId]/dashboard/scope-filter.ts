@@ -9,49 +9,49 @@ const INHOUSE_ONLY_SCOPE = 'inhouse-only';
  * format expected by the stats aggregator.
  */
 export function parseDashboardScope(
-	value: string | null | undefined
+  value: string | null | undefined,
 ): StatsScopeFilter | undefined {
-	if (!value || value === DEFAULT_SCOPE) {
-		return undefined;
-	}
+  if (!value || value === DEFAULT_SCOPE) {
+    return undefined;
+  }
 
-	if (value === PICKUP_SCOPE || value === INHOUSE_ONLY_SCOPE) {
-		return { scope: 'pickup' };
-	}
+  if (value === PICKUP_SCOPE || value === INHOUSE_ONLY_SCOPE) {
+    return { scope: 'pickup' };
+  }
 
-	const parts = value.split(':').map((part) => part.trim());
-	if (parts.length < 2) return undefined;
+  const parts = value.split(':').map((part) => part.trim());
+  if (parts.length < 2) return undefined;
 
-	const [kind, tournamentId, stageId] = parts;
+  const [kind, tournamentId, stageId] = parts;
 
-	if (!tournamentId) {
-		return undefined;
-	}
+  if (!tournamentId) {
+    return undefined;
+  }
 
-	if (kind === 'tournament') {
-		return {
-			scope: 'tournament',
-			tournamentId,
-			tournamentStageId: stageId && stageId.length ? stageId : undefined
-		};
-	}
+  if (kind === 'tournament') {
+    return {
+      scope: 'tournament',
+      tournamentId,
+      tournamentStageId: stageId && stageId.length ? stageId : undefined,
+    };
+  }
 
-	if (kind === 'inhouse') {
-		// season-scoped inhouses: inhouse:<seasonId>
-		if (parts.length === 2) {
-			return {
-				scope: 'pickup',
-				inhouseSeason: tournamentId
-			};
-		}
+  if (kind === 'inhouse') {
+    // season-scoped inhouses: inhouse:<seasonId>
+    if (parts.length === 2) {
+      return {
+        scope: 'pickup',
+        inhouseSeason: tournamentId,
+      };
+    }
 
-		// legacy inhouse stages tied to a tournament/stage
-		return {
-			scope: 'tournament',
-			tournamentId,
-			tournamentStageId: stageId && stageId.length ? stageId : undefined
-		};
-	}
+    // legacy inhouse stages tied to a tournament/stage
+    return {
+      scope: 'tournament',
+      tournamentId,
+      tournamentStageId: stageId && stageId.length ? stageId : undefined,
+    };
+  }
 
-	return undefined;
+  return undefined;
 }

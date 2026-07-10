@@ -1,9 +1,24 @@
-# Package Managers
+# Dependencies and generated output
+node_modules
+dist
+build
+.svelte-kit
+coverage
+storybook-static
+.vitest-attachments
+.vercel
+.wrangler
+.tmp
+
+# Generated/static application data
+/static/
+
+# Logs
+*.log
+
+# Package manager output
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
 bun.lock
 bun.lockb
-
-# Miscellaneous
-/static/

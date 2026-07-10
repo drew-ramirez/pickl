@@ -1,7 +1,7 @@
 <script lang="ts">
-	const { children } = $props();
+  const { children } = $props();
 </script>
 
 <section class="space-y-6">
-	{@render children?.()}
+  {@render children?.()}
 </section>

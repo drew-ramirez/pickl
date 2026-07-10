@@ -2,5 +2,8 @@ import type { PageLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
 
 export const load: PageLoad = ({ url }) => {
-	throw redirect(307, `${url.pathname.replace(/\/$/, '')}/crystalball${url.search}`);
+  throw redirect(
+    307,
+    `${url.pathname.replace(/\/$/, '')}/crystalball${url.search}`,
+  );
 };

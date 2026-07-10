@@ -1,16 +1,16 @@
 export function portal(node: HTMLElement) {
-	if (typeof document === 'undefined') return {};
+  if (typeof document === 'undefined') return {};
 
-	const placeholder = document.createComment('portal');
-	const parent = node.parentNode;
+  const placeholder = document.createComment('portal');
+  const parent = node.parentNode;
 
-	parent?.insertBefore(placeholder, node);
-	document.body.appendChild(node);
+  parent?.insertBefore(placeholder, node);
+  document.body.appendChild(node);
 
-	return {
-		destroy() {
-			node.remove();
-			placeholder.remove();
-		}
-	};
+  return {
+    destroy() {
+      node.remove();
+      placeholder.remove();
+    },
+  };
 }

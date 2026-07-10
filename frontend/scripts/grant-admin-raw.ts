@@ -9,39 +9,45 @@ const DB_NAME = 'pickl';
 const USERS_COLLECTION = 'users';
 
 if (!userIdArg) {
-	console.error('Usage: npx tsx scripts/grant-admin-raw.ts <DISCORD_USER_ID> [COLLECTION_ID]');
-	process.exit(1);
+  console.error(
+    'Usage: npx tsx scripts/grant-admin-raw.ts <DISCORD_USER_ID> [COLLECTION_ID]',
+  );
+  process.exit(1);
 }
 const userId = String(userIdArg); // if stored as number, use Number(userIdArg)
 
 async function main() {
-	const client = new MongoClient(MONGODB_URI, { serverApi: ServerApiVersion.v1 });
-	try {
-		await client.connect();
-		const users = client.db(DB_NAME).collection(USERS_COLLECTION);
+  const client = new MongoClient(MONGODB_URI, {
+    serverApi: ServerApiVersion.v1,
+  });
+  try {
+    await client.connect();
+    const users = client.db(DB_NAME).collection(USERS_COLLECTION);
 
-		const update = {
-			$set: {
-				[`collectionPermissions.${collectionId}`]: {
-					isAdmin: true,
-					canEditPickems: true,
-					canInvite: true
-				}
-			}
-		};
+    const update = {
+      $set: {
+        [`collectionPermissions.${collectionId}`]: {
+          isAdmin: true,
+          canEditPickems: true,
+          canInvite: true,
+        },
+      },
+    };
 
-		const res = await users.updateOne({ userId }, update);
-		if (res.matchedCount === 0) {
-			console.warn(`No user matched { userId: "${userId}" }`);
-		} else {
-			console.log(`✅ Matched ${res.matchedCount}; modified ${res.modifiedCount}.`);
-		}
-	} catch (err) {
-		console.error(err);
-		process.exitCode = 1;
-	} finally {
-		await client.close();
-	}
+    const res = await users.updateOne({ userId }, update);
+    if (res.matchedCount === 0) {
+      console.warn(`No user matched { userId: "${userId}" }`);
+    } else {
+      console.log(
+        `✅ Matched ${res.matchedCount}; modified ${res.modifiedCount}.`,
+      );
+    }
+  } catch (err) {
+    console.error(err);
+    process.exitCode = 1;
+  } finally {
+    await client.close();
+  }
 }
 
 main();
