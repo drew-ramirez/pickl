@@ -4,7 +4,7 @@ import type { RequestHandler } from './$types';
 const CACHE_CONTROL =
   'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000';
 const CDN_CACHE_CONTROL =
-  'public, max-age=604800, stale-while-revalidate=2592000';
+  'public, max-age=604800, stale-while-revalidate=2592000, stale-if-error=2592000';
 const UPSTREAM_TIMEOUT_MS = 6_000;
 const SEGMENT_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const PROFILE_ICON_PATTERN = /^\d{1,6}$/;
@@ -126,6 +126,22 @@ const resolveUpstream = (parts: string[]): string => {
 export const GET: RequestHandler = async ({ params, fetch }) => {
   const parts = (params.asset ?? '').split('/').filter(Boolean);
   const upstreamUrl = resolveUpstream(parts);
+  const asset = parts.join('/');
+  const upstreamHost = new URL(upstreamUrl).hostname;
+  const startedAt = Date.now();
+
+  const logUpstreamFailure = (input: {
+    failure: 'timeout' | 'network_error' | 'upstream_status' | 'empty_body';
+    upstreamStatus: number | null;
+    mappedStatus: 404 | 502 | 504;
+  }) => {
+    console.warn('[riot-assets] upstream request failed', {
+      asset,
+      upstreamHost,
+      ...input,
+      durationMs: Math.max(0, Date.now() - startedAt),
+    });
+  };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -139,14 +155,29 @@ export const GET: RequestHandler = async ({ params, fetch }) => {
           'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
       },
     });
-  } catch {
+  } catch (cause) {
+    logUpstreamFailure({
+      failure:
+        controller.signal.aborted ||
+        (cause instanceof Error && cause.name === 'AbortError')
+          ? 'timeout'
+          : 'network_error',
+      upstreamStatus: null,
+      mappedStatus: 504,
+    });
     throw error(504, 'Riot asset upstream did not respond.');
   } finally {
     clearTimeout(timeout);
   }
 
   if (!upstream.ok || !upstream.body) {
-    throw error(upstream.status === 404 ? 404 : 502, 'Riot asset unavailable.');
+    const mappedStatus = upstream.status === 404 ? 404 : 502;
+    logUpstreamFailure({
+      failure: upstream.ok ? 'empty_body' : 'upstream_status',
+      upstreamStatus: upstream.status,
+      mappedStatus,
+    });
+    throw error(mappedStatus, 'Riot asset unavailable.');
   }
 
   const headers = new Headers({
