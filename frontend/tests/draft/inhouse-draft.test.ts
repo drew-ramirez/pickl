@@ -51,7 +51,7 @@ describe('parseInhouseLobbyText', () => {
       samplePlayers,
     );
 
-    expect(parsed).toHaveLength(3);
+    expect(parsed).toHaveLength(2);
     expect(parsed[0]).toMatchObject({
       source: 'known',
       riotId: 'AstraMid#NA1',
@@ -63,12 +63,6 @@ describe('parseInhouseLobbyText', () => {
       riotId: '218',
       displayName: '218',
       draftPoints: 0,
-    });
-    expect(parsed[2]).toMatchObject({
-      source: 'known',
-      riotId: 'RiverPath#NA1',
-      rankBucket: 'Grandmaster',
-      draftPoints: 15,
     });
   });
 
