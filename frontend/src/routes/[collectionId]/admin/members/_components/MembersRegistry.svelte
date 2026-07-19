@@ -32,6 +32,7 @@
     onUpdatePreference: (row: PersonRow, patch: PreferencePatch) => void;
     onTogglePlayerRole: (row: PersonRow, role: Role) => void;
     onLinkPerson: (row: PersonRow) => void;
+    onSyncPlayer: (row: PersonRow) => void;
   }>();
 </script>
 
@@ -64,6 +65,7 @@
             onUpdatePreference={(patch) => p.onUpdatePreference(row, patch)}
             onTogglePlayerRole={(role) => p.onTogglePlayerRole(row, role)}
             onLinkPerson={() => p.onLinkPerson(row)}
+            onSyncPlayer={() => p.onSyncPlayer(row)}
           />
         {/each}
       </div>

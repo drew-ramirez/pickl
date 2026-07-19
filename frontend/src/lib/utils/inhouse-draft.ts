@@ -28,7 +28,7 @@ export type RankBucket =
 export type DraftLobbyPlayer = Player & {
   lobbyId: string;
   displayName: string;
-  source: 'known' | 'lobby';
+  source: 'known' | 'verified' | 'lobby';
   rankBucket: RankBucket;
   draftPoints: number;
   matchedRiotId?: string | null;

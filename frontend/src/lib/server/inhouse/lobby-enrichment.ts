@@ -17,6 +17,8 @@ import {
 } from '$lib/server/riot/profile-sync';
 import {
   collectionPlayerToDraftPlayer,
+  normalizeCollectionPlayerPeakRank,
+  normalizeCollectionPlayerRank,
   type CollectionPlayerDocument,
   type RiotPlatformId,
 } from '$lib/types/collection-player';
@@ -25,7 +27,9 @@ import {
   lobbyPlayerRoles,
   opggRegionOptions,
   rankBucketForPlayer,
+  rankBucketValues,
   type InhouseParticipantCount,
+  type RankBucket,
 } from '$lib/utils/inhouse-draft';
 
 export type EnrichedLobbyResult =
@@ -42,8 +46,8 @@ function participantFromPlayer(
     riotId: player.riotId,
     puuid: player.puuid,
     profileIconId: player.profileIconId ?? null,
-    peakRank: player.peakRank ?? null,
-    lastRank: player.lastRank ?? null,
+    peakRank: normalizeCollectionPlayerPeakRank(player.peakRank),
+    lastRank: normalizeCollectionPlayerRank(player.lastRank),
     roles: lobbyPlayerRoles(draftPlayer),
     rankBucket,
     draftPoints: defaultRankPoints[rankBucket],
@@ -66,13 +70,20 @@ function participantFromBareName(name: string): InhouseSessionParticipant {
 function participantFromVerifiedProfile(
   profile: ResolvedRiotProfile,
 ): InhouseSessionParticipant {
-  const rankBucket = 'Unranked';
+  const lastRank = profile.currentRankResolved
+    ? normalizeCollectionPlayerRank(profile.currentRank)
+    : null;
+  const rankBucket =
+    lastRank && rankBucketValues.includes(lastRank as RankBucket)
+      ? (lastRank as RankBucket)
+      : 'Unranked';
   return {
     displayName: profile.riotId,
     riotId: profile.riotId,
     puuid: profile.puuid,
     profileIconId: profile.profileIconId,
     peakRank: null,
+    lastRank,
     roles: [],
     rankBucket,
     draftPoints: defaultRankPoints[rankBucket],
@@ -84,6 +95,7 @@ function participantFromVerifiedProfile(
       platformId: profile.platformId,
       accountRegion: profile.accountRegion,
       profileIconId: profile.profileIconId,
+      lastRank,
     },
   };
 }

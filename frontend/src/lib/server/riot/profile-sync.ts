@@ -7,6 +7,7 @@ import {
   DEFAULT_RIOT_PLATFORM_ID,
   accountRoutingRegionForPlatform,
   formatRiotId,
+  normalizeCollectionPlayerRank,
   normalizeRiotPlatformId,
   type RiotAccountRegion,
   type RiotPlatformId,
@@ -30,6 +31,12 @@ export type RiotSummonerResponse = {
   profileIconId: number;
 };
 
+export type RiotLeagueEntryResponse = {
+  queueType?: string;
+  tier?: string;
+  rank?: string;
+};
+
 export type ResolvedRiotProfile = {
   puuid: string;
   riotId: string;
@@ -38,6 +45,8 @@ export type ResolvedRiotProfile = {
   platformId: RiotPlatformId;
   accountRegion: RiotAccountRegion;
   profileIconId: number | null;
+  currentRank: string | null;
+  currentRankResolved: boolean;
 };
 
 function normalizeAccountRegion(value: unknown): RiotAccountRegion | null {
@@ -115,6 +124,43 @@ export async function fetchRiotSummonerByPuuid(
   return payload;
 }
 
+export async function fetchRiotLeagueEntriesByPuuid(
+  puuid: string,
+  platformId: RiotPlatformId,
+): Promise<RiotLeagueEntryResponse[] | null> {
+  if (!RIOT_API_KEY) return null;
+  const url = `https://${platformId.toLowerCase()}.api.riotgames.com/lol/league/v4/entries/by-puuid/${encodeURIComponent(
+    puuid,
+  )}`;
+  try {
+    const response = await fetch(url, {
+      headers: { 'X-Riot-Token': RIOT_API_KEY },
+    });
+    if (!response.ok) return null;
+    const payload: unknown = await response.json();
+    return Array.isArray(payload)
+      ? payload.filter((entry): entry is RiotLeagueEntryResponse =>
+          Boolean(entry && typeof entry === 'object'),
+        )
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function currentRankFromLeagueEntries(
+  entries: readonly RiotLeagueEntryResponse[],
+): string {
+  for (const queueType of ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR']) {
+    const entry = entries.find(
+      (candidate) => candidate.queueType === queueType,
+    );
+    const rank = normalizeCollectionPlayerRank(entry?.tier);
+    if (rank && rank !== 'Unranked') return rank;
+  }
+  return 'Unranked';
+}
+
 export async function resolveRiotProfileByRiotId(params: {
   gameName: string;
   tagLine: string;
@@ -137,7 +183,11 @@ export async function resolveRiotProfileByRiotId(params: {
 
   const gameName = account.gameName?.trim() || params.gameName.trim();
   const tagLine = account.tagLine?.trim() || params.tagLine.trim();
-  const summoner = await fetchRiotSummonerByPuuid(account.puuid, platformId);
+  const [summoner, leagueEntries] = await Promise.all([
+    fetchRiotSummonerByPuuid(account.puuid, platformId),
+    fetchRiotLeagueEntriesByPuuid(account.puuid, platformId),
+  ]);
+  const currentRankResolved = leagueEntries !== null;
 
   return {
     puuid: account.puuid,
@@ -151,6 +201,10 @@ export async function resolveRiotProfileByRiotId(params: {
       Number.isFinite(summoner.profileIconId)
         ? summoner.profileIconId
         : null,
+    currentRank: currentRankResolved
+      ? currentRankFromLeagueEntries(leagueEntries)
+      : null,
+    currentRankResolved,
   };
 }
 

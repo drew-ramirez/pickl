@@ -57,6 +57,8 @@ export async function importVerifiedPendingPlayers(input: {
         platformId: identity.platformId,
         accountRegion: identity.accountRegion,
         profileIconId: identity.profileIconId,
+        peakRank: null,
+        lastRank: identity.lastRank,
         importSource: {
           type: 'discord-inhouse-finalized',
           importedBy: input.actorId,

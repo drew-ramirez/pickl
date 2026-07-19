@@ -78,7 +78,8 @@ export function memberStatus(
 }
 
 export function memberPeakRank(row: PersonRow): string {
-  return row.player?.peakRank ?? row.peakRank ?? 'Unranked';
+  const rank = row.player?.peakRank ?? row.peakRank;
+  return rank && rank !== 'Unranked' ? rank : '';
 }
 
 export function memberPlayerRoles(row: PersonRow): Role[] {

@@ -115,6 +115,8 @@ describe('in-house lobby enrichment', () => {
       platformId: 'NA1',
       accountRegion: 'americas',
       profileIconId: 321,
+      currentRank: 'Diamond',
+      currentRankResolved: true,
     });
 
     const result = await request([
@@ -129,9 +131,12 @@ describe('in-house lobby enrichment', () => {
           expect.objectContaining({
             displayName: 'New Player#NA1',
             puuid: 'verified-puuid',
+            lastRank: 'Diamond',
+            rankBucket: 'Diamond',
             verifiedRiotIdentity: expect.objectContaining({
               puuid: 'verified-puuid',
               riotId: 'New Player#NA1',
+              lastRank: 'Diamond',
             }),
           }),
         ]),

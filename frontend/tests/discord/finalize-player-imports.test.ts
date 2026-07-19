@@ -25,6 +25,7 @@ const verified = (puuid: string, riotId: string) => {
     platformId: 'NA1' as const,
     accountRegion: 'americas' as const,
     profileIconId: 42,
+    lastRank: 'Diamond',
   };
 };
 
@@ -56,6 +57,8 @@ describe('finalized in-house player imports', () => {
         collectionId: 'summer',
         puuid: 'new',
         riotId: 'New Player#NA1',
+        peakRank: null,
+        lastRank: 'Diamond',
         importSource: expect.objectContaining({
           type: 'discord-inhouse-finalized',
           importedBy: 'manager-1',

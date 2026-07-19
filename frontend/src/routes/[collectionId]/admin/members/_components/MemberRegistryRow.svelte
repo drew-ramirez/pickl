@@ -44,6 +44,7 @@
     onUpdatePreference: (patch: PreferencePatch) => void;
     onTogglePlayerRole: (role: Role) => void;
     onLinkPerson: () => void;
+    onSyncPlayer: () => void;
   }>();
 
   const row = $derived(p.row);
@@ -58,6 +59,9 @@
         : AlertCircle,
   );
   const selectedRoles = $derived(memberPlayerRoles(row));
+  const peakRankOptions = COLLECTION_PLAYER_RANK_OPTIONS.filter(
+    (rank) => rank !== 'Unranked',
+  );
 
   function canAssign(nextRole: CollectionRole): boolean {
     return canAssignMemberRole({
@@ -108,6 +112,16 @@
     {#if row.player}
       <div class="linked-riot">
         <p>{formatRiotIdForDisplay(row.player.riotId)}</p>
+        <button
+          type="button"
+          class="member-sync-action"
+          disabled={!p.canManagePlayerRegistry ||
+            p.savingKey === `sync:${row.key}`}
+          aria-label={`Sync current Riot rank for ${personName(row)}`}
+          onclick={p.onSyncPlayer}
+        >
+          {p.savingKey === `sync:${row.key}` ? 'Syncing...' : 'Sync rank'}
+        </button>
       </div>
     {:else}
       <div class="riot-link-form">
@@ -243,19 +257,26 @@
           id={`peak-rank-${row.key}`}
           class="ui-select member-input member-input--rank"
           value={memberPeakRank(row)}
-          disabled={!p.canManagePlayerRegistry ||
+          disabled={!row.player ||
+            !p.canManagePlayerRegistry ||
             p.savingKey === `prefs:${row.key}`}
           onchange={(event) =>
             p.onUpdatePreference({
-              peakRank: (event.currentTarget as HTMLSelectElement).value,
+              peakRank:
+                (event.currentTarget as HTMLSelectElement).value || null,
             })}
         >
-          {#each COLLECTION_PLAYER_RANK_OPTIONS as rank}
+          <option value="">Select...</option>
+          {#each peakRankOptions as rank}
             <option value={rank}>{rank}</option>
           {/each}
         </select>
-        {#if !row.player}
-          <span class="member-cell-note">No Riot ID linked</span>
+        {#if row.player}
+          <span class="member-cell-note">
+            Current: {row.player.lastRank ?? 'Not synced'}
+          </span>
+        {:else}
+          <span class="member-cell-note">Link Riot ID to set rank</span>
         {/if}
       </div>
     {/if}
@@ -274,7 +295,8 @@
               type="button"
               class:active={selectedRoles.includes(role)}
               aria-pressed={selectedRoles.includes(role)}
-              disabled={!p.canManagePlayerRegistry ||
+              disabled={!row.player ||
+                !p.canManagePlayerRegistry ||
                 p.savingKey === `prefs:${row.key}`}
               aria-label={`${role} role for ${personName(row)}`}
               onclick={() => p.onTogglePlayerRole(role)}
@@ -284,7 +306,7 @@
           {/each}
         </div>
         {#if !row.player}
-          <span class="member-cell-note">Saved locally until linked</span>
+          <span class="member-cell-note">Link Riot ID to set roles</span>
         {/if}
       </div>
     {/if}
@@ -351,6 +373,16 @@
   .linked-riot,
   .member-cell {
     min-width: 0;
+  }
+
+  .linked-riot {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .linked-riot p {
+    flex: 1;
   }
 
   .member-name-line {
@@ -448,6 +480,7 @@
 
   .member-input,
   .member-action,
+  .member-sync-action,
   .member-role-buttons button {
     width: 100%;
     min-width: 0;
@@ -478,6 +511,7 @@
 
   .member-input:focus,
   .member-action:focus-visible,
+  .member-sync-action:focus-visible,
   .member-role-buttons button:focus-visible {
     border-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
     box-shadow:
@@ -494,6 +528,18 @@
     color: var(--surface-page);
     font-weight: 950;
     box-shadow: var(--shadow-accent);
+  }
+
+  .member-sync-action {
+    width: auto;
+    flex: none;
+    padding: 0 0.7rem;
+    color: var(--text-muted);
+  }
+
+  .member-sync-action:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+    color: var(--color-accent-soft);
   }
 
   .member-role-buttons button {
@@ -525,6 +571,7 @@
 
   .member-input:disabled,
   .member-action:disabled,
+  .member-sync-action:disabled,
   .member-role-buttons button:disabled {
     cursor: not-allowed;
     opacity: 0.48;

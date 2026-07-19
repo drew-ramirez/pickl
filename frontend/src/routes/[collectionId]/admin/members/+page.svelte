@@ -77,7 +77,7 @@
       return {
         ...row,
         player,
-        peakRank: player.peakRank ?? row.peakRank,
+        peakRank: player.peakRank ?? null,
         primaryRole: player.primaryRole ?? row.primaryRole,
         secondaryRole: player.secondaryRole ?? row.secondaryRole,
         displayName: row.kind === 'riot' ? player.riotId : row.displayName,
@@ -97,7 +97,10 @@
       row.key === key
         ? {
             ...row,
-            peakRank: preference.peakRank ?? row.peakRank ?? 'Unranked',
+            peakRank:
+              'peakRank' in preference
+                ? (preference.peakRank ?? null)
+                : row.peakRank,
             primaryRole: preference.primaryRole ?? row.primaryRole ?? 'N/A',
             secondaryRole:
               preference.secondaryRole ?? row.secondaryRole ?? 'N/A',
@@ -197,7 +200,7 @@
       platformId: form.platformId,
       localName: row.localName || row.displayName,
       discordUserId: row.userId,
-      peakRank: memberPeakRank(row),
+      peakRank: memberPeakRank(row) || null,
       primaryRole: row.primaryRole,
       secondaryRole: row.secondaryRole,
     });
@@ -208,6 +211,30 @@
         [row.key]: { riotId: '', platformId: form.platformId },
       };
       await invalidateAll();
+    } else {
+      setRowError(row.key, result.error);
+    }
+    savingKey = null;
+  }
+
+  async function syncPlayerRank(row: PersonRow) {
+    const player = row.player;
+    if (!player || savingKey) return;
+    savingKey = `sync:${row.key}`;
+    setRowMessage(row.key, '');
+
+    const result = await linkMemberPlayer(props.data.collectionId, {
+      riotId: player.riotId,
+      platformId: player.platformId,
+      localName: row.localName || player.gameName,
+      discordUserId: row.userId,
+      peakRank: memberPeakRank(row) || null,
+      primaryRole: row.primaryRole,
+      secondaryRole: row.secondaryRole,
+    });
+    if (result.ok) {
+      replaceRowPlayer(player.puuid, result.data.player);
+      setRowMessage(row.key, 'Current rank synced');
     } else {
       setRowError(row.key, result.error);
     }
@@ -232,4 +259,5 @@
   onUpdatePreference={updatePreference}
   onTogglePlayerRole={togglePlayerRole}
   onLinkPerson={linkPerson}
+  onSyncPlayer={syncPlayerRank}
 />

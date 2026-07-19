@@ -58,6 +58,7 @@ describe('in-house draft sessions', () => {
             platformId: 'NA1',
             accountRegion: 'americas',
             profileIconId: null,
+            lastRank: 'Diamond',
           },
         },
         {
@@ -83,8 +84,51 @@ describe('in-house draft sessions', () => {
       puuid: 'verified-puuid',
       riotId: 'Verified#NA1',
       profileIconId: null,
+      lastRank: 'Diamond',
     });
     expect(seed.participants[1]?.verifiedRiotIdentity).toBeNull();
+  });
+
+  it('distinguishes collection matches, verified Riot IDs, and guests', () => {
+    const seed = sanitizeInhouseSessionSeed({
+      participants: [
+        {
+          displayName: 'Collection Player#NA1',
+          riotId: 'Collection Player#NA1',
+          puuid: 'known-puuid',
+          lastRank: 'Emerald',
+        },
+        {
+          displayName: 'Verified Player#NA1',
+          riotId: 'Verified Player#NA1',
+          puuid: 'verified-puuid',
+          lastRank: 'Diamond',
+          verifiedRiotIdentity: {
+            puuid: 'verified-puuid',
+            riotId: 'Verified Player#NA1',
+            gameName: 'Verified Player',
+            tagLine: 'NA1',
+            platformId: 'NA1',
+            accountRegion: 'americas',
+            profileIconId: null,
+            lastRank: 'Diamond',
+          },
+        },
+        {
+          displayName: 'Guest',
+          riotId: 'Guest',
+          puuid: null,
+        },
+      ],
+      participantCount: 6,
+      region: 'na',
+    });
+
+    expect(seedToDraftLobbyState(seed).players).toEqual([
+      expect.objectContaining({ source: 'known', lastRank: 'Emerald' }),
+      expect.objectContaining({ source: 'verified', lastRank: 'Diamond' }),
+      expect.objectContaining({ source: 'lobby' }),
+    ]);
   });
 
   it('allows smaller drafts but reserves screenshot saves for ten players', () => {

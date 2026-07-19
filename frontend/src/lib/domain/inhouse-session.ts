@@ -1,6 +1,8 @@
 import type { Role } from '$lib/types/player';
 import {
   accountRoutingRegionForPlatform,
+  normalizeCollectionPlayerPeakRank,
+  normalizeCollectionPlayerRank,
   normalizeRiotPlatformId,
   type RiotAccountRegion,
   type RiotPlatformId,
@@ -24,6 +26,7 @@ export type VerifiedRiotIdentitySnapshot = {
   platformId: RiotPlatformId;
   accountRegion: RiotAccountRegion;
   profileIconId: number | null;
+  lastRank?: string | null;
 };
 
 export type InhouseSessionParticipant = {
@@ -110,6 +113,9 @@ function sanitizedParticipant(
       Number.isFinite(verifiedInput.profileIconId)
         ? verifiedInput.profileIconId
         : null;
+    const verifiedLastRank = normalizeCollectionPlayerRank(
+      verifiedInput.lastRank,
+    );
     if (
       verifiedPuuid === puuid &&
       lobbyIdentityKey(verifiedRiotId) === lobbyIdentityKey(riotId) &&
@@ -126,6 +132,7 @@ function sanitizedParticipant(
         platformId,
         accountRegion,
         profileIconId,
+        lastRank: verifiedLastRank,
       };
     }
   }
@@ -139,6 +146,8 @@ function sanitizedParticipant(
       Number.isFinite(input.profileIconId)
         ? input.profileIconId
         : null,
+    peakRank: normalizeCollectionPlayerPeakRank(input.peakRank),
+    lastRank: normalizeCollectionPlayerRank(input.lastRank),
     primaryRole: roles[0] ?? 'N/A',
     secondaryRole: roles[1] ?? 'N/A',
     roles,
@@ -210,7 +219,8 @@ export function seedToDraftLobbyState(
       timestamp: '',
       twitchUsername: participant.displayName,
       riotId: participant.riotId,
-      lastRank: participant.peakRank ?? participant.rankBucket ?? 'Unranked',
+      peakRank: participant.peakRank ?? 'Unranked',
+      lastRank: participant.lastRank ?? participant.rankBucket ?? 'Unranked',
       primaryRole: participant.roles?.[0] ?? 'N/A',
       secondaryRole: participant.roles?.[1] ?? 'N/A',
       roles: participant.roles ?? [],
@@ -221,7 +231,11 @@ export function seedToDraftLobbyState(
       profileIconId: participant.profileIconId ?? null,
       lobbyId: lobbyIdentityKey(participant.riotId),
       displayName: participant.displayName,
-      source: participant.puuid ? 'known' : 'lobby',
+      source: participant.verifiedRiotIdentity
+        ? 'verified'
+        : participant.puuid
+          ? 'known'
+          : 'lobby',
       rankBucket: participant.rankBucket ?? 'Unranked',
       draftPoints: participant.draftPoints ?? 0,
       matchedRiotId: participant.puuid ? participant.riotId : null,
