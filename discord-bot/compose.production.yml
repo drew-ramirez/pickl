@@ -1,0 +1,21 @@
+services:
+  pickl-discord-bot:
+    container_name: pickl-discord-bot
+    image: letsrolldrew/pickl-discord-bot:${PICKL_BOT_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ${PICKL_BOT_ENV_FILE:-/opt/pickl/discord-bot.env}
+    environment:
+      PICKL_API_BASE_URL: ${PICKL_API_BASE_URL:-http://pickl-web:3000}
+      HEALTH_HOST: 0.0.0.0
+      HEALTH_PORT: 8080
+    networks:
+      - pickl-internal
+
+networks:
+  pickl-internal:
+    external: true
+    name: ${PICKL_INTERNAL_NETWORK:-pickl-internal}
