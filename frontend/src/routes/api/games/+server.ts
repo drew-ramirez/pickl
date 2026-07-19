@@ -15,6 +15,15 @@ import {
 import { logAdminAction } from '$lib/server/admin-logger';
 import { invalidateStatsCache, loadStats } from '$lib/server/stats-aggregator';
 import { listTournaments } from '$lib/server/mongo/tournaments/repository';
+import {
+  completePendingMatch,
+  getPendingMatch,
+} from '$lib/server/mongo/pending-matches-repository';
+import { unlinkedPendingPlayerNames } from '$lib/domain/pending-match';
+import {
+  buildPlayerImportWarnings,
+  importVerifiedPendingPlayers,
+} from '$lib/server/inhouse/finalize-player-imports';
 
 function ensureMongo(): void {
   if (!hasMongoConfiguration()) {
@@ -33,7 +42,13 @@ function sanitizeGamePayload(input: unknown): UpsertGamePayload | null {
   if (!candidate.meta || typeof candidate.meta !== 'object') return null;
   if (!Array.isArray(candidate.teams)) return null;
 
-  const reserved = new Set(['_id', 'createdAt', 'updatedAt', 'logSummary']);
+  const reserved = new Set([
+    '_id',
+    'createdAt',
+    'updatedAt',
+    'logSummary',
+    'acknowledgeUnlinkedPlayers',
+  ]);
 
   const sanitized: UpsertGamePayload = {
     slug: typeof candidate.slug === 'string' ? candidate.slug : undefined,
@@ -81,6 +96,16 @@ export const POST: RequestHandler = async (event) => {
     typeof (body as any).logSummary === 'string'
       ? ((body as any).logSummary as string)
       : null;
+  const acknowledgement =
+    body && typeof body === 'object'
+      ? (body as Record<string, unknown>).acknowledgeUnlinkedPlayers
+      : undefined;
+  if (acknowledgement !== undefined && typeof acknowledgement !== 'boolean') {
+    return json(
+      { error: 'acknowledgeUnlinkedPlayers must be a boolean.' },
+      { status: 400 },
+    );
+  }
 
   const payload = sanitizeGamePayload(body);
 
@@ -147,7 +172,91 @@ export const POST: RequestHandler = async (event) => {
   delete payload.collectionIds;
   delete payload.leagueId;
 
+  const pendingMatchId =
+    typeof payload.pendingMatchId === 'string'
+      ? payload.pendingMatchId.trim()
+      : '';
+  let pendingMatch: Awaited<ReturnType<typeof getPendingMatch>> = null;
+  let unimportedRiotIds: string[] = [];
+  if (pendingMatchId) {
+    pendingMatch = await getPendingMatch(targetCollectionId, pendingMatchId);
+    if (!pendingMatch) {
+      return json({ error: 'Pending match not found.' }, { status: 404 });
+    }
+    if (pendingMatch.status === 'completed' && pendingMatch.finalGameSlug) {
+      const warnings = buildPlayerImportWarnings(
+        pendingMatch.unimportedRiotIds ?? [],
+      );
+      return json({
+        slug: pendingMatch.finalGameSlug,
+        upsertedId: null,
+        matchedCount: 1,
+        modifiedCount: 0,
+        ...(warnings.length ? { warnings } : {}),
+      });
+    }
+    if (pendingMatch.status !== 'ready_for_review') {
+      return json(
+        { error: 'This pending match is not ready to be saved.' },
+        { status: 409 },
+      );
+    }
+    const unlinkedPlayers = unlinkedPendingPlayerNames(pendingMatch.teams);
+    if (unlinkedPlayers.length && acknowledgement !== true) {
+      return json(
+        {
+          error:
+            'Confirm that this match should be saved with unlinked players.',
+          code: 'unlinked_players_confirmation_required',
+          players: unlinkedPlayers,
+        },
+        { status: 409 },
+      );
+    }
+    payload.sources = Array.isArray(payload.sources) ? payload.sources : [];
+    if (
+      !payload.sources.some(
+        (source) =>
+          source?.type === 'pending-match' &&
+          source.reference === pendingMatchId,
+      )
+    ) {
+      payload.sources.push({
+        type: 'pending-match',
+        reference: pendingMatchId,
+      });
+    }
+  }
+
   const result = await upsertGame(payload);
+
+  if (pendingMatchId && pendingMatch) {
+    unimportedRiotIds = await importVerifiedPendingPlayers({
+      collectionId: targetCollectionId,
+      identities: pendingMatch.verifiedRiotIdentities ?? [],
+      actorId: session.userId,
+      actorName: session.globalName ?? session.username ?? null,
+    });
+    const completed = await completePendingMatch({
+      collectionId: targetCollectionId,
+      pendingMatchId,
+      finalGameSlug: result.slug,
+      unimportedRiotIds,
+    });
+    if (!completed) {
+      const current = await getPendingMatch(targetCollectionId, pendingMatchId);
+      if (current?.status !== 'completed') {
+        return json(
+          {
+            error:
+              'The game was saved, but its pending match could not be finalized.',
+          },
+          { status: 409 },
+        );
+      }
+      unimportedRiotIds = current.unimportedRiotIds ?? [];
+    }
+  }
 
   const isCreate = Boolean(result.upsertedId);
   const hasScreenshotImport =
@@ -255,12 +364,14 @@ export const POST: RequestHandler = async (event) => {
     })();
   }
 
+  const warnings = buildPlayerImportWarnings(unimportedRiotIds);
   return json(
     {
       slug: result.slug,
       upsertedId: result.upsertedId,
       matchedCount: result.matchedCount,
       modifiedCount: result.modifiedCount,
+      ...(warnings.length ? { warnings } : {}),
     },
     { status: result.upsertedId ? 201 : 200 },
   );
