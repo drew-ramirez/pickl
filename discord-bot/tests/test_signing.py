@@ -7,12 +7,12 @@ def test_signing_payload_matches_contract() -> None:
     body = b'{"guildId":"123"}'
     payload = signing_payload(
         method="post",
-        pathname="/api/internal/discord/v1/inhouse/access",
+        pathname="/api/internal/discord/inhouse/access",
         timestamp="1720000000",
         request_id="request-123",
         body=body,
     )
-    assert payload.startswith(b"POST\n/api/internal/discord/v1/inhouse/access\n")
+    assert payload.startswith(b"POST\n/api/internal/discord/inhouse/access\n")
     assert payload.endswith(b"76531e3ec13b4eb349ffb8f94872c17e433931bdb9014258176c089cff80ea16")
 
 
@@ -35,10 +35,10 @@ def test_signature_matches_typescript_vector() -> None:
         create_signature(
             secret="x" * 32,
             method="POST",
-            pathname="/api/internal/discord/v1/inhouse/access",
+        pathname="/api/internal/discord/inhouse/access",
             timestamp="1720000000",
             request_id="request-12345678",
             body=b'{"guildId":"100"}',
         )
-        == "v1=b5b80b3219769e72b9012478f4a21afd17d3504bb91904d04bef6235dc3eb60c"
+        == "v1=5185c79cff72e5675e88b52471037d066fa10bb2dd34935cfee230fe6809443a"
     )

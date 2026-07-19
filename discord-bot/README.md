@@ -85,3 +85,7 @@ Rotate `PICKL_INTERNAL_API_SECRET` by updating the web and bot secret files in a
 5. Confirm the application has no Interactions Endpoint URL and does not request Message Content or Member intent.
 
 Use the same Discord application as PickL OAuth. Install the bot with `bot` and `applications.commands` scopes and only View Channels, Send Messages, and Embed Links permissions.
+
+## Why the bot uses the web service API
+
+PickL intentionally keeps database access, collection authorization, Riot credentials, and application state in the SvelteKit web service. The Discord bot is a Discord-facing client: it handles commands and interaction UI, then calls the web service through the authenticated internal API for collection-scoped work. This gives us one source of truth and avoids duplicating persistence, session logic, and sensitive database credentials in the bot. Because the bot already depends on the site to perform its useful operations, sharing the same availability boundary is an acceptable tradeoff for this deployment; if the web service is unavailable, bot commands can fail gracefully instead of maintaining a second inconsistent data store.

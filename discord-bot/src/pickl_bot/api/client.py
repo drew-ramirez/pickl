@@ -161,7 +161,7 @@ class PicklApiClient:
 
     async def create_setup_link(self, payload: dict[str, Any]) -> SetupLinkData:
         return await self._post(
-            "/api/internal/discord/v1/setup-links",
+            "/api/internal/discord/setup-links",
             payload,
             SetupLinkData,
             operation=ApiOperation.SAFE_READ,
@@ -169,7 +169,7 @@ class PicklApiClient:
 
     async def check_inhouse_access(self, payload: dict[str, Any]) -> AccessData:
         return await self._post(
-            "/api/internal/discord/v1/inhouse/access",
+            "/api/internal/discord/inhouse/access",
             payload,
             AccessData,
             operation=ApiOperation.SAFE_READ,
@@ -177,7 +177,7 @@ class PicklApiClient:
 
     async def create_inhouse_preview(self, payload: dict[str, Any]) -> PreviewData:
         return await self._post(
-            "/api/internal/discord/v1/inhouse/previews",
+            "/api/internal/discord/inhouse/previews",
             payload,
             PreviewData,
             operation=ApiOperation.LOBBY,
@@ -187,7 +187,7 @@ class PicklApiClient:
         self, public_id: str, payload: dict[str, Any]
     ) -> ConfirmedPreviewData:
         return await self._post(
-            f"/api/internal/discord/v1/inhouse/previews/{public_id}/confirm",
+            f"/api/internal/discord/inhouse/previews/{public_id}/confirm",
             payload,
             ConfirmedPreviewData,
             operation=ApiOperation.MUTATION,
@@ -197,7 +197,7 @@ class PicklApiClient:
         self, public_id: str, payload: dict[str, Any]
     ) -> DismissedPreviewData:
         return await self._post(
-            f"/api/internal/discord/v1/inhouse/previews/{public_id}/dismiss",
+            f"/api/internal/discord/inhouse/previews/{public_id}/dismiss",
             payload,
             DismissedPreviewData,
             operation=ApiOperation.MUTATION,
@@ -205,7 +205,7 @@ class PicklApiClient:
 
     async def profile_options(self, payload: dict[str, Any]) -> OptionsData:
         return await self._post(
-            "/api/internal/discord/v1/profile/options",
+            "/api/internal/discord/profile/options",
             payload,
             OptionsData,
             operation=ApiOperation.SAFE_READ,
@@ -213,7 +213,7 @@ class PicklApiClient:
 
     async def profile(self, payload: dict[str, Any]) -> ProfileData:
         return await self._post(
-            "/api/internal/discord/v1/profiles",
+            "/api/internal/discord/profiles",
             payload,
             ProfileData,
             operation=ApiOperation.PROFILE,

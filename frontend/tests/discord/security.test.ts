@@ -11,7 +11,7 @@ import {
 } from '../../src/lib/server/discord/setup-token';
 
 const secret = 'a-test-secret-that-is-at-least-32-characters';
-const pathname = '/api/internal/discord/v1/inhouse/access';
+const pathname = '/api/internal/discord/inhouse/access';
 const nowMs = 1_720_000_000_000;
 
 function signedRequest(body: string, requestId = 'request-12345678') {
@@ -46,7 +46,7 @@ describe('Discord internal API security', () => {
         'x'.repeat(32),
       ),
     ).toBe(
-      'v1=b5b80b3219769e72b9012478f4a21afd17d3504bb91904d04bef6235dc3eb60c',
+      'v1=5185c79cff72e5675e88b52471037d066fa10bb2dd34935cfee230fe6809443a',
     );
   });
 
