@@ -10,6 +10,11 @@
   import type { Player, Role } from '$lib/types/player';
   import { coreRoles } from '$lib/utils/teams';
   import {
+    buildInhouseDraftAutosaveKey,
+    seedToDraftLobbyState,
+    type InhouseSessionSeed,
+  } from '$lib/domain/inhouse-session';
+  import {
     balanceInhouseTeams,
     lobbyIdentityKey,
     rankBucketOptions,
@@ -55,17 +60,29 @@
     }>;
     importedPlayers?: Player[];
     initialDraftMode?: DraftMode;
-    viewer?: { isCollectionAdmin?: boolean };
+    viewer?: {
+      id?: string;
+      isCollectionAdmin?: boolean;
+      capabilities?: { canManageMatches?: boolean };
+    };
+    inhouseSession?: { publicId: string; seed: InhouseSessionSeed } | null;
   };
 
   const collectionId = data.collection.collectionId;
   const isCollectionAdmin = data.viewer?.isCollectionAdmin ?? false;
+  const inhouseSession = data.inhouseSession ?? null;
+  const viewerId = data.viewer?.id ?? '';
+  const canManageMatches = data.viewer?.capabilities?.canManageMatches ?? false;
 
   const share = createShareController({
     collectionId,
     isAdmin: isCollectionAdmin,
     importedPlayers: data.importedPlayers ?? [],
     initialDraftMode: data.initialDraftMode ?? 'inhouse',
+    initialLobby: inhouseSession
+      ? seedToDraftLobbyState(inhouseSession.seed)
+      : null,
+    sessionDraft: Boolean(inhouseSession),
   });
 
   const {
@@ -99,6 +116,8 @@
     setRankPoint,
     setOpggRegion,
     applyDraftSnapshot,
+    applyInhouseSessionSnapshot,
+    serializeInhouseSessionSnapshot,
     broadcastDraftBoard,
 
     start,
@@ -109,15 +128,51 @@
     (option) => option.value !== 'Unranked',
   );
 
+  let stopSessionLobbyAutosave: (() => void) | null = null;
+  let stopSessionTeamsAutosave: (() => void) | null = null;
+  let sessionAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function persistSessionDraft() {
+    if (!inhouseSession || !viewerId || typeof localStorage === 'undefined')
+      return;
+    localStorage.setItem(
+      buildInhouseDraftAutosaveKey(inhouseSession.publicId, viewerId),
+      JSON.stringify(serializeInhouseSessionSnapshot()),
+    );
+  }
+
+  function scheduleSessionAutosave() {
+    if (!inhouseSession) return;
+    if (sessionAutosaveTimer) clearTimeout(sessionAutosaveTimer);
+    sessionAutosaveTimer = setTimeout(persistSessionDraft, 250);
+  }
+
   onMount(() => {
+    if (inhouseSession && viewerId) {
+      const key = buildInhouseDraftAutosaveKey(
+        inhouseSession.publicId,
+        viewerId,
+      );
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) applyInhouseSessionSnapshot(JSON.parse(raw));
+      } catch {
+        localStorage.removeItem(key);
+      }
+      stopSessionLobbyAutosave = lobby.subscribe(scheduleSessionAutosave);
+      stopSessionTeamsAutosave = teams.subscribe(scheduleSessionAutosave);
+    }
     start();
     if (get(draftMode) !== requestedDraftMode) {
       setDraftMode(requestedDraftMode);
     }
-    connectToDraftStream();
+    if (!inhouseSession) connectToDraftStream();
     return () => {
       eventSource?.close();
       if (inhouseCopyTimer) clearTimeout(inhouseCopyTimer);
+      if (sessionAutosaveTimer) clearTimeout(sessionAutosaveTimer);
+      stopSessionLobbyAutosave?.();
+      stopSessionTeamsAutosave?.();
     };
   });
 
@@ -145,6 +200,9 @@
   let localDraftModeOverride: DraftMode | null = null;
   let requestedDraftMode: DraftMode = data.initialDraftMode ?? 'inhouse';
   let inhouseBalanceVariation = 0;
+  let pendingSaveRunning = false;
+  let pendingSaveStatus = '';
+  let pendingSaveError = '';
 
   $: allTeamsFilled =
     isCollectionAdmin &&
@@ -193,6 +251,11 @@
     inhouseTeamsForDisplay.every(
       (team) => assignedCount(team) === $lobby.participantCount / 2,
     );
+  $: canSaveForScreenshots =
+    Boolean(inhouseSession) &&
+    canManageMatches &&
+    $lobby.participantCount === 10 &&
+    inhouseBalancedReady;
   $: if (showInhouseMatchModal && !inhouseBalancedReady) {
     showInhouseMatchModal = false;
   }
@@ -461,6 +524,47 @@
     if (canEditDraft) void broadcastDraftBoard();
   }
 
+  async function saveForScreenshots() {
+    if (!canSaveForScreenshots || !inhouseSession || pendingSaveRunning) return;
+    pendingSaveRunning = true;
+    pendingSaveStatus = '';
+    pendingSaveError = '';
+    const payload = {
+      teams: inhouseTeamsForDisplay.map((team) => ({
+        name: team.name,
+        players: coreRoles.map((role) => {
+          const player = team.slots[role];
+          return {
+            role,
+            displayName: player ? draftPlayerDisplayName(player) : '',
+            riotId: player?.riotId ?? '',
+            puuid: player?.puuid ?? null,
+          };
+        }),
+      })),
+    };
+    try {
+      const response = await fetch(
+        `/api/collections/${encodeURIComponent(collectionId)}/inhouse-drafts/${encodeURIComponent(inhouseSession.publicId)}/pending-match`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body?.error ?? 'Could not save this match.');
+      }
+      pendingSaveStatus = 'Saved. Add screenshots from the upload queue.';
+    } catch (error) {
+      pendingSaveError =
+        error instanceof Error ? error.message : 'Could not save this match.';
+    } finally {
+      pendingSaveRunning = false;
+    }
+  }
+
   function copyTextFallback(text: string) {
     if (typeof document === 'undefined') return false;
     const textarea = document.createElement('textarea');
@@ -678,6 +782,11 @@
     onCopy={copyInhouseMatchSummary}
     onRebalance={autoBalanceDraftBoard}
     onSwap={swapInhousePlayers}
+    {canSaveForScreenshots}
+    saveRunning={pendingSaveRunning}
+    saveStatus={pendingSaveStatus}
+    saveError={pendingSaveError}
+    onSaveForScreenshots={saveForScreenshots}
   />
 {/if}
 
