@@ -67,6 +67,8 @@
     submitParserJob,
     type ParserJobState,
   } from './parser-jobs-client';
+  import { unlinkedPendingPlayerNames } from '$lib/domain/pending-match';
+  import PlayerLinkWarningModal from '$lib/components/inhouse/PlayerLinkWarningModal.svelte';
 
   // ---------------------------------------------------------------------------
   // constants / ids
@@ -80,11 +82,16 @@
   const props = $props<{ data: PageData }>();
   const data = $derived(props.data);
   const collectionPlayers = $derived(data?.rosterPlayers ?? []);
+  const pendingMatch = $derived(data?.pendingMatch ?? null);
+  const pendingMatchId = $derived(pendingMatch?.pendingMatchId ?? '');
+  const knownUnlinkedPlayers = $derived(
+    pendingMatch ? unlinkedPendingPlayerNames(pendingMatch.teams) : [],
+  );
 
   const collectionId = $derived($page.params.collectionId ?? '');
   const storageKey = $derived(
     collectionId
-      ? `screenshot-import:${collectionId}`
+      ? `screenshot-import:${collectionId}${pendingMatchId ? `:${pendingMatchId}` : ''}`
       : 'screenshot-import:default',
   );
 
@@ -124,6 +131,9 @@
   let saveError = $state<string | null>(null);
   let saveSuccess = $state<string | null>(null);
   let saveRunning = $state(false);
+  let unlinkedWarningOpen = $state(false);
+  let unlinkedWarningPlayers = $state<string[]>([]);
+  let importWarningPlayers = $state<string[]>([]);
   const tournaments = $derived(
     (props.data?.tournaments ?? []) as TournamentSummary[],
   );
@@ -243,7 +253,7 @@
         totalRows: TOTAL_ROWS,
         currentTeamObjectives: teamObjectives,
       });
-      if (!cached) return;
+      if (!cached) return false;
 
       if (cached.parserResult) {
         parserResult = cached.parserResult;
@@ -276,17 +286,50 @@
       if (parserResult) {
         regenExportPreview();
       }
+      return true;
     } catch {
       clearPersistedState();
+      return false;
     }
   };
 
-  onMount(() => {
-    void restorePersistedState();
+  const prefillPendingMatch = () => {
+    if (!pendingMatch) return;
+    const seeded = pendingMatch.teams.flatMap(
+      (team: (typeof pendingMatch.teams)[number], teamIndex: number) =>
+        team.players.map(
+          (player: (typeof team.players)[number], playerIndex: number) => ({
+            id: uuid(),
+            team: teamIndex === 0 ? ('blue' as const) : ('red' as const),
+            slot: playerIndex + 1,
+            champion: '',
+            summoner: player.displayName,
+            kda: '',
+            cs: '',
+            gold: '',
+            damage: '',
+          }),
+        ),
+    );
+    if (seeded.length === TOTAL_ROWS) players = seeded;
+    teamNames = { ...DEFAULT_TEAM_NAMES };
+    teamDisplayNames = {
+      blue: pendingMatch.teams[0]?.name || DEFAULT_TEAM_NAMES.blue,
+      red: pendingMatch.teams[1]?.name || DEFAULT_TEAM_NAMES.red,
+    };
+    config = createDefaultConfig();
+    persistLightState();
+  };
+
+  const initializePage = async () => {
+    const restored = await restorePersistedState();
+    if (!restored) prefillPendingMatch();
     const jobId = $page.url.searchParams.get('jobId');
-    if (jobId) {
-      void loadParserJob(jobId, true);
-    }
+    if (jobId) void loadParserJob(jobId, true);
+  };
+
+  onMount(() => {
+    void initializePage();
     return () => {
       clearParserPoll();
     };
@@ -465,6 +508,7 @@
 
     const formData = new FormData();
     formData.append('config', JSON.stringify(cfg));
+    if (pendingMatchId) formData.append('pendingMatchId', pendingMatchId);
     filledShots.forEach((shot) =>
       formData.append('images[]', shot.file, shot.name),
     );
@@ -672,12 +716,14 @@
       teamDisplayNames,
       teamObjectives,
       firstBloodId,
+      pendingMatchId,
     });
   };
 
-  const saveGame = async () => {
+  const performSaveGame = async (acknowledgeUnlinkedPlayers: boolean) => {
     saveError = null;
     saveSuccess = null;
+    importWarningPlayers = [];
 
     if (!parserResult) {
       saveError = 'Run the parser and verify assignments before saving.';
@@ -689,6 +735,9 @@
       saveError = 'No payload to save.';
       return;
     }
+    if (acknowledgeUnlinkedPlayers) {
+      payload.acknowledgeUnlinkedPlayers = true;
+    }
 
     saveRunning = true;
     try {
@@ -697,16 +746,57 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const body = await res.json();
+      const body = (await res.json()) as {
+        slug?: string;
+        error?: string;
+        code?: string;
+        players?: unknown;
+        warnings?: Array<{ code?: string; players?: unknown }>;
+      };
       if (!res.ok) {
+        if (body.code === 'unlinked_players_confirmation_required') {
+          unlinkedWarningPlayers = Array.isArray(body.players)
+            ? body.players.filter(
+                (player): player is string =>
+                  typeof player === 'string' && Boolean(player.trim()),
+              )
+            : knownUnlinkedPlayers;
+          unlinkedWarningOpen = true;
+          return;
+        }
         throw new Error(body?.error ?? 'Failed to save game');
       }
       saveSuccess = body?.slug ? `Saved as ${body.slug}` : 'Saved';
+      const importWarning = body.warnings?.find(
+        (warning) => warning.code === 'players_not_added',
+      );
+      importWarningPlayers = Array.isArray(importWarning?.players)
+        ? importWarning.players.filter(
+            (player): player is string =>
+              typeof player === 'string' && Boolean(player.trim()),
+          )
+        : [];
     } catch (err) {
       saveError = err instanceof Error ? err.message : 'Failed to save game';
     } finally {
       saveRunning = false;
     }
+  };
+
+  const saveGame = async () => {
+    saveError = null;
+    saveSuccess = null;
+    if (pendingMatchId && knownUnlinkedPlayers.length) {
+      unlinkedWarningPlayers = [...knownUnlinkedPlayers];
+      unlinkedWarningOpen = true;
+      return;
+    }
+    await performSaveGame(false);
+  };
+
+  const confirmSaveWithUnlinkedPlayers = () => {
+    unlinkedWarningOpen = false;
+    void performSaveGame(true);
   };
 
   const toggleSwap = (id: string) => {
@@ -840,3 +930,20 @@
     />
   {/if}
 </div>
+
+<PlayerLinkWarningModal
+  open={unlinkedWarningOpen}
+  kind="unlinked"
+  players={unlinkedWarningPlayers}
+  {collectionId}
+  onClose={() => (unlinkedWarningOpen = false)}
+  onConfirm={confirmSaveWithUnlinkedPlayers}
+/>
+
+<PlayerLinkWarningModal
+  open={importWarningPlayers.length > 0}
+  kind="import-failed"
+  players={importWarningPlayers}
+  {collectionId}
+  onClose={() => (importWarningPlayers = [])}
+/>

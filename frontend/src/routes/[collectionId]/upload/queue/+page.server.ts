@@ -9,6 +9,10 @@ import {
   canManageMatches,
   getPermissionUserForSession,
 } from '$lib/server/auth/collection-authorization';
+import {
+  listActivePendingMatches,
+  serializePendingMatch,
+} from '$lib/server/mongo/pending-matches-repository';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   if (!hasMongoConfiguration()) {
@@ -26,9 +30,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     throw error(403, 'Forbidden');
   }
 
-  const jobs = await listParserJobs(collectionId, 25);
+  const [jobs, pendingMatches] = await Promise.all([
+    listParserJobs(collectionId, 25),
+    listActivePendingMatches(collectionId),
+  ]);
   return {
     collectionId,
     jobs: await Promise.all(jobs.map((job) => serializeParserJob(job))),
+    pendingMatches: pendingMatches.map(serializePendingMatch),
   };
 };
