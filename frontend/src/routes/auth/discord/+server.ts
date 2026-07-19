@@ -7,6 +7,7 @@ import {
   getSessionCookieOptions,
 } from '$lib/server/auth/session';
 import { error, redirect } from '@sveltejs/kit';
+import { safeSameOriginPath } from '$lib/server/auth/redirect';
 
 const DISCORD_AUTHORIZE_URL = 'https://discord.com/oauth2/authorize';
 
@@ -23,7 +24,10 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   }
 
   const collectionId = url.searchParams.get('collectionId') ?? undefined;
-  const redirectTo = url.searchParams.get('redirectTo') ?? undefined;
+  const redirectTo = safeSameOriginPath(
+    url.searchParams.get('redirectTo'),
+    collectionId ? `/${encodeURIComponent(collectionId)}/dashboard` : '/',
+  );
 
   const state = randomUUID();
   const stateCookiePayload = createStateCookiePayload(state, {
