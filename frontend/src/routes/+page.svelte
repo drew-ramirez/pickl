@@ -147,9 +147,6 @@
                   style={slot.imageStyle ?? undefined}
                   aria-label={`Open dashboard for ${slot.collection.name}`}
                 >
-                  <span class="collection-card__badge"
-                    >{slot.collection.collectionId}</span
-                  >
                   <span class="collection-card__body">
                     <h3>{slot.collection.name}</h3>
                     <span class="collection-card__action">Open dashboard</span>
@@ -157,7 +154,6 @@
                 </a>
               {:else if slot.kind === 'empty'}
                 <article class="collection-card collection-card--empty">
-                  <span class="collection-card__badge">Slot open</span>
                   <span class="collection-card__body">
                     <h3>No collection published</h3>
                     <p>Published community workspaces will appear here.</p>
@@ -165,7 +161,6 @@
                 </article>
               {:else}
                 <article class="collection-card collection-card--create">
-                  <span class="collection-card__badge">Create</span>
                   <span class="collection-card__body">
                     <h3>Start a new collection</h3>
                     <button class="placeholder-action" type="button" disabled
@@ -189,37 +184,6 @@
             {/each}
           </div>
         </section>
-      </div>
-    </section>
-
-    <section class="action-preview" aria-labelledby="action-preview-title">
-      <div class="action-preview__copy">
-        <p class="section-kicker">Product Preview</p>
-        <h2 id="action-preview-title">See PickL in action</h2>
-        <p>
-          Dashboard showcase placeholder while the final sample workspace is
-          prepared.
-        </p>
-      </div>
-      <div class="preview-board" aria-hidden="true">
-        <div class="preview-main">
-          <span class="preview-bar preview-bar--wide"></span>
-          <span class="preview-bar"></span>
-          <span class="preview-track">
-            <span></span>
-          </span>
-          <span class="preview-track preview-track--info">
-            <span></span>
-          </span>
-          <span class="preview-track preview-track--success">
-            <span></span>
-          </span>
-        </div>
-        <div class="preview-side">
-          <span></span>
-          <span></span>
-          <span></span>
-        </div>
       </div>
     </section>
   </div>
@@ -388,8 +352,7 @@
     text-transform: uppercase;
   }
 
-  .row-heading h2,
-  .action-preview h2 {
+  .row-heading h2 {
     margin-top: 0.3rem;
     color: var(--text-inverse);
     font-size: 1.05rem;
@@ -495,26 +458,6 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
-  .collection-card__badge {
-    display: inline-flex;
-    max-width: 100%;
-    align-self: flex-start;
-    overflow: hidden;
-    border: 1px solid rgba(205, 211, 248, 0.24);
-    border-radius: var(--radius-md);
-    background: rgba(0, 0, 0, 0.36);
-    padding: 0.36rem 0.48rem;
-    color: var(--color-accent-soft);
-    font-family:
-      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
-      'Courier New', monospace;
-    font-size: 0.68rem;
-    font-weight: 850;
-    line-height: 1;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .collection-card__body {
     display: grid;
     gap: 0.65rem;
@@ -536,8 +479,7 @@
   }
 
   .collection-card p,
-  .feature-card p,
-  .action-preview p {
+  .feature-card p {
     color: var(--text-muted);
     font-size: 0.86rem;
     line-height: 1.45;
@@ -672,109 +614,6 @@
     margin-top: 0.42rem;
   }
 
-  .action-preview {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    gap: 1rem;
-    margin-top: 1.1rem;
-    border-top: 1px solid var(--border-default);
-    padding-top: 1.1rem;
-  }
-
-  .action-preview__copy {
-    max-width: 28rem;
-  }
-
-  .action-preview__copy p:not(.section-kicker) {
-    margin-top: 0.45rem;
-  }
-
-  .preview-board {
-    display: grid;
-    min-height: 15rem;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.9rem;
-    overflow: hidden;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    background:
-      linear-gradient(135deg, rgba(156, 106, 255, 0.08), transparent 46%),
-      rgba(0, 0, 0, 0.48);
-    padding: 1rem;
-    box-shadow: var(--shadow-panel);
-  }
-
-  .preview-main,
-  .preview-side {
-    min-width: 0;
-    border: 1px solid rgba(205, 211, 248, 0.11);
-    border-radius: var(--radius-md);
-    background: rgba(5, 5, 7, 0.58);
-  }
-
-  .preview-main {
-    display: grid;
-    align-content: start;
-    gap: 0.95rem;
-    padding: 1rem;
-  }
-
-  .preview-bar {
-    display: block;
-    width: 48%;
-    height: 0.7rem;
-    border-radius: 999px;
-    background: rgba(205, 211, 248, 0.22);
-  }
-
-  .preview-bar--wide {
-    width: 72%;
-    background: rgba(255, 255, 255, 0.42);
-  }
-
-  .preview-track {
-    display: block;
-    overflow: hidden;
-    height: 0.82rem;
-    border-radius: 999px;
-    background: rgba(205, 211, 248, 0.1);
-  }
-
-  .preview-track span {
-    display: block;
-    width: 64%;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-accent);
-  }
-
-  .preview-track--info span {
-    width: 46%;
-    background: var(--color-info);
-  }
-
-  .preview-track--success span {
-    width: 78%;
-    background: var(--color-success);
-  }
-
-  .preview-side {
-    display: grid;
-    gap: 0.8rem;
-    padding: 0.85rem;
-  }
-
-  .preview-side span {
-    display: block;
-    min-height: 3.25rem;
-    border-radius: var(--radius-sm);
-    background:
-      linear-gradient(90deg, rgba(205, 211, 248, 0.14), transparent 62%),
-      rgba(205, 211, 248, 0.055);
-  }
-
   @media (min-width: 640px) {
     .identity-title {
       font-size: 4.25rem;
@@ -783,10 +622,6 @@
     .collection-grid,
     .feature-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .preview-board {
-      grid-template-columns: minmax(0, 1.35fr) minmax(10rem, 0.65fr);
     }
   }
 
@@ -828,11 +663,6 @@
 
     .feature-card {
       min-height: 11.1rem;
-    }
-
-    .action-preview {
-      grid-template-columns: minmax(18rem, 0.6fr) minmax(0, 1.4fr);
-      align-items: center;
     }
   }
 
