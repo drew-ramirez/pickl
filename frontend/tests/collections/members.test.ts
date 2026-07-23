@@ -3,6 +3,7 @@ import {
   canAssignMemberRole,
   defaultDiscordGrantForm,
   defaultLinkForm,
+  memberPeakRank,
   memberPlayerRoles,
   memberStatus,
   personInitial,
@@ -42,6 +43,9 @@ describe('member helpers', () => {
       username: 'example',
       role: 'member',
     });
+    expect(memberPeakRank(row({ peakRank: null }))).toBe('');
+    expect(memberPeakRank(row({ peakRank: 'Unranked' }))).toBe('');
+    expect(memberPeakRank(row({ peakRank: 'Master' }))).toBe('Master');
   });
 
   it('enforces role capability and keeps at most two player roles', () => {

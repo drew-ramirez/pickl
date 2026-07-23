@@ -125,9 +125,15 @@
     </div>
 
     <span
-      class={`inhouse-match-chip ${player.source === 'known' ? 'is-matched' : ''}`}
+      class:inhouse-match-chip={true}
+      class:is-matched={player.source === 'known'}
+      class:is-verified={player.source === 'verified'}
     >
-      {player.source === 'known' ? 'Matched' : 'Manual'}
+      {player.source === 'known'
+        ? 'Matched'
+        : player.source === 'verified'
+          ? 'Verified'
+          : 'Guest'}
     </span>
 
     <div
@@ -345,6 +351,12 @@
     border-color: rgba(94, 227, 161, 0.32);
     background: rgba(94, 227, 161, 0.1);
     color: #5ee3a1;
+  }
+
+  .inhouse-match-chip.is-verified {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent-soft);
   }
 
   .inhouse-role-tiles,

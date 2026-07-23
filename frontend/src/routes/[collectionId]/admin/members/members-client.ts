@@ -124,14 +124,14 @@ export function linkMemberPlayer(
     platformId: RiotPlatformId;
     localName: string;
     discordUserId: string | null;
-    peakRank: string;
+    peakRank: string | null;
     primaryRole: Role;
     secondaryRole: Role;
   },
   fetcher: typeof fetch = fetch,
 ) {
   return requestJson<{
-    status: 'created' | 'updated';
+    status: 'imported' | 'updated';
     player: CollectionPlayerJson;
   }>(
     `${collectionBase(collectionId)}/players/link`,

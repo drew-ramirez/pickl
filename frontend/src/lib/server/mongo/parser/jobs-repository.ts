@@ -13,6 +13,7 @@ import { createWriteStream } from 'node:fs';
 import { getDatabase } from '../client';
 import type { ParserConfig } from '../../parser-input';
 import { safeParserError } from '../../parser-input';
+import { setPendingMatchStatusForParserJob } from '../pending-matches-repository';
 
 export type ParserJobStatus =
   | 'queued'
@@ -38,6 +39,7 @@ export interface ParserJobDocument extends Document {
     userId: string;
     username: string;
   };
+  pendingMatchId?: string | null;
   result?: Record<string, unknown> | null;
   error?: string | null;
   attempts: number;
@@ -68,6 +70,7 @@ export type ParserJobSummary = {
   result?: Record<string, unknown> | null;
   attempts: number;
   queuePosition: number | null;
+  pendingMatchId: string | null;
   createdAt: string;
   updatedAt: string;
   startedAt: string | null;
@@ -172,6 +175,7 @@ export async function createParserJob(params: {
   config: ParserConfig;
   files: ParserJobUploadFile[];
   submitter: ParserJobDocument['submitter'];
+  pendingMatchId?: string | null;
 }): Promise<WithId<ParserJobDocument>> {
   const collection = await getParserJobsCollection();
   const now = new Date();
@@ -195,6 +199,7 @@ export async function createParserJob(params: {
       config: params.config,
       files: storedFiles,
       submitter: params.submitter,
+      pendingMatchId: params.pendingMatchId ?? null,
       result: null,
       error: null,
       attempts: 0,
@@ -335,7 +340,14 @@ export async function completeParserJob(params: {
       },
     },
   );
-  return update.modifiedCount > 0;
+  const completed = update.modifiedCount > 0;
+  if (completed) {
+    await setPendingMatchStatusForParserJob(
+      params.jobId.toString(),
+      'ready_for_review',
+    );
+  }
+  return completed;
 }
 
 export async function failParserJob(params: {
@@ -361,7 +373,14 @@ export async function failParserJob(params: {
       },
     },
   );
-  return update.modifiedCount > 0;
+  const failed = update.modifiedCount > 0;
+  if (failed) {
+    await setPendingMatchStatusForParserJob(
+      params.jobId.toString(),
+      'awaiting_screenshots',
+    );
+  }
+  return failed;
 }
 
 export async function cancelParserJob(
@@ -382,7 +401,11 @@ export async function cancelParserJob(
       },
     },
   );
-  return update.modifiedCount > 0;
+  const canceled = update.modifiedCount > 0;
+  if (canceled) {
+    await setPendingMatchStatusForParserJob(jobId, 'awaiting_screenshots');
+  }
+  return canceled;
 }
 
 export async function serializeParserJob(
@@ -405,6 +428,7 @@ export async function serializeParserJob(
     result: options?.includeResult ? (job.result ?? null) : undefined,
     attempts: job.attempts,
     queuePosition: await getParserJobQueuePosition(job),
+    pendingMatchId: job.pendingMatchId ?? null,
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
     startedAt: job.startedAt?.toISOString?.() ?? null,

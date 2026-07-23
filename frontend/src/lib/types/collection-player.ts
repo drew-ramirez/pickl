@@ -161,6 +161,13 @@ export function normalizeCollectionPlayerRank(value: unknown): string | null {
   return match ?? null;
 }
 
+export function normalizeCollectionPlayerPeakRank(
+  value: unknown,
+): string | null {
+  const rank = normalizeCollectionPlayerRank(value);
+  return rank === 'Unranked' ? null : rank;
+}
+
 export function normalizeCollectionPlayerRole(value: unknown): Role | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -210,8 +217,9 @@ export function formatRiotId(gameName: string, tagLine: string): string {
 export function collectionPlayerToDraftPlayer(
   player: CollectionPlayerDocument,
 ): Player {
-  const peakRank = normalizeCollectionPlayerRank(player.peakRank) ?? 'Unranked';
-  const lastRank = normalizeCollectionPlayerRank(player.lastRank) ?? peakRank;
+  const peakRank =
+    normalizeCollectionPlayerPeakRank(player.peakRank) ?? 'Unranked';
+  const lastRank = normalizeCollectionPlayerRank(player.lastRank) ?? 'Unranked';
   const primaryRole =
     normalizeCollectionPlayerRole(player.primaryRole) ?? 'N/A';
   const secondaryRole =
@@ -258,7 +266,7 @@ export function serializeCollectionPlayer(
         alias.addedAt instanceof Date ? alias.addedAt.toISOString() : null,
     })),
     discordUserId: player.discordUserId ?? null,
-    peakRank: normalizeCollectionPlayerRank(player.peakRank) ?? 'Unranked',
+    peakRank: normalizeCollectionPlayerPeakRank(player.peakRank),
     lastRank: normalizeCollectionPlayerRank(player.lastRank) ?? null,
     primaryRole: normalizeCollectionPlayerRole(player.primaryRole) ?? 'N/A',
     secondaryRole: normalizeCollectionPlayerRole(player.secondaryRole) ?? 'N/A',

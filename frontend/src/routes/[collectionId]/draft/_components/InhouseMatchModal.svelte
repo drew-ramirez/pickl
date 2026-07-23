@@ -15,6 +15,11 @@
     onCopy: () => void;
     onRebalance: () => void;
     onSwap: (source: MatchSwapTarget, target: MatchSwapTarget) => void;
+    canSaveForScreenshots?: boolean;
+    saveRunning?: boolean;
+    saveStatus?: string;
+    saveError?: string;
+    onSaveForScreenshots?: () => void;
   }>();
 
   let selectedSwap = $state<MatchSwapTarget | null>(null);
@@ -77,6 +82,16 @@
         </Notice>
       {/if}
       <div class="match-actions__buttons">
+        {#if p.canSaveForScreenshots}
+          <button
+            type="button"
+            class="ui-button"
+            onclick={p.onSaveForScreenshots}
+            disabled={p.saveRunning}
+          >
+            {p.saveRunning ? 'Saving...' : 'Save for Screenshots'}
+          </button>
+        {/if}
         <button
           id="copy-inhouse-match"
           type="button"
@@ -97,6 +112,15 @@
         </button>
       </div>
     </div>
+    {#if p.saveError}
+      <Notice tone="danger" role="alert" class="w-full py-2">
+        {p.saveError}
+      </Notice>
+    {:else if p.saveStatus}
+      <Notice tone="success" role="status" class="w-full py-2">
+        {p.saveStatus}
+      </Notice>
+    {/if}
   {/snippet}
 </ModalShell>
 

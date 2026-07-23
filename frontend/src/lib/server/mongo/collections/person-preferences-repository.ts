@@ -4,7 +4,7 @@ import { bumpCacheDomainVersionLater } from '$lib/server/cache';
 import {
   collectionPlayerAliasKey,
   normalizeCollectionPlayerAliasName,
-  normalizeCollectionPlayerRank,
+  normalizeCollectionPlayerPeakRank,
   normalizeCollectionPlayerRole,
 } from '$lib/types/collection-player';
 import type { Role } from '$lib/types/player';
@@ -14,7 +14,7 @@ export interface CollectionPersonPreferenceDocument {
   collectionId: string;
   subjectKey: string;
   displayName: string;
-  peakRank: string;
+  peakRank: string | null;
   primaryRole: Role;
   secondaryRole: Role;
   createdAt?: Date;
@@ -111,7 +111,7 @@ export function serializeCollectionPersonPreference(
 ): CollectionPersonPreferenceJson {
   return {
     ...preference,
-    peakRank: normalizeCollectionPlayerRank(preference.peakRank) ?? 'Unranked',
+    peakRank: normalizeCollectionPlayerPeakRank(preference.peakRank),
     primaryRole: normalizeCollectionPlayerRole(preference.primaryRole) ?? 'N/A',
     secondaryRole:
       normalizeCollectionPlayerRole(preference.secondaryRole) ?? 'N/A',
@@ -136,9 +136,10 @@ export async function listCollectionPersonPreferences(
   const documents = await collection
     .find({ collectionId: trimmedId })
     .toArray();
-  return documents.map(
-    ({ _id, ...document }) => document as CollectionPersonPreferenceDocument,
-  );
+  return documents.map(({ _id, ...document }) => ({
+    ...(document as CollectionPersonPreferenceDocument),
+    peakRank: normalizeCollectionPlayerPeakRank(document.peakRank),
+  }));
 }
 
 export async function updateCollectionPersonPreference(
@@ -158,8 +159,8 @@ export async function updateCollectionPersonPreference(
   );
   const peakRank =
     input.peakRank === undefined
-      ? (existing?.peakRank ?? 'Unranked')
-      : (normalizeCollectionPlayerRank(input.peakRank) ?? 'Unranked');
+      ? normalizeCollectionPlayerPeakRank(existing?.peakRank)
+      : normalizeCollectionPlayerPeakRank(input.peakRank);
   const primaryRole =
     input.primaryRole === undefined
       ? (existing?.primaryRole ?? 'N/A')

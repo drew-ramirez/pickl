@@ -12,6 +12,7 @@ import type {
 import {
   collectionPlayerAliasKey,
   normalizeCollectionPlayerAliasName,
+  normalizeCollectionPlayerPeakRank,
   normalizeCollectionPlayerRank,
   normalizeCollectionPlayerRole,
 } from '$lib/types/collection-player';
@@ -266,7 +267,7 @@ function buildPreferenceSet(
   if (discordUserId !== undefined) set.discordUserId = discordUserId;
 
   if (input.peakRank !== undefined) {
-    set.peakRank = normalizeCollectionPlayerRank(input.peakRank) ?? 'Unranked';
+    set.peakRank = normalizeCollectionPlayerPeakRank(input.peakRank);
   }
   if (input.lastRank !== undefined) {
     set.lastRank = normalizeCollectionPlayerRank(input.lastRank);
@@ -352,6 +353,14 @@ export async function upsertCollectionPlayer(
       ? input.profileIconId
       : (existing?.profileIconId ?? null);
   const preferenceSet = buildPreferenceSet(input);
+  const peakRank =
+    preferenceSet.peakRank !== undefined
+      ? preferenceSet.peakRank
+      : normalizeCollectionPlayerPeakRank(existing?.peakRank);
+  const lastRank =
+    preferenceSet.lastRank !== undefined
+      ? preferenceSet.lastRank
+      : (normalizeCollectionPlayerRank(existing?.lastRank) ?? null);
 
   const update = {
     $set: {
@@ -369,8 +378,8 @@ export async function upsertCollectionPlayer(
         preferenceSet.discordUserId !== undefined
           ? preferenceSet.discordUserId
           : (existing?.discordUserId ?? null),
-      peakRank: preferenceSet.peakRank ?? existing?.peakRank ?? 'Unranked',
-      lastRank: preferenceSet.lastRank ?? existing?.lastRank ?? null,
+      peakRank,
+      lastRank,
       primaryRole: preferenceSet.primaryRole ?? existing?.primaryRole ?? 'N/A',
       secondaryRole:
         preferenceSet.secondaryRole ?? existing?.secondaryRole ?? 'N/A',
@@ -406,8 +415,8 @@ export async function upsertCollectionPlayer(
         preferenceSet.discordUserId !== undefined
           ? preferenceSet.discordUserId
           : (existing?.discordUserId ?? null),
-      peakRank: preferenceSet.peakRank ?? existing?.peakRank ?? 'Unranked',
-      lastRank: preferenceSet.lastRank ?? existing?.lastRank ?? null,
+      peakRank,
+      lastRank,
       primaryRole: preferenceSet.primaryRole ?? existing?.primaryRole ?? 'N/A',
       secondaryRole:
         preferenceSet.secondaryRole ?? existing?.secondaryRole ?? 'N/A',

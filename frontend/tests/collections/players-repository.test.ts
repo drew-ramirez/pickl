@@ -77,7 +77,8 @@ describe('collection players repository', () => {
       platformId: 'NA1',
       accountRegion: 'americas',
       profileIconId: 123,
-      peakRank: 'Unranked',
+      peakRank: null,
+      lastRank: null,
       primaryRole: 'N/A',
       secondaryRole: 'N/A',
     });
@@ -204,5 +205,35 @@ describe('collection players repository', () => {
         normalizedName: 'old custom name',
       }),
     ]);
+  });
+
+  it('clears a legacy default peak rank without discarding current rank', async () => {
+    mocks.findOne.mockResolvedValueOnce({
+      collectionId: 'summer',
+      puuid: 'puuid-1',
+      riotId: 'Tree Otter#3500',
+      gameName: 'Tree Otter',
+      tagLine: '3500',
+      platformId: 'NA1',
+      accountRegion: 'americas',
+      peakRank: 'Unranked',
+      lastRank: 'Diamond',
+      localAliases: [],
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+
+    const result = await updateCollectionPlayerPreferences({
+      collectionId: 'summer',
+      puuid: 'puuid-1',
+      peakRank: null,
+    });
+
+    expect(result).toMatchObject({
+      peakRank: null,
+      lastRank: 'Diamond',
+    });
+    expect(mocks.updateOne.mock.calls[0][1].$set).toMatchObject({
+      peakRank: null,
+    });
   });
 });

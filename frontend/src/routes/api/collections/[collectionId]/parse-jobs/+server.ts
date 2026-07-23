@@ -2,11 +2,16 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { hasMongoConfiguration } from '$lib/server/mongo/client';
 import {
+  cancelParserJob,
   createParserJob,
   listParserJobs,
   serializeParserJob,
   type ParserJobUploadFile,
 } from '$lib/server/mongo/parser/jobs-repository';
+import {
+  getPendingMatch,
+  linkPendingMatchParserJob,
+} from '$lib/server/mongo/pending-matches-repository';
 import {
   canManageMatches,
   getPermissionUserForSession,
@@ -104,6 +109,10 @@ export const POST: RequestHandler = async (event) => {
   const session = await ensureCanQueue(event, collectionId);
   const formData = await event.request.formData();
   const rawConfig = formData.get('config');
+  const pendingMatchId =
+    typeof formData.get('pendingMatchId') === 'string'
+      ? String(formData.get('pendingMatchId')).trim()
+      : '';
   const files = formData
     .getAll('images[]')
     .filter((item): item is File => item instanceof File);
@@ -130,6 +139,16 @@ export const POST: RequestHandler = async (event) => {
     );
   }
 
+  if (pendingMatchId) {
+    const pending = await getPendingMatch(collectionId, pendingMatchId);
+    if (!pending || pending.status !== 'awaiting_screenshots') {
+      return json(
+        { error: 'This pending match is not ready for a new screenshot job.' },
+        { status: 409 },
+      );
+    }
+  }
+
   const uploadFiles = await parseUploadedFiles(files);
   const job = await createParserJob({
     collectionId,
@@ -139,7 +158,25 @@ export const POST: RequestHandler = async (event) => {
       userId: session.userId,
       username: session.username,
     },
+    pendingMatchId: pendingMatchId || null,
   });
+
+  if (pendingMatchId) {
+    const linked = await linkPendingMatchParserJob({
+      collectionId,
+      pendingMatchId,
+      parserJobId: job._id.toString(),
+    });
+    if (!linked) {
+      await cancelParserJob(collectionId, job._id.toString());
+      return json(
+        {
+          error: 'The pending match changed before the parser job was linked.',
+        },
+        { status: 409 },
+      );
+    }
+  }
 
   return json({ data: await serializeParserJob(job) }, { status: 202 });
 };

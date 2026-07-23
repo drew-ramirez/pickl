@@ -12,8 +12,8 @@ import {
   DEFAULT_RIOT_PLATFORM_ID,
   COLLECTION_PLAYER_PLATFORM_IDS,
   normalizeCollectionPlayerAliasName,
+  normalizeCollectionPlayerPeakRank,
   normalizeCollectionPlayerPlatformId,
-  normalizeCollectionPlayerRank,
   normalizeCollectionPlayerRole,
   serializeCollectionPlayer,
 } from '$lib/types/collection-player';
@@ -101,11 +101,7 @@ export const POST: RequestHandler = async (event) => {
   const discordUserId = optionalDiscordUserId(candidate?.discordUserId);
   const peakRank =
     candidate && 'peakRank' in candidate
-      ? (normalizeCollectionPlayerRank(candidate.peakRank) ?? 'Unranked')
-      : undefined;
-  const lastRank =
-    candidate && 'lastRank' in candidate
-      ? normalizeCollectionPlayerRank(candidate.lastRank)
+      ? normalizeCollectionPlayerPeakRank(candidate.peakRank)
       : undefined;
   const primaryRole =
     candidate && 'primaryRole' in candidate
@@ -141,7 +137,7 @@ export const POST: RequestHandler = async (event) => {
     localAliasName: localAliasName || undefined,
     discordUserId,
     peakRank,
-    lastRank,
+    lastRank: profile.currentRankResolved ? profile.currentRank : undefined,
     primaryRole: primaryRole as Role | undefined,
     secondaryRole: secondaryRole as Role | undefined,
     aliasSource: 'manual-link',

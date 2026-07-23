@@ -146,6 +146,7 @@ export function buildScreenshotGamePayload(params: {
   teamDisplayNames: Record<TeamSide, string>;
   teamObjectives: Record<TeamSide, TeamObjectives>;
   firstBloodId: string | null;
+  pendingMatchId?: string | null;
 }) {
   const {
     parserResult,
@@ -160,6 +161,7 @@ export function buildScreenshotGamePayload(params: {
     teamDisplayNames,
     teamObjectives,
     firstBloodId,
+    pendingMatchId,
   } = params;
   if (!parserResult) return null;
 
@@ -191,5 +193,9 @@ export function buildScreenshotGamePayload(params: {
   if (saveSlug.trim().length) payload.slug = saveSlug.trim();
   payload.sources = Array.isArray(payload.sources) ? payload.sources : [];
   payload.sources.push({ type: 'upload', reference: 'screenshot-import' });
+  if (pendingMatchId) {
+    payload.pendingMatchId = pendingMatchId;
+    payload.sources.push({ type: 'pending-match', reference: pendingMatchId });
+  }
   return payload;
 }

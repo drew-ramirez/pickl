@@ -1,4 +1,8 @@
 import type { Player, Role } from '../types/player';
+import {
+  extractLobbyParticipantNames,
+  sanitizeLobbyParticipantName,
+} from '../domain/inhouse-lobby';
 import { coreRoles, createEmptyTeam, type Team } from './teams';
 
 export type DraftMode = 'tournament' | 'inhouse';
@@ -24,7 +28,7 @@ export type RankBucket =
 export type DraftLobbyPlayer = Player & {
   lobbyId: string;
   displayName: string;
-  source: 'known' | 'lobby';
+  source: 'known' | 'verified' | 'lobby';
   rankBucket: RankBucket;
   draftPoints: number;
   matchedRiotId?: string | null;
@@ -232,10 +236,7 @@ export const defaultDraftLobbyState = (): DraftLobbyState => {
 };
 
 export function sanitizeLobbyText(value: string): string {
-  return String(value ?? '')
-    .replace(/[\u200B-\u200D\uFEFF\u2066-\u2069]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return sanitizeLobbyParticipantName(value);
 }
 
 export function normalizeRiotId(value: string): string {
@@ -305,20 +306,30 @@ export function rankBucketForPlayer(
 
 function buildKnownIndexes(knownPlayers: Player[]) {
   const byRiotId = new Map<string, Player>();
-  const byName = new Map<string, Player>();
+  const byName = new Map<string, Player | null>();
+
+  const addUniqueName = (name: string, player: Player) => {
+    const key = sanitizeLobbyText(name).toLowerCase();
+    if (!key) return;
+    const current = byName.get(key);
+    if (!current) {
+      if (!byName.has(key)) byName.set(key, player);
+      return;
+    }
+    if (lobbyIdentityKey(current.riotId) !== lobbyIdentityKey(player.riotId)) {
+      byName.set(key, null);
+    }
+  };
 
   for (const player of knownPlayers) {
     if (player.riotId) {
       const riotId = normalizeRiotId(player.riotId);
       byRiotId.set(lobbyIdentityKey(riotId), player);
       const { name } = splitRiotId(riotId);
-      if (name) byName.set(name.toLowerCase(), player);
+      if (name) addUniqueName(name, player);
     }
     if (player.twitchUsername) {
-      byName.set(
-        sanitizeLobbyText(player.twitchUsername).toLowerCase(),
-        player,
-      );
+      addUniqueName(player.twitchUsername, player);
     }
   }
 
@@ -377,10 +388,7 @@ export function parseInhouseLobbyText(
   const seen = new Set<string>();
   const result: DraftLobbyPlayer[] = [];
 
-  for (const rawLine of String(text ?? '').split(/\r?\n/)) {
-    const entry = parseLobbyParticipantLine(rawLine);
-    if (!entry) continue;
-
+  for (const entry of extractLobbyParticipantNames(text)) {
     const fullKey = lobbyIdentityKey(entry);
     const { name } = splitRiotId(entry);
     const nameKey = name.toLowerCase();

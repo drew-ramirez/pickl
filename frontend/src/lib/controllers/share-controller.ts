@@ -33,6 +33,7 @@ import {
   resetLobbyLevels,
   resetLobbyRoles,
   sanitizeDraftMode,
+  sanitizeInhouseLobbyState,
   setLobbyParticipantCount as setLobbyParticipantCountState,
   setLobbyPlayerName,
   setLobbyPoints,
@@ -74,6 +75,8 @@ type ShareControllerOptions = {
   isAdmin?: boolean;
   importedPlayers?: Player[];
   initialDraftMode?: DraftMode;
+  initialLobby?: DraftLobbyState | null;
+  sessionDraft?: boolean;
 };
 
 type ShareController = ReturnType<typeof createShareController>;
@@ -95,7 +98,11 @@ export const createShareController = (options?: ShareControllerOptions) => {
   );
   const settings = writable<DraftSettings>(sanitizeDraftSettings());
   const draftMode = writable<DraftMode>(initialDraftMode);
-  const lobby = writable<DraftLobbyState>(defaultDraftLobbyState());
+  const lobby = writable<DraftLobbyState>(
+    options?.initialLobby
+      ? sanitizeInhouseLobbyState(options.initialLobby)
+      : defaultDraftLobbyState(),
+  );
   const balanceSummary = writable<InhouseBalanceResult | null>(null);
   let tournamentTeamsCache = initialTournamentTeams;
   let inhouseTeamsCache = initialInhouseTeams;
@@ -178,6 +185,10 @@ export const createShareController = (options?: ShareControllerOptions) => {
   };
 
   const loadDraftBoard = async () => {
+    if (options?.sessionDraft) {
+      hasLoaded = true;
+      return;
+    }
     if (typeof fetch === 'undefined') {
       hasLoaded = true;
       return;
@@ -394,6 +405,32 @@ export const createShareController = (options?: ShareControllerOptions) => {
     if (get(draftMode) !== 'inhouse') await persistDraftBoard(true);
   };
 
+  const applyInhouseSessionSnapshot = (snapshot: {
+    lobby?: DraftLobbyState | null;
+    teams?: unknown[] | null;
+  }) => {
+    if (!options?.sessionDraft) return;
+    isHydrating = true;
+    try {
+      if (snapshot.lobby) lobby.set(sanitizeInhouseLobbyState(snapshot.lobby));
+      if (Array.isArray(snapshot.teams)) {
+        const hydrated = hydrateIncomingTeams(
+          snapshot.teams,
+          (riotId, role) => resolvePlayer(riotId, get(lobby).players, role),
+          createInhouseTeams,
+        );
+        if (hydrated.length === 2) teams.set(hydrated);
+      }
+    } finally {
+      isHydrating = false;
+    }
+  };
+
+  const serializeInhouseSessionSnapshot = () => ({
+    lobby: sanitizeInhouseLobbyState(get(lobby)),
+    teams: serializeTeamsForPersistence(get(teams)),
+  });
+
   const getState = (self: ShareController) => ({
     collectionId,
     teams: get(self.teams),
@@ -462,6 +499,8 @@ export const createShareController = (options?: ShareControllerOptions) => {
     removeTeam,
     renameTeam,
     applyDraftSnapshot,
+    applyInhouseSessionSnapshot,
+    serializeInhouseSessionSnapshot,
     broadcastDraftBoard,
     serializeDraftBoardForPersistence,
     getState: () => getState(api),

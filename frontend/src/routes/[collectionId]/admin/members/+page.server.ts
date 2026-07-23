@@ -39,7 +39,7 @@ type PersonRow = {
   preferenceKey: string | null;
   accessRole: CollectionRole | null;
   player: CollectionPlayerJson | null;
-  peakRank: string;
+  peakRank: string | null;
   primaryRole: Role;
   secondaryRole: Role;
   localName: string | null;
@@ -103,10 +103,10 @@ function rowPreferences(
   >,
   key: string | null,
   player: CollectionPlayerJson | null,
-): { peakRank: string; primaryRole: Role; secondaryRole: Role } {
+): { peakRank: string | null; primaryRole: Role; secondaryRole: Role } {
   if (player) {
     return {
-      peakRank: player.peakRank ?? 'Unranked',
+      peakRank: player.peakRank ?? null,
       primaryRole: player.primaryRole ?? 'N/A',
       secondaryRole: player.secondaryRole ?? 'N/A',
     };
@@ -114,7 +114,7 @@ function rowPreferences(
 
   const preference = key ? preferences.get(key) : null;
   return {
-    peakRank: preference?.peakRank ?? 'Unranked',
+    peakRank: preference?.peakRank ?? null,
     primaryRole: preference?.primaryRole ?? 'N/A',
     secondaryRole: preference?.secondaryRole ?? 'N/A',
   };
@@ -286,6 +286,37 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       localName: name,
       games: statPlayer.games,
       teams: statPlayer.teams || null,
+    });
+  }
+
+  const representedPreferenceKeys = new Set(
+    people
+      .map((person) => person.preferenceKey)
+      .filter((key): key is string => Boolean(key)),
+  );
+  for (const preference of personPreferences) {
+    if (representedPreferenceKeys.has(preference.subjectKey)) continue;
+    if (
+      collectionPlayers.some((player) =>
+        playerMatchesName(player, preference.displayName),
+      )
+    ) {
+      continue;
+    }
+    people.push({
+      key: `stat:${preference.subjectKey}`,
+      kind: 'stat',
+      displayName: preference.displayName,
+      subtitle: null,
+      userId: null,
+      pendingUsername: null,
+      preferenceKey: preference.subjectKey,
+      accessRole: null,
+      player: null,
+      ...rowPreferences(preferenceByKey, preference.subjectKey, null),
+      localName: preference.displayName,
+      games: 0,
+      teams: null,
     });
   }
 

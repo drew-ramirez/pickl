@@ -17,6 +17,7 @@ import {
 } from '$lib/server/mongo/users/identity-repository';
 import { applyPendingCollectionPermissionsForDiscordUser } from '$lib/server/mongo/collections/members-repository';
 import { normalizeCollectionPermissions } from '$lib/permissions/collection-permissions';
+import { safeSameOriginPath } from '$lib/server/auth/redirect';
 
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
 const DISCORD_USER_URL = 'https://discord.com/api/users/@me';
@@ -217,13 +218,12 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
     getSessionCookieOptions(),
   );
 
-  const redirectTo =
-    typeof stateRecord.metadata?.redirectTo === 'string' &&
-    stateRecord.metadata.redirectTo.length
-      ? stateRecord.metadata.redirectTo
-      : desiredCollection
-        ? `/${desiredCollection}/dashboard`
-        : '/';
+  const redirectTo = safeSameOriginPath(
+    stateRecord.metadata?.redirectTo,
+    desiredCollection
+      ? `/${encodeURIComponent(desiredCollection)}/dashboard`
+      : '/',
+  );
 
   throw redirect(
     303,

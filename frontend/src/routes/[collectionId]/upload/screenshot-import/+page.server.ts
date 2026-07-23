@@ -9,8 +9,12 @@ import {
 } from '$lib/server/auth/collection-authorization';
 import type { CollectionPlayerDocument } from '$lib/types/collection-player';
 import { buildSummonerSuggestions, type StatRosterPlayer } from './suggestions';
+import {
+  getPendingMatch,
+  serializePendingMatch,
+} from '$lib/server/mongo/pending-matches-repository';
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
   const session = locals.session;
   const collectionId = params.collectionId;
 
@@ -50,7 +54,19 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     console.error('[screenshot-import] failed to load imported players', err);
   }
 
+  const pendingMatchId = url.searchParams.get('pendingMatchId')?.trim() || null;
+  const pendingMatch = pendingMatchId
+    ? await getPendingMatch(collectionId, pendingMatchId)
+    : null;
+  if (
+    pendingMatchId &&
+    (!pendingMatch || pendingMatch.status === 'dismissed')
+  ) {
+    throw error(404, 'Pending match not found.');
+  }
+
   return {
     rosterPlayers: buildSummonerSuggestions({ statPlayers, importedPlayers }),
+    pendingMatch: pendingMatch ? serializePendingMatch(pendingMatch) : null,
   };
 };

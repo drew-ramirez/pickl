@@ -139,6 +139,7 @@ export const POST: RequestHandler = async (event) => {
         platformId: profile.platformId,
         accountRegion: profile.accountRegion,
         profileIconId: profile.profileIconId,
+        lastRank: profile.currentRankResolved ? profile.currentRank : undefined,
         importSource: {
           type: 'bulk-import',
           importedBy: session.userId,

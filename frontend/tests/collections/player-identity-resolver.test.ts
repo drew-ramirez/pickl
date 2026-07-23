@@ -60,5 +60,33 @@ describe('collection player identity resolver', () => {
 
     expect(resolver.resolve('Shared')).toBeNull();
     expect(resolver.resolve('Shared#1111')).toMatchObject({ puuid: 'one' });
+    expect(resolver.lookup('Shared')).toEqual({ status: 'ambiguous' });
+    expect(resolver.lookup('Missing')).toEqual({ status: 'missing' });
+    expect(resolver.lookup('Shared#1111')).toMatchObject({
+      status: 'resolved',
+      identity: { puuid: 'one' },
+    });
+  });
+
+  it('treats a local alias shared by two PUUIDs as ambiguous', () => {
+    const sharedAlias = {
+      name: 'Drew',
+      normalizedName: 'drew',
+      addedAt: new Date('2026-07-01T00:00:00.000Z'),
+    };
+    const resolver = createCollectionPlayerIdentityResolver([
+      player({ puuid: 'one', localAliases: [sharedAlias] }),
+      player({
+        puuid: 'two',
+        riotId: 'Other#2222',
+        gameName: 'Other',
+        tagLine: '2222',
+        localAliases: [sharedAlias],
+      }),
+    ]);
+
+    expect(resolver.resolve('Drew')).toBeNull();
+    expect(resolver.resolve('Other#2222')).toMatchObject({ puuid: 'two' });
+    expect(resolver.lookup('Drew')).toEqual({ status: 'ambiguous' });
   });
 });
