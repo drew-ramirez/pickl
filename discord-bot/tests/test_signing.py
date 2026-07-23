@@ -35,7 +35,7 @@ def test_signature_matches_typescript_vector() -> None:
         create_signature(
             secret="x" * 32,
             method="POST",
-        pathname="/api/internal/discord/inhouse/access",
+            pathname="/api/internal/discord/inhouse/access",
             timestamp="1720000000",
             request_id="request-12345678",
             body=b'{"guildId":"100"}',
