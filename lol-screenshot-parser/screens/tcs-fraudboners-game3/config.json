@@ -2,6 +2,7 @@
   "team1_side": "Blue Side",
   "blue_bans": ["Naafiri", "Briar", "Ziggs", "Morgana", "Galio"],
   "red_bans": ["Zilean", "Lillia", "Syndra", "Hwei", "Mel"],
+  "player_champions_by_row": ["Zoe", "Renekton", "Volibear", "Neeko", "Jhin", "Jax", "Nocturne", "Vex", "Smolder", "Taric"],
   "roster": [
     { "team": "Blue Side", "summoner": "Nerf Pantheon", "champion": "Zoe" },
     { "team": "Blue Side", "summoner": "Zekbone", "champion": "Renekton" },

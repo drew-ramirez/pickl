@@ -79,6 +79,11 @@ def _visual_observations(visual: Optional[dict]) -> Dict[str, Any]:
     ]
     return {
         "catalog_version": visual.get("catalog_version"),
+        "catalog_id": visual.get("catalog_id"),
+        "roster_hash": visual.get("roster_hash"),
+        "recognizer_profile": visual.get("recognizer_profile"),
+        "recognizer_profile_hash": visual.get("recognizer_profile_hash"),
+        "calibration_id": visual.get("calibration_id"),
         "player_region_count": len(visual.get("player_regions", [])),
         "top_ban_region_count": len(visual.get("top_ban_regions", [])),
         "bottom_ban_region_count": len(visual.get("bottom_ban_regions", [])),

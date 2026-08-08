@@ -2,6 +2,7 @@
   "team1_side": "Red Side",
   "blue_bans": ["Zilean", "Jax", "Vi", "Syndra", "Lillia"],
   "red_bans": ["Naafiri", "Briar", "Ziggs", "Galio", "Leona"],
+  "player_champions_by_row": ["Darius", "Evelynn", "Taliyah", "Ashe", "Tahm Kench", "Malphite", "Pantheon", "Malzahar", "Ezreal", "Braum"],
   "roster": [
     { "team": "Blue Side", "summoner": "ChaosScareCrow", "champion": "Malphite" },
     { "team": "Blue Side", "summoner": "sushi", "champion": "Pantheon" },

@@ -2,6 +2,7 @@
   "team1_side": "Red Side",
   "blue_bans": ["Zilean", "Syndra", "Jax", "Hwei", "Lillia"],
   "red_bans": ["Naafiri", "Briar", "Ziggs", "Smolder", "Kayn"],
+  "player_champions_by_row": ["Rell", "Aatrox", "Vi", "Viktor", "Jinx", "Garen", "Mordekaiser", "Akali", "Lux", "Nautilus"],
   "roster": [
     { "team": "Blue Side", "summoner": "ChaosScareCrow", "champion": "Garen" },
     { "team": "Blue Side", "summoner": "TheRailgun", "champion": "Akali" },

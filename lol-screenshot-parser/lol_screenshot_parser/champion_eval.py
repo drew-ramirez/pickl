@@ -3,35 +3,29 @@
 from __future__ import annotations
 
 import argparse
-import difflib
 import json
 import time
 from pathlib import Path
 from typing import Any
 
 from .config import load_config_file
-from .layout import norm_text
+from .layout import Debugger
 from .ocr_utils import imread
 from .parser import load_default_champion_recognizer
 from .scoreboard import parse_scoreboard
 
 
-def _expected_for_row(name: str | None, team: str, roster) -> str | None:
-    if not name:
-        return None
-    candidates = [player for player in roster if player.team == team]
-    target = norm_text(name)
-    best = max(
-        candidates,
-        key=lambda player: difflib.SequenceMatcher(
-            None, target, norm_text(player.summoner)
-        ).ratio(),
-        default=None,
-    )
-    if best is None:
-        return None
-    ratio = difflib.SequenceMatcher(None, target, norm_text(best.summoner)).ratio()
-    return best.champion if ratio >= 0.60 else None
+def _physical_player_labels(path: Path) -> list[str]:
+    """Load labels by scoreboard row, never by OCR name matching."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    labels = payload.get("player_champions_by_row")
+    if not isinstance(labels, list) or len(labels) != 10 or not all(
+        isinstance(label, str) and label.strip() for label in labels
+    ):
+        raise ValueError(
+            f"{path.name} must declare exactly ten physical-row champion labels."
+        )
+    return [label.strip() for label in labels]
 
 
 def _expected_bans(cfg, *, side: str) -> list[str]:
@@ -39,15 +33,33 @@ def _expected_bans(cfg, *, side: str) -> list[str]:
     return [value for value in (values or []) if isinstance(value, str)]
 
 
-def evaluate_fixture(fixture: str, parser_root: Path | None = None) -> dict[str, Any]:
+def evaluate_fixture(
+    fixture: str,
+    parser_root: Path | None = None,
+    *,
+    diagnostics_dir: Path | None = None,
+) -> dict[str, Any]:
     root = parser_root or Path(__file__).resolve().parents[1]
     fixture_dir = root / "screens" / fixture
     expected_cfg = load_config_file(fixture_dir / "config.json")
+    expected_players = _physical_player_labels(fixture_dir / "config.json")
     image = imread(str(fixture_dir / "scoreboard.png"))
     started = time.perf_counter()
+    debugger = (
+        Debugger(
+            image,
+            str(diagnostics_dir),
+            fixture,
+            enabled=True,
+            dump_crops=True,
+        )
+        if diagnostics_dir is not None
+        else None
+    )
     scoreboard = parse_scoreboard(
         image,
         expected_cfg.team1_side,
+        dbg=debugger,
         champion_recognizer=load_default_champion_recognizer(),
     )
     duration = time.perf_counter() - started
@@ -57,7 +69,7 @@ def evaluate_fixture(fixture: str, parser_root: Path | None = None) -> dict[str,
     for index, (row, match) in enumerate(
         zip(scoreboard.get("rows", []), visual.get("player_matches", []))
     ):
-        expected = _expected_for_row(row.get("name"), row.get("team", ""), expected_cfg.roster)
+        expected = expected_players[index] if index < len(expected_players) else None
         top = match.get("candidates", [{}])[0].get("display_name") if match.get("candidates") else None
         player_rows.append(
             {
@@ -104,7 +116,7 @@ def evaluate_fixture(fixture: str, parser_root: Path | None = None) -> dict[str,
     all_rows = player_rows + ban_rows
     accepted = [row for row in all_rows if row["status"] == "accepted"]
     wrong_accepted = [row for row in accepted if row["predicted"] != row["expected"]]
-    return {
+    report = {
         "fixture": fixture,
         "duration": duration,
         "catalog_version": visual.get("catalog_version"),
@@ -113,6 +125,7 @@ def evaluate_fixture(fixture: str, parser_root: Path | None = None) -> dict[str,
         "bottom_ban_slots_found": len(visual.get("bottom_ban_regions", [])),
         "players": player_rows,
         "bans": ban_rows,
+        "visual_diagnostics": visual,
         "summary": {
             "player_top1_correct": sum(row["top_candidate"] == row["expected"] for row in player_rows),
             "player_accepted_correct": sum(
@@ -130,6 +143,14 @@ def evaluate_fixture(fixture: str, parser_root: Path | None = None) -> dict[str,
             "incorrect_accepted_count": len(wrong_accepted),
         },
     }
+    if diagnostics_dir is not None:
+        output_dir = Path(diagnostics_dir) / fixture
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "evaluation.json").write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    return report
 
 
 def main() -> None:
@@ -137,6 +158,7 @@ def main() -> None:
     parser.add_argument("--fixture", default="tcs-fraudboners-game1")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument("--diagnostics-dir", type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     fixtures = sorted(
@@ -144,7 +166,10 @@ def main() -> None:
         for path in (root / "out").glob("*.json")
         if not path.name.endswith(".review.json")
     ) if args.all else [args.fixture]
-    reports = [evaluate_fixture(fixture, root) for fixture in fixtures]
+    reports = [
+        evaluate_fixture(fixture, root, diagnostics_dir=args.diagnostics_dir)
+        for fixture in fixtures
+    ]
     print("Fixture | Player top-1 | Player accepted | Ban top-1 | Ban accepted | Reviews | Runtime")
     for report in reports:
         summary = report["summary"]
