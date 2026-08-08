@@ -19,21 +19,28 @@ def load_config_from_dict(payload: Dict[str, Any]) -> ParseConfig:
         roster = [PlayerMap(**p) for p in roster_payload]
     except TypeError as exc:
         raise ConfigError(
-            "Config roster entries must include team, summoner, and champion."
+            "Config roster entries must include team and summoner."
         ) from exc
 
     if not roster:
         raise ConfigError("Roster missing. Provide config with a non-empty roster.")
 
-    blue_bans = payload.get("blue_bans", [])
-    red_bans = payload.get("red_bans", [])
-    if not isinstance(blue_bans, list) or not isinstance(red_bans, list):
+    blue_bans = payload.get("blue_bans")
+    red_bans = payload.get("red_bans")
+    if blue_bans is not None and not isinstance(blue_bans, list):
         raise ConfigError("Config bans must be lists.")
+    if red_bans is not None and not isinstance(red_bans, list):
+        raise ConfigError("Config bans must be lists.")
+
+    def optional_bans(value: Any) -> List[str | None] | None:
+        if not value:
+            return None
+        return [str(item).strip() if item is not None else None for item in value]
 
     return ParseConfig(
         team1_side=payload.get("team1_side", "Blue Side"),
-        blue_bans=[str(b) for b in blue_bans],
-        red_bans=[str(b) for b in red_bans],
+        blue_bans=optional_bans(blue_bans),
+        red_bans=optional_bans(red_bans),
         roster=roster,
     )
 
@@ -51,8 +58,8 @@ def load_config_file(path: str | Path) -> ParseConfig:
 
 def load_config(path: Optional[str], args) -> ParseConfig:
     roster: List[PlayerMap] = []
-    blue_bans: List[str] = []
-    red_bans: List[str] = []
+    blue_bans: List[str | None] | None = None
+    red_bans: List[str | None] | None = None
     team1_side = args.team1_side
 
     if path:
@@ -77,9 +84,7 @@ def load_config(path: Optional[str], args) -> ParseConfig:
             "Roster missing. Provide --config with 'roster' or --roster-file."
         )
 
-    return ParseConfig(
-        team1_side=team1_side, blue_bans=blue_bans, red_bans=red_bans, roster=roster
-    )
+    return ParseConfig(team1_side, blue_bans, red_bans, roster)
 
 
 def config_from_payload(config: ParseConfig | Dict[str, Any] | str | Path) -> ParseConfig:

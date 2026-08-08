@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 
@@ -6,15 +6,16 @@ from typing import Dict, List, Optional
 class PlayerMap:
     team: str  # "Blue Side" | "Red Side"
     summoner: str
-    champion: str
+    champion: str | None = None
 
 
 @dataclass
 class ParseConfig:
     team1_side: str
-    blue_bans: List[str]
-    red_bans: List[str]
-    roster: List[PlayerMap]
+    # Keep this field order for callers that construct ParseConfig positionally.
+    blue_bans: List[str | None] | None = None
+    red_bans: List[str | None] | None = None
+    roster: List[PlayerMap] = field(default_factory=list)
 
 
 @dataclass
