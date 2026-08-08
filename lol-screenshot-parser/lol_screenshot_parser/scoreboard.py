@@ -16,28 +16,13 @@ from .layout import (
 from .ocr_utils import numeric_candidates, ocr, ocr_data, ocr_num_best
 
 
-def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
-    head = band(img, 0.08, 0.22, 0.0, 1.0)
-    # Try multiple preprocessing strategies because the golden header text is faint
-    crops = [head]
-    crops.append(cv2.resize(head, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC))
-    gray = cv2.cvtColor(crops[-1], cv2.COLOR_BGR2GRAY)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
-    _, thr = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    thr_bgr = cv2.cvtColor(thr, cv2.COLOR_GRAY2BGR)
-    crops.extend([thr_bgr, cv2.bitwise_not(thr_bgr)])
-
-    lines: List[str] = []
-    for crop in crops:
-        txt = ocr(crop, psm=6)
-        lines.extend([ln.strip() for ln in txt.splitlines() if ln.strip()])
-
-    # Look for time and date using relaxed patterns
-    time_pattern = re.compile(r"\b\d{1,2}[:.]\d{2}\b")
-    date_pattern = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b")
+def header_info_from_lines(lines: List[str]) -> Dict[str, Optional[str]]:
+    """Extract scoreboard metadata from OCR lines without losing joined duration text."""
+    time_pattern = re.compile(r"(?<!\d)\d{1,2}[:.]\d{2}(?!\d)")
+    date_pattern = re.compile(r"(?<!\d)\d{1,2}/\d{1,2}/\d{2,4}(?!\d)")
     game_time = None
     for ln in lines:
-        compact = ln.replace(" ", "")
+        compact = re.sub(r"\s+", "", ln)
         match = time_pattern.search(compact)
         if match:
             game_time = match.group(0)
@@ -46,7 +31,8 @@ def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
         game_time = game_time.replace(".", ":")
     date_raw = None
     for ln in lines:
-        match = date_pattern.search(ln)
+        compact = re.sub(r"\s+", "", ln)
+        match = date_pattern.search(compact)
         if match:
             date_raw = match.group(0)
             break
@@ -69,6 +55,94 @@ def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
             break
 
     return {"game_time": game_time, "date": date, "result_word": result}
+
+
+def header_info(img: np.ndarray) -> Dict[str, Optional[str]]:
+    """Read metadata from the unchanged 8%-22% scoreboard header fast path."""
+    head = band(img, 0.08, 0.22, 0.0, 1.0)
+    # Try multiple preprocessing strategies because the golden header text is faint
+    crops = [head]
+    crops.append(cv2.resize(head, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC))
+    gray = cv2.cvtColor(crops[-1], cv2.COLOR_BGR2GRAY)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+    _, thr = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    thr_bgr = cv2.cvtColor(thr, cv2.COLOR_GRAY2BGR)
+    crops.extend([thr_bgr, cv2.bitwise_not(thr_bgr)])
+
+    lines: List[str] = []
+    for crop in crops:
+        txt = ocr(crop, psm=6)
+        lines.extend([ln.strip() for ln in txt.splitlines() if ln.strip()])
+    return header_info_from_lines(lines)
+
+
+def _missing_header_fields(info: Dict[str, Optional[str]]) -> List[str]:
+    return [field for field in ("result_word", "date", "game_time") if not info.get(field)]
+
+
+def _merge_missing_header_fields(
+    current: Dict[str, Optional[str]], recovered: Dict[str, Optional[str]]
+) -> List[str]:
+    filled = []
+    for field in ("result_word", "date", "game_time"):
+        if current.get(field) is None and recovered.get(field) is not None:
+            current[field] = recovered[field]
+            filled.append(field)
+    return filled
+
+
+def recover_header_info(
+    img: np.ndarray,
+    first_team_anchor: Optional[Tuple[int, int, int, int]],
+) -> Tuple[Dict[str, Optional[str]], Dict[str, Any]]:
+    """Run adaptive upper-left OCR only when the fixed header path misses metadata."""
+    info = header_info(img)
+    diagnostics: Dict[str, Any] = {
+        "fast_path_complete": not _missing_header_fields(info),
+        "adaptive_recovery_used": False,
+        "adaptive_attempts": [],
+        "recovered_fields": [],
+    }
+    if not _missing_header_fields(info) or first_team_anchor is None:
+        return info, diagnostics
+
+    h, w = img.shape[:2]
+    anchor_top = max(1, min(h, first_team_anchor[0]))
+    # The first anchor bounds the search. Keep the tab strip and team totals out
+    # of the OCR crop because they cause PSM 6 to merge away the winner heading.
+    header_bottom = max(1, min(anchor_top, int(anchor_top * 0.62)))
+    upper_left = img[:header_bottom, : int(w * 0.62)]
+    if upper_left.size == 0:
+        return info, diagnostics
+
+    diagnostics["adaptive_recovery_used"] = True
+
+    def attempt(name: str, crop_img: np.ndarray) -> None:
+        raw = ocr(crop_img, psm=6)
+        diagnostics["adaptive_attempts"].append(name)
+        diagnostics["recovered_fields"].extend(
+            _merge_missing_header_fields(info, header_info_from_lines(raw.splitlines()))
+        )
+
+    attempt("raw_psm6", upper_left)
+    if _missing_header_fields(info):
+        upscaled = cv2.resize(
+            upper_left, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC
+        )
+        attempt("upscale_psm6", upscaled)
+    if _missing_header_fields(info):
+        gray = cv2.cvtColor(upscaled, cv2.COLOR_BGR2GRAY)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+        _, thresholded = cv2.threshold(
+            clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+        )
+        thresholded_bgr = cv2.cvtColor(thresholded, cv2.COLOR_GRAY2BGR)
+        attempt("clahe_otsu_psm6", thresholded_bgr)
+    if _missing_header_fields(info):
+        attempt("inverted_clahe_otsu_psm6", cv2.bitwise_not(thresholded_bgr))
+
+    diagnostics["recovered_fields"] = sorted(set(diagnostics["recovered_fields"]))
+    return info, diagnostics
 
 
 def classify(img: np.ndarray) -> str:
@@ -127,26 +201,76 @@ def scoreboard_row_bands(
     return rows
 
 
+def validate_team_labels(
+    img: np.ndarray, labels: Dict[str, Tuple[int, int, int, int]]
+) -> Tuple[bool, str, List[Tuple[int, int]]]:
+    """Require ordered TEAM anchors with enough space for both five-player blocks."""
+    if "TEAM 1" not in labels or "TEAM 2" not in labels:
+        return False, "both TEAM 1 and TEAM 2 anchors are required", []
+    if labels["TEAM 1"] == labels["TEAM 2"]:
+        return False, "TEAM anchors resolved to the same OCR box", []
+
+    h, _ = img.shape[:2]
+    team1_top, _, team1_bottom, _ = labels["TEAM 1"]
+    team2_top, _, team2_bottom, _ = labels["TEAM 2"]
+    if not (0 <= team1_top < team1_bottom < team2_top < team2_bottom <= h):
+        return False, "TEAM anchors are not an ordered vertical pair", []
+
+    gap = max(6, int(0.012 * h))
+    first_block_height = team2_top - team1_bottom - 2 * gap
+    min_row_height = max(10, int(0.018 * h))
+    if first_block_height < min_row_height * 5:
+        return False, "TEAM anchors do not leave room for five top player rows", []
+
+    rows = scoreboard_row_bands(img, labels)
+    if len(rows) != 10 or any(bottom <= top for top, bottom in rows):
+        return False, "TEAM anchors did not produce ten positive player row bands", rows
+
+    top_heights = [bottom - top for top, bottom in rows[:5]]
+    bottom_heights = [bottom - top for top, bottom in rows[5:]]
+    if min(bottom_heights) < max(6, int(np.median(top_heights) * 0.65)):
+        return False, "the lower player block is clipped or incomplete", rows
+    return True, "ordered anchors support ten player rows", rows
+
+
 def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
     """Find 'TEAM 1' and 'TEAM 2' label boxes."""
     h, _ = img.shape[:2]
-    body_lines = ocr_lines_from_region(img, 0.0, 0.62, 0.24, 0.78, psm=6)
+    # The team labels live in the left gutter.  Searching a wide row region
+    # first can merge a label with adjacent scoreboard text and return a box
+    # at the first player row.  The narrow gutter search also works when the
+    # post-game header has been cropped away and TEAM 1 is near the top edge.
+    gutter_lines = ocr_lines_from_region(img, 0.0, 0.22, 0.0, 0.95, psm=6)
     labels: Dict[str, Tuple[int, int, int, int]] = {}
+    for text, bbox in gutter_lines:
+        normalized = norm_text(text).replace(" ", "")
+        if normalized.startswith("team1"):
+            previous = labels.get("TEAM 1")
+            if previous is None or (bbox[2] - bbox[0]) < (previous[2] - previous[0]):
+                labels["TEAM 1"] = bbox
+        elif normalized.startswith("team2"):
+            previous = labels.get("TEAM 2")
+            if previous is None or (bbox[2] - bbox[0]) < (previous[2] - previous[0]):
+                labels["TEAM 2"] = bbox
+    if validate_team_labels(img, labels)[0]:
+        return labels
+
+    body_lines = ocr_lines_from_region(img, 0.0, 0.62, 0.0, 0.95, psm=6)
     for text, bbox in body_lines:
         normalized = norm_text(text).replace(" ", "")
-        if bbox[0] < int(h * 0.22):
-            continue
-        if normalized.startswith("team1"):
+        if normalized.startswith("team1") and "TEAM 1" not in labels:
             labels["TEAM 1"] = bbox
-        elif normalized.startswith("team2"):
+        elif normalized.startswith("team2") and "TEAM 2" not in labels:
             labels["TEAM 2"] = bbox
-    if "TEAM 1" in labels and "TEAM 2" in labels and labels["TEAM 1"] != labels["TEAM 2"]:
+    if validate_team_labels(img, labels)[0]:
         return labels
 
     search_windows = [
         (0.0, 0.62, 0.24, 0.45, 6),
         (0.0, 0.62, 0.42, 0.78, 6),
-        (0.0, 0.62, 0.24, 0.88, 7),
+        (0.0, 0.62, 0.0, 0.48, 6),
+        (0.0, 0.62, 0.34, 0.88, 6),
+        (0.0, 0.62, 0.0, 0.94, 7),
     ]
     candidates: List[Tuple[Tuple[int, int, int, int], str]] = []
     seen_tops: List[int] = []
@@ -169,13 +293,13 @@ def find_team_labels(img: np.ndarray) -> Dict[str, Tuple[int, int, int, int]]:
                 continue
             candidates.append((bbox, text))
             seen_tops.append(top)
-        if "TEAM 1" in labels and "TEAM 2" in labels:
+        if validate_team_labels(img, labels)[0]:
             break
-    if "TEAM 1" not in labels or "TEAM 2" not in labels:
+    if not validate_team_labels(img, labels)[0]:
         candidates.sort(key=lambda item: item[0][0])
-        if "TEAM 1" not in labels and candidates:
+        if candidates:
             labels["TEAM 1"] = candidates[0][0]
-        if "TEAM 2" not in labels and len(candidates) > 1:
+        if len(candidates) > 1:
             labels["TEAM 2"] = candidates[1][0]
     return labels
 

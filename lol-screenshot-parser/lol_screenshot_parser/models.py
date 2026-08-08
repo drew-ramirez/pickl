@@ -49,6 +49,33 @@ class ChampionMatch:
     source: str = "vision"
 
 
+@dataclass(frozen=True)
+class PlayerPortraitRegion:
+    row_index: int
+    center_x: float
+    center_y: float
+    radius: float
+    bbox: BBox
+    source: Literal["detected", "recovered"] = "detected"
+
+
+@dataclass(frozen=True)
+class BanSlotRegion:
+    panel_position: Literal["top", "bottom"]
+    slot_index: int
+    bbox: BBox
+    source: Literal["detected", "recovered"] = "detected"
+
+
+@dataclass(frozen=True)
+class SidePanelLayout:
+    position: Literal["top", "bottom"]
+    label_bbox: BBox
+    content_bbox: BBox
+    ban_area_bbox: BBox
+    source: Literal["detected", "recovered"] = "detected"
+
+
 STATS1_LABELS: Dict[str, List[str]] = {
     "kda_str": ["kda"],
     "largest_spree": ["largest killing spree", "largest spree", "killing spree"],
