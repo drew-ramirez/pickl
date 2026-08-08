@@ -6,7 +6,7 @@ from pathlib import Path
 from .config import load_config
 from .exceptions import ConfigError, ParserError
 from .models import ParseConfig
-from .parser import DebugOptions, timed_parse_images_folder
+from .parser import DebugOptions, timed_parse_images_folder_detailed
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,6 +26,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--red-bans", help="Comma list")
     ap.add_argument("--roster-file", help="JSON array of {team,summoner,champion}.")
     ap.add_argument("--out", default="./output.json", help="Output JSON path.")
+    ap.add_argument(
+        "--quality-report",
+        help="Write the versioned parser quality sidecar to this path.",
+    )
+    ap.add_argument(
+        "--require-healthy",
+        action="store_true",
+        help="Write available artifacts, then exit 3 unless quality is healthy.",
+    )
     ap.add_argument("--debug", action="store_true", help="Write annotated overlays.")
     ap.add_argument(
         "--debug-dir", default="./debug", help="Where to store debug outputs."
@@ -62,7 +71,7 @@ def main() -> None:
             max_debug_crops=args.max_debug_crops,
             ocr_boxes=args.ocr_boxes,
         )
-        merged, duration = timed_parse_images_folder(
+        detailed, duration = timed_parse_images_folder_detailed(
             args.images,
             cfg,
             nameorder=args.nameorder,
@@ -71,13 +80,36 @@ def main() -> None:
     except (ConfigError, ParserError) as exc:
         raise SystemExit(str(exc)) from exc
 
+    merged = detailed["result"]
+    diagnostics = detailed["diagnostics"]
     out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(merged, f, ensure_ascii=False, indent=2)
+    quality_path = Path(args.quality_report) if args.quality_report else None
+    if quality_path and quality_path.resolve() == out_path.resolve():
+        raise SystemExit("--quality-report must use a different path than --out.")
+
+    if merged is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("w", encoding="utf-8") as f:
+            json.dump(merged, f, ensure_ascii=False, indent=2)
+    if quality_path:
+        quality_path.parent.mkdir(parents=True, exist_ok=True)
+        with quality_path.open("w", encoding="utf-8") as f:
+            json.dump(diagnostics, f, ensure_ascii=False, indent=2)
 
     print(f"[timing] total: {duration:.2f}s", file=sys.stderr)
-    print(f"[ok] Wrote {out_path.resolve()} in {duration:.2f}s")
+    if merged is not None:
+        print(f"[ok] Wrote {out_path.resolve()} in {duration:.2f}s")
+    if quality_path:
+        print(f"[quality] {diagnostics['status']}: {quality_path.resolve()}")
+
+    if args.require_healthy and diagnostics["status"] != "healthy":
+        print(
+            f"[quality] required healthy, got {diagnostics['status']}",
+            file=sys.stderr,
+        )
+        raise SystemExit(3)
+    if merged is None:
+        raise SystemExit("Required screenshot data is missing; no game result was produced.")
 
 
 if __name__ == "__main__":

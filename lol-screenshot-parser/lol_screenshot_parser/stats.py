@@ -738,6 +738,15 @@ def parse_stats_generic(
             out[key] = reader.parse_marker_row(key)
         else:
             out[key] = reader.parse_numeric_row(key)
+    out["_diagnostics"] = {
+        "column_geometry": "portrait_anchors"
+        if reader.centers and len(reader.centers) == 10
+        else "fixed_fallback",
+        "portrait_anchor_count": len(reader.centers or []),
+        "detected_row_count": len(reader.bands),
+        "expected_row_count": len(labels),
+        "missing_row_labels": sorted(set(labels) - set(reader.bands)),
+    }
     if dbg and dbg.enabled and dbg.ocr_boxes:
         dbg.overlay_ocr_boxes(img, page_tag)
     if dbg and dbg.enabled:

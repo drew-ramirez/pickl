@@ -8,6 +8,7 @@ from typing import Any, Dict, Mapping, Optional
 from .config import config_from_payload
 from .champion_assets import load_catalog
 from .champion_recognition import ChampionRecognizer
+from .diagnostics import build_quality_diagnostics
 from .exceptions import ParserError
 from .layout import Debugger
 from .merge import to_schema
@@ -62,6 +63,28 @@ def parse_images_folder(
     champion_recognizer: Optional[ChampionRecognizer] = None,
 ) -> dict:
     """Parse a folder of LoL screenshots into the public JSON schema."""
+    detailed = parse_images_folder_detailed(
+        images_dir,
+        config,
+        nameorder=nameorder,
+        debug_options=debug_options,
+        champion_recognizer=champion_recognizer,
+    )
+    result = detailed["result"]
+    if result is None:
+        raise ParserError("Required screenshot data is missing; no game result was produced.")
+    return result
+
+
+def parse_images_folder_detailed(
+    images_dir: str | Path,
+    config: ParseConfig | Mapping[str, Any] | str | Path,
+    *,
+    nameorder: bool = False,
+    debug_options: Optional[DebugOptions] = None,
+    champion_recognizer: Optional[ChampionRecognizer] = None,
+) -> Dict[str, Any]:
+    """Parse screenshots and return the public result plus quality diagnostics."""
     cfg = config_from_payload(config)
     debug = debug_options or DebugOptions()
     image_dir = Path(images_dir)
@@ -78,12 +101,24 @@ def parse_images_folder(
     ocr_engine = OcrEngine()
     recognizer = champion_recognizer or load_default_champion_recognizer()
     state = PartialState()
+    page_sources: Dict[str, list[Dict[str, str]]] = {
+        page: [] for page in EXPECTED_PAGE_ORDER
+    }
 
     for fp in files:
         img = imread(str(fp))
-        kind = hints.get(fp) if nameorder else None
+        hint = hints.get(fp) if nameorder else None
+        kind = hint
         if kind is None:
             kind = classify(img)
+        if kind not in page_sources:
+            continue
+        page_sources[kind].append(
+            {
+                "file": fp.name,
+                "classification_source": "filename" if hint else "ocr",
+            }
+        )
 
         dbg = Debugger(
             img,
@@ -106,10 +141,20 @@ def parse_images_folder(
         elif kind == "stats3" and state.stats3 is None:
             state.stats3 = parse_stats3(img, dbg, ocr_engine)["stats3"]
 
-    return to_schema(state, cfg)
+    result = to_schema(state, cfg) if state.scoreboard is not None else None
+    diagnostics = build_quality_diagnostics(state, page_sources, result)
+    return {"result": result, "diagnostics": diagnostics}
 
 
 def timed_parse_images_folder(*args: Any, **kwargs: Any) -> tuple[dict, float]:
     start = time.perf_counter()
     parsed = parse_images_folder(*args, **kwargs)
+    return parsed, time.perf_counter() - start
+
+
+def timed_parse_images_folder_detailed(
+    *args: Any, **kwargs: Any
+) -> tuple[Dict[str, Any], float]:
+    start = time.perf_counter()
+    parsed = parse_images_folder_detailed(*args, **kwargs)
     return parsed, time.perf_counter() - start
