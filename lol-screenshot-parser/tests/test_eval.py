@@ -7,7 +7,7 @@ import pytest
 @pytest.mark.ocr
 @pytest.mark.parametrize(
     "fixture",
-    ["Game1", "tcs-fraudboners-game1", "tcs-fraudboners-game2", "tcs-fraudboners-game3"],
+    ["tcs-fraudboners-game1", "tcs-fraudboners-game2", "tcs-fraudboners-game3"],
 )
 def test_golden_eval_fixtures(fixture):
     pytest.importorskip("cv2")

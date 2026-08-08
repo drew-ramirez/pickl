@@ -252,7 +252,11 @@ def eval_fixture(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run parser fixture golden evals.")
-    parser.add_argument("--fixture", default="Game1", help="Fixture name under screens/.")
+    parser.add_argument(
+        "--fixture",
+        default="tcs-fraudboners-game1",
+        help="Fixture name under screens/.",
+    )
     parser.add_argument("--all", action="store_true", help="Run every out/*.json fixture.")
     parser.add_argument("--max-diffs", type=int, default=25)
     parser.add_argument(
