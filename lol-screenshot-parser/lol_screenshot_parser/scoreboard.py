@@ -995,6 +995,21 @@ def parse_scoreboard(
         "catalog_version": champion_recognizer.catalog.version
         if champion_recognizer is not None
         else None,
+        "catalog_id": champion_recognizer.catalog.catalog_id
+        if champion_recognizer is not None
+        else None,
+        "roster_hash": champion_recognizer.catalog.roster_hash
+        if champion_recognizer is not None
+        else None,
+        "recognizer_profile": champion_recognizer.profile_id
+        if champion_recognizer is not None
+        else None,
+        "recognizer_profile_hash": champion_recognizer.profile_hash
+        if champion_recognizer is not None
+        else None,
+        "calibration_id": champion_recognizer.catalog.calibration_id
+        if champion_recognizer is not None
+        else None,
         "catalog_display_names": [],
         "player_regions": [],
         "top_ban_regions": [],
@@ -1009,14 +1024,14 @@ def parse_scoreboard(
         top_slots = locate_ban_slots(img, panels[0]) if panels else []
         bottom_slots = locate_ban_slots(img, panels[1]) if len(panels) > 1 else []
         player_matches = [
-            champion_recognizer.recognize(img, region.bbox, kind="player")
+            champion_recognizer.recognize_region(img, region, kind="player")
             for region in portrait_regions
         ]
         top_ban_matches = [
-            champion_recognizer.recognize(img, slot.bbox, kind="ban") for slot in top_slots
+            champion_recognizer.recognize_region(img, slot, kind="ban") for slot in top_slots
         ]
         bottom_ban_matches = [
-            champion_recognizer.recognize(img, slot.bbox, kind="ban")
+            champion_recognizer.recognize_region(img, slot, kind="ban")
             for slot in bottom_slots
         ]
         visual_recognition.update(
@@ -1030,6 +1045,24 @@ def parse_scoreboard(
                 "bottom_bans": [match_to_dict(match) for match in bottom_ban_matches],
             }
         )
+        if dbg and dbg.enabled and dbg.dump_crops:
+            def save_icon_crop(section: str, index: int, bbox: tuple[int, int, int, int], match: Any) -> None:
+                top, left, bottom, right = bbox
+                raw = img[max(0, top) : min(img.shape[0], bottom), max(0, left) : min(img.shape[1], right)]
+                dbg.save_crop(
+                    raw,
+                    "champion_slots",
+                    section,
+                    index,
+                    text=repr(match_to_dict(match)),
+                )
+
+            for index, (region, match) in enumerate(zip(portrait_regions, player_matches)):
+                save_icon_crop("players", index, region.bbox, match)
+            for index, (slot, match) in enumerate(zip(top_slots, top_ban_matches)):
+                save_icon_crop("top_bans", index, slot.bbox, match)
+            for index, (slot, match) in enumerate(zip(bottom_slots, bottom_ban_matches)):
+                save_icon_crop("bottom_bans", index, slot.bbox, match)
         if dbg and dbg.enabled:
             draw_geometry_debug(dbg, portrait_regions, [*top_slots, *bottom_slots])
 

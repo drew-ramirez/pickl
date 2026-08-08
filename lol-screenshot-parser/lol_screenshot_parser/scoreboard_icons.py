@@ -92,7 +92,7 @@ def locate_side_panels(img: np.ndarray) -> list[SidePanelLayout]:
 
 def _circle_candidate(
     img: np.ndarray, row: tuple[int, int], *, expected_x: int, expected_radius: int
-) -> tuple[float, float, float] | None:
+) -> tuple[float, float, float, float] | None:
     top, bottom = row
     h, w = img.shape[:2]
     y_center = (top + bottom) / 2.0
@@ -118,13 +118,21 @@ def _circle_candidate(
     if circles is None:
         return None
     candidates = []
+    edges = cv2.Canny(gray, 45, 130)
     for x, y, radius in np.asarray(circles[0], dtype=np.float32):
         absolute_x = float(x1 + x)
         absolute_y = float(y1 + y)
         distance = abs(absolute_x - expected_x) + abs(absolute_y - y_center)
-        candidates.append((distance, absolute_x, absolute_y, float(radius)))
-    _, x, y, radius = min(candidates, key=lambda item: item[0])
-    return x, y, radius
+        ring_y, ring_x = np.mgrid[
+            max(0, int(round(y - radius * 1.15))) : min(edges.shape[0], int(round(y + radius * 1.15)) + 1),
+            max(0, int(round(x - radius * 1.15))) : min(edges.shape[1], int(round(x + radius * 1.15)) + 1),
+        ]
+        ring_distance = np.sqrt((ring_x - x) ** 2 + (ring_y - y) ** 2)
+        annulus = (ring_distance >= radius * 0.88) & (ring_distance <= radius * 1.12)
+        support = float(edges[ring_y, ring_x][annulus].mean() / 255.0) if annulus.any() else 0.0
+        candidates.append((distance - support * expected_radius * 2.0, absolute_x, absolute_y, float(radius), support))
+    _, x, y, radius, support = min(candidates, key=lambda item: item[0])
+    return x, y, radius, support
 
 
 def locate_player_portraits(
@@ -134,38 +142,65 @@ def locate_player_portraits(
     h, w = img.shape[:2]
     expected_x = int(w * 0.116)
     expected_radius = max(8, int(w * 0.016))
+    local_candidates = [
+        _circle_candidate(img, row, expected_x=expected_x, expected_radius=expected_radius)
+        for row in rows[:10]
+    ]
+    usable = [candidate for candidate in local_candidates if candidate is not None]
+    shared_x = float(np.median([candidate[0] for candidate in usable])) if usable else float(expected_x)
+    shared_radius = float(np.median([candidate[2] for candidate in usable])) if usable else float(expected_radius)
+    shared_radius = max(expected_radius * 0.78, min(expected_radius * 1.30, shared_radius))
     regions: list[PlayerPortraitRegion] = []
     for row_index, row in enumerate(rows[:10]):
-        candidate = _circle_candidate(
-            img, row, expected_x=expected_x, expected_radius=expected_radius
-        )
-        source = "detected"
+        candidate = local_candidates[row_index]
+        row_center = float(sum(row) / 2.0)
         if candidate is None:
-            candidate = (float(expected_x), float(sum(row) / 2.0), float(expected_radius))
-            source = "recovered"
-        center_x, center_y, radius = candidate
-        if radius < expected_radius * 0.82:
-            center_x, center_y, radius = (
-                float(expected_x),
-                float(center_y),
-                float(expected_radius),
+            local_x, local_y, local_radius, support = (
+                float(expected_x), row_center, shared_radius, 0.0
             )
             source = "recovered"
-        half = max(8, int(round(radius * 1.14)))
+        else:
+            local_x, local_y, local_radius, support = candidate
+            source = "detected"
+        residual = float(
+            np.hypot(local_x - shared_x, (local_y - row_center)) / max(shared_radius, 1.0)
+        )
+        # A candidate is useful only if it agrees with the robust ten-row
+        # stack.  The shared model still recovers the row when it does not.
+        if residual > 0.55 or local_radius < expected_radius * 0.72:
+            source = "recovered"
+        shared_y = row_center + (local_y - row_center if source == "detected" else 0.0)
+        quality = min(1.0, max(0.0, support * 2.5))
+        quality *= max(0.0, 1.0 - min(residual, 1.0) * 0.55)
+        if source == "recovered":
+            quality = min(quality, 0.56)
+        half = max(8, int(round(shared_radius * 1.14)))
         bbox = (
-            max(0, int(round(center_y - half))),
-            max(0, int(round(center_x - half))),
-            min(h, int(round(center_y + half))),
-            min(w, int(round(center_x + half))),
+            max(0, int(round(shared_y - half))),
+            max(0, int(round(shared_x - half))),
+            min(h, int(round(shared_y + half))),
+            min(w, int(round(shared_x + half))),
         )
         regions.append(
             PlayerPortraitRegion(
                 row_index=row_index,
-                center_x=center_x,
-                center_y=center_y,
-                radius=radius,
+                center_x=shared_x,
+                center_y=shared_y,
+                radius=shared_radius,
                 bbox=bbox,
                 source=source,
+                geometry_family="shared" if source == "detected" else "fallback",
+                geometry_quality=quality,
+                annular_support=float(support),
+                residual=residual,
+                native_diameter=2.0 * shared_radius,
+                clipped=bool(bbox[0] == 0 or bbox[1] == 0 or bbox[2] == h or bbox[3] == w),
+                local_center_x=float(local_x),
+                local_center_y=float(local_y),
+                local_radius=float(local_radius),
+                shared_center_x=shared_x,
+                shared_center_y=shared_y,
+                shared_radius=shared_radius,
             )
         )
     return regions
@@ -195,6 +230,7 @@ def locate_ban_slots(
                     min(w, x + size),
                 )
             )
+    normalized_boxes = list(expected_boxes)
 
     area_top, area_left, area_bottom, area_right = panel.ban_area_bbox
     gray = cv2.cvtColor(img[area_top:area_bottom, area_left:area_right], cv2.COLOR_BGR2GRAY)
@@ -210,6 +246,35 @@ def locate_ban_slots(
         if not 0.72 <= width / max(height, 1) <= 1.35:
             continue
         detected_boxes.append((y + area_top, x + area_left, width, height))
+
+    # Fit a panel-local grid from all available contour centers.  The fit is
+    # deliberately only a correction to the normalized slot prior; it cannot
+    # change slot ordering or turn an empty slot into a detection.
+    if len(detected_boxes) >= 3:
+        expected_centers = np.asarray(
+            [[(box[1] + box[3]) / 2.0, (box[0] + box[2]) / 2.0] for box in expected_boxes],
+            dtype=np.float32,
+        )
+        detected_centers = np.asarray(
+            [[box[1] + box[3] / 2.0, box[0] + box[2] / 2.0] for box in detected_boxes],
+            dtype=np.float32,
+        )
+        assignments = np.argmin(
+            np.linalg.norm(expected_centers[:, None, :] - detected_centers[None, :, :], axis=2),
+            axis=0,
+        )
+        offsets = detected_centers - expected_centers[assignments]
+        dx = float(np.median(offsets[:, 0]))
+        dy = float(np.median(offsets[:, 1]))
+        expected_boxes = [
+            (
+                max(0, int(round(box[0] + dy))),
+                max(0, int(round(box[1] + dx))),
+                min(h, int(round(box[2] + dy))),
+                min(w, int(round(box[3] + dx))),
+            )
+            for box in expected_boxes
+        ]
 
     for slot_index, expected in enumerate(expected_boxes):
         expected_top, expected_left, expected_bottom, expected_right = expected
@@ -244,12 +309,41 @@ def locate_ban_slots(
             source = "detected"
         else:
             bbox = expected
+        slot_crop = img[bbox[0] : bbox[2], bbox[1] : bbox[3]]
+        if slot_crop.size:
+            slot_edges = cv2.Canny(cv2.cvtColor(slot_crop, cv2.COLOR_BGR2GRAY), 45, 130)
+            slot_support = float(np.count_nonzero(slot_edges)) / float(slot_edges.size)
+        else:
+            slot_support = 0.0
+        geometry_quality = (0.80 if source == "detected" else 0.58) * min(
+            1.0, 0.5 + slot_support * 8.0
+        )
         slots.append(
             BanSlotRegion(
                 panel_position=panel.position,
                 slot_index=slot_index,
                 bbox=bbox,
                 source=source,
+                geometry_family="panel" if source == "detected" else "grid",
+                geometry_quality=geometry_quality,
+                slot_support=slot_support,
+                clipped=bool(
+                    bbox[0] == 0 or bbox[1] == 0 or bbox[2] == h or bbox[3] == w
+                ),
+                grid_center_x=(expected_left + expected_right - 1) / 2.0,
+                grid_center_y=(expected_top + expected_bottom - 1) / 2.0,
+                normalized_center_x=(
+                    normalized_boxes[slot_index][1]
+                    + normalized_boxes[slot_index][3]
+                    - 1
+                )
+                / 2.0,
+                normalized_center_y=(
+                    normalized_boxes[slot_index][0]
+                    + normalized_boxes[slot_index][2]
+                    - 1
+                )
+                / 2.0,
             )
         )
     return slots
