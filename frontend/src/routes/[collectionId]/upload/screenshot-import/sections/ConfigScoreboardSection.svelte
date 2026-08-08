@@ -154,8 +154,8 @@
 </script>
 
 <Panel
-  title="Assign Champions to Players"
-  description="Set Team 1 side, enter bans, and fill each roster slot using champion search."
+  title="Review scoreboard assignments"
+  description="Set Team 1 side and enter player names. Champions and bans are inferred from the scoreboard; blank values can be corrected here before saving."
   bodyClass="space-y-5"
 >
   <div

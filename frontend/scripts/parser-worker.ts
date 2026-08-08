@@ -36,6 +36,7 @@ type ParserJobDocument = Document & {
   collectionId: string;
   status: ParserJobStatus;
   config: Record<string, unknown>;
+  diagnostics?: Record<string, unknown> | null;
   files: ParserJobFile[];
   attempts: number;
   lockId?: string | null;
@@ -147,6 +148,7 @@ async function markSucceeded(
   collection: Collection<ParserJobDocument>,
   job: WithId<ParserJobDocument>,
   result: Record<string, unknown>,
+  diagnostics: Record<string, unknown> | null,
 ) {
   const now = new Date();
   await collection.updateOne(
@@ -155,6 +157,7 @@ async function markSucceeded(
       $set: {
         status: 'succeeded',
         result,
+        diagnostics,
         error: null,
         completedAt: now,
         updatedAt: now,
@@ -206,6 +209,7 @@ async function runJob(
   const imagesDir = path.join(tmpRoot, 'images');
   const configPath = path.join(tmpRoot, 'config.json');
   const outPath = path.join(tmpRoot, 'out.json');
+  const qualityPath = path.join(tmpRoot, 'quality.json');
 
   try {
     await mkdir(imagesDir, { recursive: true });
@@ -215,13 +219,17 @@ async function runJob(
       imagesDir,
       configPath,
       outPath,
+      qualityPath,
       timeoutMs: parserTimeoutMs,
     });
     const output = JSON.parse(await readFile(outPath, 'utf-8')) as Record<
       string,
       unknown
     >;
-    await markSucceeded(collection, job, output);
+    const diagnostics = JSON.parse(
+      await readFile(qualityPath, 'utf-8'),
+    ) as Record<string, unknown>;
+    await markSucceeded(collection, job, output, diagnostics);
     console.info(`[parser-worker] completed job ${job._id.toString()}`);
   } catch (err) {
     await markFailed(collection, job, err);

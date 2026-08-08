@@ -41,6 +41,7 @@ export interface ParserJobDocument extends Document {
   };
   pendingMatchId?: string | null;
   result?: Record<string, unknown> | null;
+  diagnostics?: Record<string, unknown> | null;
   error?: string | null;
   attempts: number;
   lockId?: string | null;
@@ -68,6 +69,7 @@ export type ParserJobSummary = {
   files: Array<Omit<ParserJobFile, 'fileId'> & { fileId: string }>;
   error: string | null;
   result?: Record<string, unknown> | null;
+  diagnostics?: Record<string, unknown> | null;
   attempts: number;
   queuePosition: number | null;
   pendingMatchId: string | null;
@@ -201,6 +203,7 @@ export async function createParserJob(params: {
       submitter: params.submitter,
       pendingMatchId: params.pendingMatchId ?? null,
       result: null,
+      diagnostics: null,
       error: null,
       attempts: 0,
       lockId: null,
@@ -426,6 +429,7 @@ export async function serializeParserJob(
     })),
     error: job.error ?? null,
     result: options?.includeResult ? (job.result ?? null) : undefined,
+    diagnostics: job.diagnostics ?? null,
     attempts: job.attempts,
     queuePosition: await getParserJobQueuePosition(job),
     pendingMatchId: job.pendingMatchId ?? null,

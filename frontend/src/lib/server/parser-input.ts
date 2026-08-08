@@ -1,13 +1,13 @@
 export type ParserRosterEntry = {
   team: string;
   summoner: string;
-  champion: string;
+  champion: string | null;
 };
 
 export type ParserConfig = {
   team1_side: string;
-  blue_bans: string[];
-  red_bans: string[];
+  blue_bans: Array<string | null>;
+  red_bans: Array<string | null>;
   roster: ParserRosterEntry[];
 };
 
@@ -31,8 +31,8 @@ export const normalizeParserRoster = (roster: unknown): ParserRosterEntry[] => {
       const team = sanitizeParserText(record.team ?? '');
       const summoner = sanitizeParserText(record.summoner ?? '');
       const champion = sanitizeParserText(record.champion ?? '');
-      if (!team || !summoner || !champion) return null;
-      return { team, summoner, champion };
+      if (!team || !summoner) return null;
+      return { team, summoner, champion: champion || null };
     })
     .filter((entry): entry is ParserRosterEntry => Boolean(entry));
 };
@@ -44,10 +44,10 @@ export const normalizeParserConfig = (input: unknown): ParserConfig | null => {
   const normalized: ParserConfig = {
     team1_side: sanitizeParserText(config.team1_side) || 'Blue Side',
     blue_bans: Array.isArray(config.blue_bans)
-      ? config.blue_bans.map((ban) => sanitizeParserText(ban)).filter(Boolean)
+      ? config.blue_bans.map((ban) => sanitizeParserText(ban) || null)
       : [],
     red_bans: Array.isArray(config.red_bans)
-      ? config.red_bans.map((ban) => sanitizeParserText(ban)).filter(Boolean)
+      ? config.red_bans.map((ban) => sanitizeParserText(ban) || null)
       : [],
     roster: normalizeParserRoster(config.roster),
   };

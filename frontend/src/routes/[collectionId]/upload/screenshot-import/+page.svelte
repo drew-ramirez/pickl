@@ -10,6 +10,7 @@
     clonePayload,
     numericFromString,
     createDefaultObjectives,
+    hasUnresolvedChampionAssignments,
     sanitizeUserText,
   } from './domain';
 
@@ -158,6 +159,9 @@
       teamDisplayNames,
       teamObjectives,
     }),
+  );
+  const unresolvedChampionAssignments = $derived(
+    hasUnresolvedChampionAssignments({ players, config }),
   );
 
   const handleEditableStatChange = (
@@ -481,7 +485,7 @@
     roster: players.map((p) => ({
       team: p.team === 'blue' ? 'Blue Side' : 'Red Side',
       summoner: p.summoner,
-      champion: p.champion,
+      champion: p.champion.trim() || null,
     })),
   });
 
@@ -498,11 +502,9 @@
     }
 
     const cfg = buildParserConfig();
-    if (
-      cfg.roster.filter((r) => r.champion && r.summoner).length !== TOTAL_ROWS
-    ) {
+    if (cfg.roster.filter((r) => r.summoner).length !== TOTAL_ROWS) {
       parserError =
-        'Fill champion and summoner for all 10 players before running the parser.';
+        'Fill team and summoner for all 10 players before running the parser.';
       return;
     }
 
@@ -591,6 +593,11 @@
     pendingStatsSwap = null;
     playerStatAssignments = hydrated.assignments;
     teamObjectives = hydrated.objectives;
+    config = {
+      ...config,
+      blue_bans: hydrated.bans.blue,
+      red_bans: hydrated.bans.red,
+    };
     firstBloodId = deriveFirstBloodId(hydrated);
   };
 
@@ -603,6 +610,7 @@
       teamDisplayNames,
       teamObjectives,
       firstBloodId,
+      config,
     });
   };
 
@@ -716,6 +724,7 @@
       teamDisplayNames,
       teamObjectives,
       firstBloodId,
+      config,
       pendingMatchId,
     });
   };
@@ -727,6 +736,10 @@
 
     if (!parserResult) {
       saveError = 'Run the parser and verify assignments before saving.';
+      return;
+    }
+    if (unresolvedChampionAssignments) {
+      saveError = 'Review or correct every champion and ban before saving.';
       return;
     }
 
@@ -906,6 +919,7 @@
       {saveRunning}
       {saveError}
       {saveSuccess}
+      blockedByUnresolved={unresolvedChampionAssignments}
       on:toggleSwap={({ detail }) => toggleSwap(detail.id)}
       on:toggleStatsSwap={({ detail }) => toggleStatsSwap(detail.id)}
       on:statChange={({ detail }) =>

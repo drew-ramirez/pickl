@@ -5,6 +5,7 @@ type ParserRunOptions = {
   imagesDir: string;
   configPath: string;
   outPath: string;
+  qualityPath?: string;
   debug?: boolean;
   debugDir?: string | null;
   dumpCrops?: boolean;
@@ -35,6 +36,9 @@ export const buildParserArgs = (options: ParserRunOptions): string[] => {
     options.outPath,
     '--nameorder',
   ];
+  if (options.qualityPath) {
+    args.push('--quality-report', options.qualityPath);
+  }
 
   if (options.debug) {
     args.push('--debug');

@@ -22,6 +22,7 @@ export type HydratedParserState = {
   displayNames: Record<TeamSide, string>;
   assignments: Record<string, JsonObject>;
   objectives: Record<TeamSide, TeamObjectives>;
+  bans: Record<TeamSide, string[]>;
 };
 
 export function hydrateFromParser(params: {
@@ -36,6 +37,10 @@ export function hydrateFromParser(params: {
   const teams = payload.teams ?? [];
   const statAssignments: Record<string, JsonObject> = {};
   const objectivesDraft = createDefaultObjectives();
+  const bansDraft: Record<TeamSide, string[]> = {
+    blue: Array(5).fill(''),
+    red: Array(5).fill(''),
+  };
 
   teams.slice(0, TEAM_ORDER.length).forEach((team, index) => {
     const side = TEAM_ORDER[index];
@@ -50,6 +55,12 @@ export function hydrateFromParser(params: {
     objectivesDraft[side] = hasParserObjectives
       ? parsedObjectives
       : currentTeamObjectives[side];
+    if (Array.isArray(team.bans)) {
+      bansDraft[side] = Array.from({ length: 5 }, (_, banIndex) => {
+        const value = team.bans?.[banIndex];
+        return typeof value === 'string' ? value : '';
+      });
+    }
     const roster = team.players?.slice(0, 5) ?? [];
     roster.forEach((entry, slotIndex: number) => {
       const abs = side === 'blue' ? slotIndex : 5 + slotIndex;
@@ -84,5 +95,6 @@ export function hydrateFromParser(params: {
     displayNames,
     assignments: statAssignments,
     objectives: objectivesDraft,
+    bans: bansDraft,
   };
 }

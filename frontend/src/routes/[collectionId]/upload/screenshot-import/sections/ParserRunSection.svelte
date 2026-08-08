@@ -3,7 +3,59 @@
   import { createEventDispatcher } from 'svelte';
   import Notice from '$lib/components/system/Notice.svelte';
   import Panel from '$lib/components/system/Panel.svelte';
+  import { isJsonObject } from '../types';
+  import type { JsonObject } from '../types';
   import type { ParserJobState } from '../parser-jobs-client';
+
+  type VisualReview = {
+    location: string;
+    score: string;
+    margin: string;
+    candidates: string[];
+  };
+
+  const extractVisualReviews = (
+    diagnostics: JsonObject | null | undefined,
+  ): VisualReview[] => {
+    if (!diagnostics || !Array.isArray(diagnostics.pages)) return [];
+    const scoreboard = diagnostics.pages.find(
+      (page) => isJsonObject(page) && page.page === 'scoreboard',
+    );
+    if (!isJsonObject(scoreboard) || !isJsonObject(scoreboard.observations)) {
+      return [];
+    }
+    const visual = scoreboard.observations.visual_recognition;
+    if (!isJsonObject(visual) || !Array.isArray(visual.matches)) return [];
+    return visual.matches
+      .filter(isJsonObject)
+      .filter(
+        (match): match is JsonObject & { status: string } =>
+          match.status === 'review',
+      )
+      .map((match) => {
+        const candidates = Array.isArray(match.candidates)
+          ? match.candidates
+              .filter(isJsonObject)
+              .slice(0, 3)
+              .map((candidate) => {
+                const name = String(candidate.display_name ?? 'Unknown');
+                const score = Number(candidate.score);
+                return `${name} (${Number.isFinite(score) ? score.toFixed(3) : '?'})`;
+              })
+          : [];
+        const panel = typeof match.panel === 'string' ? match.panel : null;
+        const slot =
+          typeof match.slot === 'number' ? ` slot ${match.slot + 1}` : '';
+        const row =
+          typeof match.row === 'number' ? ` row ${match.row + 1}` : '';
+        return {
+          location: `${panel ?? 'player'}${panel ? slot : row}`,
+          score: Number(match.score).toFixed(3),
+          margin: Number(match.margin).toFixed(3),
+          candidates,
+        };
+      });
+  };
 
   const p = $props<{
     parserRunning: boolean;
@@ -14,6 +66,7 @@
   const parserRunning = $derived(p.parserRunning);
   const parserError = $derived(p.parserError);
   const parserJob = $derived(p.parserJob ?? null);
+  const visualReviews = $derived(extractVisualReviews(parserJob?.diagnostics));
   const canQueueParser = $derived(
     !parserRunning &&
       (!parserJob ||
@@ -124,6 +177,40 @@
         <Notice tone="danger" role="alert" class="mt-3 text-sm">
           {parserJob.error}
         </Notice>
+      {/if}
+      {#if visualReviews.length}
+        <Notice tone="warning" role="status" class="mt-3 text-sm">
+          {visualReviews.length} champion or ban slot{visualReviews.length === 1
+            ? ''
+            : 's'}
+          need review. Correct the blank assignment before saving.
+        </Notice>
+        <div
+          class="mt-3 overflow-x-auto rounded border border-[var(--border-default)]"
+        >
+          <table class="w-full text-left text-xs">
+            <thead class="text-[var(--text-subtle)]">
+              <tr>
+                <th class="px-3 py-2">Slot</th>
+                <th class="px-3 py-2">Score</th>
+                <th class="px-3 py-2">Margin</th>
+                <th class="px-3 py-2">Top candidates</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each visualReviews as review}
+                <tr class="border-t border-[var(--border-default)]">
+                  <td class="px-3 py-2 font-medium">{review.location}</td>
+                  <td class="px-3 py-2">{review.score}</td>
+                  <td class="px-3 py-2">{review.margin}</td>
+                  <td class="px-3 py-2"
+                    >{review.candidates.join(', ') || '—'}</td
+                  >
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
       {/if}
     </div>
   {/if}

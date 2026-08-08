@@ -38,7 +38,7 @@ export interface JsonObject {
 }
 
 export interface ParserPlayer extends JsonObject {
-  champion?: string;
+  champion?: string | null;
   summoner?: string;
   team?: string;
   combat?: JsonObject;
@@ -53,6 +53,7 @@ export interface ParserTeam extends JsonObject {
   name?: string;
   displayName?: string;
   players?: ParserPlayer[];
+  bans?: Array<string | null>;
   objectives_from_scoreboard_order?: number[];
 }
 
@@ -86,7 +87,11 @@ export function isJsonValue(value: unknown): value is JsonValue {
 
 const normalizeParserPlayer = (value: JsonValue): ParserPlayer | null => {
   if (!isJsonObject(value)) return null;
-  if (value.champion !== undefined && typeof value.champion !== 'string') {
+  if (
+    value.champion !== undefined &&
+    value.champion !== null &&
+    typeof value.champion !== 'string'
+  ) {
     return null;
   }
   if (value.summoner !== undefined && typeof value.summoner !== 'string') {
@@ -140,9 +145,21 @@ const normalizeParserTeam = (value: JsonValue): ParserTeam | null => {
     objectives = value.objectives_from_scoreboard_order as number[];
   }
 
+  let bans: Array<string | null> | undefined;
+  if (value.bans !== undefined) {
+    if (
+      !Array.isArray(value.bans) ||
+      !value.bans.every((entry) => entry === null || typeof entry === 'string')
+    ) {
+      return null;
+    }
+    bans = value.bans as Array<string | null>;
+  }
+
   return {
     ...value,
     ...(players ? { players } : {}),
+    ...(bans ? { bans } : {}),
     ...(objectives ? { objectives_from_scoreboard_order: objectives } : {}),
   } as ParserTeam;
 };

@@ -28,6 +28,17 @@ export const createDefaultConfig = (): ScreenshotConfig => ({
   red_bans: Array(5).fill(''),
 });
 
+export const hasUnresolvedChampionAssignments = (params: {
+  players: PlayerRow[];
+  config: ScreenshotConfig;
+}): boolean =>
+  params.players.length < 10 ||
+  params.players.some((player) => !player.champion.trim()) ||
+  params.config.blue_bans.length < 5 ||
+  params.config.red_bans.length < 5 ||
+  params.config.blue_bans.some((ban) => !ban.trim()) ||
+  params.config.red_bans.some((ban) => !ban.trim());
+
 const createEmptyTeamObjectives = (): TeamObjectives =>
   OBJECTIVE_KEYS.reduce(
     (acc, key) => ({ ...acc, [key]: '' }),

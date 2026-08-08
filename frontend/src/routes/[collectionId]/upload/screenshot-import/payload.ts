@@ -12,6 +12,7 @@ import type {
   ParserResult,
   ParserTeam,
   PlayerRow,
+  ScreenshotConfig,
   TeamObjectives,
   TeamSide,
 } from './types';
@@ -33,6 +34,7 @@ export function applyScreenshotOverridesToPayload(params: {
   teamDisplayNames: Record<TeamSide, string>;
   teamObjectives: Record<TeamSide, TeamObjectives>;
   firstBloodId: string | null;
+  config: ScreenshotConfig;
 }) {
   const {
     basePayload,
@@ -42,6 +44,7 @@ export function applyScreenshotOverridesToPayload(params: {
     teamDisplayNames,
     teamObjectives,
     firstBloodId,
+    config,
   } = params;
   const clone = clonePayload(basePayload);
   const playersByTeam = new Map<string, PlayerRow[]>();
@@ -124,6 +127,10 @@ export function applyScreenshotOverridesToPayload(params: {
         players: updatedPlayers,
         objectives_from_scoreboard_order: objectivesArray,
       };
+      if (sideKey === 'blue' || sideKey === 'red') {
+        const bans = sideKey === 'blue' ? config.blue_bans : config.red_bans;
+        nextTeam.bans = bans.map((ban) => ban.trim() || null);
+      }
       const displayName = sideKey ? teamDisplayNames[sideKey]?.trim() : '';
       if (displayName) nextTeam.displayName = displayName;
       return nextTeam;
@@ -146,6 +153,7 @@ export function buildScreenshotGamePayload(params: {
   teamDisplayNames: Record<TeamSide, string>;
   teamObjectives: Record<TeamSide, TeamObjectives>;
   firstBloodId: string | null;
+  config: ScreenshotConfig;
   pendingMatchId?: string | null;
 }) {
   const {
@@ -161,6 +169,7 @@ export function buildScreenshotGamePayload(params: {
     teamDisplayNames,
     teamObjectives,
     firstBloodId,
+    config,
     pendingMatchId,
   } = params;
   if (!parserResult) return null;
@@ -173,6 +182,7 @@ export function buildScreenshotGamePayload(params: {
     teamDisplayNames,
     teamObjectives,
     firstBloodId,
+    config,
   });
   if (collectionId) {
     payload.collectionId = collectionId;

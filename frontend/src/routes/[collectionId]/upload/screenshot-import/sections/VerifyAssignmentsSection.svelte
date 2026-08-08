@@ -42,6 +42,7 @@
     saveRunning: boolean;
     saveError: string | null;
     saveSuccess: string | null;
+    blockedByUnresolved: boolean;
   }>();
 
   const players = $derived(props.players ?? []);
@@ -170,6 +171,7 @@
       {saveRunning}
       {saveError}
       {saveSuccess}
+      blockedByUnresolved={props.blockedByUnresolved}
       onSetScope={setScope}
       onSetTournamentId={setTournamentId}
       onSetTournamentStage={setTournamentStage}

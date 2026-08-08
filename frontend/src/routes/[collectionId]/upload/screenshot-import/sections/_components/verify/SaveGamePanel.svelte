@@ -17,6 +17,7 @@
     saveRunning: boolean;
     saveError: string | null;
     saveSuccess: string | null;
+    blockedByUnresolved: boolean;
     onSetScope: (scope: 'pickup' | 'tournament') => void;
     onSetTournamentId: (value: string) => void;
     onSetTournamentStage: (value: string) => void;
@@ -32,6 +33,7 @@
   const saveRunning = $derived(props.saveRunning ?? false);
   const saveError = $derived(props.saveError ?? null);
   const saveSuccess = $derived(props.saveSuccess ?? null);
+  const blockedByUnresolved = $derived(props.blockedByUnresolved ?? false);
   const onSetScope = $derived(props.onSetScope);
   const onSetTournamentId = $derived(props.onSetTournamentId);
   const onSetTournamentStage = $derived(props.onSetTournamentStage);
@@ -168,10 +170,15 @@
       type="button"
       class="ui-button ui-button--success"
       onclick={onSave}
-      disabled={saveRunning}
+      disabled={saveRunning || blockedByUnresolved}
     >
       {saveRunning ? 'Saving...' : 'Save to collection'}
     </button>
+    {#if blockedByUnresolved}
+      <Notice tone="warning" role="status" class="min-w-[18rem] flex-1">
+        Review or correct every player champion and ban before saving.
+      </Notice>
+    {/if}
     {#if saveError}
       <Notice tone="danger" role="alert" class="min-w-[18rem] flex-1">
         {saveError}

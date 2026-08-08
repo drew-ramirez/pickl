@@ -19,7 +19,7 @@ describe('parser input helpers', () => {
 
     expect(config).toEqual({
       team1_side: 'Blue Side',
-      blue_bans: ['Ahri'],
+      blue_bans: ['Ahri', null, null],
       red_bans: ['Yone'],
       roster: [{ team: 'Blue Side', summoner: 'player one', champion: 'Ahri' }],
     });

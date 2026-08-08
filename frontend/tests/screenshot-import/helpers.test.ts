@@ -115,6 +115,11 @@ describe('screenshot import helpers', () => {
       teamDisplayNames: { blue: 'Blue Team', red: 'Red Team' },
       teamObjectives,
       firstBloodId: 'blue-1',
+      config: {
+        team1_side: 'Blue Side',
+        blue_bans: ['Vi', '', '', '', ''],
+        red_bans: ['', 'Zed', '', '', ''],
+      },
     });
 
     expect(payload?.collectionId).toBe('summer');
@@ -131,6 +136,8 @@ describe('screenshot import helpers', () => {
       reference: 'screenshot-import',
     });
     expect(payload?.teams?.[0].displayName).toBe('Blue Team');
+    expect(payload?.teams?.[0].bans).toEqual(['Vi', null, null, null, null]);
+    expect(payload?.teams?.[1].bans).toEqual([null, 'Zed', null, null, null]);
     expect(payload?.teams?.[0].objectives_from_scoreboard_order).toEqual([
       2, 1, 0, 3, 0, 4,
     ]);
