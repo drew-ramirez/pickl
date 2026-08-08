@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 
 BBox = tuple[int, int, int, int]
@@ -47,6 +47,32 @@ class ChampionMatch:
     candidates: tuple[ChampionCandidate, ...]
     bbox: BBox
     source: str = "vision"
+    consensus_support: float = 0.0
+    geometry_quality: dict[str, Any] = field(default_factory=dict)
+    profile_id: str | None = None
+    profile_hash: str | None = None
+    catalog_id: str | None = None
+    view_evidence: tuple[dict[str, Any], ...] = tuple()
+    review_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class RecognitionView:
+    """One geometry-derived view of a scoreboard icon.
+
+    Views are deliberately tied to geometry families.  Alignment hypotheses
+    inside a family are not represented as additional views, so consensus is
+    not allowed to count a crop's own translation search as independent
+    evidence.
+    """
+
+    crop: Any
+    valid_mask: Any
+    geometry_family: Literal["local", "shared", "fallback", "panel", "grid"]
+    geometry_quality: float
+    native_diameter: float
+    interpolation: str
+    bbox: BBox
 
 
 @dataclass(frozen=True)
@@ -57,6 +83,18 @@ class PlayerPortraitRegion:
     radius: float
     bbox: BBox
     source: Literal["detected", "recovered"] = "detected"
+    geometry_family: Literal["local", "shared", "fallback"] = "shared"
+    geometry_quality: float = 0.0
+    annular_support: float = 0.0
+    residual: float = 0.0
+    native_diameter: float = 0.0
+    clipped: bool = False
+    local_center_x: float | None = None
+    local_center_y: float | None = None
+    local_radius: float | None = None
+    shared_center_x: float | None = None
+    shared_center_y: float | None = None
+    shared_radius: float | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +103,14 @@ class BanSlotRegion:
     slot_index: int
     bbox: BBox
     source: Literal["detected", "recovered"] = "detected"
+    geometry_family: Literal["panel", "grid"] = "grid"
+    geometry_quality: float = 0.0
+    slot_support: float = 0.0
+    clipped: bool = False
+    grid_center_x: float | None = None
+    grid_center_y: float | None = None
+    normalized_center_x: float | None = None
+    normalized_center_y: float | None = None
 
 
 @dataclass(frozen=True)
