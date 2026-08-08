@@ -1,5 +1,8 @@
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
+
+
+BBox = tuple[int, int, int, int]
 
 
 @dataclass
@@ -24,6 +27,26 @@ class PartialState:
     stats1: Optional[dict] = None
     stats2: Optional[dict] = None
     stats3: Optional[dict] = None
+
+
+@dataclass(frozen=True)
+class ChampionCandidate:
+    champion_id: str
+    display_name: str
+    variant_id: str
+    score: float
+
+
+@dataclass(frozen=True)
+class ChampionMatch:
+    champion: str | None
+    status: Literal["accepted", "review", "empty"]
+    score: float
+    margin: float
+    second_candidate: str | None
+    candidates: tuple[ChampionCandidate, ...]
+    bbox: BBox
+    source: str = "vision"
 
 
 STATS1_LABELS: Dict[str, List[str]] = {
