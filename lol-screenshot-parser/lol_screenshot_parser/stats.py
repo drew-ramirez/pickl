@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -488,21 +489,35 @@ def choose_numeric_candidate(
     ]
     if not valid:
         return None
-    return sorted(valid, key=lambda candidate: candidate_sort_key_for_row(candidate, key), reverse=True)[0]
+    value_support = Counter(candidate.value for candidate in valid)
+    return sorted(
+        valid,
+        key=lambda candidate: candidate_sort_key_for_row(
+            candidate, key, value_support=value_support[candidate.value]
+        ),
+        reverse=True,
+    )[0]
 
 
-def candidate_sort_key(candidate: OcrCandidate) -> Tuple[int, int, int, int, int, float, int]:
-    return candidate_sort_key_for_row(candidate, candidate.row)
+def candidate_sort_key(
+    candidate: OcrCandidate, *, value_support: int = 1
+) -> Tuple[int, int, int, int, float, int]:
+    return candidate_sort_key_for_row(
+        candidate, candidate.row, value_support=value_support
+    )
 
 
 def candidate_sort_key_for_row(
-    candidate: OcrCandidate, key: str
-) -> Tuple[int, int, int, int, int, float, int]:
+    candidate: OcrCandidate, key: str, *, value_support: int = 1
+) -> Tuple[int, int, int, int, float, int]:
     prefer_original = (
         candidate.source == "cell"
         and candidate.preprocess == "none"
         and (
-            key in {"magic_dealt", "self_mitigated_damage"}
+            (
+                key in {"magic_dealt", "self_mitigated_damage"}
+                and (candidate.confidence >= 75 or value_support >= 2)
+            )
             or (key == "damage_healed" and candidate.confidence >= 75)
             or (key == "magic_damage_taken" and candidate.confidence >= 75)
         )
@@ -535,8 +550,15 @@ def preprocess_numeric_cell(cell: np.ndarray, *, high_res: bool = False) -> np.n
 def format_candidate_trace(result: CellReadResult) -> str:
     if not result.candidates:
         return ""
+    value_support = Counter(candidate.value for candidate in result.candidates)
     parts = []
-    for candidate in sorted(result.candidates, key=candidate_sort_key, reverse=True):
+    for candidate in sorted(
+        result.candidates,
+        key=lambda item: candidate_sort_key(
+            item, value_support=value_support[item.value]
+        ),
+        reverse=True,
+    ):
         marker = "*" if candidate.value == result.value else ""
         parts.append(
             f"{marker}{candidate.value}:{candidate.source}/{candidate.preprocess}"

@@ -128,6 +128,84 @@ def test_numeric_candidate_arbitration_prefers_stronger_ocr_evidence(candidates,
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("row", ["magic_dealt", "self_mitigated_damage"])
+def test_low_confidence_original_cell_does_not_override_normalized_candidate(row):
+    candidates = [
+        OcrCandidate(
+            value=41,
+            raw_text="41",
+            confidence=0,
+            source="cell",
+            row=row,
+            column=2,
+            psm=7,
+            preprocess="none",
+        ),
+        OcrCandidate(
+            value=47481,
+            raw_text="47,481",
+            confidence=96,
+            source="cell",
+            row=row,
+            column=2,
+            psm=7,
+            preprocess="norm2",
+        ),
+        OcrCandidate(
+            value=471,
+            raw_text="471",
+            confidence=0,
+            source="page",
+            row=row,
+            column=2,
+            psm=6,
+            preprocess="none",
+        ),
+    ]
+
+    assert choose_numeric_candidate(candidates, row).value == 47481
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("row", ["magic_dealt", "self_mitigated_damage"])
+def test_corroborated_original_cell_keeps_field_specific_preference(row):
+    candidates = [
+        OcrCandidate(
+            value=3388,
+            raw_text="3388",
+            confidence=0,
+            source="cell",
+            row=row,
+            column=4,
+            psm=7,
+            preprocess="none",
+        ),
+        OcrCandidate(
+            value=3388,
+            raw_text="3388",
+            confidence=0,
+            source="page",
+            row=row,
+            column=4,
+            psm=6,
+            preprocess="none",
+        ),
+        OcrCandidate(
+            value=3356,
+            raw_text="3,356",
+            confidence=95,
+            source="cell",
+            row=row,
+            column=4,
+            psm=7,
+            preprocess="norm2",
+        ),
+    ]
+
+    assert choose_numeric_candidate(candidates, row).value == 3388
+
+
+@pytest.mark.unit
 def test_blank_zero_and_row_limits_are_field_specific():
     assert blank_means_zero("control_wards_purchased") is True
     assert blank_means_zero("neutral_minions_killed") is False
