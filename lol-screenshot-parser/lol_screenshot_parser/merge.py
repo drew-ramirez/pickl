@@ -4,6 +4,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .exceptions import ParserError
+from .champion_assets import normalize_champion_key
 from .layout import norm_text
 from .models import ParseConfig, PartialState, PlayerMap
 
@@ -532,6 +533,32 @@ def to_schema(
     blue_roster = [p for p in cfg.roster if p.team == "Blue Side"][:5]
     red_roster = [p for p in cfg.roster if p.team == "Red Side"][:5]
 
+    visual = state.scoreboard.get("visual_recognition", {})
+    scoreboard_rows = state.scoreboard.get("rows", [])
+    row_targets_by_team = build_sb_row_targets(state.scoreboard, cfg)
+
+    def visual_match_for_player(team: str, roster_index: int) -> Optional[Dict[str, Any]]:
+        team_rows = [row for row in scoreboard_rows if row.get("team") == team][:5]
+        targets = row_targets_by_team.get(team, [])
+        if roster_index >= len(targets):
+            return None
+        row_index = targets[roster_index]
+        if row_index is None or row_index >= len(team_rows):
+            return None
+        match = team_rows[row_index].get("champion_match")
+        return match if isinstance(match, dict) else None
+
+    top_ban_matches = visual.get("top_bans", [])
+    bottom_ban_matches = visual.get("bottom_bans", [])
+    top_ban_matches = top_ban_matches if isinstance(top_ban_matches, list) else []
+    bottom_ban_matches = bottom_ban_matches if isinstance(bottom_ban_matches, list) else []
+    if cfg.team1_side == "Blue Side":
+        blue_ban_matches, red_ban_matches = top_ban_matches, bottom_ban_matches
+    else:
+        blue_ban_matches, red_ban_matches = bottom_ban_matches, top_ban_matches
+    blue_bans = _resolved_bans(cfg.blue_bans, blue_ban_matches, state.scoreboard)
+    red_bans = _resolved_bans(cfg.red_bans, red_ban_matches, state.scoreboard)
+
     # Totals already anchored in parse_scoreboard()
     blue_tot = state.scoreboard.get("blue_totals", {})
     red_tot = state.scoreboard.get("red_totals", {})
@@ -559,11 +586,16 @@ def to_schema(
             valid_target = bool(target and re.match(r"^\d+/\d+/\d+$", target.replace(" ", "")))
             if not valid_stats and valid_target:
                 base["combat"]["kda"] = target.replace(" ", "")
+            champion = resolve_visual_champion(
+                p.champion,
+                visual_match_for_player(name, i),
+                state.scoreboard,
+            )
             out_players.append(
                 {
                     "team": name,
                     "summoner": p.summoner,
-                    "champion": p.champion,
+                    "champion": champion,
                     "combat": base["combat"],
                     "damage_dealt": base["damage_dealt"],
                     "damage_taken_and_healed": base["damage_taken_and_healed"],
@@ -585,10 +617,10 @@ def to_schema(
         }
 
     blue_team = bake_team(
-        "Blue Side", blue_roster, mapped_cols["Blue Side"], blue_tot, cfg.blue_bans
+        "Blue Side", blue_roster, mapped_cols["Blue Side"], blue_tot, blue_bans
     )
     red_team = bake_team(
-        "Red Side", red_roster, mapped_cols["Red Side"], red_tot, cfg.red_bans
+        "Red Side", red_roster, mapped_cols["Red Side"], red_tot, red_bans
     )
 
     return {"meta": meta, "teams": [blue_team, red_team]}
@@ -626,3 +658,45 @@ def normalize_player_bucket(bucket: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 out[section][field] = value
     return out
+
+
+def _non_empty_override(value: Optional[str]) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _canonical_override(value: str, scoreboard: Optional[dict] = None) -> str:
+    """Preserve display names while accepting stable internal aliases."""
+    visual = (scoreboard or {}).get("visual_recognition", {})
+    catalog_names = visual.get("catalog_display_names", [])
+    normalized = normalize_champion_key(value)
+    for name in catalog_names:
+        if normalize_champion_key(str(name)) == normalized:
+            return str(name)
+    return value.strip()
+
+
+def resolve_visual_champion(
+    human_override: Optional[str], match: Optional[Dict[str, Any]], scoreboard: Optional[dict] = None
+) -> Optional[str]:
+    """Apply explicit override > accepted vision > unresolved/review precedence."""
+    if _non_empty_override(human_override):
+        return _canonical_override(str(human_override), scoreboard)
+    if isinstance(match, dict) and match.get("status") == "accepted":
+        champion = match.get("champion")
+        return champion if isinstance(champion, str) and champion.strip() else None
+    return None
+
+
+def _resolved_bans(
+    override: Optional[List[str | None]],
+    visual_matches: List[Dict[str, Any]],
+    scoreboard: dict,
+) -> List[Optional[str]]:
+    if not visual_matches and not override:
+        return []
+    values: List[Optional[str]] = []
+    for index in range(5):
+        explicit = override[index] if override and index < len(override) else None
+        match = visual_matches[index] if index < len(visual_matches) else None
+        values.append(resolve_visual_champion(explicit, match, scoreboard))
+    return values

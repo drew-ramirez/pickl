@@ -248,3 +248,24 @@ class ChampionRecognizer:
             candidates=tuple(candidates[:5]),
             bbox=bbox,
         )
+
+
+def match_to_dict(match: ChampionMatch) -> dict:
+    return {
+        "champion": match.champion,
+        "status": match.status,
+        "score": match.score,
+        "margin": match.margin,
+        "second_candidate": match.second_candidate,
+        "bbox": list(match.bbox),
+        "source": match.source,
+        "candidates": [
+            {
+                "champion_id": candidate.champion_id,
+                "display_name": candidate.display_name,
+                "variant_id": candidate.variant_id,
+                "score": candidate.score,
+            }
+            for candidate in match.candidates
+        ],
+    }

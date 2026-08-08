@@ -1,7 +1,7 @@
 import difflib
 import re
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -14,6 +14,13 @@ from .layout import (
     ocr_lines_from_region,
 )
 from .ocr_utils import numeric_candidates, ocr, ocr_data, ocr_num_best
+from .champion_recognition import ChampionRecognizer, match_to_dict
+from .scoreboard_icons import (
+    draw_geometry_debug,
+    locate_ban_slots,
+    locate_player_portraits,
+    locate_side_panels,
+)
 
 
 def header_info_from_lines(lines: List[str]) -> Dict[str, Optional[str]]:
@@ -621,44 +628,9 @@ def read_objectives_six(img: np.ndarray, dbg: Optional[Debugger] = None) -> Tupl
     Returns (top_block_values, bottom_block_values).
     """
     h, w = img.shape[:2]
-    lines = ocr_lines_from_region(img, 0.58, 1.0, 0.22, 0.90, psm=6)
-    strict = [
-        bbox
-        for (text, bbox) in lines
-        if "bans" in norm_text(text) and "objective" in norm_text(text)
-    ]
-    if len(strict) >= 2:
-        labels = strict
-    else:
-        candidates: List[Tuple[Tuple[int, int, int, int], Set[str]]] = []
-        for text, bbox in lines:
-            tokens = set(norm_text(text).split())
-            if tokens & {"ban", "bans", "objective", "objectives"}:
-                candidates.append((bbox, tokens))
-        candidates.sort(key=lambda item: item[0][0])
-        merged: List[Tuple[Tuple[int, int, int, int], Set[str]]] = []
-        gap = max(8, int(0.015 * h))
-        for bbox, tokens in candidates:
-            top, left, bottom, right = bbox
-            if merged:
-                prev_bbox, prev_tokens = merged[-1]
-                if top <= prev_bbox[2] + gap:
-                    merged_bbox = (
-                        min(prev_bbox[0], top),
-                        min(prev_bbox[1], left),
-                        max(prev_bbox[2], bottom),
-                        max(prev_bbox[3], right),
-                    )
-                    merged[-1] = (merged_bbox, prev_tokens | tokens)
-                    continue
-            merged.append((bbox, tokens))
-        labels = [
-            bbox
-            for bbox, tokens in merged
-            if tokens & {"ban", "bans"} and tokens & {"objective", "objectives"}
-        ]
-
-    labels.sort(key=lambda b: b[0])
+    # The icon localizer owns the panel heading OCR so objective counters and
+    # ban slots share one normalized side-panel geometry source.
+    labels = [panel.label_bbox for panel in locate_side_panels(img)]
 
     block_gap = None
     if len(labels) >= 2:
@@ -900,22 +872,31 @@ def match_names_to_roster(
 
 
 def parse_scoreboard(
-    img: np.ndarray, team1_side: str, dbg: Optional[Debugger] = None
+    img: np.ndarray,
+    team1_side: str,
+    dbg: Optional[Debugger] = None,
+    champion_recognizer: Optional[ChampionRecognizer] = None,
 ) -> Dict[str, Any]:
     h, w = img.shape[:2]
-    head = header_info(img)
+    labels = find_team_labels(img)
+    anchors_valid, anchor_reason, anchored_rows = validate_team_labels(img, labels)
+    usable_labels = labels if anchors_valid else {}
+
+    # Detect and validate anchors before using their position for adaptive header OCR.
+    head, header_diagnostics = recover_header_info(
+        img, usable_labels.get("TEAM 1")
+    )
 
     # Anchored totals via TEAM 1 / TEAM 2
-    labels = find_team_labels(img)
     team1_kda = team2_kda = (None, None, None)
     team1_gold = team2_gold = None
-    if "TEAM 1" in labels:
+    if "TEAM 1" in usable_labels:
         team1_kda, team1_gold = read_team_row_totals(
-            img, labels["TEAM 1"], dbg=dbg, tag="team1"
+            img, usable_labels["TEAM 1"], dbg=dbg, tag="team1"
         )
-    if "TEAM 2" in labels:
+    if "TEAM 2" in usable_labels:
         team2_kda, team2_gold = read_team_row_totals(
-            img, labels["TEAM 2"], dbg=dbg, tag="team2"
+            img, usable_labels["TEAM 2"], dbg=dbg, tag="team2"
         )
 
     # Fallback wide-strip if anchors failed
@@ -1004,11 +985,53 @@ def parse_scoreboard(
     top6, bot6 = read_objectives_six(img, dbg=dbg)
 
     # Per-player rows (names + KDAs)
-    rows = scoreboard_row_bands(img, labels)
+    rows = anchored_rows if anchors_valid else scoreboard_row_bands(img)
     kx1, kx2 = find_best_kda_window(img, rows)
     kdastrs = read_scoreboard_kdas(img, rows, kx1, kx2, dbg)
     names = read_scoreboard_names(img, rows, dbg)
     cs_values, gold_values = read_scoreboard_cs_gold(img, rows, dbg)
+
+    visual_recognition: Dict[str, Any] = {
+        "catalog_version": champion_recognizer.catalog.version
+        if champion_recognizer is not None
+        else None,
+        "catalog_display_names": [],
+        "player_regions": [],
+        "top_ban_regions": [],
+        "bottom_ban_regions": [],
+        "player_matches": [],
+        "top_bans": [],
+        "bottom_bans": [],
+    }
+    if champion_recognizer is not None:
+        portrait_regions = locate_player_portraits(img, rows)
+        panels = locate_side_panels(img)
+        top_slots = locate_ban_slots(img, panels[0]) if panels else []
+        bottom_slots = locate_ban_slots(img, panels[1]) if len(panels) > 1 else []
+        player_matches = [
+            champion_recognizer.recognize(img, region.bbox, kind="player")
+            for region in portrait_regions
+        ]
+        top_ban_matches = [
+            champion_recognizer.recognize(img, slot.bbox, kind="ban") for slot in top_slots
+        ]
+        bottom_ban_matches = [
+            champion_recognizer.recognize(img, slot.bbox, kind="ban")
+            for slot in bottom_slots
+        ]
+        visual_recognition.update(
+            {
+                "catalog_display_names": list(champion_recognizer.catalog.display_names),
+                "player_regions": [region.__dict__ for region in portrait_regions],
+                "top_ban_regions": [slot.__dict__ for slot in top_slots],
+                "bottom_ban_regions": [slot.__dict__ for slot in bottom_slots],
+                "player_matches": [match_to_dict(match) for match in player_matches],
+                "top_bans": [match_to_dict(match) for match in top_ban_matches],
+                "bottom_bans": [match_to_dict(match) for match in bottom_ban_matches],
+            }
+        )
+        if dbg and dbg.enabled:
+            draw_geometry_debug(dbg, portrait_regions, [*top_slots, *bottom_slots])
 
     # Assign top/bottom to sides based on team1_side
     top_side = team1_side
@@ -1024,6 +1047,9 @@ def parse_scoreboard(
                 "kda": kdastrs[i],
                 "cs": cs_values[i],
                 "gold": gold_values[i],
+                "champion_match": visual_recognition["player_matches"][i]
+                if i < len(visual_recognition["player_matches"])
+                else None,
             }
         )
 
@@ -1073,4 +1099,19 @@ def parse_scoreboard(
         "bottom_side": bottom_side,
         "blue_totals": {"kda": blue_kda, "gold": blue_gold, "objs": blue_objs},
         "red_totals": {"kda": red_kda, "gold": red_gold, "objs": red_objs},
+        "visual_recognition": visual_recognition,
+        "_diagnostics": {
+            "team_anchors": {
+                "valid": anchors_valid,
+                "reason": anchor_reason,
+                "labels": {key: list(value) for key, value in labels.items()},
+            },
+            "player_layout": {
+                "complete": anchors_valid and len(rows) == 10,
+                "row_count": len(rows) if anchors_valid else 0,
+                "source": "team_anchors" if anchors_valid else "fixed_fallback",
+            },
+            "header": header_diagnostics,
+            "visual_recognition": visual_recognition,
+        },
     }

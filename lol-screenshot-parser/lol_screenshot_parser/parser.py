@@ -1,10 +1,13 @@
 import difflib
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
 from .config import config_from_payload
+from .champion_assets import load_catalog
+from .champion_recognition import ChampionRecognizer
 from .exceptions import ParserError
 from .layout import Debugger
 from .merge import to_schema
@@ -16,6 +19,11 @@ from .stats import parse_stats1, parse_stats2, parse_stats3
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 EXPECTED_PAGE_ORDER = ("scoreboard", "stats1", "stats2", "stats3")
 MAX_DEBUG_CROPS = 500
+
+
+@lru_cache(maxsize=1)
+def load_default_champion_recognizer() -> ChampionRecognizer:
+    return ChampionRecognizer(load_catalog())
 
 
 @dataclass(frozen=True)
@@ -51,6 +59,7 @@ def parse_images_folder(
     *,
     nameorder: bool = False,
     debug_options: Optional[DebugOptions] = None,
+    champion_recognizer: Optional[ChampionRecognizer] = None,
 ) -> dict:
     """Parse a folder of LoL screenshots into the public JSON schema."""
     cfg = config_from_payload(config)
@@ -67,6 +76,7 @@ def parse_images_folder(
 
     hints = _name_hints(files, nameorder)
     ocr_engine = OcrEngine()
+    recognizer = champion_recognizer or load_default_champion_recognizer()
     state = PartialState()
 
     for fp in files:
@@ -86,7 +96,9 @@ def parse_images_folder(
         )
 
         if kind == "scoreboard" and state.scoreboard is None:
-            state.scoreboard = parse_scoreboard(img, cfg.team1_side, dbg)
+            state.scoreboard = parse_scoreboard(
+                img, cfg.team1_side, dbg, champion_recognizer=recognizer
+            )
         elif kind == "stats1" and state.stats1 is None:
             state.stats1 = parse_stats1(img, dbg, ocr_engine)["stats1"]
         elif kind == "stats2" and state.stats2 is None:

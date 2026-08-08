@@ -326,6 +326,54 @@ def test_load_config_from_dict_validates_roster():
 
 
 @pytest.mark.unit
+def test_config_and_merge_allow_visual_answers_without_human_champion_overrides():
+    roster = [
+        PlayerMap("Blue Side", f"blue{i}", None) for i in range(5)
+    ] + [PlayerMap("Red Side", f"red{i}", None) for i in range(5)]
+    roster[0].champion = " Ahri "
+    cfg = ParseConfig("Blue Side", None, None, roster)
+    rows = [
+        {
+            "team": team,
+            "name": f"{team.split()[0].lower()}{index}",
+            "kda": "1/0/0",
+            "champion_match": {
+                "champion": champion,
+                "status": status,
+            },
+        }
+        for team, champions in (
+            ("Blue Side", ["Lux", "Garen", "Jinx", "Leona", "Rakan"]),
+            ("Red Side", ["Darius", "Evelynn", "Syndra", "Ashe", "Braum"]),
+        )
+        for index, (champion, status) in enumerate(
+            [(value, "accepted") for value in champions]
+        )
+    ]
+    rows[1]["champion_match"] = {"champion": "Wrong", "status": "review"}
+    state = PartialState(
+        scoreboard={
+            "meta": {},
+            "rows": rows,
+            "blue_totals": {"kda": (5, 0, 0), "gold": 0, "objs": [0] * 6},
+            "red_totals": {"kda": (5, 0, 0), "gold": 0, "objs": [0] * 6},
+            "visual_recognition": {
+                "top_bans": [{"champion": "Vi", "status": "accepted"}],
+                "bottom_bans": [{"champion": "Zed", "status": "accepted"}],
+            },
+        }
+    )
+
+    parsed = to_schema(state, cfg)
+
+    assert parsed["teams"][0]["players"][0]["champion"] == "Ahri"
+    assert parsed["teams"][0]["players"][1]["champion"] is None
+    assert parsed["teams"][0]["players"][2]["champion"] == "Jinx"
+    assert parsed["teams"][0]["bans"] == ["Vi", None, None, None, None]
+    assert parsed["teams"][1]["bans"] == ["Zed", None, None, None, None]
+
+
+@pytest.mark.unit
 def test_load_config_keeps_cli_overrides(tmp_path):
     config_path = tmp_path / "config.json"
     config_path.write_text(
