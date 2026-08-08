@@ -19,7 +19,7 @@ import numpy as np
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = PACKAGE_ROOT / "lol_screenshot_parser" / "assets" / "champions"
-DEFAULT_VERSION = "15.22.1"
+DEFAULT_VERSION = "16.15.1"
 CDRAGON_ROOT = "https://raw.communitydragon.org/{patch}/game/assets/characters"
 DDragon_ROOT = "https://ddragon.leagueoflegends.com/cdn/{patch}"
 
@@ -60,6 +60,13 @@ def _slug(key: str) -> str:
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _roster_hash(entries: list[dict[str, str]]) -> str:
+    payload = "\n".join(
+        f"{entry['key']}\t{entry['name']}" for entry in entries
+    ).encode("utf-8")
+    return _sha256(payload)
 
 
 def _write_bytes(path: Path, data: bytes) -> None:
@@ -132,13 +139,7 @@ def build(patch: str, root: Path) -> None:
         )
         square_url = f"{DDragon_ROOT.format(patch=patch)}/img/champion/{item['key']}.png"
         square_data = _get(square_url)
-        try:
-            round_url, round_data = _try_get(round_urls)
-        except RuntimeError:
-            # Some newer champions do not expose a legacy HUD-circle path in
-            # the pinned game-data snapshot. The square base portrait is a
-            # deterministic local fallback; the manifest records that source.
-            round_url, round_data = square_url, square_data
+        round_url, round_data = _try_get(round_urls)
         round_path = f"round/{champion_id}.png"
         square_path = f"square/{champion_id}.png"
         _write_bytes(version_root / round_path, round_data)
@@ -158,12 +159,14 @@ def build(patch: str, root: Path) -> None:
                 "square_index": square_index,
                 "round_source": round_url,
                 "square_source": square_url,
+                "provenance": "communitydragon-hud",
             }
         )
 
     if str(PACKAGE_ROOT) not in sys.path:
         sys.path.insert(0, str(PACKAGE_ROOT))
     from lol_screenshot_parser.champion_recognition import extract_features
+    from lol_screenshot_parser.champion_profiles import PRODUCTION_PROFILE
 
     round_features = np.stack([extract_features(image, player_mask) for image in round_images])
     square_features = np.stack([extract_features(image, ban_mask) for image in square_images])
@@ -186,8 +189,18 @@ def build(patch: str, root: Path) -> None:
         path = version_root / name
         source_assets.append({"path": name, "sha256": _sha256(path.read_bytes())})
 
+    canonical_champions = [
+        {"champion_id": _slug(item["key"]), "display_name": item["name"]}
+        for item in entries
+    ]
     manifest = {
         "catalog_version": patch,
+        "catalog_schema": 2,
+        "canonical_count": len(canonical_champions),
+        "roster_hash": _roster_hash(entries),
+        "profile_id": "lab-gradient-chroma-v1",
+        "profile_hash": PRODUCTION_PROFILE.identity_hash,
+        "calibration_id": "global-thresholds-v1",
         "source": {
             "communitydragon_patch": cdragon_patch,
             "ddragon_patch": patch,
@@ -202,8 +215,9 @@ def build(patch: str, root: Path) -> None:
             "empty_mean": 42.0,
             "empty_std": 17.0,
         },
-        "champions": manifest_champions,
-        "assets": source_assets,
+        "canonical_champions": canonical_champions,
+        "visual_variants": manifest_champions,
+        "asset_manifest": source_assets,
     }
     manifest["features_sha256"] = _sha256(feature_path.read_bytes())
     (version_root / "manifest.json").write_text(
@@ -221,12 +235,16 @@ def check(root: Path, patch: str) -> None:
     from lol_screenshot_parser.champion_assets import load_catalog
 
     catalog = load_catalog(patch)
-    if catalog.champion_count < 160:
-        raise SystemExit(f"Catalog is incomplete: {catalog.champion_count} champions.")
-    if catalog.round_features.shape[0] != catalog.champion_count:
-        raise SystemExit("Round feature count does not match champion count.")
-    if catalog.square_features.shape[0] != catalog.champion_count:
-        raise SystemExit("Square feature count does not match champion count.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected_count = int(manifest.get("canonical_count", 0))
+    if expected_count <= 0 or catalog.champion_count != expected_count:
+        raise SystemExit(
+            f"Catalog roster mismatch: manifest={expected_count}, loaded={catalog.champion_count}."
+        )
+    if catalog.round_features.shape[0] != len(catalog.variants):
+        raise SystemExit("Round feature count does not match visual variant count.")
+    if catalog.square_features.shape[0] != len(catalog.variants):
+        raise SystemExit("Square feature count does not match visual variant count.")
     print(f"Catalog OK: {patch}, {catalog.champion_count} champions")
 
 
