@@ -1,0 +1,3291 @@
+{
+  "catalog_version": "15.22.1",
+  "source": {
+    "communitydragon_patch": "15.22",
+    "ddragon_patch": "15.22.1",
+    "communitydragon_commit": "15.22"
+  },
+  "preprocessing": {
+    "size": 96,
+    "feature_order": [
+      "lab_l",
+      "gradient",
+      "lab_a",
+      "lab_b"
+    ]
+  },
+  "thresholds": {
+    "player_score": 0.46,
+    "player_margin": 0.035,
+    "ban_score": 0.38,
+    "ban_margin": 0.02,
+    "empty_mean": 42.0,
+    "empty_std": 17.0
+  },
+  "champions": [
+    {
+      "champion_id": "aatrox",
+      "display_name": "Aatrox",
+      "variant_id": "aatrox-base",
+      "round_path": "round/aatrox.png",
+      "square_path": "square/aatrox.png",
+      "round_index": 0,
+      "square_index": 0,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/aatrox/hud/aatrox_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Aatrox.png"
+    },
+    {
+      "champion_id": "ahri",
+      "display_name": "Ahri",
+      "variant_id": "ahri-base",
+      "round_path": "round/ahri.png",
+      "square_path": "square/ahri.png",
+      "round_index": 1,
+      "square_index": 1,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ahri/hud/ahri_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ahri.png"
+    },
+    {
+      "champion_id": "akali",
+      "display_name": "Akali",
+      "variant_id": "akali-base",
+      "round_path": "round/akali.png",
+      "square_path": "square/akali.png",
+      "round_index": 2,
+      "square_index": 2,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/akali/hud/akali_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Akali.png"
+    },
+    {
+      "champion_id": "akshan",
+      "display_name": "Akshan",
+      "variant_id": "akshan-base",
+      "round_path": "round/akshan.png",
+      "square_path": "square/akshan.png",
+      "round_index": 3,
+      "square_index": 3,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/akshan/hud/akshan_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Akshan.png"
+    },
+    {
+      "champion_id": "alistar",
+      "display_name": "Alistar",
+      "variant_id": "alistar-base",
+      "round_path": "round/alistar.png",
+      "square_path": "square/alistar.png",
+      "round_index": 4,
+      "square_index": 4,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/alistar/hud/alistar_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Alistar.png"
+    },
+    {
+      "champion_id": "ambessa",
+      "display_name": "Ambessa",
+      "variant_id": "ambessa-base",
+      "round_path": "round/ambessa.png",
+      "square_path": "square/ambessa.png",
+      "round_index": 5,
+      "square_index": 5,
+      "round_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ambessa.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ambessa.png"
+    },
+    {
+      "champion_id": "amumu",
+      "display_name": "Amumu",
+      "variant_id": "amumu-base",
+      "round_path": "round/amumu.png",
+      "square_path": "square/amumu.png",
+      "round_index": 6,
+      "square_index": 6,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/amumu/hud/amumu_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Amumu.png"
+    },
+    {
+      "champion_id": "anivia",
+      "display_name": "Anivia",
+      "variant_id": "anivia-base",
+      "round_path": "round/anivia.png",
+      "square_path": "square/anivia.png",
+      "round_index": 7,
+      "square_index": 7,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/anivia/hud/cryophoenix_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Anivia.png"
+    },
+    {
+      "champion_id": "annie",
+      "display_name": "Annie",
+      "variant_id": "annie-base",
+      "round_path": "round/annie.png",
+      "square_path": "square/annie.png",
+      "round_index": 8,
+      "square_index": 8,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/annie/hud/annie_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Annie.png"
+    },
+    {
+      "champion_id": "aphelios",
+      "display_name": "Aphelios",
+      "variant_id": "aphelios-base",
+      "round_path": "round/aphelios.png",
+      "square_path": "square/aphelios.png",
+      "round_index": 9,
+      "square_index": 9,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/aphelios/hud/aphelios_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Aphelios.png"
+    },
+    {
+      "champion_id": "ashe",
+      "display_name": "Ashe",
+      "variant_id": "ashe-base",
+      "round_path": "round/ashe.png",
+      "square_path": "square/ashe.png",
+      "round_index": 10,
+      "square_index": 10,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ashe/hud/ashe_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ashe.png"
+    },
+    {
+      "champion_id": "aurelionsol",
+      "display_name": "Aurelion Sol",
+      "variant_id": "aurelionsol-base",
+      "round_path": "round/aurelionsol.png",
+      "square_path": "square/aurelionsol.png",
+      "round_index": 11,
+      "square_index": 11,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/aurelionsol/hud/aurelionsol_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/AurelionSol.png"
+    },
+    {
+      "champion_id": "aurora",
+      "display_name": "Aurora",
+      "variant_id": "aurora-base",
+      "round_path": "round/aurora.png",
+      "square_path": "square/aurora.png",
+      "round_index": 12,
+      "square_index": 12,
+      "round_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Aurora.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Aurora.png"
+    },
+    {
+      "champion_id": "azir",
+      "display_name": "Azir",
+      "variant_id": "azir-base",
+      "round_path": "round/azir.png",
+      "square_path": "square/azir.png",
+      "round_index": 13,
+      "square_index": 13,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/azir/hud/azir_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Azir.png"
+    },
+    {
+      "champion_id": "bard",
+      "display_name": "Bard",
+      "variant_id": "bard-base",
+      "round_path": "round/bard.png",
+      "square_path": "square/bard.png",
+      "round_index": 14,
+      "square_index": 14,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/bard/hud/bard_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Bard.png"
+    },
+    {
+      "champion_id": "belveth",
+      "display_name": "Bel'Veth",
+      "variant_id": "belveth-base",
+      "round_path": "round/belveth.png",
+      "square_path": "square/belveth.png",
+      "round_index": 15,
+      "square_index": 15,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/belveth/hud/belveth_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Belveth.png"
+    },
+    {
+      "champion_id": "blitzcrank",
+      "display_name": "Blitzcrank",
+      "variant_id": "blitzcrank-base",
+      "round_path": "round/blitzcrank.png",
+      "square_path": "square/blitzcrank.png",
+      "round_index": 16,
+      "square_index": 16,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/blitzcrank/hud/steamgolem_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Blitzcrank.png"
+    },
+    {
+      "champion_id": "brand",
+      "display_name": "Brand",
+      "variant_id": "brand-base",
+      "round_path": "round/brand.png",
+      "square_path": "square/brand.png",
+      "round_index": 17,
+      "square_index": 17,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/brand/hud/brand_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Brand.png"
+    },
+    {
+      "champion_id": "braum",
+      "display_name": "Braum",
+      "variant_id": "braum-base",
+      "round_path": "round/braum.png",
+      "square_path": "square/braum.png",
+      "round_index": 18,
+      "square_index": 18,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/braum/hud/braum_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Braum.png"
+    },
+    {
+      "champion_id": "briar",
+      "display_name": "Briar",
+      "variant_id": "briar-base",
+      "round_path": "round/briar.png",
+      "square_path": "square/briar.png",
+      "round_index": 19,
+      "square_index": 19,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/briar/hud/briar_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Briar.png"
+    },
+    {
+      "champion_id": "caitlyn",
+      "display_name": "Caitlyn",
+      "variant_id": "caitlyn-base",
+      "round_path": "round/caitlyn.png",
+      "square_path": "square/caitlyn.png",
+      "round_index": 20,
+      "square_index": 20,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/caitlyn/hud/caitlyn_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Caitlyn.png"
+    },
+    {
+      "champion_id": "camille",
+      "display_name": "Camille",
+      "variant_id": "camille-base",
+      "round_path": "round/camille.png",
+      "square_path": "square/camille.png",
+      "round_index": 21,
+      "square_index": 21,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/camille/hud/camille_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Camille.png"
+    },
+    {
+      "champion_id": "cassiopeia",
+      "display_name": "Cassiopeia",
+      "variant_id": "cassiopeia-base",
+      "round_path": "round/cassiopeia.png",
+      "square_path": "square/cassiopeia.png",
+      "round_index": 22,
+      "square_index": 22,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/cassiopeia/hud/cassiopeia_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Cassiopeia.png"
+    },
+    {
+      "champion_id": "chogath",
+      "display_name": "Cho'Gath",
+      "variant_id": "chogath-base",
+      "round_path": "round/chogath.png",
+      "square_path": "square/chogath.png",
+      "round_index": 23,
+      "square_index": 23,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/chogath/hud/greenterror_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Chogath.png"
+    },
+    {
+      "champion_id": "corki",
+      "display_name": "Corki",
+      "variant_id": "corki-base",
+      "round_path": "round/corki.png",
+      "square_path": "square/corki.png",
+      "round_index": 24,
+      "square_index": 24,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/corki/hud/corki_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Corki.png"
+    },
+    {
+      "champion_id": "darius",
+      "display_name": "Darius",
+      "variant_id": "darius-base",
+      "round_path": "round/darius.png",
+      "square_path": "square/darius.png",
+      "round_index": 25,
+      "square_index": 25,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/darius/hud/darius_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Darius.png"
+    },
+    {
+      "champion_id": "diana",
+      "display_name": "Diana",
+      "variant_id": "diana-base",
+      "round_path": "round/diana.png",
+      "square_path": "square/diana.png",
+      "round_index": 26,
+      "square_index": 26,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/diana/hud/diana_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Diana.png"
+    },
+    {
+      "champion_id": "draven",
+      "display_name": "Draven",
+      "variant_id": "draven-base",
+      "round_path": "round/draven.png",
+      "square_path": "square/draven.png",
+      "round_index": 27,
+      "square_index": 27,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/draven/hud/draven_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Draven.png"
+    },
+    {
+      "champion_id": "drmundo",
+      "display_name": "Dr. Mundo",
+      "variant_id": "drmundo-base",
+      "round_path": "round/drmundo.png",
+      "square_path": "square/drmundo.png",
+      "round_index": 28,
+      "square_index": 28,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/drmundo/hud/drmundo_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/DrMundo.png"
+    },
+    {
+      "champion_id": "ekko",
+      "display_name": "Ekko",
+      "variant_id": "ekko-base",
+      "round_path": "round/ekko.png",
+      "square_path": "square/ekko.png",
+      "round_index": 29,
+      "square_index": 29,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ekko/hud/ekko_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ekko.png"
+    },
+    {
+      "champion_id": "elise",
+      "display_name": "Elise",
+      "variant_id": "elise-base",
+      "round_path": "round/elise.png",
+      "square_path": "square/elise.png",
+      "round_index": 30,
+      "square_index": 30,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/elise/hud/elise_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Elise.png"
+    },
+    {
+      "champion_id": "evelynn",
+      "display_name": "Evelynn",
+      "variant_id": "evelynn-base",
+      "round_path": "round/evelynn.png",
+      "square_path": "square/evelynn.png",
+      "round_index": 31,
+      "square_index": 31,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/evelynn/hud/evelynn_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Evelynn.png"
+    },
+    {
+      "champion_id": "ezreal",
+      "display_name": "Ezreal",
+      "variant_id": "ezreal-base",
+      "round_path": "round/ezreal.png",
+      "square_path": "square/ezreal.png",
+      "round_index": 32,
+      "square_index": 32,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ezreal/hud/ezreal_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ezreal.png"
+    },
+    {
+      "champion_id": "fiddlesticks",
+      "display_name": "Fiddlesticks",
+      "variant_id": "fiddlesticks-base",
+      "round_path": "round/fiddlesticks.png",
+      "square_path": "square/fiddlesticks.png",
+      "round_index": 33,
+      "square_index": 33,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/fiddlesticks/hud/fiddlesticks_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Fiddlesticks.png"
+    },
+    {
+      "champion_id": "fiora",
+      "display_name": "Fiora",
+      "variant_id": "fiora-base",
+      "round_path": "round/fiora.png",
+      "square_path": "square/fiora.png",
+      "round_index": 34,
+      "square_index": 34,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/fiora/hud/fiora_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Fiora.png"
+    },
+    {
+      "champion_id": "fizz",
+      "display_name": "Fizz",
+      "variant_id": "fizz-base",
+      "round_path": "round/fizz.png",
+      "square_path": "square/fizz.png",
+      "round_index": 35,
+      "square_index": 35,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/fizz/hud/fizz_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Fizz.png"
+    },
+    {
+      "champion_id": "galio",
+      "display_name": "Galio",
+      "variant_id": "galio-base",
+      "round_path": "round/galio.png",
+      "square_path": "square/galio.png",
+      "round_index": 36,
+      "square_index": 36,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/galio/hud/galio_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Galio.png"
+    },
+    {
+      "champion_id": "gangplank",
+      "display_name": "Gangplank",
+      "variant_id": "gangplank-base",
+      "round_path": "round/gangplank.png",
+      "square_path": "square/gangplank.png",
+      "round_index": 37,
+      "square_index": 37,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/gangplank/hud/gangplank_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Gangplank.png"
+    },
+    {
+      "champion_id": "garen",
+      "display_name": "Garen",
+      "variant_id": "garen-base",
+      "round_path": "round/garen.png",
+      "square_path": "square/garen.png",
+      "round_index": 38,
+      "square_index": 38,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/garen/hud/garen_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Garen.png"
+    },
+    {
+      "champion_id": "gnar",
+      "display_name": "Gnar",
+      "variant_id": "gnar-base",
+      "round_path": "round/gnar.png",
+      "square_path": "square/gnar.png",
+      "round_index": 39,
+      "square_index": 39,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/gnar/hud/gnar_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Gnar.png"
+    },
+    {
+      "champion_id": "gragas",
+      "display_name": "Gragas",
+      "variant_id": "gragas-base",
+      "round_path": "round/gragas.png",
+      "square_path": "square/gragas.png",
+      "round_index": 40,
+      "square_index": 40,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/gragas/hud/gragas_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Gragas.png"
+    },
+    {
+      "champion_id": "graves",
+      "display_name": "Graves",
+      "variant_id": "graves-base",
+      "round_path": "round/graves.png",
+      "square_path": "square/graves.png",
+      "round_index": 41,
+      "square_index": 41,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/graves/hud/graves_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Graves.png"
+    },
+    {
+      "champion_id": "gwen",
+      "display_name": "Gwen",
+      "variant_id": "gwen-base",
+      "round_path": "round/gwen.png",
+      "square_path": "square/gwen.png",
+      "round_index": 42,
+      "square_index": 42,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/gwen/hud/gwen_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Gwen.png"
+    },
+    {
+      "champion_id": "hecarim",
+      "display_name": "Hecarim",
+      "variant_id": "hecarim-base",
+      "round_path": "round/hecarim.png",
+      "square_path": "square/hecarim.png",
+      "round_index": 43,
+      "square_index": 43,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/hecarim/hud/hecarim_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Hecarim.png"
+    },
+    {
+      "champion_id": "heimerdinger",
+      "display_name": "Heimerdinger",
+      "variant_id": "heimerdinger-base",
+      "round_path": "round/heimerdinger.png",
+      "square_path": "square/heimerdinger.png",
+      "round_index": 44,
+      "square_index": 44,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/heimerdinger/hud/heimerdinger_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Heimerdinger.png"
+    },
+    {
+      "champion_id": "hwei",
+      "display_name": "Hwei",
+      "variant_id": "hwei-base",
+      "round_path": "round/hwei.png",
+      "square_path": "square/hwei.png",
+      "round_index": 45,
+      "square_index": 45,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/hwei/hud/hwei_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Hwei.png"
+    },
+    {
+      "champion_id": "illaoi",
+      "display_name": "Illaoi",
+      "variant_id": "illaoi-base",
+      "round_path": "round/illaoi.png",
+      "square_path": "square/illaoi.png",
+      "round_index": 46,
+      "square_index": 46,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/illaoi/hud/illaoi_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Illaoi.png"
+    },
+    {
+      "champion_id": "irelia",
+      "display_name": "Irelia",
+      "variant_id": "irelia-base",
+      "round_path": "round/irelia.png",
+      "square_path": "square/irelia.png",
+      "round_index": 47,
+      "square_index": 47,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/irelia/hud/irelia_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Irelia.png"
+    },
+    {
+      "champion_id": "ivern",
+      "display_name": "Ivern",
+      "variant_id": "ivern-base",
+      "round_path": "round/ivern.png",
+      "square_path": "square/ivern.png",
+      "round_index": 48,
+      "square_index": 48,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ivern/hud/ivern_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ivern.png"
+    },
+    {
+      "champion_id": "janna",
+      "display_name": "Janna",
+      "variant_id": "janna-base",
+      "round_path": "round/janna.png",
+      "square_path": "square/janna.png",
+      "round_index": 49,
+      "square_index": 49,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/janna/hud/janna_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Janna.png"
+    },
+    {
+      "champion_id": "jarvaniv",
+      "display_name": "Jarvan IV",
+      "variant_id": "jarvaniv-base",
+      "round_path": "round/jarvaniv.png",
+      "square_path": "square/jarvaniv.png",
+      "round_index": 50,
+      "square_index": 50,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/jarvaniv/hud/jarvaniv_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/JarvanIV.png"
+    },
+    {
+      "champion_id": "jax",
+      "display_name": "Jax",
+      "variant_id": "jax-base",
+      "round_path": "round/jax.png",
+      "square_path": "square/jax.png",
+      "round_index": 51,
+      "square_index": 51,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/jax/hud/jax_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Jax.png"
+    },
+    {
+      "champion_id": "jayce",
+      "display_name": "Jayce",
+      "variant_id": "jayce-base",
+      "round_path": "round/jayce.png",
+      "square_path": "square/jayce.png",
+      "round_index": 52,
+      "square_index": 52,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/jayce/hud/jayce_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Jayce.png"
+    },
+    {
+      "champion_id": "jhin",
+      "display_name": "Jhin",
+      "variant_id": "jhin-base",
+      "round_path": "round/jhin.png",
+      "square_path": "square/jhin.png",
+      "round_index": 53,
+      "square_index": 53,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/jhin/hud/jhin_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Jhin.png"
+    },
+    {
+      "champion_id": "jinx",
+      "display_name": "Jinx",
+      "variant_id": "jinx-base",
+      "round_path": "round/jinx.png",
+      "square_path": "square/jinx.png",
+      "round_index": 54,
+      "square_index": 54,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/jinx/hud/jinx_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Jinx.png"
+    },
+    {
+      "champion_id": "kaisa",
+      "display_name": "Kai'Sa",
+      "variant_id": "kaisa-base",
+      "round_path": "round/kaisa.png",
+      "square_path": "square/kaisa.png",
+      "round_index": 55,
+      "square_index": 55,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kaisa/hud/kaisa_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kaisa.png"
+    },
+    {
+      "champion_id": "kalista",
+      "display_name": "Kalista",
+      "variant_id": "kalista-base",
+      "round_path": "round/kalista.png",
+      "square_path": "square/kalista.png",
+      "round_index": 56,
+      "square_index": 56,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kalista/hud/kalista_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kalista.png"
+    },
+    {
+      "champion_id": "karma",
+      "display_name": "Karma",
+      "variant_id": "karma-base",
+      "round_path": "round/karma.png",
+      "square_path": "square/karma.png",
+      "round_index": 57,
+      "square_index": 57,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/karma/hud/karma_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Karma.png"
+    },
+    {
+      "champion_id": "karthus",
+      "display_name": "Karthus",
+      "variant_id": "karthus-base",
+      "round_path": "round/karthus.png",
+      "square_path": "square/karthus.png",
+      "round_index": 58,
+      "square_index": 58,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/karthus/hud/karthus_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Karthus.png"
+    },
+    {
+      "champion_id": "kassadin",
+      "display_name": "Kassadin",
+      "variant_id": "kassadin-base",
+      "round_path": "round/kassadin.png",
+      "square_path": "square/kassadin.png",
+      "round_index": 59,
+      "square_index": 59,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kassadin/hud/kassadin_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kassadin.png"
+    },
+    {
+      "champion_id": "katarina",
+      "display_name": "Katarina",
+      "variant_id": "katarina-base",
+      "round_path": "round/katarina.png",
+      "square_path": "square/katarina.png",
+      "round_index": 60,
+      "square_index": 60,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/katarina/hud/katarina_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Katarina.png"
+    },
+    {
+      "champion_id": "kayle",
+      "display_name": "Kayle",
+      "variant_id": "kayle-base",
+      "round_path": "round/kayle.png",
+      "square_path": "square/kayle.png",
+      "round_index": 61,
+      "square_index": 61,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kayle/hud/kayle_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kayle.png"
+    },
+    {
+      "champion_id": "kayn",
+      "display_name": "Kayn",
+      "variant_id": "kayn-base",
+      "round_path": "round/kayn.png",
+      "square_path": "square/kayn.png",
+      "round_index": 62,
+      "square_index": 62,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kayn/hud/kayn_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kayn.png"
+    },
+    {
+      "champion_id": "kennen",
+      "display_name": "Kennen",
+      "variant_id": "kennen-base",
+      "round_path": "round/kennen.png",
+      "square_path": "square/kennen.png",
+      "round_index": 63,
+      "square_index": 63,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kennen/hud/kennen_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kennen.png"
+    },
+    {
+      "champion_id": "khazix",
+      "display_name": "Kha'Zix",
+      "variant_id": "khazix-base",
+      "round_path": "round/khazix.png",
+      "square_path": "square/khazix.png",
+      "round_index": 64,
+      "square_index": 64,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/khazix/hud/khazix_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Khazix.png"
+    },
+    {
+      "champion_id": "kindred",
+      "display_name": "Kindred",
+      "variant_id": "kindred-base",
+      "round_path": "round/kindred.png",
+      "square_path": "square/kindred.png",
+      "round_index": 65,
+      "square_index": 65,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kindred/hud/kindred_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kindred.png"
+    },
+    {
+      "champion_id": "kled",
+      "display_name": "Kled",
+      "variant_id": "kled-base",
+      "round_path": "round/kled.png",
+      "square_path": "square/kled.png",
+      "round_index": 66,
+      "square_index": 66,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kled/hud/kled_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Kled.png"
+    },
+    {
+      "champion_id": "kogmaw",
+      "display_name": "Kog'Maw",
+      "variant_id": "kogmaw-base",
+      "round_path": "round/kogmaw.png",
+      "square_path": "square/kogmaw.png",
+      "round_index": 67,
+      "square_index": 67,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/kogmaw/hud/kogmaw_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/KogMaw.png"
+    },
+    {
+      "champion_id": "ksante",
+      "display_name": "K'Sante",
+      "variant_id": "ksante-base",
+      "round_path": "round/ksante.png",
+      "square_path": "square/ksante.png",
+      "round_index": 68,
+      "square_index": 68,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ksante/hud/ksante_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/KSante.png"
+    },
+    {
+      "champion_id": "leblanc",
+      "display_name": "LeBlanc",
+      "variant_id": "leblanc-base",
+      "round_path": "round/leblanc.png",
+      "square_path": "square/leblanc.png",
+      "round_index": 69,
+      "square_index": 69,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/leblanc/hud/leblanc_circle_0.leblanc_rework.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Leblanc.png"
+    },
+    {
+      "champion_id": "leesin",
+      "display_name": "Lee Sin",
+      "variant_id": "leesin-base",
+      "round_path": "round/leesin.png",
+      "square_path": "square/leesin.png",
+      "round_index": 70,
+      "square_index": 70,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/leesin/hud/leesin_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/LeeSin.png"
+    },
+    {
+      "champion_id": "leona",
+      "display_name": "Leona",
+      "variant_id": "leona-base",
+      "round_path": "round/leona.png",
+      "square_path": "square/leona.png",
+      "round_index": 71,
+      "square_index": 71,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/leona/hud/leona_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Leona.png"
+    },
+    {
+      "champion_id": "lillia",
+      "display_name": "Lillia",
+      "variant_id": "lillia-base",
+      "round_path": "round/lillia.png",
+      "square_path": "square/lillia.png",
+      "round_index": 72,
+      "square_index": 72,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/lillia/hud/lillia_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Lillia.png"
+    },
+    {
+      "champion_id": "lissandra",
+      "display_name": "Lissandra",
+      "variant_id": "lissandra-base",
+      "round_path": "round/lissandra.png",
+      "square_path": "square/lissandra.png",
+      "round_index": 73,
+      "square_index": 73,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/lissandra/hud/lissandra_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Lissandra.png"
+    },
+    {
+      "champion_id": "lucian",
+      "display_name": "Lucian",
+      "variant_id": "lucian-base",
+      "round_path": "round/lucian.png",
+      "square_path": "square/lucian.png",
+      "round_index": 74,
+      "square_index": 74,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/lucian/hud/lucian_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Lucian.png"
+    },
+    {
+      "champion_id": "lulu",
+      "display_name": "Lulu",
+      "variant_id": "lulu-base",
+      "round_path": "round/lulu.png",
+      "square_path": "square/lulu.png",
+      "round_index": 75,
+      "square_index": 75,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/lulu/hud/lulu_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Lulu.png"
+    },
+    {
+      "champion_id": "lux",
+      "display_name": "Lux",
+      "variant_id": "lux-base",
+      "round_path": "round/lux.png",
+      "square_path": "square/lux.png",
+      "round_index": 76,
+      "square_index": 76,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/lux/hud/lux_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Lux.png"
+    },
+    {
+      "champion_id": "malphite",
+      "display_name": "Malphite",
+      "variant_id": "malphite-base",
+      "round_path": "round/malphite.png",
+      "square_path": "square/malphite.png",
+      "round_index": 77,
+      "square_index": 77,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/malphite/hud/malphite_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Malphite.png"
+    },
+    {
+      "champion_id": "malzahar",
+      "display_name": "Malzahar",
+      "variant_id": "malzahar-base",
+      "round_path": "round/malzahar.png",
+      "square_path": "square/malzahar.png",
+      "round_index": 78,
+      "square_index": 78,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/malzahar/hud/malzahar_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Malzahar.png"
+    },
+    {
+      "champion_id": "maokai",
+      "display_name": "Maokai",
+      "variant_id": "maokai-base",
+      "round_path": "round/maokai.png",
+      "square_path": "square/maokai.png",
+      "round_index": 79,
+      "square_index": 79,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/maokai/hud/maokai_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Maokai.png"
+    },
+    {
+      "champion_id": "masteryi",
+      "display_name": "Master Yi",
+      "variant_id": "masteryi-base",
+      "round_path": "round/masteryi.png",
+      "square_path": "square/masteryi.png",
+      "round_index": 80,
+      "square_index": 80,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/masteryi/hud/masteryi_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/MasterYi.png"
+    },
+    {
+      "champion_id": "mel",
+      "display_name": "Mel",
+      "variant_id": "mel-base",
+      "round_path": "round/mel.png",
+      "square_path": "square/mel.png",
+      "round_index": 81,
+      "square_index": 81,
+      "round_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Mel.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Mel.png"
+    },
+    {
+      "champion_id": "milio",
+      "display_name": "Milio",
+      "variant_id": "milio-base",
+      "round_path": "round/milio.png",
+      "square_path": "square/milio.png",
+      "round_index": 82,
+      "square_index": 82,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/milio/hud/milio_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Milio.png"
+    },
+    {
+      "champion_id": "missfortune",
+      "display_name": "Miss Fortune",
+      "variant_id": "missfortune-base",
+      "round_path": "round/missfortune.png",
+      "square_path": "square/missfortune.png",
+      "round_index": 83,
+      "square_index": 83,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/missfortune/hud/missfortune_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/MissFortune.png"
+    },
+    {
+      "champion_id": "monkeyking",
+      "display_name": "Wukong",
+      "variant_id": "monkeyking-base",
+      "round_path": "round/monkeyking.png",
+      "square_path": "square/monkeyking.png",
+      "round_index": 84,
+      "square_index": 84,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/monkeyking/hud/monkeyking_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/MonkeyKing.png"
+    },
+    {
+      "champion_id": "mordekaiser",
+      "display_name": "Mordekaiser",
+      "variant_id": "mordekaiser-base",
+      "round_path": "round/mordekaiser.png",
+      "square_path": "square/mordekaiser.png",
+      "round_index": 85,
+      "square_index": 85,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/mordekaiser/hud/mordekaiser_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Mordekaiser.png"
+    },
+    {
+      "champion_id": "morgana",
+      "display_name": "Morgana",
+      "variant_id": "morgana-base",
+      "round_path": "round/morgana.png",
+      "square_path": "square/morgana.png",
+      "round_index": 86,
+      "square_index": 86,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/morgana/hud/morgana_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Morgana.png"
+    },
+    {
+      "champion_id": "naafiri",
+      "display_name": "Naafiri",
+      "variant_id": "naafiri-base",
+      "round_path": "round/naafiri.png",
+      "square_path": "square/naafiri.png",
+      "round_index": 87,
+      "square_index": 87,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/naafiri/hud/naafiri_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Naafiri.png"
+    },
+    {
+      "champion_id": "nami",
+      "display_name": "Nami",
+      "variant_id": "nami-base",
+      "round_path": "round/nami.png",
+      "square_path": "square/nami.png",
+      "round_index": 88,
+      "square_index": 88,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nami/hud/nami_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nami.png"
+    },
+    {
+      "champion_id": "nasus",
+      "display_name": "Nasus",
+      "variant_id": "nasus-base",
+      "round_path": "round/nasus.png",
+      "square_path": "square/nasus.png",
+      "round_index": 89,
+      "square_index": 89,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nasus/hud/nasus_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nasus.png"
+    },
+    {
+      "champion_id": "nautilus",
+      "display_name": "Nautilus",
+      "variant_id": "nautilus-base",
+      "round_path": "round/nautilus.png",
+      "square_path": "square/nautilus.png",
+      "round_index": 90,
+      "square_index": 90,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nautilus/hud/nautilus_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nautilus.png"
+    },
+    {
+      "champion_id": "neeko",
+      "display_name": "Neeko",
+      "variant_id": "neeko-base",
+      "round_path": "round/neeko.png",
+      "square_path": "square/neeko.png",
+      "round_index": 91,
+      "square_index": 91,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/neeko/hud/neeko_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Neeko.png"
+    },
+    {
+      "champion_id": "nidalee",
+      "display_name": "Nidalee",
+      "variant_id": "nidalee-base",
+      "round_path": "round/nidalee.png",
+      "square_path": "square/nidalee.png",
+      "round_index": 92,
+      "square_index": 92,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nidalee/hud/nidalee_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nidalee.png"
+    },
+    {
+      "champion_id": "nilah",
+      "display_name": "Nilah",
+      "variant_id": "nilah-base",
+      "round_path": "round/nilah.png",
+      "square_path": "square/nilah.png",
+      "round_index": 93,
+      "square_index": 93,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nilah/hud/nilah_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nilah.png"
+    },
+    {
+      "champion_id": "nocturne",
+      "display_name": "Nocturne",
+      "variant_id": "nocturne-base",
+      "round_path": "round/nocturne.png",
+      "square_path": "square/nocturne.png",
+      "round_index": 94,
+      "square_index": 94,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nocturne/hud/nocturne_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nocturne.png"
+    },
+    {
+      "champion_id": "nunu",
+      "display_name": "Nunu & Willump",
+      "variant_id": "nunu-base",
+      "round_path": "round/nunu.png",
+      "square_path": "square/nunu.png",
+      "round_index": 95,
+      "square_index": 95,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/nunu/hud/nunu_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Nunu.png"
+    },
+    {
+      "champion_id": "olaf",
+      "display_name": "Olaf",
+      "variant_id": "olaf-base",
+      "round_path": "round/olaf.png",
+      "square_path": "square/olaf.png",
+      "round_index": 96,
+      "square_index": 96,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/olaf/hud/olaf_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Olaf.png"
+    },
+    {
+      "champion_id": "orianna",
+      "display_name": "Orianna",
+      "variant_id": "orianna-base",
+      "round_path": "round/orianna.png",
+      "square_path": "square/orianna.png",
+      "round_index": 97,
+      "square_index": 97,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/orianna/hud/oriana_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Orianna.png"
+    },
+    {
+      "champion_id": "ornn",
+      "display_name": "Ornn",
+      "variant_id": "ornn-base",
+      "round_path": "round/ornn.png",
+      "square_path": "square/ornn.png",
+      "round_index": 98,
+      "square_index": 98,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ornn/hud/ornn_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ornn.png"
+    },
+    {
+      "champion_id": "pantheon",
+      "display_name": "Pantheon",
+      "variant_id": "pantheon-base",
+      "round_path": "round/pantheon.png",
+      "square_path": "square/pantheon.png",
+      "round_index": 99,
+      "square_index": 99,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/pantheon/hud/pantheon_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Pantheon.png"
+    },
+    {
+      "champion_id": "poppy",
+      "display_name": "Poppy",
+      "variant_id": "poppy-base",
+      "round_path": "round/poppy.png",
+      "square_path": "square/poppy.png",
+      "round_index": 100,
+      "square_index": 100,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/poppy/hud/poppy_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Poppy.png"
+    },
+    {
+      "champion_id": "pyke",
+      "display_name": "Pyke",
+      "variant_id": "pyke-base",
+      "round_path": "round/pyke.png",
+      "square_path": "square/pyke.png",
+      "round_index": 101,
+      "square_index": 101,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/pyke/hud/pyke_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Pyke.png"
+    },
+    {
+      "champion_id": "qiyana",
+      "display_name": "Qiyana",
+      "variant_id": "qiyana-base",
+      "round_path": "round/qiyana.png",
+      "square_path": "square/qiyana.png",
+      "round_index": 102,
+      "square_index": 102,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/qiyana/hud/qiyana_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Qiyana.png"
+    },
+    {
+      "champion_id": "quinn",
+      "display_name": "Quinn",
+      "variant_id": "quinn-base",
+      "round_path": "round/quinn.png",
+      "square_path": "square/quinn.png",
+      "round_index": 103,
+      "square_index": 103,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/quinn/hud/quinn_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Quinn.png"
+    },
+    {
+      "champion_id": "rakan",
+      "display_name": "Rakan",
+      "variant_id": "rakan-base",
+      "round_path": "round/rakan.png",
+      "square_path": "square/rakan.png",
+      "round_index": 104,
+      "square_index": 104,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/rakan/hud/rakan_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Rakan.png"
+    },
+    {
+      "champion_id": "rammus",
+      "display_name": "Rammus",
+      "variant_id": "rammus-base",
+      "round_path": "round/rammus.png",
+      "square_path": "square/rammus.png",
+      "round_index": 105,
+      "square_index": 105,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/rammus/hud/armordillo_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Rammus.png"
+    },
+    {
+      "champion_id": "reksai",
+      "display_name": "Rek'Sai",
+      "variant_id": "reksai-base",
+      "round_path": "round/reksai.png",
+      "square_path": "square/reksai.png",
+      "round_index": 106,
+      "square_index": 106,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/reksai/hud/reksai_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/RekSai.png"
+    },
+    {
+      "champion_id": "rell",
+      "display_name": "Rell",
+      "variant_id": "rell-base",
+      "round_path": "round/rell.png",
+      "square_path": "square/rell.png",
+      "round_index": 107,
+      "square_index": 107,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/rell/hud/rell_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Rell.png"
+    },
+    {
+      "champion_id": "renata",
+      "display_name": "Renata Glasc",
+      "variant_id": "renata-base",
+      "round_path": "round/renata.png",
+      "square_path": "square/renata.png",
+      "round_index": 108,
+      "square_index": 108,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/renata/hud/renata_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Renata.png"
+    },
+    {
+      "champion_id": "renekton",
+      "display_name": "Renekton",
+      "variant_id": "renekton-base",
+      "round_path": "round/renekton.png",
+      "square_path": "square/renekton.png",
+      "round_index": 109,
+      "square_index": 109,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/renekton/hud/renekton_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Renekton.png"
+    },
+    {
+      "champion_id": "rengar",
+      "display_name": "Rengar",
+      "variant_id": "rengar-base",
+      "round_path": "round/rengar.png",
+      "square_path": "square/rengar.png",
+      "round_index": 110,
+      "square_index": 110,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/rengar/hud/rengar_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Rengar.png"
+    },
+    {
+      "champion_id": "riven",
+      "display_name": "Riven",
+      "variant_id": "riven-base",
+      "round_path": "round/riven.png",
+      "square_path": "square/riven.png",
+      "round_index": 111,
+      "square_index": 111,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/riven/hud/riven_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Riven.png"
+    },
+    {
+      "champion_id": "rumble",
+      "display_name": "Rumble",
+      "variant_id": "rumble-base",
+      "round_path": "round/rumble.png",
+      "square_path": "square/rumble.png",
+      "round_index": 112,
+      "square_index": 112,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/rumble/hud/rumble_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Rumble.png"
+    },
+    {
+      "champion_id": "ryze",
+      "display_name": "Ryze",
+      "variant_id": "ryze-base",
+      "round_path": "round/ryze.png",
+      "square_path": "square/ryze.png",
+      "round_index": 113,
+      "square_index": 113,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ryze/hud/ryze_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ryze.png"
+    },
+    {
+      "champion_id": "samira",
+      "display_name": "Samira",
+      "variant_id": "samira-base",
+      "round_path": "round/samira.png",
+      "square_path": "square/samira.png",
+      "round_index": 114,
+      "square_index": 114,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/samira/hud/samira_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Samira.png"
+    },
+    {
+      "champion_id": "sejuani",
+      "display_name": "Sejuani",
+      "variant_id": "sejuani-base",
+      "round_path": "round/sejuani.png",
+      "square_path": "square/sejuani.png",
+      "round_index": 115,
+      "square_index": 115,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/sejuani/hud/sejuani_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Sejuani.png"
+    },
+    {
+      "champion_id": "senna",
+      "display_name": "Senna",
+      "variant_id": "senna-base",
+      "round_path": "round/senna.png",
+      "square_path": "square/senna.png",
+      "round_index": 116,
+      "square_index": 116,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/senna/hud/senna_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Senna.png"
+    },
+    {
+      "champion_id": "seraphine",
+      "display_name": "Seraphine",
+      "variant_id": "seraphine-base",
+      "round_path": "round/seraphine.png",
+      "square_path": "square/seraphine.png",
+      "round_index": 117,
+      "square_index": 117,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/seraphine/hud/seraphine_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Seraphine.png"
+    },
+    {
+      "champion_id": "sett",
+      "display_name": "Sett",
+      "variant_id": "sett-base",
+      "round_path": "round/sett.png",
+      "square_path": "square/sett.png",
+      "round_index": 118,
+      "square_index": 118,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/sett/hud/sett_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Sett.png"
+    },
+    {
+      "champion_id": "shaco",
+      "display_name": "Shaco",
+      "variant_id": "shaco-base",
+      "round_path": "round/shaco.png",
+      "square_path": "square/shaco.png",
+      "round_index": 119,
+      "square_index": 119,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/shaco/hud/jester_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Shaco.png"
+    },
+    {
+      "champion_id": "shen",
+      "display_name": "Shen",
+      "variant_id": "shen-base",
+      "round_path": "round/shen.png",
+      "square_path": "square/shen.png",
+      "round_index": 120,
+      "square_index": 120,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/shen/hud/shen_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Shen.png"
+    },
+    {
+      "champion_id": "shyvana",
+      "display_name": "Shyvana",
+      "variant_id": "shyvana-base",
+      "round_path": "round/shyvana.png",
+      "square_path": "square/shyvana.png",
+      "round_index": 121,
+      "square_index": 121,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/shyvana/hud/shyvana_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Shyvana.png"
+    },
+    {
+      "champion_id": "singed",
+      "display_name": "Singed",
+      "variant_id": "singed-base",
+      "round_path": "round/singed.png",
+      "square_path": "square/singed.png",
+      "round_index": 122,
+      "square_index": 122,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/singed/hud/singed_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Singed.png"
+    },
+    {
+      "champion_id": "sion",
+      "display_name": "Sion",
+      "variant_id": "sion-base",
+      "round_path": "round/sion.png",
+      "square_path": "square/sion.png",
+      "round_index": 123,
+      "square_index": 123,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/sion/hud/sion_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Sion.png"
+    },
+    {
+      "champion_id": "sivir",
+      "display_name": "Sivir",
+      "variant_id": "sivir-base",
+      "round_path": "round/sivir.png",
+      "square_path": "square/sivir.png",
+      "round_index": 124,
+      "square_index": 124,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/sivir/hud/sivir_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Sivir.png"
+    },
+    {
+      "champion_id": "skarner",
+      "display_name": "Skarner",
+      "variant_id": "skarner-base",
+      "round_path": "round/skarner.png",
+      "square_path": "square/skarner.png",
+      "round_index": 125,
+      "square_index": 125,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/skarner/hud/skarner_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Skarner.png"
+    },
+    {
+      "champion_id": "smolder",
+      "display_name": "Smolder",
+      "variant_id": "smolder-base",
+      "round_path": "round/smolder.png",
+      "square_path": "square/smolder.png",
+      "round_index": 126,
+      "square_index": 126,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/smolder/hud/smolder_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Smolder.png"
+    },
+    {
+      "champion_id": "sona",
+      "display_name": "Sona",
+      "variant_id": "sona-base",
+      "round_path": "round/sona.png",
+      "square_path": "square/sona.png",
+      "round_index": 127,
+      "square_index": 127,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/sona/hud/sona_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Sona.png"
+    },
+    {
+      "champion_id": "soraka",
+      "display_name": "Soraka",
+      "variant_id": "soraka-base",
+      "round_path": "round/soraka.png",
+      "square_path": "square/soraka.png",
+      "round_index": 128,
+      "square_index": 128,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/soraka/hud/soraka_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Soraka.png"
+    },
+    {
+      "champion_id": "swain",
+      "display_name": "Swain",
+      "variant_id": "swain-base",
+      "round_path": "round/swain.png",
+      "square_path": "square/swain.png",
+      "round_index": 129,
+      "square_index": 129,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/swain/hud/swain_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Swain.png"
+    },
+    {
+      "champion_id": "sylas",
+      "display_name": "Sylas",
+      "variant_id": "sylas-base",
+      "round_path": "round/sylas.png",
+      "square_path": "square/sylas.png",
+      "round_index": 130,
+      "square_index": 130,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/sylas/hud/sylas_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Sylas.png"
+    },
+    {
+      "champion_id": "syndra",
+      "display_name": "Syndra",
+      "variant_id": "syndra-base",
+      "round_path": "round/syndra.png",
+      "square_path": "square/syndra.png",
+      "round_index": 131,
+      "square_index": 131,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/syndra/hud/syndra_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Syndra.png"
+    },
+    {
+      "champion_id": "tahmkench",
+      "display_name": "Tahm Kench",
+      "variant_id": "tahmkench-base",
+      "round_path": "round/tahmkench.png",
+      "square_path": "square/tahmkench.png",
+      "round_index": 132,
+      "square_index": 132,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/tahmkench/hud/tahmkench_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/TahmKench.png"
+    },
+    {
+      "champion_id": "taliyah",
+      "display_name": "Taliyah",
+      "variant_id": "taliyah-base",
+      "round_path": "round/taliyah.png",
+      "square_path": "square/taliyah.png",
+      "round_index": 133,
+      "square_index": 133,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/taliyah/hud/taliyah_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Taliyah.png"
+    },
+    {
+      "champion_id": "talon",
+      "display_name": "Talon",
+      "variant_id": "talon-base",
+      "round_path": "round/talon.png",
+      "square_path": "square/talon.png",
+      "round_index": 134,
+      "square_index": 134,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/talon/hud/talon_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Talon.png"
+    },
+    {
+      "champion_id": "taric",
+      "display_name": "Taric",
+      "variant_id": "taric-base",
+      "round_path": "round/taric.png",
+      "square_path": "square/taric.png",
+      "round_index": 135,
+      "square_index": 135,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/taric/hud/taric_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Taric.png"
+    },
+    {
+      "champion_id": "teemo",
+      "display_name": "Teemo",
+      "variant_id": "teemo-base",
+      "round_path": "round/teemo.png",
+      "square_path": "square/teemo.png",
+      "round_index": 136,
+      "square_index": 136,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/teemo/hud/teemo_circle_0.asu_teemo.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Teemo.png"
+    },
+    {
+      "champion_id": "thresh",
+      "display_name": "Thresh",
+      "variant_id": "thresh-base",
+      "round_path": "round/thresh.png",
+      "square_path": "square/thresh.png",
+      "round_index": 137,
+      "square_index": 137,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/thresh/hud/thresh_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Thresh.png"
+    },
+    {
+      "champion_id": "tristana",
+      "display_name": "Tristana",
+      "variant_id": "tristana-base",
+      "round_path": "round/tristana.png",
+      "square_path": "square/tristana.png",
+      "round_index": 138,
+      "square_index": 138,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/tristana/hud/tristana_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Tristana.png"
+    },
+    {
+      "champion_id": "trundle",
+      "display_name": "Trundle",
+      "variant_id": "trundle-base",
+      "round_path": "round/trundle.png",
+      "square_path": "square/trundle.png",
+      "round_index": 139,
+      "square_index": 139,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/trundle/hud/trundle_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Trundle.png"
+    },
+    {
+      "champion_id": "tryndamere",
+      "display_name": "Tryndamere",
+      "variant_id": "tryndamere-base",
+      "round_path": "round/tryndamere.png",
+      "square_path": "square/tryndamere.png",
+      "round_index": 140,
+      "square_index": 140,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/tryndamere/hud/tryndamere_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Tryndamere.png"
+    },
+    {
+      "champion_id": "twistedfate",
+      "display_name": "Twisted Fate",
+      "variant_id": "twistedfate-base",
+      "round_path": "round/twistedfate.png",
+      "square_path": "square/twistedfate.png",
+      "round_index": 141,
+      "square_index": 141,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/twistedfate/hud/twistedfate_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/TwistedFate.png"
+    },
+    {
+      "champion_id": "twitch",
+      "display_name": "Twitch",
+      "variant_id": "twitch-base",
+      "round_path": "round/twitch.png",
+      "square_path": "square/twitch.png",
+      "round_index": 142,
+      "square_index": 142,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/twitch/hud/twitch_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Twitch.png"
+    },
+    {
+      "champion_id": "udyr",
+      "display_name": "Udyr",
+      "variant_id": "udyr-base",
+      "round_path": "round/udyr.png",
+      "square_path": "square/udyr.png",
+      "round_index": 143,
+      "square_index": 143,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/udyr/hud/udyr_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Udyr.png"
+    },
+    {
+      "champion_id": "urgot",
+      "display_name": "Urgot",
+      "variant_id": "urgot-base",
+      "round_path": "round/urgot.png",
+      "square_path": "square/urgot.png",
+      "round_index": 144,
+      "square_index": 144,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/urgot/hud/urgot_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Urgot.png"
+    },
+    {
+      "champion_id": "varus",
+      "display_name": "Varus",
+      "variant_id": "varus-base",
+      "round_path": "round/varus.png",
+      "square_path": "square/varus.png",
+      "round_index": 145,
+      "square_index": 145,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/varus/hud/varus_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Varus.png"
+    },
+    {
+      "champion_id": "vayne",
+      "display_name": "Vayne",
+      "variant_id": "vayne-base",
+      "round_path": "round/vayne.png",
+      "square_path": "square/vayne.png",
+      "round_index": 146,
+      "square_index": 146,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/vayne/hud/vayne_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Vayne.png"
+    },
+    {
+      "champion_id": "veigar",
+      "display_name": "Veigar",
+      "variant_id": "veigar-base",
+      "round_path": "round/veigar.png",
+      "square_path": "square/veigar.png",
+      "round_index": 147,
+      "square_index": 147,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/veigar/hud/veigar_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Veigar.png"
+    },
+    {
+      "champion_id": "velkoz",
+      "display_name": "Vel'Koz",
+      "variant_id": "velkoz-base",
+      "round_path": "round/velkoz.png",
+      "square_path": "square/velkoz.png",
+      "round_index": 148,
+      "square_index": 148,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/velkoz/hud/velkoz_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Velkoz.png"
+    },
+    {
+      "champion_id": "vex",
+      "display_name": "Vex",
+      "variant_id": "vex-base",
+      "round_path": "round/vex.png",
+      "square_path": "square/vex.png",
+      "round_index": 149,
+      "square_index": 149,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/vex/hud/vex_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Vex.png"
+    },
+    {
+      "champion_id": "vi",
+      "display_name": "Vi",
+      "variant_id": "vi-base",
+      "round_path": "round/vi.png",
+      "square_path": "square/vi.png",
+      "round_index": 150,
+      "square_index": 150,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/vi/hud/vi_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Vi.png"
+    },
+    {
+      "champion_id": "viego",
+      "display_name": "Viego",
+      "variant_id": "viego-base",
+      "round_path": "round/viego.png",
+      "square_path": "square/viego.png",
+      "round_index": 151,
+      "square_index": 151,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/viego/hud/viego_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Viego.png"
+    },
+    {
+      "champion_id": "viktor",
+      "display_name": "Viktor",
+      "variant_id": "viktor-base",
+      "round_path": "round/viktor.png",
+      "square_path": "square/viktor.png",
+      "round_index": 152,
+      "square_index": 152,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/viktor/hud/viktor_circle_0.viktorvgu.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Viktor.png"
+    },
+    {
+      "champion_id": "vladimir",
+      "display_name": "Vladimir",
+      "variant_id": "vladimir-base",
+      "round_path": "round/vladimir.png",
+      "square_path": "square/vladimir.png",
+      "round_index": 153,
+      "square_index": 153,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/vladimir/hud/vladimir_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Vladimir.png"
+    },
+    {
+      "champion_id": "volibear",
+      "display_name": "Volibear",
+      "variant_id": "volibear-base",
+      "round_path": "round/volibear.png",
+      "square_path": "square/volibear.png",
+      "round_index": 154,
+      "square_index": 154,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/volibear/hud/volibear_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Volibear.png"
+    },
+    {
+      "champion_id": "warwick",
+      "display_name": "Warwick",
+      "variant_id": "warwick-base",
+      "round_path": "round/warwick.png",
+      "square_path": "square/warwick.png",
+      "round_index": 155,
+      "square_index": 155,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/warwick/hud/warwick_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Warwick.png"
+    },
+    {
+      "champion_id": "xayah",
+      "display_name": "Xayah",
+      "variant_id": "xayah-base",
+      "round_path": "round/xayah.png",
+      "square_path": "square/xayah.png",
+      "round_index": 156,
+      "square_index": 156,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/xayah/hud/xayah_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Xayah.png"
+    },
+    {
+      "champion_id": "xerath",
+      "display_name": "Xerath",
+      "variant_id": "xerath-base",
+      "round_path": "round/xerath.png",
+      "square_path": "square/xerath.png",
+      "round_index": 157,
+      "square_index": 157,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/xerath/hud/xerath_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Xerath.png"
+    },
+    {
+      "champion_id": "xinzhao",
+      "display_name": "Xin Zhao",
+      "variant_id": "xinzhao-base",
+      "round_path": "round/xinzhao.png",
+      "square_path": "square/xinzhao.png",
+      "round_index": 158,
+      "square_index": 158,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/xinzhao/hud/xinzhaorework_circle_0.xinzhaorework.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/XinZhao.png"
+    },
+    {
+      "champion_id": "yasuo",
+      "display_name": "Yasuo",
+      "variant_id": "yasuo-base",
+      "round_path": "round/yasuo.png",
+      "square_path": "square/yasuo.png",
+      "round_index": 159,
+      "square_index": 159,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/yasuo/hud/yasuo_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Yasuo.png"
+    },
+    {
+      "champion_id": "yone",
+      "display_name": "Yone",
+      "variant_id": "yone-base",
+      "round_path": "round/yone.png",
+      "square_path": "square/yone.png",
+      "round_index": 160,
+      "square_index": 160,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/yone/hud/yone_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Yone.png"
+    },
+    {
+      "champion_id": "yorick",
+      "display_name": "Yorick",
+      "variant_id": "yorick-base",
+      "round_path": "round/yorick.png",
+      "square_path": "square/yorick.png",
+      "round_index": 161,
+      "square_index": 161,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/yorick/hud/yorick_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Yorick.png"
+    },
+    {
+      "champion_id": "yunara",
+      "display_name": "Yunara",
+      "variant_id": "yunara-base",
+      "round_path": "round/yunara.png",
+      "square_path": "square/yunara.png",
+      "round_index": 162,
+      "square_index": 162,
+      "round_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Yunara.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Yunara.png"
+    },
+    {
+      "champion_id": "yuumi",
+      "display_name": "Yuumi",
+      "variant_id": "yuumi-base",
+      "round_path": "round/yuumi.png",
+      "square_path": "square/yuumi.png",
+      "round_index": 163,
+      "square_index": 163,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/yuumi/hud/yuumi_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Yuumi.png"
+    },
+    {
+      "champion_id": "zac",
+      "display_name": "Zac",
+      "variant_id": "zac-base",
+      "round_path": "round/zac.png",
+      "square_path": "square/zac.png",
+      "round_index": 164,
+      "square_index": 164,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/zac/hud/zac_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Zac.png"
+    },
+    {
+      "champion_id": "zed",
+      "display_name": "Zed",
+      "variant_id": "zed-base",
+      "round_path": "round/zed.png",
+      "square_path": "square/zed.png",
+      "round_index": 165,
+      "square_index": 165,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/zed/hud/zed_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Zed.png"
+    },
+    {
+      "champion_id": "zeri",
+      "display_name": "Zeri",
+      "variant_id": "zeri-base",
+      "round_path": "round/zeri.png",
+      "square_path": "square/zeri.png",
+      "round_index": 166,
+      "square_index": 166,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/zeri/hud/zeri_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Zeri.png"
+    },
+    {
+      "champion_id": "ziggs",
+      "display_name": "Ziggs",
+      "variant_id": "ziggs-base",
+      "round_path": "round/ziggs.png",
+      "square_path": "square/ziggs.png",
+      "round_index": 167,
+      "square_index": 167,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/ziggs/hud/ziggs_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Ziggs.png"
+    },
+    {
+      "champion_id": "zilean",
+      "display_name": "Zilean",
+      "variant_id": "zilean-base",
+      "round_path": "round/zilean.png",
+      "square_path": "square/zilean.png",
+      "round_index": 168,
+      "square_index": 168,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/zilean/hud/chronokeeper_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Zilean.png"
+    },
+    {
+      "champion_id": "zoe",
+      "display_name": "Zoe",
+      "variant_id": "zoe-base",
+      "round_path": "round/zoe.png",
+      "square_path": "square/zoe.png",
+      "round_index": 169,
+      "square_index": 169,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/zoe/hud/zoe_circle.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Zoe.png"
+    },
+    {
+      "champion_id": "zyra",
+      "display_name": "Zyra",
+      "variant_id": "zyra-base",
+      "round_path": "round/zyra.png",
+      "square_path": "square/zyra.png",
+      "round_index": 170,
+      "square_index": 170,
+      "round_source": "https://raw.communitydragon.org/15.22/game/assets/characters/zyra/hud/zyra_circle_0.png",
+      "square_source": "https://ddragon.leagueoflegends.com/cdn/15.22.1/img/champion/Zyra.png"
+    }
+  ],
+  "assets": [
+    {
+      "path": "round/aatrox.png",
+      "sha256": "5aab2147b5699bda9866cbd108e5ace932cf9d92f3979c9ae57d34db8e575abb"
+    },
+    {
+      "path": "square/aatrox.png",
+      "sha256": "852d739fb696684549064266851df91ecd03729e06b1a192dc14af01549b7f3f"
+    },
+    {
+      "path": "round/ahri.png",
+      "sha256": "019bfce2d3799d057340ab9e500f7cc91f8c01a7638d37692adc50b701d07b44"
+    },
+    {
+      "path": "square/ahri.png",
+      "sha256": "8e93368d97e3d302463c4e83ac5980d1f0a3a0aaf92ac44435730fecbd55b565"
+    },
+    {
+      "path": "round/akali.png",
+      "sha256": "b48df32f6ff1256c4cdff0ad800cd68e71481f6c69ea36d45293c1f7017e14bf"
+    },
+    {
+      "path": "square/akali.png",
+      "sha256": "a62acc32c454b5cc39cebd0769f940b34f3d39ddaf157b95acb176027f81e17a"
+    },
+    {
+      "path": "round/akshan.png",
+      "sha256": "1fb8d410e507fff48168576dd01858604da333646d0a8d902639f71cebf2897f"
+    },
+    {
+      "path": "square/akshan.png",
+      "sha256": "da9a6cec8d8085b85e35b7ef0f4fb0ef368992b86760ea72a6539095482e5043"
+    },
+    {
+      "path": "round/alistar.png",
+      "sha256": "8bf161b7a1c4d8e28ff5b223e572c25980bac08a147be85666b86377ddb6ed48"
+    },
+    {
+      "path": "square/alistar.png",
+      "sha256": "a1b9e0dc85d186fea8b7eccb91b7dc770ea6d3c5d5b53d9698cdf33524879259"
+    },
+    {
+      "path": "round/ambessa.png",
+      "sha256": "ce2bf0adfc1cb9e46430f318e73ec1c0bf257e5afe84b584acb88f15bfdb3646"
+    },
+    {
+      "path": "square/ambessa.png",
+      "sha256": "ce2bf0adfc1cb9e46430f318e73ec1c0bf257e5afe84b584acb88f15bfdb3646"
+    },
+    {
+      "path": "round/amumu.png",
+      "sha256": "6be7843759846045b57b520c9ca3cdde2945fd8a7258b98715b38198e703cebd"
+    },
+    {
+      "path": "square/amumu.png",
+      "sha256": "bb20e52d6f4808d3c3cb5038397fdbff174544ee7c9cf9271deee9240a4b1204"
+    },
+    {
+      "path": "round/anivia.png",
+      "sha256": "90257d3b8ae22897c00c37e25ac9b2435d4f2e94619ae87c75ee9a96cc2f216a"
+    },
+    {
+      "path": "square/anivia.png",
+      "sha256": "f10e316692a616d9f27ff5548a52aa128e794ce736b8daa3e1a2b86217a406d5"
+    },
+    {
+      "path": "round/annie.png",
+      "sha256": "83b39f4d8d6f6e2d4c97d9475736c0d34aefd8df9b57635abe4d6eeb87644846"
+    },
+    {
+      "path": "square/annie.png",
+      "sha256": "97720fcc698033b18382e7475800d4aac6c436712d997d99df4a0ae99f6829e2"
+    },
+    {
+      "path": "round/aphelios.png",
+      "sha256": "88d3b35ee3275983be66a9bf684ea938438b61df2740a2b2815b29b1a547e3aa"
+    },
+    {
+      "path": "square/aphelios.png",
+      "sha256": "1db20831bdc7a01918adac84c3afffe3ce4ea8e2f2bee54d70dec220bd1ea6fc"
+    },
+    {
+      "path": "round/ashe.png",
+      "sha256": "d92514810e126f4eddf8524916003f3acdb5fa6f62cbebc9d0f3815c2e96deaf"
+    },
+    {
+      "path": "square/ashe.png",
+      "sha256": "423666bdb0685355be4576f78eb6406fd49469b4f6e9f780f1c5eb4349fed91f"
+    },
+    {
+      "path": "round/aurelionsol.png",
+      "sha256": "f45b89959f3c49360cb3d34a40cf4acb5b7072ddf50b12bd638cf828cac0c01f"
+    },
+    {
+      "path": "square/aurelionsol.png",
+      "sha256": "a8888510b555c75b35f291a1474e28f46875a543eafcbf4d3595a71654856d7c"
+    },
+    {
+      "path": "round/aurora.png",
+      "sha256": "cb291047d565205ffe91bbbd3fc34592452b2f55b7706430a31c8ac188d99a33"
+    },
+    {
+      "path": "square/aurora.png",
+      "sha256": "cb291047d565205ffe91bbbd3fc34592452b2f55b7706430a31c8ac188d99a33"
+    },
+    {
+      "path": "round/azir.png",
+      "sha256": "7066727c75d4d96ca62b41ebc0b98fc08a0a75d31e0dbb339282e1aefff403fd"
+    },
+    {
+      "path": "square/azir.png",
+      "sha256": "fa90e249ef38adeabd757f24fc4069db8caccdf64353868d9683a5a9c4c81a35"
+    },
+    {
+      "path": "round/bard.png",
+      "sha256": "95ad72f5751be0abe1d4a71df83a669e3df19db1cb4556ae89e5b30d5443cef4"
+    },
+    {
+      "path": "square/bard.png",
+      "sha256": "18ee517f6453831c0730d73cbf1628001e53a5acced928d4d78e34a28051094d"
+    },
+    {
+      "path": "round/belveth.png",
+      "sha256": "02eb4ed689e37decbcb060a26e74021996a23bf5bbf695e51b215fbc362ff658"
+    },
+    {
+      "path": "square/belveth.png",
+      "sha256": "9959345f8316af4ff29d9bf68ab6c8450c85a3742ba4f3e6952ab19d4d0057f1"
+    },
+    {
+      "path": "round/blitzcrank.png",
+      "sha256": "cf0861cefd9f42c449d991c72787c555307d0836688d7b778db145f0b7b14fda"
+    },
+    {
+      "path": "square/blitzcrank.png",
+      "sha256": "753db19576c52ab7af43bd5ec2631023654567ecb2e0d83389d016927610d74c"
+    },
+    {
+      "path": "round/brand.png",
+      "sha256": "b080ed6f96e0a817a31c54d0666f2a13b64529c60eebe6ffa3a8b31d8ddde53b"
+    },
+    {
+      "path": "square/brand.png",
+      "sha256": "c50bbafb3ed2beea470479b28cd9b2e233a9f88760e61a76cd413d68bafbac52"
+    },
+    {
+      "path": "round/braum.png",
+      "sha256": "4279c5d3193c5d340641f66fab2f99362762ce235661eaf4a5a1a915836197eb"
+    },
+    {
+      "path": "square/braum.png",
+      "sha256": "1ada9222fe928d32cca4b91fc374fb41cacb6157f0122a390ca611c3e2c29daa"
+    },
+    {
+      "path": "round/briar.png",
+      "sha256": "9759a9dcf0ca76c3b6cf5eb7b42b98c31398d1294018dfa22e52e1c6c25e76a7"
+    },
+    {
+      "path": "square/briar.png",
+      "sha256": "dbecebf6559e79383b208ea340c1cffeea0867b757dff0b8525dd0e0a751ff1c"
+    },
+    {
+      "path": "round/caitlyn.png",
+      "sha256": "74ac89cd382dcd4d71b0767bef5990aeca499707147a8b05b7b280510e2205ca"
+    },
+    {
+      "path": "square/caitlyn.png",
+      "sha256": "f7a515360f30f33dfe5ab4e8886ce59a70c2d333f924252f48f5f9a2fbc6edf4"
+    },
+    {
+      "path": "round/camille.png",
+      "sha256": "b8405c554cdab703a4f1e436aef689288cd54651699f44ebe30c71c895c3cd2c"
+    },
+    {
+      "path": "square/camille.png",
+      "sha256": "54bfa2dc66fc3885279d4546a4d9651f3a16bd4e4474ceaf2e319bf7f673138a"
+    },
+    {
+      "path": "round/cassiopeia.png",
+      "sha256": "5653c9d77e34a2238227d091201feb4428b847c76a6ebdbab21bed6709d4be04"
+    },
+    {
+      "path": "square/cassiopeia.png",
+      "sha256": "da2ad096fc5237e31a1e9d9ebb9b6db6de65e2cab126c9a607c3fa7a36bc8e54"
+    },
+    {
+      "path": "round/chogath.png",
+      "sha256": "f0d54aa7e23146efd168788de2c868ed04624c2654618316846576230c8ae8fc"
+    },
+    {
+      "path": "square/chogath.png",
+      "sha256": "f5381fea0255a8a903381728fec79862dc5c426e25774c5e18def583fb3b1dfb"
+    },
+    {
+      "path": "round/corki.png",
+      "sha256": "65e939c37a67ce5a07feea53c0c37ccf5ebd59e847a7dd8016d71b1585ba862e"
+    },
+    {
+      "path": "square/corki.png",
+      "sha256": "db997e48b9a4cda57b6e934c131d4718aca559f2b5bdaacc8e81a19d3c2953bb"
+    },
+    {
+      "path": "round/darius.png",
+      "sha256": "d608898dd98aecc8968b690ecd3e330edd5615f47bf3e6510e5cb371e11965e9"
+    },
+    {
+      "path": "square/darius.png",
+      "sha256": "4c73167413335e00b3ece58fadaa495a0c3fe05184b246b0f8b9af923a0d3d81"
+    },
+    {
+      "path": "round/diana.png",
+      "sha256": "1143eb8a64ad812b24c4f1a0c1b92e99b7e021da82901adab9e1bd6069cac3bb"
+    },
+    {
+      "path": "square/diana.png",
+      "sha256": "d967ef71d043a49c60dce6f19725fd17d8e8362ea3c059f9ba38906688905d93"
+    },
+    {
+      "path": "round/draven.png",
+      "sha256": "2fc25e260965599b88f6acdd1fe85b2afcb584da01dce4518f3f84ef601ac52e"
+    },
+    {
+      "path": "square/draven.png",
+      "sha256": "9b62ecd81173ff55d83a7a9e42d7f9553288856e8365cc3bcbbf4ce3bf4091a6"
+    },
+    {
+      "path": "round/drmundo.png",
+      "sha256": "fce674425b8a502fbaeb239c6bc165f8c810eb2c8a97be7a4b33b03681a01ec3"
+    },
+    {
+      "path": "square/drmundo.png",
+      "sha256": "496b97ef027d5f90b583329269714623701ad12d013c610ee4c7465916ecb8e0"
+    },
+    {
+      "path": "round/ekko.png",
+      "sha256": "0bb319c662d84d3152e27279a3f8d9f148cb870b79afb05b40513a28af977744"
+    },
+    {
+      "path": "square/ekko.png",
+      "sha256": "6b2219dd6a3888d5572a2b2f2f522c3eeac490578f82f58171adfdf8e647b093"
+    },
+    {
+      "path": "round/elise.png",
+      "sha256": "4b709d994e801cf71028c7120d192553d1182a4a1dde54d4da6a95eede808394"
+    },
+    {
+      "path": "square/elise.png",
+      "sha256": "cb7e3ec0658c4e8cf86f2829b12203af68cfc9ab95b98579957427134d00c6e0"
+    },
+    {
+      "path": "round/evelynn.png",
+      "sha256": "60fb3d79a43b415cbaee60dcd126adb9d59cf72d3b23d5b806559b7071ae545d"
+    },
+    {
+      "path": "square/evelynn.png",
+      "sha256": "7b09f45c7350fe57217f6833fb97427ea6cc8312b902f7fb8bbbf2a6d5c2f506"
+    },
+    {
+      "path": "round/ezreal.png",
+      "sha256": "b21109b810b552a694b9590d2229207bbce4af6535d2e4727a560f7080e52024"
+    },
+    {
+      "path": "square/ezreal.png",
+      "sha256": "676467c4362b8745a27db93a44619179820add83be95583d7b2adcfcb4eb7e35"
+    },
+    {
+      "path": "round/fiddlesticks.png",
+      "sha256": "5968af39110f1b085c9c0c2e9d1e282b210f619026725e9687255ab29afc0a94"
+    },
+    {
+      "path": "square/fiddlesticks.png",
+      "sha256": "681544df2412f89a96052e835abe3327cfdd73801868aad20d07576a8157cc32"
+    },
+    {
+      "path": "round/fiora.png",
+      "sha256": "b53ff68d3c8433d3d26cefea9fe3ebb43029e7f271074ce8560a8ade90502671"
+    },
+    {
+      "path": "square/fiora.png",
+      "sha256": "b76387ea62f007ece3e06e589ac15bc9bf5452472b70a0d847d096b06f6785b7"
+    },
+    {
+      "path": "round/fizz.png",
+      "sha256": "f828207cfc11d65f16c1527b1209eeb6a6c8dfb0181163de1a016e58441ce7cf"
+    },
+    {
+      "path": "square/fizz.png",
+      "sha256": "447fa01c18cc5bdcd0e014825f7825a93f05d32bde8226bb69fdf58fd6412999"
+    },
+    {
+      "path": "round/galio.png",
+      "sha256": "abad2981579385828149de67436eab5fd1c7add48aa87c3176143e988f52d373"
+    },
+    {
+      "path": "square/galio.png",
+      "sha256": "25b4acea5a0d8d2b4de819e62fbf7e7bb4afdb94e0d18e8896cb28112a13dc3f"
+    },
+    {
+      "path": "round/gangplank.png",
+      "sha256": "b04390f715a1f03a7915a83b9e625aa1c6c7084d6884b0cd239cf30150c681c7"
+    },
+    {
+      "path": "square/gangplank.png",
+      "sha256": "f2bed51abb3d68897a161e152f03e9c9e0bc13039e6b709f551397a52e5aeb39"
+    },
+    {
+      "path": "round/garen.png",
+      "sha256": "5dd1287ad9b24e664f32db8b1666bdd36bf40ee2f84f081a5c07724674dc5b4b"
+    },
+    {
+      "path": "square/garen.png",
+      "sha256": "53018603962e1867b391071f159bb4c60d57919422585c33bfd36551e97f3752"
+    },
+    {
+      "path": "round/gnar.png",
+      "sha256": "33da521a0bed3c9846a5a5bce73844190807efde0abf9bb586b753496bfec7ec"
+    },
+    {
+      "path": "square/gnar.png",
+      "sha256": "d566858ab7ae4a6887f3490cedcd9a7097f5b5214d78c0b7f1b631567f8d739e"
+    },
+    {
+      "path": "round/gragas.png",
+      "sha256": "5dba92549366570414bec6f75db3c282815c0002ec9591ceef79c95b29eb06fb"
+    },
+    {
+      "path": "square/gragas.png",
+      "sha256": "06599cb8a6b083a3250c3bcd701b1bab1c8f9dab6ea52c7709ac2c895431f4f6"
+    },
+    {
+      "path": "round/graves.png",
+      "sha256": "d6719bf501524a7a3c0497663658660dbcf8e7faf33319d4197896d91cfd7803"
+    },
+    {
+      "path": "square/graves.png",
+      "sha256": "6f171c830d729e9b8b23c6a4d772f2bd44f90304101f1e6a299920b4ecda67d9"
+    },
+    {
+      "path": "round/gwen.png",
+      "sha256": "a3ff44a533ae82ac7639daa1fe5756f36d35b12aafa46b5f40eb13b7fa8851d5"
+    },
+    {
+      "path": "square/gwen.png",
+      "sha256": "a7bba2bc0970bc5098396a4578a2cb72908630125011502bd2c0ee183ceb29d9"
+    },
+    {
+      "path": "round/hecarim.png",
+      "sha256": "63705d18e3ace7c622d874a14bc0f2f6dc553479df422ff147bb6c7118cc905c"
+    },
+    {
+      "path": "square/hecarim.png",
+      "sha256": "ba5b2d3fd406fdd81e52e359231024ef4877009bdcf61c9d7ca389916fe61509"
+    },
+    {
+      "path": "round/heimerdinger.png",
+      "sha256": "cabfb87c3dbd5f05f1d57fa569a77a0322bd2b9df5d2b0db3be2e35af0c9178b"
+    },
+    {
+      "path": "square/heimerdinger.png",
+      "sha256": "3e54bea65546474fa1154f9ac25c73bd51aff36db5c808377553b1e9f252c56d"
+    },
+    {
+      "path": "round/hwei.png",
+      "sha256": "6280d1aac200eabba3d20a6031c7124eef6f37ac383db9d684fb905ef3f1c71f"
+    },
+    {
+      "path": "square/hwei.png",
+      "sha256": "c8aeb272d4f4990ee87b7b7f857840d214e99f1707c9aebb6529ac6e0bc5f5ff"
+    },
+    {
+      "path": "round/illaoi.png",
+      "sha256": "3eafdbb430b6c93e77b447efc0e1b995b42f6da9b8a7ac711462cdeab8c718f5"
+    },
+    {
+      "path": "square/illaoi.png",
+      "sha256": "1334b302ec0fb4895e15033351122427786cfc25c6c30b4f9b43e2a8212314c1"
+    },
+    {
+      "path": "round/irelia.png",
+      "sha256": "6da64e15f542ca2096a2471f25a1cf7c18e7d94a810c008549e50353bd6d2179"
+    },
+    {
+      "path": "square/irelia.png",
+      "sha256": "a8cd7e83c7b327516869d67eb9cd96499bcf720d799b814830373cb200a98c9c"
+    },
+    {
+      "path": "round/ivern.png",
+      "sha256": "ff73f6081e04b96292bf730b6b450cc9579c0fd9bb39850138886fbe67e92373"
+    },
+    {
+      "path": "square/ivern.png",
+      "sha256": "a79756ca23f8f93a882f47e4ce5d4228b70bf002a1ea320d5a69fa16491c5df4"
+    },
+    {
+      "path": "round/janna.png",
+      "sha256": "f5be56883ed16ccc4400142b9a62eeb37b2e7022a2bdad01387ee96d6c65daea"
+    },
+    {
+      "path": "square/janna.png",
+      "sha256": "d0a7b79a9d7673b429fc94bb2718a27bff8cdbbbafe9fac294f1cf0cc1982d83"
+    },
+    {
+      "path": "round/jarvaniv.png",
+      "sha256": "6b984e021d856847111ddad9b3e383a91af07ce0b70bb208bf72d0af40e0c730"
+    },
+    {
+      "path": "square/jarvaniv.png",
+      "sha256": "9da74ae808585eff7f130f47ce4c6c3ddab0b302b1d39902e273ae0253592764"
+    },
+    {
+      "path": "round/jax.png",
+      "sha256": "01c097362627241e690563b70a1794c843002b4b196900658c1fe0521f961e9f"
+    },
+    {
+      "path": "square/jax.png",
+      "sha256": "441e8d865d461bc338a2d2d5a2a09f6151bbfdb4795ec8b59e66ee8654eebcca"
+    },
+    {
+      "path": "round/jayce.png",
+      "sha256": "744836591e79ea965ef6f902d4f3b5ee32cf3c87af3764572fc2b238ab84f105"
+    },
+    {
+      "path": "square/jayce.png",
+      "sha256": "81301e79adf1c92dd700defb5e1ee11cb8b7ef04b7034554aacb067c66256a38"
+    },
+    {
+      "path": "round/jhin.png",
+      "sha256": "b2bfe15c585d6a192dea39991194bc729a0d3aec9f167d99e530d5a5f800d891"
+    },
+    {
+      "path": "square/jhin.png",
+      "sha256": "dd24ce955ba61995956f1a48cb9b90b9b52936bb23bf05e0cb74cfc9c74a4b0c"
+    },
+    {
+      "path": "round/jinx.png",
+      "sha256": "4faee271a0db09a0676a96bfb1150aaa7849cfb9b9fd33cb74d66e4eba514c91"
+    },
+    {
+      "path": "square/jinx.png",
+      "sha256": "2777d44345974b93f8af378430811670566d0451b6410b2caff2984e93797357"
+    },
+    {
+      "path": "round/kaisa.png",
+      "sha256": "6296d752e2d5d1b67dc19757bd5d0bfc139598dedb7072cb19702bc9967ec1c9"
+    },
+    {
+      "path": "square/kaisa.png",
+      "sha256": "e0e86ccb7143d20bcbd83f192530f9712bf4b1d6306ec07a06992d4b72676443"
+    },
+    {
+      "path": "round/kalista.png",
+      "sha256": "2e119cdbbfa4605ff201cd440cc344d650649d22dcef38b0dc7bdb937b5301d3"
+    },
+    {
+      "path": "square/kalista.png",
+      "sha256": "3809361a78dfb97d3660fd47345145287d48af10909426d353b451cf52dc093b"
+    },
+    {
+      "path": "round/karma.png",
+      "sha256": "71011149f8d0beaeed33597347c7f27d4de5695b2373fc266ca2453c809d7040"
+    },
+    {
+      "path": "square/karma.png",
+      "sha256": "e1df55d95c9a90445b59615db2984c3a8a9d8df3578faf968872bbe2e0075bc0"
+    },
+    {
+      "path": "round/karthus.png",
+      "sha256": "1c9f86e78d312db082ebdb25ffda6e9deb46006f56c2787f520f6d23d021c399"
+    },
+    {
+      "path": "square/karthus.png",
+      "sha256": "2b7015e102317b52900f9c69adfe462426301ac0f62c54502fdeae518d30392e"
+    },
+    {
+      "path": "round/kassadin.png",
+      "sha256": "8006f19879c72a1983177d5e6b4ce0848e523e6bb11411b159ed10d3a3dd9422"
+    },
+    {
+      "path": "square/kassadin.png",
+      "sha256": "a7616e721346eef6a2af65470f98757e4ad184a53685d412edec583dd5989a15"
+    },
+    {
+      "path": "round/katarina.png",
+      "sha256": "c3310a6dc61a5f9343c5ff3569997fd71d8459fdc518d013f5a77a40f9fdd2e4"
+    },
+    {
+      "path": "square/katarina.png",
+      "sha256": "998f3a479b5441f86f4031aace49bbd70bb83a76c05d39b0697288fe50ba029e"
+    },
+    {
+      "path": "round/kayle.png",
+      "sha256": "5d725ab65edd060eaa5b1f504137c5d4ed9a358804c8732cb6ec5f186582c3f0"
+    },
+    {
+      "path": "square/kayle.png",
+      "sha256": "63dd90ebddcf8fcda57aa20f6f6b490ceea0958a45f9411946d4b9bd0d1293c6"
+    },
+    {
+      "path": "round/kayn.png",
+      "sha256": "fe0074d4bd7d14be02c262dcf1a1e766a158d40a766b9d367cfb6ea5ed4b1846"
+    },
+    {
+      "path": "square/kayn.png",
+      "sha256": "7a7e6e8f8df01879296ed9de5710329a2f3c541418ae277c65175e1ba2212982"
+    },
+    {
+      "path": "round/kennen.png",
+      "sha256": "31a43d989d544e0054a84d8262c8fd72531713d98f73c54724dfc27c5b6c314b"
+    },
+    {
+      "path": "square/kennen.png",
+      "sha256": "71239ebd9236d5d0fdbccfb8741727e6f13dd007a4d6905e5aa82f6b36aceebd"
+    },
+    {
+      "path": "round/khazix.png",
+      "sha256": "e75c5b46ea3b83bce8d31836f7a4169c0cfa94ab2a4b9a659e50f9e1d5a145d5"
+    },
+    {
+      "path": "square/khazix.png",
+      "sha256": "30007408b2c91e58a8036116f222f70b1d148699b994a109a30eacb4eff6bb63"
+    },
+    {
+      "path": "round/kindred.png",
+      "sha256": "9b7a8f0e2c8e4b7a2ad36e583431f3434111a65860babc2c90d984d33ce3b44f"
+    },
+    {
+      "path": "square/kindred.png",
+      "sha256": "a789f7340a9e390c8627be587cb4f236736f55907c8e36b792ca1f6221ade4ed"
+    },
+    {
+      "path": "round/kled.png",
+      "sha256": "a21a365224a5d504dddfb0f75509a671be1c9e31530e373da9f0c6af874be565"
+    },
+    {
+      "path": "square/kled.png",
+      "sha256": "4d71421e5e0a4fd8092fc9b6d91cc10fb36a067fc8a74b5e2fce2e718d3f2566"
+    },
+    {
+      "path": "round/kogmaw.png",
+      "sha256": "2809f508da7889216b289c00d05490b57dc9e1b94b822a4918d17c8bdba2d6b3"
+    },
+    {
+      "path": "square/kogmaw.png",
+      "sha256": "a5836dd40801e9f6275c1b74de8ba6de2de09ab2d24ec2e9695f958917348f1a"
+    },
+    {
+      "path": "round/ksante.png",
+      "sha256": "f4506673857881c5a1163c2c326a727124ce14d3776880ba3dc4b790c675ca09"
+    },
+    {
+      "path": "square/ksante.png",
+      "sha256": "d7d62b07df5b66497195c68e3e2bbdc8c3d6078066aa2ed170cfbcb0fc2f5ddf"
+    },
+    {
+      "path": "round/leblanc.png",
+      "sha256": "6a821b2369c808ec65de4be5ed2562e93bd3c008719449c6de54f979d1a67575"
+    },
+    {
+      "path": "square/leblanc.png",
+      "sha256": "e48b97ce2451c37d4e4a747b37663bd1095730b4182b2805f397f60fd12c7c5d"
+    },
+    {
+      "path": "round/leesin.png",
+      "sha256": "f1060086daf6005f2d7c162419449ea974df3807c7aff129c53515a1a615d40b"
+    },
+    {
+      "path": "square/leesin.png",
+      "sha256": "890f439dd16bfa686b3c6f06f9749eb5477e5b706a8ff85cb8161f91adcff9a8"
+    },
+    {
+      "path": "round/leona.png",
+      "sha256": "54b0a3d2ce940333a4edd06fd46c0a0ea0d9dd8629989de6f91dfb2d497ef8b1"
+    },
+    {
+      "path": "square/leona.png",
+      "sha256": "d7e170e1d5c37b243663e03d480a4befe727d86d0733e3e411b90297cb192461"
+    },
+    {
+      "path": "round/lillia.png",
+      "sha256": "ee32647bffc9b120742129c1fdbfdfe13e4a5e89b6c011e57127cd115867d165"
+    },
+    {
+      "path": "square/lillia.png",
+      "sha256": "b270de6af7ec29bb2fb91d6effec79f3c0b6d93811315dc54d101ee55f61fb31"
+    },
+    {
+      "path": "round/lissandra.png",
+      "sha256": "6e44310ce37c06e7df6b4e0d7cf5f1e28d4929166688da2ba01da3e7d838c8ab"
+    },
+    {
+      "path": "square/lissandra.png",
+      "sha256": "ece7fc0269138d30380dbb0420ccf822e7ca95819d7d911a0e29f7d10cf7445d"
+    },
+    {
+      "path": "round/lucian.png",
+      "sha256": "4f7621add9ebd4d01422d1ec1d998c4c852dbbd7940252999c06284287063144"
+    },
+    {
+      "path": "square/lucian.png",
+      "sha256": "75e3de3e43f732f815293472167e0022118a0be55a627f10794bc8043e2602cb"
+    },
+    {
+      "path": "round/lulu.png",
+      "sha256": "3a183b1663c953b36a2dc05cee70373f83caedc66632887e120ccc7cd6302f5d"
+    },
+    {
+      "path": "square/lulu.png",
+      "sha256": "ca22c4a042d66085ef7794c8b351b57880739be454aa4128fbdd7506c02d1a50"
+    },
+    {
+      "path": "round/lux.png",
+      "sha256": "e8245a6d5ef0001f6f96d55d1d464b7dfe42f17f4d613dd1161eb23c5c75bdda"
+    },
+    {
+      "path": "square/lux.png",
+      "sha256": "64639bea2aa7d622dd07287de7a7820950e567f0993c7dcc422e1e699fd743fd"
+    },
+    {
+      "path": "round/malphite.png",
+      "sha256": "bc68fdb3594b671c66dd4aebf7c3c69821e8e3a4322d53d5525f7f916b562e43"
+    },
+    {
+      "path": "square/malphite.png",
+      "sha256": "233005b989ae25fc6e5e22d1325291bce2d64e49767ebb83413c0f91e1b157c6"
+    },
+    {
+      "path": "round/malzahar.png",
+      "sha256": "365eb52e5e20da55d37a8d8e49ec6f33fcd2f86ce6f58f516ab52358970ada4b"
+    },
+    {
+      "path": "square/malzahar.png",
+      "sha256": "c0f9eb031b22805d1bbed0cd0ee2a7f148541076c1655271665325e2dbf06911"
+    },
+    {
+      "path": "round/maokai.png",
+      "sha256": "d4b9bfe17353f560e32664a39d78a4aae78a52f4d60aa735e4e5b0f6bbe585cb"
+    },
+    {
+      "path": "square/maokai.png",
+      "sha256": "7e68c320efa332ba9126c6d2d6ccd3a51939d7d1f2b31785fbec8594a0e6f6b3"
+    },
+    {
+      "path": "round/masteryi.png",
+      "sha256": "3717eeb9cba2cf7ae010d0b8590385b451b18353a9daa7ae80f6a98c814f6896"
+    },
+    {
+      "path": "square/masteryi.png",
+      "sha256": "1c23534926a7956a260591fb3cee8f38cb6de3d9d4f064fe93fb88c8f76b1b66"
+    },
+    {
+      "path": "round/mel.png",
+      "sha256": "e464fe1e53f45f3c603cdf1bab1cd182ce6a429840e008d30ed41411d4a68ea0"
+    },
+    {
+      "path": "square/mel.png",
+      "sha256": "e464fe1e53f45f3c603cdf1bab1cd182ce6a429840e008d30ed41411d4a68ea0"
+    },
+    {
+      "path": "round/milio.png",
+      "sha256": "66cc3d173dbc11bcb4015ab4ba3b7da6821afff6bfa878dcfaf8a948d48d2d49"
+    },
+    {
+      "path": "square/milio.png",
+      "sha256": "86517cc10c6c5670dcd6821a2e5c7bbb9e16aac597cda5d04578933bd5861343"
+    },
+    {
+      "path": "round/missfortune.png",
+      "sha256": "9b089d2f423b68d44c2e39d84f13c14a8785d8d16d3c80e708aa794726aa289a"
+    },
+    {
+      "path": "square/missfortune.png",
+      "sha256": "a8c3048bfb76b4e8b34e00193ed2febe69669918055ffda835ddb24905588733"
+    },
+    {
+      "path": "round/monkeyking.png",
+      "sha256": "c1dda5525bd37b22c5a03dc3a7b0a088baa68aa875011b07ae3065db34bebbf2"
+    },
+    {
+      "path": "square/monkeyking.png",
+      "sha256": "2264db1ffde08659aee3380c8ac5643771d872d95a9c9090951d7f2849e61353"
+    },
+    {
+      "path": "round/mordekaiser.png",
+      "sha256": "560d0178c831d71fca4dfee0b869d8849661393bf41987254f25c40f7abb4078"
+    },
+    {
+      "path": "square/mordekaiser.png",
+      "sha256": "3d3521dedf02d446ae2a506b8b5395a9fba690567dbf6be3cf4523e8c439d9b8"
+    },
+    {
+      "path": "round/morgana.png",
+      "sha256": "a700b4847a6c3268b594af3a52b66ca540b589c47f3c0ae9463a16fdecb7d524"
+    },
+    {
+      "path": "square/morgana.png",
+      "sha256": "bd170027904c2e5a354e53dca0f5d50516a4f3d60a4fbb0c286c9eb32d8d8954"
+    },
+    {
+      "path": "round/naafiri.png",
+      "sha256": "0414606ce2603fed3326817c6201312a495074ee600be19a72cdaa597d798ecf"
+    },
+    {
+      "path": "square/naafiri.png",
+      "sha256": "75a82287766d7bc333305390675eb5bd3a0b7522d0a69a46543e7bdc301a4ed7"
+    },
+    {
+      "path": "round/nami.png",
+      "sha256": "1015a06da4f8cbdae8b92a2dba75a140f84a2c00af101ce76000a06be5be2f02"
+    },
+    {
+      "path": "square/nami.png",
+      "sha256": "f43e652c61cd4998274e966a1e91e00fb3d51cc6202f7e53a5f2c7da160ddd23"
+    },
+    {
+      "path": "round/nasus.png",
+      "sha256": "215a4f778b83d05f915ff85eb4162c5394535a7559c81a38397f45ecd8380390"
+    },
+    {
+      "path": "square/nasus.png",
+      "sha256": "80b838812e5f14b1e37900d1c14c54835b535d5bd36af6ace19fd23344989be3"
+    },
+    {
+      "path": "round/nautilus.png",
+      "sha256": "36abcad4360c7cdc194b6ec5ba17f6b1cfd16d10c975a9c623c0e089fd0cbafc"
+    },
+    {
+      "path": "square/nautilus.png",
+      "sha256": "6e8dfa2e6ba3d4564745fe69ace7c796898aa023a2af2727b0be127316712c2c"
+    },
+    {
+      "path": "round/neeko.png",
+      "sha256": "dc2163671e518aad1d9447662c5b7fb36964c35312ca14b6e12b5c3cb6e6a600"
+    },
+    {
+      "path": "square/neeko.png",
+      "sha256": "0fd600e0aeeca36f9245bcbc02ca666a2493b2b68a60ecd298a2ad26c33c8a92"
+    },
+    {
+      "path": "round/nidalee.png",
+      "sha256": "ca22c7b5cb1e1bc141c8d9a8e9fde72c3ad8d5ff3e300b279717b8ba5632b5cc"
+    },
+    {
+      "path": "square/nidalee.png",
+      "sha256": "f6291b72f4ea9ea1fa272f61443bc3580e3f61b870be31c0743824a1c25abf33"
+    },
+    {
+      "path": "round/nilah.png",
+      "sha256": "d891395cc5605bac2d79b3a7371adbc6d8852cffc23446464e56099ad94a73d1"
+    },
+    {
+      "path": "square/nilah.png",
+      "sha256": "564103bc6f32863242ea0d39fc40eb39c70cf4a1f28297c756f83d44195048b2"
+    },
+    {
+      "path": "round/nocturne.png",
+      "sha256": "4dd8935e6b7afd45c33e619d4c772e089ad4a34ff7c3c43c67068a93ff481b31"
+    },
+    {
+      "path": "square/nocturne.png",
+      "sha256": "b9968b3e2bd60257ed23cede9e69b184ef78096bc196d157c1f6eff9b3d900d5"
+    },
+    {
+      "path": "round/nunu.png",
+      "sha256": "8bed57d1d3aa8c501e4a1b43d07b2a490fcb857512aec49c4fb0a3a98d366049"
+    },
+    {
+      "path": "square/nunu.png",
+      "sha256": "dab4f686598e93d0d430db32d824a98f34b5a0055331a654c84ea3759fe6ed6a"
+    },
+    {
+      "path": "round/olaf.png",
+      "sha256": "e1f66dd29d4ddefb8d853f41a9a725e08875ed8c41b84acc213f943633aa2b86"
+    },
+    {
+      "path": "square/olaf.png",
+      "sha256": "17d439590f461a2d4d5bdacd33d4d2c31009ea8f57b46a6a427b0db96f6bd0ab"
+    },
+    {
+      "path": "round/orianna.png",
+      "sha256": "b144086d9cc75a4adc9fc267104726a8c23078412d6076516a29389d8afa6ad5"
+    },
+    {
+      "path": "square/orianna.png",
+      "sha256": "7d70d8bcb2991de3f3512efb565c453a9d470dca78088c05aec3691d22dd7511"
+    },
+    {
+      "path": "round/ornn.png",
+      "sha256": "6764b6282345fb69245dd83a9c007d80c2be4aa8151c8ae783f0aca901610108"
+    },
+    {
+      "path": "square/ornn.png",
+      "sha256": "91374f0919871a6490ac7b8ff9b073efb8b6a797f28302cc3751294c47c58d6e"
+    },
+    {
+      "path": "round/pantheon.png",
+      "sha256": "6487cc93e245de8dbd7c39afdc6a0648b77b23225865b4a32b9604c07123cf27"
+    },
+    {
+      "path": "square/pantheon.png",
+      "sha256": "0ab8b436d5d7dd0a4163ec105a4977fc77abfd16757d46a9e958242f2d6858c1"
+    },
+    {
+      "path": "round/poppy.png",
+      "sha256": "968273e4bfbfd959b2a0192a31fa096eab10980ddb40eec175f600564d8daaf6"
+    },
+    {
+      "path": "square/poppy.png",
+      "sha256": "c2cdd3a868b4b9ac5f1f3fef5ca77e930f32b0c98a5c3b83bcb099f75a4b6b7c"
+    },
+    {
+      "path": "round/pyke.png",
+      "sha256": "6a83fd48dc24a9c0fa6205702fd2d2c3814d9dacf138fbbfd733329c80d5f3d2"
+    },
+    {
+      "path": "square/pyke.png",
+      "sha256": "384a69fbcbfed183b2ef591923e51cb56d5f55835a4dae2da716f858cd8a7a6f"
+    },
+    {
+      "path": "round/qiyana.png",
+      "sha256": "d193bf4ecd5eb7e48aed07df0f5e4cb3e1a09a1547532ee296fb9479da95e0b6"
+    },
+    {
+      "path": "square/qiyana.png",
+      "sha256": "b7bc7f2b7b4acd45b994005e87710c779c1c9bb89343e02f1fd1e98533a1f93f"
+    },
+    {
+      "path": "round/quinn.png",
+      "sha256": "5b92b4ace4162fa5cc9e400637d583a7fd560577c16a62d63e304f84f6fc343b"
+    },
+    {
+      "path": "square/quinn.png",
+      "sha256": "69ac72c21c771fe80492a7a6316dbe7053c0f20f0bb35ecb59d43f6d916d90e4"
+    },
+    {
+      "path": "round/rakan.png",
+      "sha256": "3d15b961f6112dc3057d0e142e59e91da56c6790d2c27290ae30e41f06944b22"
+    },
+    {
+      "path": "square/rakan.png",
+      "sha256": "b0252249ed33b226421595e5cf4f7a6b4e4fbe9441140e65cee05f82463f87fd"
+    },
+    {
+      "path": "round/rammus.png",
+      "sha256": "0ff4ba37505d04b5abed8d7069970a53327f19af8713ce4529dfbc58cd01ba7f"
+    },
+    {
+      "path": "square/rammus.png",
+      "sha256": "911faa8b6e8a2b5e018fa1c5f36617488036782e163faa8029d1475885cef6ab"
+    },
+    {
+      "path": "round/reksai.png",
+      "sha256": "04eba64a03ff430d5f680c7be0d533fee2a08295984632656594281890f2b7e5"
+    },
+    {
+      "path": "square/reksai.png",
+      "sha256": "881fcd45ab0566be11312e358b9fe33f61656bbafe5b0ae4c95e5b3ca9cacfc3"
+    },
+    {
+      "path": "round/rell.png",
+      "sha256": "1d272ed536391d286d4c66daa6bdc9a6518d352bd2da26aba9e7ee10b19a5fe0"
+    },
+    {
+      "path": "square/rell.png",
+      "sha256": "47c0724d3b71c8b4d2ae4eed8d3b793550e1f4ef0e2bf3807696c6bf2ebaa91c"
+    },
+    {
+      "path": "round/renata.png",
+      "sha256": "85d81259ddc04313dfe9a5a26b6bdb525fb54bf86af2ef2a8433499cdc93f28f"
+    },
+    {
+      "path": "square/renata.png",
+      "sha256": "59f70a9f29de3a7740594e7f0a635e2d75f7e32b44c04f1d5b2576e91494baf0"
+    },
+    {
+      "path": "round/renekton.png",
+      "sha256": "0e0e6b9c4f09272f6d37069e4b6d7c915d99b49b76114aabb0450b76e01ad9ac"
+    },
+    {
+      "path": "square/renekton.png",
+      "sha256": "a3b94121970f7649896ef8c695be265d31c617e33ff9c7c86cff56d1e19724fd"
+    },
+    {
+      "path": "round/rengar.png",
+      "sha256": "cd8ea036121828b429c3a3cff2b04e41a9db094d91dfb7ada78eeaa01c25e722"
+    },
+    {
+      "path": "square/rengar.png",
+      "sha256": "afc37ac7e29cbc58e31e3d127e26a9c1e09f05fcc489adbb512ad6710b63ff5e"
+    },
+    {
+      "path": "round/riven.png",
+      "sha256": "d9b47834cf53f918cc545276686bf52d7a9d786190f0b1b313d5e326b672269d"
+    },
+    {
+      "path": "square/riven.png",
+      "sha256": "4527ba3804c0b78e0127608708b2a425d1c6eef5f95925c5dcfd707f5fa32139"
+    },
+    {
+      "path": "round/rumble.png",
+      "sha256": "f939799d52e10ff088b0a599aa8d70dfc4a3db447083cc2385112079f1d0ed67"
+    },
+    {
+      "path": "square/rumble.png",
+      "sha256": "e14a39464abbdb4aba3ac5827e8f717ff7ce5b13d9c6a932da3fc13caa783f36"
+    },
+    {
+      "path": "round/ryze.png",
+      "sha256": "9d92a10ca46be92b6fbd96509944e0f323bccb7eb277712c0709c514efe2eeed"
+    },
+    {
+      "path": "square/ryze.png",
+      "sha256": "abb747c8b8402625d4cc6b5b3c48950b192823216532c74f26d4b5ccf8851290"
+    },
+    {
+      "path": "round/samira.png",
+      "sha256": "930294341d671c2af39108d94e33393fb73015ca2e6e54479a8fd38a1cfede9e"
+    },
+    {
+      "path": "square/samira.png",
+      "sha256": "0a30028f649d72534fddf5c66e713792511dc79cb4ce882b7b7828eeabe35aa7"
+    },
+    {
+      "path": "round/sejuani.png",
+      "sha256": "5accac3a073b7056cb61eda70fef40e392cfa9e6f3225827dc3f9b7a5481d951"
+    },
+    {
+      "path": "square/sejuani.png",
+      "sha256": "a84f6106746dd2cc0c173e6a995d7310a2ee676c7a22630f041fa1869bc6ef86"
+    },
+    {
+      "path": "round/senna.png",
+      "sha256": "927a8266f90bca95416636a2189949df7da1d8acf59a1375d449a8ec7343d943"
+    },
+    {
+      "path": "square/senna.png",
+      "sha256": "9ea2bd78c36f3c9b466a0f6df52154007663bb77cab7c07d87496885f0f86683"
+    },
+    {
+      "path": "round/seraphine.png",
+      "sha256": "8fbe2b43ddcc409886e995f51f03662d2207b33ba2f78c443c6daa7f0fce4dcd"
+    },
+    {
+      "path": "square/seraphine.png",
+      "sha256": "87bfe49f6595aa4b3b002f9768487d5d410badf25dfbb0f7bb54de11b0d50254"
+    },
+    {
+      "path": "round/sett.png",
+      "sha256": "79da1c0073027e4ed49fe92d94ba5f58ad9d725980e76310bdfbd826be0c2ab6"
+    },
+    {
+      "path": "square/sett.png",
+      "sha256": "95823a0688664a52d1d46ebb0392c3cc45e26ab7e7a2510292a4f36239d9eea0"
+    },
+    {
+      "path": "round/shaco.png",
+      "sha256": "053db349a84adc6f479d8e485f2b2211d50d410e9a8f2d0973902922e8818426"
+    },
+    {
+      "path": "square/shaco.png",
+      "sha256": "83ad990c0196b9b33c06b6cdf672db2d1ab3025cde131961ba767ddfff9c7a8a"
+    },
+    {
+      "path": "round/shen.png",
+      "sha256": "265fd969ae7d568ff854bf19274bf2bc600bdea97c7cae5a4cea6a654b4aeaff"
+    },
+    {
+      "path": "square/shen.png",
+      "sha256": "6570a91fb958ef079805dadd8c7a628da569d9601883b6b24610f0858bda8239"
+    },
+    {
+      "path": "round/shyvana.png",
+      "sha256": "cc0235d588c1e8d048a474fd41b42ecbb10b0a419e0a74e34aa3f8b0a4f8431c"
+    },
+    {
+      "path": "square/shyvana.png",
+      "sha256": "622255d567ae853eea735c97a5448ff0de845307780c8ef32b2dcebe548d82db"
+    },
+    {
+      "path": "round/singed.png",
+      "sha256": "a07536d4db7ece00ac17711b3f42555201074643af3087d8abd50b05e654a1c6"
+    },
+    {
+      "path": "square/singed.png",
+      "sha256": "0429cad926e909454d99f3286b091a143780b87f67f867b54ab4ee152bdbec99"
+    },
+    {
+      "path": "round/sion.png",
+      "sha256": "19c92b87dd834e7a70ee46cf740bc706d21e7a31cbd9dccf5aab7a78ad8ce15f"
+    },
+    {
+      "path": "square/sion.png",
+      "sha256": "4908e30a48ec3cbdb080de1667833e2d018ea03fb296e9760066a46793adb528"
+    },
+    {
+      "path": "round/sivir.png",
+      "sha256": "2c2285fbb55297b601befe332ffa62990db85ad55c802859e7aef48f652a0095"
+    },
+    {
+      "path": "square/sivir.png",
+      "sha256": "dd8642cd3fb6df0d85d1837dc94c7128e4292554a93451081a5537d0b888172b"
+    },
+    {
+      "path": "round/skarner.png",
+      "sha256": "6d4b3088c9ecb92618570a01690309c1470b99a3c7dd04ed8635e804ba1752e6"
+    },
+    {
+      "path": "square/skarner.png",
+      "sha256": "cefd97204e9634f6d46216b736279b988f5e0f3ce1ca49ed43a519effd6f05c9"
+    },
+    {
+      "path": "round/smolder.png",
+      "sha256": "70f4718bd67ffb6640b735df45ab248823d6bb9f799fabc416f10099df2a9a5c"
+    },
+    {
+      "path": "square/smolder.png",
+      "sha256": "8a7ffc62f2fe7904aee014201fe75e138b2bf82710d2bc3a6cf34d50d171e076"
+    },
+    {
+      "path": "round/sona.png",
+      "sha256": "09de644210cf86fa81ea7339299deb1dbc186c6500caf057d3fceb594ff7e58e"
+    },
+    {
+      "path": "square/sona.png",
+      "sha256": "e77557069fdc32b412190e8218d2df235d89265100758f0fd8a3399e7b585548"
+    },
+    {
+      "path": "round/soraka.png",
+      "sha256": "5fc8650e12f77e277d7ed21febfba8e167a9b5e34d3011e62e95182b7c6265fb"
+    },
+    {
+      "path": "square/soraka.png",
+      "sha256": "ca2774023350198da7025b950c85be65e3506e2f40947ca4151f0e8df4a8be15"
+    },
+    {
+      "path": "round/swain.png",
+      "sha256": "421c459536e613dd2154bab4f3d5f59d6c989194029cb52897c9d5dc6bf18459"
+    },
+    {
+      "path": "square/swain.png",
+      "sha256": "9f4550dd903cf19ee587bd0870f630ce90d6f62fac2a2d07fe46bda153db8f9b"
+    },
+    {
+      "path": "round/sylas.png",
+      "sha256": "cc0719196f456b2676d65aa5ca79ba9e0ab2dd98956332d1572a62160581e637"
+    },
+    {
+      "path": "square/sylas.png",
+      "sha256": "3e724fcd4fffd0b36ea3dd2a60d7d3ed9aeb20ebc5e2dec2e8019b31c3097647"
+    },
+    {
+      "path": "round/syndra.png",
+      "sha256": "8c913abd6976275377c633db10c77338f61148b9407ef04105da5cad94791b4c"
+    },
+    {
+      "path": "square/syndra.png",
+      "sha256": "51424965682912746a4ac1a66c9c7d4e3d08333aaf8a59b9865725166580f7b3"
+    },
+    {
+      "path": "round/tahmkench.png",
+      "sha256": "d16c6f921533633b1f35ee3366ff13be31d4b763e8d22393a17c7ba5b5277f3c"
+    },
+    {
+      "path": "square/tahmkench.png",
+      "sha256": "138eaa3abe89c804e7ef287f8d3bf69172be797965df958b259663c3d4389e42"
+    },
+    {
+      "path": "round/taliyah.png",
+      "sha256": "b7c3c59b510f339f11852fb04b846ae966ed9bf51b51ce555e4db7db9bbbd4c0"
+    },
+    {
+      "path": "square/taliyah.png",
+      "sha256": "436958c1d99411e473c7065bd969cec65ebdf61702d5b266db7e0720a3937c85"
+    },
+    {
+      "path": "round/talon.png",
+      "sha256": "8899f5ee54e0539695be029905ba0b765a41aad076def1b6f5b10d3b631fab3d"
+    },
+    {
+      "path": "square/talon.png",
+      "sha256": "fc05e5ae6e6d4705a9db3a842fdbce11f429bf333b278f8183caef1d669919d9"
+    },
+    {
+      "path": "round/taric.png",
+      "sha256": "14a3cc5dfbc6711f3519dd2b08bb61070eafacdd48b00c66c1f1de8f24091cdd"
+    },
+    {
+      "path": "square/taric.png",
+      "sha256": "3a91b21a88d562717fb78ada18c95a0b7a077e0c3b941d34829ba5e4d7eceaed"
+    },
+    {
+      "path": "round/teemo.png",
+      "sha256": "3788342aa9ca6bee562f4c025f04c0d5ee2605c9407b45b39b4fca92a564e4cb"
+    },
+    {
+      "path": "square/teemo.png",
+      "sha256": "bbf4b7238b1f62dc02b39208db764588d18a712a7ea96205f5932730c08a62ee"
+    },
+    {
+      "path": "round/thresh.png",
+      "sha256": "9a8bf9c2312d35244dfb5f08f320ad826a48be21f88268e412cf328808fd30c0"
+    },
+    {
+      "path": "square/thresh.png",
+      "sha256": "27f9bfc32eb28d9e17e42e29f8d555c91110e040991d56577f433ddc9eca6c7e"
+    },
+    {
+      "path": "round/tristana.png",
+      "sha256": "c0d6278c58293d9132dbfd53f799d45a4fb928ec1662c86c1f8e244e3ec8d6b7"
+    },
+    {
+      "path": "square/tristana.png",
+      "sha256": "9f46e6dd9d49bf8fd2c6dc7397fa4badb35bf0f355334301782c7f9e13f00aa5"
+    },
+    {
+      "path": "round/trundle.png",
+      "sha256": "9d97a47543376630f8345be38c375e83e16e9c1fac1c0051b4c3f6a58b63e960"
+    },
+    {
+      "path": "square/trundle.png",
+      "sha256": "e77d99af3ac328a80a247fafec728df7be4eda7200300a597b38f093fffe234e"
+    },
+    {
+      "path": "round/tryndamere.png",
+      "sha256": "6fdc74460452ed749f93325ec20a5b7338e1c54e30ab4c3b3cc34fe641dfbc99"
+    },
+    {
+      "path": "square/tryndamere.png",
+      "sha256": "e715ed3a7eb5f3a0dcfb6da2a9c8ae05d9c197ef514f959d5a94bff38d4dff48"
+    },
+    {
+      "path": "round/twistedfate.png",
+      "sha256": "57129840cff8a01f912b19371c70ebc1c5ea927d81125ba537e1f97f75526335"
+    },
+    {
+      "path": "square/twistedfate.png",
+      "sha256": "5f5944763b0d7c8fc68edad413a908799e2cfcae8a850a6ff746a16afc553670"
+    },
+    {
+      "path": "round/twitch.png",
+      "sha256": "541b21a2d1e55f474e38091b8c7afe7d21dbf9cc940bdd2cfae2778ad88b51a2"
+    },
+    {
+      "path": "square/twitch.png",
+      "sha256": "823c7394b6cdc9fcc0b70f0e71578d8fbe1f06533e1010aa7785ebae4d1209ad"
+    },
+    {
+      "path": "round/udyr.png",
+      "sha256": "efc76022d0682c0fc53e188169fc43e7cef3e50325db47107aa0e8923fbd91b9"
+    },
+    {
+      "path": "square/udyr.png",
+      "sha256": "5fa439ae56b9b7a7bdc2ee35661caf8080c19bf2ef5fc0b87ad0315271ac9b93"
+    },
+    {
+      "path": "round/urgot.png",
+      "sha256": "3c88c86fae77005d0ab90a946cd4f79d2b33f74617ce198d522320f05c43535c"
+    },
+    {
+      "path": "square/urgot.png",
+      "sha256": "35d3f774ca9b1430aa32fcacb9add8daa7cecb51411985a178e0d72d5571ec3d"
+    },
+    {
+      "path": "round/varus.png",
+      "sha256": "db6e23522807da569ed7d37202bf589d5fd2c4b17a07a4f1413e0e1d36e46cde"
+    },
+    {
+      "path": "square/varus.png",
+      "sha256": "1a300d007f9a3bc76342534a16cdf025ac111e733f69667bb4f065869a5ae9f4"
+    },
+    {
+      "path": "round/vayne.png",
+      "sha256": "1235932f97c3e67622ac441c49d823013f3b0dbabf4278611332f303b4cca752"
+    },
+    {
+      "path": "square/vayne.png",
+      "sha256": "d9ea091b8d2eddbf7d08001866d7a0798f2649a7067c61dce15ac92fbc3cb723"
+    },
+    {
+      "path": "round/veigar.png",
+      "sha256": "dfd7568606955d0ab15c0cec2b4f8bd69d1d8a166e6376940f4e83353fe74fee"
+    },
+    {
+      "path": "square/veigar.png",
+      "sha256": "ace2c32c06d8a96b4de943228b01812f220adf3a4dfaa396e922f7c696221024"
+    },
+    {
+      "path": "round/velkoz.png",
+      "sha256": "0634bffb71dd608435a7adab33bc8c8dafadd17849a67d6e69dfae2be5ec7d71"
+    },
+    {
+      "path": "square/velkoz.png",
+      "sha256": "263e174bec40da4a00656390621f4bb7e81677c39527ed98ad63ed12c52308ee"
+    },
+    {
+      "path": "round/vex.png",
+      "sha256": "93fa0851b313db0b95279d1b0143f28f2bb3c499e94f13b8cb17c17499d3c123"
+    },
+    {
+      "path": "square/vex.png",
+      "sha256": "aaa93d7fab2d5d469778128ccdbe59bde00e601da065d17e3ae7bce4fe53c758"
+    },
+    {
+      "path": "round/vi.png",
+      "sha256": "7c6b3253dd402ab3b0f22cfa40fa3f9b22d470861aa140328d82e74fc63362c5"
+    },
+    {
+      "path": "square/vi.png",
+      "sha256": "282bd7a3e6a3bdd309f90eebf03b1fb7009a5357e6f53e158dd8c7df8103b4ab"
+    },
+    {
+      "path": "round/viego.png",
+      "sha256": "b63760fe04554412b15b694668c892af58e84e7cee474739cbbee07e7d0fe4c7"
+    },
+    {
+      "path": "square/viego.png",
+      "sha256": "582fda91453e711bf45146e75ae7b0db0a2aa148499cffd4919050a1b96e9316"
+    },
+    {
+      "path": "round/viktor.png",
+      "sha256": "3a5831e455b05c7124087c25f983d34463cd74c593d00fb6a305a93983f62276"
+    },
+    {
+      "path": "square/viktor.png",
+      "sha256": "caf7df593c7713892aac575d1031e9693066c57b86c25ff19542f4ca98c2159a"
+    },
+    {
+      "path": "round/vladimir.png",
+      "sha256": "11049bc1ee5ba659d92f3fad7352285300d6513cc8ea84a30516805d74461bb0"
+    },
+    {
+      "path": "square/vladimir.png",
+      "sha256": "eebcd73ab4ba404c4c5b45b7665e5f31399515402b36d9ff8953bb02d4d4c0b3"
+    },
+    {
+      "path": "round/volibear.png",
+      "sha256": "7208aac9707b330de4ae05864a46cd1ad802b33172d6c435a7b67a097a66d89d"
+    },
+    {
+      "path": "square/volibear.png",
+      "sha256": "36ab730707d6835a6a6fefe216ae3d8bf9d416970fc3223c857f109f404ee5ab"
+    },
+    {
+      "path": "round/warwick.png",
+      "sha256": "2f06f165a0d999e3d2aa7f15590c85c4e81ebe92c4678093051f7ce670f418c2"
+    },
+    {
+      "path": "square/warwick.png",
+      "sha256": "f5df0cb82ea9fba63308254d04d68307c09d1b17b1a28426d1550da39d9c79b8"
+    },
+    {
+      "path": "round/xayah.png",
+      "sha256": "02572893010194f45b1d748fb4c9f8a4ce5cca39bdfc770daf05e564c669a674"
+    },
+    {
+      "path": "square/xayah.png",
+      "sha256": "4ecd1e37697ebc5ee54ca05f1914101ee49be334798287bb8a432f8dd42a5b3d"
+    },
+    {
+      "path": "round/xerath.png",
+      "sha256": "92eef01368b34bad70ac76bf170af55dc907d4a87566d8e8982be0ac6f4e7687"
+    },
+    {
+      "path": "square/xerath.png",
+      "sha256": "b204c7007dfe3dd7203c36a65ac6798f39fd96ba10ab981fa82e488aa170ed38"
+    },
+    {
+      "path": "round/xinzhao.png",
+      "sha256": "dce2f20f1963b81e7c8f3c57b3c703f270df48c31287aa805e538a0e936924cd"
+    },
+    {
+      "path": "square/xinzhao.png",
+      "sha256": "f70e9570c60a33328b4e0c0437bcb33cc2320056ba0724e0279e553436da5667"
+    },
+    {
+      "path": "round/yasuo.png",
+      "sha256": "9e4d17edc72a569b8e274336b7d17df511af108be442013cebdaf8a5d78bcc9b"
+    },
+    {
+      "path": "square/yasuo.png",
+      "sha256": "25a7597bfbd3198740b56d369734542f9e7b2100645d9f1199d969c7e1538ffb"
+    },
+    {
+      "path": "round/yone.png",
+      "sha256": "42e7b36a618d4c2e0413e691e2989bc563d7ecafa5bb7fe952264fe0e7decf06"
+    },
+    {
+      "path": "square/yone.png",
+      "sha256": "cc02f91c39f7336562fb8fa5792eeaeeb1540517a54e7713f7c70732add51c6d"
+    },
+    {
+      "path": "round/yorick.png",
+      "sha256": "56e1fa87923f76f25e3ada9fbe8412f1cf5fe003a7b890faa530be83d2036692"
+    },
+    {
+      "path": "square/yorick.png",
+      "sha256": "151b64e886222db394d6397734f5297862ddc4216fcc1db4a6ad5d33d5dc241a"
+    },
+    {
+      "path": "round/yunara.png",
+      "sha256": "1502b9641f838af84749a8b10db447942fa8f1661c1fc9c3d43330489427a9d5"
+    },
+    {
+      "path": "square/yunara.png",
+      "sha256": "1502b9641f838af84749a8b10db447942fa8f1661c1fc9c3d43330489427a9d5"
+    },
+    {
+      "path": "round/yuumi.png",
+      "sha256": "9248a1b8e976b3bc1c060c000cee8ec11d045a4dfc92ba6e941259ee2d475f4d"
+    },
+    {
+      "path": "square/yuumi.png",
+      "sha256": "63283c06c2b3a4873a83cb9d00b2ee5892f7bcd7cd009fd8b6ff893f92138b9e"
+    },
+    {
+      "path": "round/zac.png",
+      "sha256": "87c6f25ae8ba44d8eb24373a7f3955ec9c7a0dd1ce6cc44929b703d8e2a4a5ad"
+    },
+    {
+      "path": "square/zac.png",
+      "sha256": "be2426155e937aa048cd22cab2342dd7ecbc591a90c5417d0bd3759ab5876aa6"
+    },
+    {
+      "path": "round/zed.png",
+      "sha256": "dd6e968c699ac019152b1d9b57b3b326c63426f3cf40f32aec8bde81ab79b80a"
+    },
+    {
+      "path": "square/zed.png",
+      "sha256": "3ad3e956e9ad5ca3127d8f685faf69d4251fb726e9b4f0be989764f0027e9c5f"
+    },
+    {
+      "path": "round/zeri.png",
+      "sha256": "3bff4efada3dd41e9ff4eed2c39b0b58574b74ede4557acbd30df1cddd696c6e"
+    },
+    {
+      "path": "square/zeri.png",
+      "sha256": "5fc4e7ed3b8184495375ea0b8e35a625521cddc7d17d1d6e30e13b683b36100c"
+    },
+    {
+      "path": "round/ziggs.png",
+      "sha256": "0d1c08d0a10bb967673f69aa1421474a253c937e7ca4c0cc6678a54478cf8c1b"
+    },
+    {
+      "path": "square/ziggs.png",
+      "sha256": "cc3ea57671db30642002b5c36c0a6c851aacb7b2d6a5af10069f9f00b00775a9"
+    },
+    {
+      "path": "round/zilean.png",
+      "sha256": "e34b28ff594c4bb1ed690b25a736f72cf55817a4fa55767f975011eedce629af"
+    },
+    {
+      "path": "square/zilean.png",
+      "sha256": "07c45f7285e5d741f17ebdc07889971c46c67f09846fdb9a3f0f0123aedd8850"
+    },
+    {
+      "path": "round/zoe.png",
+      "sha256": "2c43a4d0730a825c78922e7fc4b8de5b3f29e8eb1c0b2b5b82e3a3096f97d675"
+    },
+    {
+      "path": "square/zoe.png",
+      "sha256": "2413cb98c5f863b8570a012e1927e4908ee78be0f7619ab3ce471e8c7da56bb2"
+    },
+    {
+      "path": "round/zyra.png",
+      "sha256": "68d720b6b11e2a16020b7333f7b7cfec2b89facdeb3cabb26800b5e2c322e109"
+    },
+    {
+      "path": "square/zyra.png",
+      "sha256": "9993a6caf52f955ad41077e56b56f2472c07c1a589fb4d1c66097ddf775feda4"
+    },
+    {
+      "path": "player_matching_mask.png",
+      "sha256": "0d25be9d757e39eec619b3d2f9b964a82b1a263c75874ef6318be35fb80d5f24"
+    },
+    {
+      "path": "postgame_ban_visibility_mask.png",
+      "sha256": "73849fdcb2ac47b7a332325506702b7649ea40fa5fd23119289a2df075a044cc"
+    },
+    {
+      "path": "empty_ban_template.png",
+      "sha256": "707c3565b4551503d0e818957c09026a75802e6fd0d7d69f5957bd750971db5a"
+    }
+  ],
+  "features_sha256": "cfeda7ba1638443bcfda649a92edbf409fd16a5d1da2a54e9835bb65c152fff9"
+}

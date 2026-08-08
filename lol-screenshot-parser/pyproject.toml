@@ -29,6 +29,14 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["lol_screenshot_parser*"]
 
+[tool.setuptools.package-data]
+lol_screenshot_parser = [
+    "assets/champions/*/*.json",
+    "assets/champions/*/*.npz",
+    "assets/champions/*/*.png",
+    "assets/champions/*/*/*.png",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
