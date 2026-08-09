@@ -1,5 +1,13 @@
-import { isJsonObject, normalizeParserResult } from './types';
-import type { JsonObject, ParserResult } from './types';
+import {
+  isJsonObject,
+  normalizeDraftIdentityEnrichment,
+  normalizeParserResult,
+} from './types';
+import type {
+  DraftIdentityEnrichment,
+  JsonObject,
+  ScreenshotParserResult,
+} from './types';
 
 export type ParserJobStatus =
   | 'queued'
@@ -13,8 +21,9 @@ export type ParserJobState = {
   status: ParserJobStatus;
   queuePosition: number | null;
   error?: string | null;
-  result?: ParserResult | null;
+  result?: ScreenshotParserResult | null;
   diagnostics?: JsonObject | null;
+  identityEnrichment?: DraftIdentityEnrichment;
   createdAt?: string;
 };
 
@@ -65,7 +74,7 @@ export function normalizeParserJob(value: unknown): ParserJobState | null {
     return null;
   }
 
-  let result: ParserResult | null | undefined;
+  let result: ScreenshotParserResult | null | undefined;
   if (record.result === null) result = null;
   else if (record.result !== undefined) {
     result = normalizeParserResult(record.result);
@@ -79,6 +88,15 @@ export function normalizeParserJob(value: unknown): ParserJobState | null {
     diagnostics = record.diagnostics;
   }
 
+  let identityEnrichment: DraftIdentityEnrichment | undefined;
+  if (record.identityEnrichment !== undefined) {
+    const normalized = normalizeDraftIdentityEnrichment(
+      record.identityEnrichment,
+    );
+    if (!normalized) return null;
+    identityEnrichment = normalized;
+  }
+
   return {
     jobId: record.jobId,
     status: record.status as ParserJobStatus,
@@ -89,6 +107,7 @@ export function normalizeParserJob(value: unknown): ParserJobState | null {
       : {}),
     ...(result !== undefined ? { result } : {}),
     ...(diagnostics !== undefined ? { diagnostics } : {}),
+    ...(identityEnrichment ? { identityEnrichment } : {}),
     ...(typeof record.createdAt === 'string'
       ? { createdAt: record.createdAt }
       : {}),

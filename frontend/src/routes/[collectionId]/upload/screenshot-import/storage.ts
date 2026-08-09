@@ -1,8 +1,17 @@
 import { DEFAULT_TEAM_NAMES, createDefaultConfig } from './domain';
-import { isJsonObject, normalizeParserResult } from './types';
+import {
+  isJsonObject,
+  normalizeDraftIdentityEnrichment,
+  normalizeParserResult,
+} from './types';
 import type {
+  DraftIdentityEnrichment,
+  DraftRowResolution,
   JsonObject,
+  PhysicalTeam,
+  RowId,
   ParserResult,
+  ScreenshotDraftResult,
   PlayerRow,
   ScreenshotConfig,
   ScreenshotEntry,
@@ -15,6 +24,30 @@ const DB_VERSION = 1;
 const DB_STORE = 'screenshots';
 
 let db: IDBDatabase | null = null;
+
+export function samePersistedParserDraft(params: {
+  persistedJobId: string | null | undefined;
+  persistedDraft: unknown;
+  serverJobId: string | null | undefined;
+  serverDraft: unknown;
+}): boolean {
+  if (
+    !params.persistedJobId ||
+    params.persistedJobId !== params.serverJobId ||
+    !params.persistedDraft ||
+    !params.serverDraft
+  ) {
+    return false;
+  }
+  try {
+    return (
+      JSON.stringify(params.persistedDraft) ===
+      JSON.stringify(params.serverDraft)
+    );
+  } catch {
+    return false;
+  }
+}
 
 type ScreenshotMeta = {
   index: number;
@@ -32,6 +65,13 @@ export type LightScreenshotImportState = {
   firstBloodId: string | null;
   config: ScreenshotConfig;
   screenshots: Array<ScreenshotEntry | null>;
+  parserJobId?: string | null;
+  parserDraft?: ScreenshotDraftResult | null;
+  identityEnrichment?: DraftIdentityEnrichment | null;
+  draftResolutions?: Record<RowId, DraftRowResolution>;
+  draftTeam1Side?: 'Blue Side' | 'Red Side' | null;
+  draftAssignmentConfirmed?: boolean;
+  draftBanResolutions?: Record<PhysicalTeam, Array<string | null | undefined>>;
 };
 
 export type RestoredScreenshotImportState = {
@@ -44,6 +84,13 @@ export type RestoredScreenshotImportState = {
   firstBloodId?: string | null;
   config?: ScreenshotConfig;
   screenshots?: Array<ScreenshotEntry | null>;
+  parserJobId?: string;
+  parserDraft?: ScreenshotDraftResult;
+  identityEnrichment?: DraftIdentityEnrichment;
+  draftResolutions?: Record<RowId, DraftRowResolution>;
+  draftTeam1Side?: 'Blue Side' | 'Red Side' | null;
+  draftAssignmentConfirmed?: boolean;
+  draftBanResolutions?: Record<PhysicalTeam, Array<string | null | undefined>>;
 };
 
 const openDB = (): Promise<IDBDatabase> => {
@@ -123,7 +170,24 @@ export function persistLightScreenshotImportState(
   if (typeof localStorage === 'undefined') return;
   try {
     const payload = {
+      version: 2,
       parserResult: state.parserResult,
+      parserJobId: state.parserJobId ?? null,
+      parserDraft: state.parserDraft ?? null,
+      identityEnrichment: state.identityEnrichment ?? null,
+      draftResolutions: state.draftResolutions ?? null,
+      draftTeam1Side: state.draftTeam1Side ?? null,
+      draftAssignmentConfirmed: state.draftAssignmentConfirmed ?? false,
+      draftBanResolutions: state.draftBanResolutions
+        ? Object.fromEntries(
+            (['team1', 'team2'] as const).map((team) => [
+              team,
+              state.draftBanResolutions?.[team].map((ban) =>
+                ban === undefined ? '__UNRESOLVED__' : ban,
+              ),
+            ]),
+          )
+        : null,
       players: state.players,
       teamNames: state.teamNames,
       teamDisplayNames: state.teamDisplayNames,
@@ -189,7 +253,38 @@ export async function restoreScreenshotImportState(params: {
 
   const parserResult = normalizeParserResult(cached.parserResult);
   if (parserResult) {
-    restored.parserResult = parserResult;
+    if (parserResult.result_kind !== 'screenshot_draft') {
+      restored.parserResult = parserResult;
+    }
+  }
+  const parserDraft = normalizeParserResult(cached.parserDraft);
+  if (
+    parserDraft?.result_kind === 'screenshot_draft' &&
+    typeof cached.parserJobId === 'string' &&
+    cached.parserJobId.trim()
+  ) {
+    restored.parserJobId = cached.parserJobId;
+    restored.parserDraft = parserDraft;
+    const enrichment = normalizeDraftIdentityEnrichment(
+      cached.identityEnrichment,
+    );
+    if (enrichment) restored.identityEnrichment = enrichment;
+    const resolutions = restoreDraftResolutions(
+      cached.draftResolutions,
+      new Set(parserDraft.rows.map((row) => row.row_id)),
+    );
+    if (resolutions) restored.draftResolutions = resolutions;
+    if (
+      cached.draftTeam1Side === null ||
+      cached.draftTeam1Side === 'Blue Side' ||
+      cached.draftTeam1Side === 'Red Side'
+    ) {
+      restored.draftTeam1Side = cached.draftTeam1Side;
+    }
+    restored.draftAssignmentConfirmed =
+      cached.draftAssignmentConfirmed === true;
+    const bans = restoreDraftBans(cached.draftBanResolutions);
+    if (bans) restored.draftBanResolutions = bans;
   }
   const cachedPlayers = Array.isArray(cached.players) ? cached.players : [];
   const restoredPlayers = cachedPlayers
@@ -312,8 +407,71 @@ const toPlayerRow = (value: unknown): PlayerRow | null => {
     cs: value.cs,
     gold: value.gold,
     damage: value.damage,
+    selectedPuuid:
+      value.selectedPuuid === null || typeof value.selectedPuuid === 'string'
+        ? value.selectedPuuid
+        : undefined,
   };
 };
+
+function restoreDraftResolutions(
+  value: unknown,
+  expectedRowIds: Set<RowId>,
+): Record<RowId, DraftRowResolution> | null {
+  if (!isJsonObject(value)) return null;
+  const restored: Partial<Record<RowId, DraftRowResolution>> = {};
+  for (const [rowId, candidate] of Object.entries(value)) {
+    if (!expectedRowIds.has(rowId as RowId) || !isJsonObject(candidate)) {
+      return null;
+    }
+    const placement = candidate.placement;
+    if (
+      candidate.rowId !== rowId ||
+      typeof candidate.displayName !== 'string' ||
+      !isJsonObject(placement) ||
+      (placement.physicalTeam !== 'team1' &&
+        placement.physicalTeam !== 'team2') ||
+      typeof placement.slot !== 'number' ||
+      !Number.isInteger(placement.slot) ||
+      placement.slot < 0 ||
+      placement.slot > 4 ||
+      (candidate.selectedPuuid !== null &&
+        typeof candidate.selectedPuuid !== 'string') ||
+      (candidate.champion !== null && typeof candidate.champion !== 'string') ||
+      typeof candidate.nameConfirmed !== 'boolean'
+    ) {
+      return null;
+    }
+    restored[rowId as RowId] = candidate as unknown as DraftRowResolution;
+  }
+  return Object.keys(restored).length === expectedRowIds.size
+    ? (restored as Record<RowId, DraftRowResolution>)
+    : null;
+}
+
+function restoreDraftBans(
+  value: unknown,
+): Record<PhysicalTeam, Array<string | null | undefined>> | null {
+  if (!isJsonObject(value)) return null;
+  const result = {} as Record<PhysicalTeam, Array<string | null | undefined>>;
+  for (const team of ['team1', 'team2'] as const) {
+    const bans = value[team];
+    if (
+      !Array.isArray(bans) ||
+      bans.length !== 5 ||
+      !bans.every(
+        (ban) =>
+          ban === null || ban === '__UNRESOLVED__' || typeof ban === 'string',
+      )
+    ) {
+      return null;
+    }
+    result[team] = bans.map((ban) =>
+      ban === '__UNRESOLVED__' ? undefined : (ban as string | null),
+    );
+  }
+  return result;
+}
 
 const isTeamNames = (value: unknown): value is Record<TeamSide, string> =>
   isJsonObject(value) &&

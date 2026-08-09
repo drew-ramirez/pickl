@@ -11,6 +11,9 @@ import type {
   JsonObject,
   JsonValue,
   ParserResult,
+  ScreenshotDraftResult,
+  ScreenshotParserResult,
+  DraftIdentityEnrichment,
   PlayerRow,
   TeamObjectives,
   TeamSide,
@@ -26,12 +29,26 @@ export type HydratedParserState = {
 };
 
 export function hydrateFromParser(params: {
-  payload: ParserResult;
+  payload: ScreenshotParserResult;
   uuid: () => string;
   currentTeamObjectives: Record<TeamSide, TeamObjectives>;
+  identityEnrichment?: DraftIdentityEnrichment | null;
 }): HydratedParserState {
-  const { payload, uuid, currentTeamObjectives } = params;
-  const template = createEmptyPlayers(uuid);
+  const { payload, currentTeamObjectives } = params;
+  if (payload.result_kind === 'screenshot_draft') {
+    return hydrateDraftFromParser({
+      payload,
+      currentTeamObjectives,
+      identityEnrichment: params.identityEnrichment,
+    });
+  }
+  let legacyRowIndex = 0;
+  const template = createEmptyPlayers(() => {
+    const side = legacyRowIndex < 5 ? 'blue' : 'red';
+    const slot = legacyRowIndex % 5;
+    legacyRowIndex += 1;
+    return `legacy-${side}:${slot}`;
+  });
   const names = { ...DEFAULT_TEAM_NAMES };
   const displayNames: Record<TeamSide, string> = { ...DEFAULT_TEAM_NAMES };
   const teams = payload.teams ?? [];
@@ -74,7 +91,7 @@ export function hydrateFromParser(params: {
           ? String(value)
           : '';
       const row = {
-        id: uuid(),
+        id: `legacy-${side}:${slotIndex}`,
         team: side,
         slot: slotIndex + 1,
         champion: entry.champion ?? '',
@@ -96,5 +113,113 @@ export function hydrateFromParser(params: {
     assignments: statAssignments,
     objectives: objectivesDraft,
     bans: bansDraft,
+  };
+}
+
+function hydrateDraftFromParser(params: {
+  payload: ScreenshotDraftResult;
+  currentTeamObjectives: Record<TeamSide, TeamObjectives>;
+  identityEnrichment?: DraftIdentityEnrichment | null;
+}): HydratedParserState {
+  const { payload, currentTeamObjectives, identityEnrichment } = params;
+  const team1Side =
+    payload.orientation.team1_side === 'Red Side' ? 'red' : 'blue';
+  const sideForPhysical = (physicalTeam: 'team1' | 'team2'): TeamSide =>
+    physicalTeam === 'team1'
+      ? team1Side
+      : team1Side === 'blue'
+        ? 'red'
+        : 'blue';
+  const players: PlayerRow[] = [];
+  const assignments: Record<string, JsonObject> = {};
+  for (const observation of payload.rows) {
+    const team = sideForPhysical(observation.physical_team);
+    const stats = clonePayload(observation.stats);
+    const combat = isJsonObject(stats.combat) ? stats.combat : {};
+    const income = isJsonObject(stats.income_and_minions)
+      ? stats.income_and_minions
+      : {};
+    const damage = isJsonObject(stats.damage_dealt) ? stats.damage_dealt : {};
+    const candidatePuuid =
+      identityEnrichment?.byRowId[observation.row_id]?.suggestedPuuid ?? null;
+    const identity = candidatePuuid
+      ? identityEnrichment?.options.find(
+          (option) => option.puuid === candidatePuuid,
+        )
+      : null;
+    const champion =
+      observation.champion_match?.status === 'accepted' &&
+      typeof observation.champion_match.champion === 'string'
+        ? observation.champion_match.champion
+        : '';
+    const summoner =
+      identity?.riotId || observation.observed_name.value?.trim() || '';
+    const text = (value: JsonValue | undefined) =>
+      typeof value === 'string' || typeof value === 'number'
+        ? String(value)
+        : '';
+    const row: PlayerRow = {
+      id: observation.row_id,
+      team,
+      slot: observation.slot + 1,
+      champion,
+      summoner,
+      kda: text(combat.kda),
+      cs: text(income.minions_killed),
+      gold: text(income.gold_earned),
+      damage: text(damage.total_to_champions),
+      selectedPuuid: candidatePuuid,
+    };
+    players.push(row);
+    assignments[row.id] = {
+      ...stats,
+      team: team === 'blue' ? 'Blue Side' : 'Red Side',
+      summoner,
+      champion: champion || null,
+    };
+  }
+  players.sort(
+    (left, right) =>
+      TEAM_ORDER.indexOf(left.team) - TEAM_ORDER.indexOf(right.team) ||
+      left.slot - right.slot,
+  );
+
+  const objectives = createDefaultObjectives();
+  const bans: Record<TeamSide, string[]> = {
+    blue: Array(5).fill(''),
+    red: Array(5).fill(''),
+  };
+  for (const physicalTeam of ['team1', 'team2'] as const) {
+    const side = sideForPhysical(physicalTeam);
+    const teamValue = payload.physical_teams[physicalTeam];
+    const team = isJsonObject(teamValue) ? teamValue : {};
+    const objectiveValues = Array.isArray(team.objectives_from_scoreboard_order)
+      ? team.objectives_from_scoreboard_order.map((value) =>
+          typeof value === 'number' ? value : undefined,
+        )
+      : undefined;
+    objectives[side] = objectiveValues
+      ? objectivesArrayToRecord(objectiveValues as number[])
+      : currentTeamObjectives[side];
+    if (Array.isArray(team.bans)) {
+      const teamBans = team.bans;
+      bans[side] = Array.from({ length: 5 }, (_, index) => {
+        const match = teamBans[index];
+        return isJsonObject(match) &&
+          match.status === 'accepted' &&
+          typeof match.champion === 'string'
+          ? match.champion
+          : '';
+      });
+    }
+  }
+
+  return {
+    players,
+    teamNames: { ...DEFAULT_TEAM_NAMES },
+    displayNames: { ...DEFAULT_TEAM_NAMES },
+    assignments,
+    objectives,
+    bans,
   };
 }

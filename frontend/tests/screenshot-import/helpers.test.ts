@@ -76,6 +76,8 @@ describe('screenshot import helpers', () => {
 
     expect(hydrated.players[0].summoner).toBe('Blue Mid');
     expect(hydrated.players[5].summoner).toBe('Red Top');
+    expect(hydrated.players[0].id).toBe('legacy-blue:0');
+    expect(hydrated.players[5].id).toBe('legacy-red:0');
     expect(hydrated.objectives.blue.towers).toBe('1');
     expect(hydrated.objectives.red).toEqual(teamObjectives.red);
     expect(hydrated.assignments[hydrated.players[0].id].champion).toBe('Ahri');
