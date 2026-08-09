@@ -213,6 +213,19 @@ function teamFromRaw(teamRaw: any, minutes: number): TeamSummary {
       team: playerSide,
       summoner: p.summoner ?? '',
       champion: p.champion ?? '',
+      ...(p.identity &&
+      typeof p.identity === 'object' &&
+      typeof p.identity.puuid === 'string'
+        ? {
+            identity: {
+              puuid: p.identity.puuid,
+              riotId: String(p.identity.riotId ?? ''),
+              gameName: String(p.identity.gameName ?? ''),
+              tagLine: String(p.identity.tagLine ?? ''),
+              platformId: String(p.identity.platformId ?? ''),
+            },
+          }
+        : {}),
       k,
       d,
       a,

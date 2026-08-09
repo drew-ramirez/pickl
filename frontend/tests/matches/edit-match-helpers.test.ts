@@ -159,6 +159,20 @@ describe('edit match helpers', () => {
       blue: team('Blue Side', 'Blue Side'),
       red: team('Red Side', 'Red Side'),
     };
+    const identifiedBlue = player(
+      'blue-1',
+      'Blue Side',
+      1,
+      'Blue Player',
+      'Ahri',
+    );
+    identifiedBlue.identity = {
+      puuid: 'blue-puuid',
+      riotId: 'Blue Player#NA1',
+      gameName: 'Blue Player',
+      tagLine: 'NA1',
+      platformId: 'NA1',
+    };
 
     const payload = buildMatchEditPayload({
       rawGame: {
@@ -191,7 +205,7 @@ describe('edit match helpers', () => {
       },
       currentMatch,
       players: [
-        player('blue-1', 'Blue Side', 1, 'Blue Player', 'Ahri'),
+        identifiedBlue,
         player(
           'red-1',
           'Red Side',
@@ -213,6 +227,9 @@ describe('edit match helpers', () => {
       24000,
     );
     expect(payload.teams[0].players[0].combat.first_blood).toBe(true);
+    expect(payload.teams[0].players[0].identity).toEqual(
+      identifiedBlue.identity,
+    );
     expect(payload.teams[1].players[0].combat.first_blood).toBe(false);
     expect(payload.teams[0].objectives_from_scoreboard_order).toEqual([
       4, 1, 0, 2, 1, 0,

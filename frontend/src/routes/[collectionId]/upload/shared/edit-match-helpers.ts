@@ -90,6 +90,7 @@ export function buildPlayerStatAssignments(players: EditableMatchPlayer[]) {
         team: p.team,
         summoner: p.summoner,
         champion: p.champion,
+        ...(p.identity ? { identity: { ...p.identity } } : {}),
         combat: {
           kda: combat.kda,
           largest_killing_spree: toNumber(combat.largestKillingSpree),

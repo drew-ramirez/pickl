@@ -2,6 +2,14 @@
 // may depreciate later
 export type Side = 'Blue Side' | 'Red Side';
 
+export interface GamePlayerIdentitySnapshot {
+  puuid: string;
+  riotId: string;
+  gameName: string;
+  tagLine: string;
+  platformId: string;
+}
+
 export type ObjectiveKind =
   | 'towers'
   | 'inhibitors'
@@ -75,6 +83,7 @@ export interface PlayerLine {
   team: Side;
   summoner: string;
   champion: string;
+  identity?: GamePlayerIdentitySnapshot;
   k: number;
   d: number;
   a: number;
