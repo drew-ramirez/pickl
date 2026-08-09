@@ -48,6 +48,23 @@ describe('workspace shell scope labels', () => {
     );
   });
 
+  it('does not invent a main stage for tournaments whose games have no stage', () => {
+    expect(
+      buildTournamentScopes([
+        {
+          tournamentId: 'tiewhy-customs-draft-2025',
+          name: 'Tiewhy Customs Draft 2025',
+          stages: [],
+        },
+      ]),
+    ).toEqual([
+      {
+        value: 'tournament:tiewhy-customs-draft-2025',
+        label: 'Tiewhy Customs Draft 2025',
+      },
+    ]);
+  });
+
   it("keeps tournament scope when navigating back from Pick'Ems to dashboard pages", () => {
     const tournaments = [
       {

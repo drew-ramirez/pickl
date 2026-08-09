@@ -309,9 +309,14 @@ export function buildTournamentScopes(
 ): ScopeOption[] {
   const scopes: ScopeOption[] = [];
   for (const tournament of tournaments) {
-    const stages = tournament.stages?.length
-      ? tournament.stages
-      : [{ stageId: 'main', name: 'Main Stage' }];
+    const stages = tournament.stages ?? [];
+    if (!stages.length) {
+      scopes.push({
+        value: `tournament:${tournament.tournamentId}`,
+        label: tournament.name,
+      });
+      continue;
+    }
     for (const stage of stages) {
       const value = `tournament:${tournament.tournamentId}:${stage.stageId}`;
       scopes.push({

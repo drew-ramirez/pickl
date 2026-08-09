@@ -50,8 +50,9 @@ def test_health_endpoint():
 
 
 def test_run_missing_config():
-    response = _client().post("/run", files=_image_files())
-    assert response.status_code == 422
+    response = _client().post("/run", files=_image_files(count=3))
+    assert response.status_code == 400
+    assert response.json()["detail"] == "exactly four images are required"
 
 
 def test_run_invalid_config_json():
@@ -65,10 +66,12 @@ def test_run_invalid_config_json():
 
 
 def test_run_invalid_file_type():
+    files = _image_files(count=3)
+    files.append(("images[]", ("stats.txt", b"not an image", "text/plain")))
     response = _client().post(
         "/run",
         data={"config": _config_payload()},
-        files=[("images[]", ("stats.txt", b"not an image", "text/plain"))],
+        files=files,
     )
     assert response.status_code == 400
     assert response.json()["detail"] == "invalid image extension"
@@ -79,7 +82,7 @@ def test_run_oversized_file(monkeypatch):
     response = _client().post(
         "/run",
         data={"config": _config_payload()},
-        files=_image_files(),
+        files=_image_files(count=4),
     )
     assert response.status_code == 413
     assert response.json()["detail"] == "image upload is too large"
@@ -109,3 +112,24 @@ def test_run_successful_multipart_parse(monkeypatch):
     assert calls["team1_side"] == "Blue Side"
     assert calls["nameorder"] is True
     assert calls["debug_options"] is None
+
+
+def test_run_successful_configless_draft(monkeypatch):
+    parsed = {
+        "schema_version": 1,
+        "result_kind": "screenshot_draft",
+        "rows": [],
+    }
+    calls = {}
+
+    def fake_parse(images_dir, cfg=None, *, nameorder=False, debug_options=None):
+        calls["config"] = cfg
+        calls["nameorder"] = nameorder
+        return parsed
+
+    monkeypatch.setattr(api_server, "parse_images_folder", fake_parse)
+    response = _client().post("/run", files=_image_files(count=4))
+
+    assert response.status_code == 200
+    assert response.json() == parsed
+    assert calls == {"config": None, "nameorder": True}

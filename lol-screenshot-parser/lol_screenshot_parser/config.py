@@ -56,7 +56,7 @@ def load_config_file(path: str | Path) -> ParseConfig:
         raise ConfigError("Config file must contain valid JSON.") from exc
 
 
-def load_config(path: Optional[str], args) -> ParseConfig:
+def load_config(path: Optional[str], args) -> Optional[ParseConfig]:
     roster: List[PlayerMap] = []
     blue_bans: List[str | None] | None = None
     red_bans: List[str | None] | None = None
@@ -79,6 +79,11 @@ def load_config(path: Optional[str], args) -> ParseConfig:
             js = json.load(f)
         roster = [PlayerMap(**p) for p in js]
 
+    has_cli_config = bool(
+        path or args.roster_file or args.blue_bans or args.red_bans or team1_side
+    )
+    if not roster and not has_cli_config:
+        return None
     if not roster:
         raise ConfigError(
             "Roster missing. Provide --config with 'roster' or --roster-file."
@@ -87,7 +92,11 @@ def load_config(path: Optional[str], args) -> ParseConfig:
     return ParseConfig(team1_side, blue_bans, red_bans, roster)
 
 
-def config_from_payload(config: ParseConfig | Dict[str, Any] | str | Path) -> ParseConfig:
+def config_from_payload(
+    config: ParseConfig | Dict[str, Any] | str | Path | None,
+) -> Optional[ParseConfig]:
+    if config is None:
+        return None
     if isinstance(config, ParseConfig):
         return config
     if isinstance(config, (str, Path)):

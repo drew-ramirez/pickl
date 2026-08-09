@@ -108,6 +108,29 @@ def _result_structure_issue(result: Optional[dict]) -> Optional[Dict[str, Any]]:
             "invalid",
             "The parser could not produce the public game result.",
         )
+    if result.get("result_kind") == "screenshot_draft":
+        rows = result.get("rows")
+        expected_ids = {
+            *(f"team1:{index}" for index in range(5)),
+            *(f"team2:{index}" for index in range(5)),
+        }
+        row_ids = {
+            row.get("row_id") for row in rows or [] if isinstance(row, dict)
+        }
+        if (
+            result.get("schema_version") != 1
+            or not isinstance(result.get("meta"), dict)
+            or not isinstance(result.get("physical_teams"), dict)
+            or not isinstance(rows, list)
+            or len(rows) != 10
+            or row_ids != expected_ids
+        ):
+            return _issue(
+                "OUTPUT_STRUCTURE_UNUSABLE",
+                "invalid",
+                "The screenshot draft does not contain ten unique physical rows.",
+            )
+        return None
     teams = result.get("teams")
     if not isinstance(result.get("meta"), dict) or not isinstance(teams, list) or len(teams) != 2:
         return _issue(
@@ -154,6 +177,68 @@ def _numeric_consistency_issues(
 ) -> list[Dict[str, Any]]:
     if not state.scoreboard or not isinstance(result, dict):
         return []
+    if result.get("result_kind") == "screenshot_draft":
+        issues = []
+        for physical_team in ("team1", "team2"):
+            rows = [
+                row
+                for row in result.get("rows", [])
+                if row.get("physical_team") == physical_team
+            ]
+            totals = result.get("physical_teams", {}).get(physical_team, {}).get("totals", {})
+            expected_kda = totals.get("kda")
+            actual_kda = _sum_player_kdas(
+                {"combat": row.get("stats", {}).get("combat", {})} for row in rows
+            )
+            if (
+                isinstance(expected_kda, list)
+                and len(expected_kda) == 3
+                and all(isinstance(value, int) for value in expected_kda)
+                and actual_kda is not None
+                and tuple(expected_kda) != actual_kda
+            ):
+                issues.append(
+                    _issue(
+                        "NUMERIC_CONSISTENCY_FAILED",
+                        "review",
+                        f"{physical_team} mapped player KDA does not match its scoreboard total.",
+                        page="stats1",
+                        details={
+                            "check": "physical_team_kda",
+                            "physical_team": physical_team,
+                            "scoreboard": expected_kda,
+                            "player_sum": list(actual_kda),
+                        },
+                    )
+                )
+            player_gold = [
+                row.get("stats", {})
+                .get("income_and_minions", {})
+                .get("gold_earned")
+                for row in rows
+            ]
+            expected_gold = totals.get("gold")
+            if (
+                isinstance(expected_gold, int)
+                and len(player_gold) == 5
+                and all(isinstance(value, int) for value in player_gold)
+                and sum(player_gold) != expected_gold
+            ):
+                issues.append(
+                    _issue(
+                        "NUMERIC_CONSISTENCY_FAILED",
+                        "review",
+                        f"{physical_team} mapped player gold does not match its scoreboard total.",
+                        page="stats3",
+                        details={
+                            "check": "physical_team_gold",
+                            "physical_team": physical_team,
+                            "scoreboard": expected_gold,
+                            "player_sum": sum(player_gold),
+                        },
+                    )
+                )
+        return issues
     result_teams = {
         team.get("name"): team
         for team in result.get("teams", [])
@@ -373,11 +458,17 @@ def build_quality_diagnostics(
             )
 
     meta = result.get("meta", {}) if isinstance(result, dict) else {}
-    for field, code, label in (
-        ("result", "META_WINNER_MISSING", "winner"),
+    is_draft = isinstance(result, dict) and result.get("result_kind") == "screenshot_draft"
+    meta_fields = [
+        (
+            "winner_physical_team" if is_draft else "result",
+            "META_WINNER_MISSING",
+            "winner",
+        ),
         ("date", "META_DATE_MISSING", "date"),
         ("game_time", "META_DURATION_MISSING", "duration"),
-    ):
+    ]
+    for field, code, label in meta_fields:
         if not meta.get(field):
             issues.append(
                 _issue(
@@ -386,6 +477,46 @@ def build_quality_diagnostics(
                     f"Match {label} could not be recovered from the scoreboard.",
                     page="scoreboard",
                     details={"field": field},
+                )
+            )
+
+    if is_draft:
+        orientation = result.get("orientation", {})
+        if orientation.get("status") != "resolved":
+            issues.append(
+                _issue(
+                    "ORIENTATION_UNRESOLVED",
+                    "review",
+                    "Team 1 must be assigned to Blue Side or Red Side during review.",
+                    page="scoreboard",
+                )
+            )
+        name_rows = [
+            row.get("row_id")
+            for row in result.get("rows", [])
+            if row.get("observed_name", {}).get("status") != "accepted"
+        ]
+        if name_rows:
+            issues.append(
+                _issue(
+                    "PLAYER_NAME_REVIEW",
+                    "review",
+                    "One or more OCR player names require confirmation.",
+                    page="scoreboard",
+                    details={"row_ids": name_rows},
+                )
+            )
+        assignment = result.get("stats_assignment", {})
+        if assignment.get("status") != "accepted":
+            issues.append(
+                _issue(
+                    "STATS_ASSIGNMENT_REVIEW",
+                    "review",
+                    "The selected stats-page mapping requires confirmation.",
+                    details={
+                        "review_reasons": assignment.get("review_reasons", []),
+                        "candidates": assignment.get("candidates", []),
+                    },
                 )
             )
 

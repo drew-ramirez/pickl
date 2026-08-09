@@ -372,6 +372,409 @@ def choose_hypothesis(
     return best
 
 
+def _build_column_buckets(state: PartialState) -> List[Dict[str, Any]]:
+    """Build the ten stats-page column observations without assigning identity."""
+    buckets: List[Dict[str, Any]] = [
+        {
+            "combat": {
+                "kda": None,
+                "largest_killing_spree": None,
+                "largest_multi_kill": None,
+                "crowd_control_score": None,
+                "first_blood": False,
+                "first_blood_kill": False,
+            },
+            "damage_dealt": {
+                "total_to_champions": None,
+                "physical_to_champions": None,
+                "magic_to_champions": None,
+                "true_to_champions": None,
+                "total_dealt": None,
+                "physical_dealt": None,
+                "magic_dealt": None,
+                "true_dealt": None,
+                "largest_critical_strike": None,
+                "total_damage_to_turrets": None,
+                "total_damage_to_objectives": None,
+            },
+            "damage_taken_and_healed": {
+                "damage_healed": None,
+                "damage_taken": None,
+                "physical_damage_taken": None,
+                "magic_damage_taken": None,
+                "true_damage_taken": None,
+                "self_mitigated_damage": None,
+            },
+            "vision": {
+                "vision_score": None,
+                "wards_placed": None,
+                "wards_destroyed": None,
+                "control_wards_purchased": None,
+            },
+            "income_and_minions": {
+                "gold_earned": None,
+                "gold_spent": None,
+                "minions_killed": None,
+                "neutral_minions_killed": None,
+                "neutral_minions_killed_in_team_jungle": None,
+                "neutral_minions_killed_in_enemy_jungle": None,
+            },
+            "misc": {
+                "towers_destroyed": None,
+                "inhibitors_destroyed": None,
+                "firstblood": False,
+            },
+        }
+        for _ in range(10)
+    ]
+
+    if state.stats1:
+        page = state.stats1
+        for index, value in enumerate(page.get("kda_str_str", [None] * 10)):
+            buckets[index]["combat"]["kda"] = value
+        fields = {
+            "largest_spree": ("combat", "largest_killing_spree"),
+            "largest_multi": ("combat", "largest_multi_kill"),
+            "cc_score": ("combat", "crowd_control_score"),
+            "tdtc": ("damage_dealt", "total_to_champions"),
+            "phys_to_champ": ("damage_dealt", "physical_to_champions"),
+            "magic_to_champ": ("damage_dealt", "magic_to_champions"),
+            "true_to_champ": ("damage_dealt", "true_to_champions"),
+            "total_dealt": ("damage_dealt", "total_dealt"),
+            "phys_dealt": ("damage_dealt", "physical_dealt"),
+            "magic_dealt": ("damage_dealt", "magic_dealt"),
+            "true_dealt": ("damage_dealt", "true_dealt"),
+            "largest_critical_strike": ("damage_dealt", "largest_critical_strike"),
+        }
+        for key, (section, field) in fields.items():
+            for index, value in enumerate(page.get(key, [None] * 10)):
+                buckets[index][section][field] = value
+        for index, value in enumerate(page.get("first_blood", [False] * 10)):
+            first_blood = bool(value)
+            buckets[index]["combat"]["first_blood"] = first_blood
+            buckets[index]["combat"]["first_blood_kill"] = first_blood
+            buckets[index]["misc"]["firstblood"] = first_blood
+
+    if state.stats2:
+        page = state.stats2
+        for key in ("total_damage_to_turrets", "total_damage_to_objectives"):
+            for index, value in enumerate(page.get(key, [None] * 10)):
+                buckets[index]["damage_dealt"][key] = value
+        for key in (
+            "largest_critical_strike",
+            "damage_healed",
+            "damage_taken",
+            "physical_damage_taken",
+            "magic_damage_taken",
+            "true_damage_taken",
+            "self_mitigated_damage",
+        ):
+            for index, value in enumerate(page.get(key, [None] * 10)):
+                if key == "largest_critical_strike":
+                    if buckets[index]["damage_dealt"][key] is None and value is not None:
+                        buckets[index]["damage_dealt"][key] = value
+                else:
+                    buckets[index]["damage_taken_and_healed"][key] = value
+
+    if state.stats3:
+        page = state.stats3
+        for key in (
+            "vision_score",
+            "wards_placed",
+            "wards_destroyed",
+            "control_wards_purchased",
+        ):
+            for index, value in enumerate(page.get(key, [None] * 10)):
+                buckets[index]["vision"][key] = value
+        for key in (
+            "gold_earned",
+            "gold_spent",
+            "minions_killed",
+            "neutral_minions_killed",
+            "neutral_minions_killed_in_team_jungle",
+            "neutral_minions_killed_in_enemy_jungle",
+        ):
+            for index, value in enumerate(page.get(key, [None] * 10)):
+                buckets[index]["income_and_minions"][key] = value
+        for key in ("towers_destroyed", "inhibitors_destroyed"):
+            for index, value in enumerate(page.get(key, [None] * 10)):
+                buckets[index]["misc"][key] = value
+    return buckets
+
+
+def _physical_rows(scoreboard: Dict[str, Any], physical_team: str) -> List[Dict[str, Any]]:
+    rows = scoreboard.get("rows", [])
+    selected = [
+        row
+        for index, row in enumerate(rows)
+        if isinstance(row, dict)
+        and row.get("physical_team", "team1" if index < 5 else "team2")
+        == physical_team
+    ]
+    return selected[:5]
+
+
+def _assign_physical_columns(
+    rows: List[Dict[str, Any]],
+    columns: List[int],
+    stats_kda: List[Optional[str]],
+    buckets: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    ranked: List[Tuple[int, Tuple[int, ...]]] = []
+    for permutation in itertools.permutations(columns):
+        total = 0
+        for slot, column in enumerate(permutation):
+            row = rows[slot] if slot < len(rows) else {}
+            target_kda = row.get("kda")
+            column_kda = stats_kda[column] if column < len(stats_kda) else None
+            if target_kda and column_kda:
+                total += levenshtein(
+                    str(target_kda).replace(" ", ""),
+                    str(column_kda).replace(" ", ""),
+                ) * 500
+            elif target_kda or column_kda:
+                total += 250
+            target_gold = row.get("gold")
+            target_cs = row.get("cs")
+            income = buckets[column]["income_and_minions"]
+            column_gold = income.get("gold_earned")
+            column_cs = income.get("minions_killed")
+            column_neutral = income.get("neutral_minions_killed")
+            if target_gold is not None and column_gold is not None:
+                total += min(1000, abs(int(target_gold) - int(column_gold)) // 25)
+            if target_cs is not None and column_cs is not None:
+                total += min(
+                    1000,
+                    abs(int(target_cs) - int(column_cs) - int(column_neutral or 0)) * 8,
+                )
+        ranked.append((total, permutation))
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    best_cost, best_permutation = ranked[0]
+    tied = len(ranked) > 1 and ranked[1][0] == best_cost
+    return {
+        "cost": best_cost,
+        "columns": list(best_permutation),
+        "tied": tied,
+        "runner_up_cost": ranked[1][0] if len(ranked) > 1 else None,
+    }
+
+
+def _choose_physical_layout(
+    state: PartialState, buckets: List[Dict[str, Any]]
+) -> Dict[str, Any]:
+    scoreboard = state.scoreboard or {}
+    stats_kda = (state.stats1 or {}).get("kda_str_str", [None] * 10)
+    candidates: List[Dict[str, Any]] = []
+    for layout_name, team1_columns, team2_columns in (
+        ("left=team1/right=team2", list(range(5)), list(range(5, 10))),
+        ("left=team2/right=team1", list(range(5, 10)), list(range(5))),
+    ):
+        assignments = {
+            "team1": _assign_physical_columns(
+                _physical_rows(scoreboard, "team1"), team1_columns, stats_kda, buckets
+            ),
+            "team2": _assign_physical_columns(
+                _physical_rows(scoreboard, "team2"), team2_columns, stats_kda, buckets
+            ),
+        }
+        kill_mismatch = 0
+        for physical_team in ("team1", "team2"):
+            expected = scoreboard.get(f"{physical_team}_kda", (None, None, None))
+            expected_kills = expected[0] if isinstance(expected, (list, tuple)) and expected else None
+            parsed_kills = [
+                parse_kills(stats_kda[column] if column < len(stats_kda) else None)
+                for column in assignments[physical_team]["columns"]
+            ]
+            if expected_kills is not None and all(value is not None for value in parsed_kills):
+                kill_mismatch += abs(int(expected_kills) - sum(int(value) for value in parsed_kills))
+        candidates.append(
+            {
+                "layout": layout_name,
+                "total_cost": sum(value["cost"] for value in assignments.values()),
+                "kill_mismatch": kill_mismatch,
+                "assignments": assignments,
+            }
+        )
+    candidates.sort(
+        key=lambda candidate: (
+            candidate["kill_mismatch"],
+            candidate["total_cost"],
+            candidate["layout"],
+        )
+    )
+    chosen = candidates[0]
+    layout_tie = len(candidates) > 1 and (
+        candidates[0]["kill_mismatch"], candidates[0]["total_cost"]
+    ) == (candidates[1]["kill_mismatch"], candidates[1]["total_cost"])
+    review_reasons = []
+    if state.stats1 is None:
+        review_reasons.append("stats_kda_missing")
+    if layout_tie:
+        review_reasons.append("layout_tie")
+    if any(value["tied"] for value in chosen["assignments"].values()):
+        review_reasons.append("row_assignment_tie")
+    if chosen["kill_mismatch"]:
+        review_reasons.append("team_kill_mismatch")
+    return {
+        "status": "review" if review_reasons else "accepted",
+        "chosen": chosen,
+        "candidates": candidates,
+        "review_reasons": review_reasons,
+    }
+
+
+def _compact_champion_match(value: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(value, dict):
+        return None
+    keys = (
+        "champion",
+        "status",
+        "score",
+        "margin",
+        "second_candidate",
+        "candidates",
+        "bbox",
+        "source",
+        "consensus_support",
+        "geometry_quality",
+        "profile_id",
+        "profile_hash",
+        "catalog_id",
+        "review_reason",
+    )
+    return {key: value.get(key) for key in keys if key in value}
+
+
+def to_draft_schema(
+    state: PartialState,
+    optional_config: Optional[ParseConfig] = None,
+) -> Dict[str, Any]:
+    """Project raw page observations into the versioned physical-row draft."""
+    if not state.scoreboard:
+        raise RuntimeError("Scoreboard page missing; cannot merge.")
+    scoreboard = state.scoreboard
+    rows = scoreboard.get("rows", [])
+    if len(rows) != 10:
+        raise ParserError("A screenshot draft requires exactly ten physical rows.")
+
+    buckets = _build_column_buckets(state)
+    layout = _choose_physical_layout(state, buckets)
+    chosen = layout["chosen"]
+    mapped_columns = {
+        team: chosen["assignments"][team]["columns"] for team in ("team1", "team2")
+    }
+    draft_rows: List[Dict[str, Any]] = []
+    for index, row in enumerate(rows):
+        physical_team = row.get("physical_team", "team1" if index < 5 else "team2")
+        slot = int(row.get("physical_slot", index % 5))
+        row_id = f"{physical_team}:{slot}"
+        column = mapped_columns[physical_team][slot]
+        observed_name = row.get("name_observation")
+        if not isinstance(observed_name, dict):
+            value = row.get("name")
+            observed_name = {
+                "raw": value or "",
+                "value": value,
+                "normalized": norm_text(str(value)) if value else "",
+                "confidence": None,
+                "status": "review" if value else "empty",
+                "bbox": None,
+            }
+        draft_rows.append(
+            {
+                "row_id": row_id,
+                "slot": slot,
+                "physical_team": physical_team,
+                "observed_name": observed_name,
+                "champion_match": _compact_champion_match(row.get("champion_match")),
+                "scoreboard": {
+                    "kda": row.get("kda"),
+                    "cs": row.get("cs"),
+                    "gold": row.get("gold"),
+                },
+                "stats_column": column,
+                "stats_assignment": {
+                    "status": layout["status"],
+                    "cost": chosen["assignments"][physical_team]["cost"],
+                    "tied": chosen["assignments"][physical_team]["tied"],
+                    "review_reasons": layout["review_reasons"],
+                },
+                "stats": buckets[column],
+            }
+        )
+
+    visual = scoreboard.get("visual_recognition", {})
+    meta = scoreboard.get("meta", {})
+    result_word = scoreboard.get("result_word", meta.get("result_word"))
+    winner_physical_team = scoreboard.get("winner_physical_team")
+    if winner_physical_team not in ("team1", "team2"):
+        winner_physical_team = (
+            "team1" if result_word == "Victory" else "team2"
+            if result_word == "Defeat"
+            else None
+        )
+    orientation_side = (
+        optional_config.team1_side
+        if optional_config and optional_config.team1_side in ("Blue Side", "Red Side")
+        else None
+    )
+    return {
+        "schema_version": 1,
+        "result_kind": "screenshot_draft",
+        "meta": {
+            "map": meta.get("map", "Summoner's Rift"),
+            "queue": meta.get("queue", "Custom"),
+            "game_time": meta.get("game_time"),
+            "date": meta.get("date"),
+            "game_id": meta.get("game_id"),
+            "result_word": result_word,
+            "winner_physical_team": winner_physical_team,
+        },
+        "orientation": {
+            "team1_side": orientation_side,
+            "status": "resolved" if orientation_side else "unresolved",
+            "source": "config" if orientation_side else None,
+        },
+        "physical_teams": {
+            "team1": {
+                "totals": {
+                    "kda": list(scoreboard.get("team1_kda", (None, None, None))),
+                    "gold": scoreboard.get("team1_gold"),
+                },
+                "objectives_from_scoreboard_order": scoreboard.get(
+                    "team1_objectives", scoreboard.get("team1_objs", [None] * 6)
+                ),
+                "bans": [
+                    _compact_champion_match(match)
+                    for match in visual.get("top_bans", [])
+                    if isinstance(match, dict)
+                ],
+            },
+            "team2": {
+                "totals": {
+                    "kda": list(scoreboard.get("team2_kda", (None, None, None))),
+                    "gold": scoreboard.get("team2_gold"),
+                },
+                "objectives_from_scoreboard_order": scoreboard.get(
+                    "team2_objectives", scoreboard.get("team2_objs", [None] * 6)
+                ),
+                "bans": [
+                    _compact_champion_match(match)
+                    for match in visual.get("bottom_bans", [])
+                    if isinstance(match, dict)
+                ],
+            },
+        },
+        "rows": draft_rows,
+        "stats_assignment": {
+            "status": layout["status"],
+            "chosen_layout": chosen,
+            "candidates": layout["candidates"],
+            "review_reasons": layout["review_reasons"],
+        },
+    }
+
+
 def to_schema(
     state: PartialState,
     cfg: ParseConfig,
@@ -380,7 +783,11 @@ def to_schema(
     if not state.scoreboard:
         raise RuntimeError("Scoreboard page missing; cannot merge.")
 
-    meta = state.scoreboard["meta"]
+    meta = {
+        key: value
+        for key, value in state.scoreboard["meta"].items()
+        if key != "result_word"
+    }
 
     # Raw column buckets (0..9 left toright)
     col_buckets: List[Dict[str, Any]] = [

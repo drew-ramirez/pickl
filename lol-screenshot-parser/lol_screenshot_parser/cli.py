@@ -5,7 +5,6 @@ from pathlib import Path
 
 from .config import load_config
 from .exceptions import ConfigError, ParserError
-from .models import ParseConfig
 from .parser import DebugOptions, timed_parse_images_folder_detailed
 
 
@@ -19,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--config", help="JSON config with team1_side, bans, roster.")
     ap.add_argument(
         "--team1-side",
-        default="Blue Side",
+        default=None,
         help="'Blue Side' or 'Red Side' (which is Team 1 in header).",
     )
     ap.add_argument("--blue-bans", help="Comma list")
@@ -63,7 +62,7 @@ def main() -> None:
     args = build_parser().parse_args()
 
     try:
-        cfg: ParseConfig = load_config(args.config, args)
+        cfg = load_config(args.config, args)
         debug_options = DebugOptions(
             enabled=args.debug,
             debug_dir=args.debug_dir,

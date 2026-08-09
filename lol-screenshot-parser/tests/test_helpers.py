@@ -7,12 +7,14 @@ np = pytest.importorskip("numpy")
 
 from lol_screenshot_parser.config import args_for_config, load_config, load_config_from_dict  # noqa: E402
 from lol_screenshot_parser.exceptions import ConfigError  # noqa: E402
+from lol_screenshot_parser.diagnostics import _numeric_consistency_issues  # noqa: E402
 from lol_screenshot_parser.layout import norm_text, rects_from_centers  # noqa: E402
 from lol_screenshot_parser.merge import (  # noqa: E402
     assignment_cost,
     assignment_cost_with_scoreboard_stats,
     parse_kills,
     sum_player_kdas,
+    to_draft_schema,
     to_schema,
 )
 from lol_screenshot_parser.models import ParseConfig, PartialState, PlayerMap  # noqa: E402
@@ -301,6 +303,94 @@ def test_largest_critical_strike_uses_stats1_before_stats2_fallback():
         player["damage_dealt"]["largest_critical_strike"]
         for player in parsed["teams"][1]["players"]
     ] == [10, 11, 12, 13, 14]
+
+
+@pytest.mark.unit
+def test_configless_draft_keeps_physical_rows_and_assigns_stats_columns():
+    rows = [
+        {
+            "row": index,
+            "physical_team": "team1" if index < 5 else "team2",
+            "physical_slot": index % 5,
+            "name": f"player{index}",
+            "name_observation": {
+                "raw": f" player{index} ",
+                "value": f"player{index}",
+                "normalized": f"player{index}",
+                "confidence": 95.0,
+                "status": "accepted",
+                "bbox": [10 + index, 20, 20 + index, 120],
+            },
+            "kda": f"{index}/1/2",
+            "cs": 100 + index,
+            "gold": 10_000 + index,
+            "champion_match": {
+                "champion": "Ahri",
+                "status": "accepted",
+                "score": 0.9,
+                "margin": 0.2,
+                "bbox": [index, 0, index + 1, 1],
+                "candidates": [],
+                "view_evidence": [{"large": "diagnostic-only"}],
+            },
+        }
+        for index in range(10)
+    ]
+    state = PartialState(
+        scoreboard={
+            "meta": {
+                "map": "Summoner's Rift",
+                "queue": "Custom",
+                "game_time": "31:02",
+                "date": "8/1/2026",
+                "game_id": None,
+                "result_word": "Victory",
+            },
+            "result_word": "Victory",
+            "winner_physical_team": "team1",
+            "rows": rows,
+            "team1_kda": (10, 5, 10),
+            "team2_kda": (35, 5, 10),
+            "team1_gold": 50_010,
+            "team2_gold": 50_035,
+            "team1_objectives": [1, 2, 3, 4, 5, 6],
+            "team2_objectives": [6, 5, 4, 3, 2, 1],
+            "visual_recognition": {"top_bans": [], "bottom_bans": []},
+        },
+        stats1={
+            "kda_str_str": [f"{index}/1/2" for index in range(5, 10)]
+            + [f"{index}/1/2" for index in range(5)]
+        },
+        stats3={
+            "gold_earned": [10_000 + index for index in range(5, 10)]
+            + [10_000 + index for index in range(5)],
+            "minions_killed": [100 + index for index in range(5, 10)]
+            + [100 + index for index in range(5)],
+        },
+    )
+
+    draft = to_draft_schema(state)
+
+    assert draft["schema_version"] == 1
+    assert draft["result_kind"] == "screenshot_draft"
+    assert draft["orientation"] == {
+        "team1_side": None,
+        "status": "unresolved",
+        "source": None,
+    }
+    assert [row["row_id"] for row in draft["rows"]] == [
+        *(f"team1:{index}" for index in range(5)),
+        *(f"team2:{index}" for index in range(5)),
+    ]
+    assert [row["stats_column"] for row in draft["rows"][:5]] == [5, 6, 7, 8, 9]
+    assert [row["stats_column"] for row in draft["rows"][5:]] == [0, 1, 2, 3, 4]
+    assert draft["rows"][0]["observed_name"]["raw"] == " player0 "
+    assert "view_evidence" not in draft["rows"][0]["champion_match"]
+    assert draft["meta"]["winner_physical_team"] == "team1"
+
+    draft["physical_teams"]["team1"]["totals"]["gold"] = 1
+    issues = _numeric_consistency_issues(state, draft)
+    assert any(issue["details"].get("check") == "physical_team_gold" for issue in issues)
 
 
 @pytest.mark.unit

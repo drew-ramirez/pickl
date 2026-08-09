@@ -11,7 +11,7 @@ from .champion_recognition import ChampionRecognizer
 from .diagnostics import build_quality_diagnostics
 from .exceptions import ParserError
 from .layout import Debugger
-from .merge import to_schema
+from .merge import to_draft_schema, to_schema
 from .models import ParseConfig, PartialState
 from .ocr_utils import OcrEngine, imread
 from .scoreboard import classify, parse_scoreboard
@@ -56,7 +56,7 @@ def _name_hints(files: list[Path], nameorder: bool) -> Dict[Path, str]:
 
 def parse_images_folder(
     images_dir: str | Path,
-    config: ParseConfig | Mapping[str, Any] | str | Path,
+    config: ParseConfig | Mapping[str, Any] | str | Path | None = None,
     *,
     nameorder: bool = False,
     debug_options: Optional[DebugOptions] = None,
@@ -78,7 +78,7 @@ def parse_images_folder(
 
 def parse_images_folder_detailed(
     images_dir: str | Path,
-    config: ParseConfig | Mapping[str, Any] | str | Path,
+    config: ParseConfig | Mapping[str, Any] | str | Path | None = None,
     *,
     nameorder: bool = False,
     debug_options: Optional[DebugOptions] = None,
@@ -132,7 +132,10 @@ def parse_images_folder_detailed(
 
         if kind == "scoreboard" and state.scoreboard is None:
             state.scoreboard = parse_scoreboard(
-                img, cfg.team1_side, dbg, champion_recognizer=recognizer
+                img,
+                cfg.team1_side if cfg is not None else None,
+                dbg,
+                champion_recognizer=recognizer,
             )
         elif kind == "stats1" and state.stats1 is None:
             state.stats1 = parse_stats1(img, dbg, ocr_engine)["stats1"]
@@ -141,7 +144,11 @@ def parse_images_folder_detailed(
         elif kind == "stats3" and state.stats3 is None:
             state.stats3 = parse_stats3(img, dbg, ocr_engine)["stats3"]
 
-    result = to_schema(state, cfg) if state.scoreboard is not None else None
+    result = (
+        (to_schema(state, cfg) if cfg is not None else to_draft_schema(state))
+        if state.scoreboard is not None
+        else None
+    )
     diagnostics = build_quality_diagnostics(state, page_sources, result)
     return {"result": result, "diagnostics": diagnostics}
 

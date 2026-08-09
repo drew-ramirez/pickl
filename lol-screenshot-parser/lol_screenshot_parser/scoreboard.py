@@ -816,19 +816,72 @@ def read_scoreboard_kdas(
     return kdastrs
 
 
+def read_scoreboard_name_observations(
+    img: np.ndarray, row_bands: List[Tuple[int, int]], dbg: Optional[Debugger] = None
+) -> List[Dict[str, Any]]:
+    """Read player names while retaining confidence and source geometry.
+
+    Confidence is the character-weighted mean of Tesseract word confidence,
+    which prevents a short high-confidence token from masking a weak name.
+    """
+    h, w = img.shape[:2]
+    x1, x2 = int(w * 0.07), int(w * 0.27)
+    observations: List[Dict[str, Any]] = []
+    for index, (y1, y2) in enumerate(row_bands):
+        cell = img[y1:y2, x1:x2]
+        raw = ocr(cell, psm=7)
+        data = ocr_data(cell, psm=7)
+        words: List[str] = []
+        weighted_confidence = 0.0
+        character_count = 0
+        for word_index, text in enumerate(data.get("text", [])):
+            word = str(text or "").strip()
+            if not word:
+                continue
+            words.append(word)
+            try:
+                confidence = float(data.get("conf", [])[word_index])
+            except (TypeError, ValueError, IndexError):
+                confidence = -1.0
+            if confidence >= 0:
+                weight = len(word)
+                weighted_confidence += confidence * weight
+                character_count += weight
+        toks = re.findall(r"[A-Za-z0-9][A-Za-z0-9\s_]*", raw)
+        name = max((t.strip() for t in toks), key=lambda s: len(s), default=None)
+        confidence = (
+            round(weighted_confidence / character_count, 2)
+            if character_count
+            else None
+        )
+        status = "empty" if not name else "accepted" if confidence is not None and confidence >= 90 else "review"
+        observation = {
+            "raw": raw,
+            "value": name,
+            "normalized": norm_text(name) if name else "",
+            "confidence": confidence,
+            "status": status,
+            "bbox": [y1, x1, y2, x2],
+        }
+        observations.append(observation)
+        if dbg and dbg.enabled and dbg.dump_crops:
+            dbg.save_crop(
+                cell,
+                "scoreboard_names",
+                "name",
+                index,
+                text=repr(observation),
+            )
+    return observations
+
+
 def read_scoreboard_names(
     img: np.ndarray, row_bands: List[Tuple[int, int]], dbg: Optional[Debugger] = None
 ) -> List[Optional[str]]:
-    h, w = img.shape[:2]
-    x1, x2 = int(w * 0.07), int(w * 0.27)
-    names = []
-    for y1, y2 in row_bands:
-        cell = img[y1:y2, x1:x2]
-        raw = ocr(cell, psm=7)
-        toks = re.findall(r"[A-Za-z0-9][A-Za-z0-9\s_]*", raw)
-        name = max((t.strip() for t in toks), key=lambda s: len(s), default=None)
-        names.append(name)
-    return names
+    return [
+        observation["value"]
+        for observation in read_scoreboard_name_observations(img, row_bands, dbg)
+    ]
 
 
 def read_scoreboard_cs_gold(
@@ -873,7 +926,7 @@ def match_names_to_roster(
 
 def parse_scoreboard(
     img: np.ndarray,
-    team1_side: str,
+    team1_side: Optional[str] = None,
     dbg: Optional[Debugger] = None,
     champion_recognizer: Optional[ChampionRecognizer] = None,
 ) -> Dict[str, Any]:
@@ -988,7 +1041,8 @@ def parse_scoreboard(
     rows = anchored_rows if anchors_valid else scoreboard_row_bands(img)
     kx1, kx2 = find_best_kda_window(img, rows)
     kdastrs = read_scoreboard_kdas(img, rows, kx1, kx2, dbg)
-    names = read_scoreboard_names(img, rows, dbg)
+    name_observations = read_scoreboard_name_observations(img, rows, dbg)
+    names = [observation["value"] for observation in name_observations]
     cs_values, gold_values = read_scoreboard_cs_gold(img, rows, dbg)
 
     visual_recognition: Dict[str, Any] = {
@@ -1067,8 +1121,12 @@ def parse_scoreboard(
             draw_geometry_debug(dbg, portrait_regions, [*top_slots, *bottom_slots])
 
     # Assign top/bottom to sides based on team1_side
-    top_side = team1_side
-    bottom_side = "Blue Side" if top_side == "Red Side" else "Red Side"
+    top_side = team1_side if team1_side in ("Blue Side", "Red Side") else None
+    bottom_side = (
+        "Blue Side" if top_side == "Red Side" else "Red Side"
+        if top_side == "Blue Side"
+        else None
+    )
     per_player = []
     for i in range(10):
         team = top_side if i < 5 else bottom_side
@@ -1076,7 +1134,10 @@ def parse_scoreboard(
             {
                 "row": i,
                 "team": team,
+                "physical_team": "team1" if i < 5 else "team2",
+                "physical_slot": i % 5,
                 "name": names[i],
+                "name_observation": name_observations[i],
                 "kda": kdastrs[i],
                 "cs": cs_values[i],
                 "gold": gold_values[i],
@@ -1097,15 +1158,25 @@ def parse_scoreboard(
     else:
         winner_side = None
 
-    # Map team1/team2 to actual Blue/Red
+    winner_physical_team = (
+        "team1" if result_word == "Victory" else "team2"
+        if result_word == "Defeat"
+        else None
+    )
+
+    # Map team1/team2 to actual Blue/Red only when orientation is explicit.
     if team1_side == "Blue Side":
         blue_kda, red_kda = team1_kda, team2_kda
         blue_gold, red_gold = team1_gold, team2_gold
         blue_objs, red_objs = top6, bot6
-    else:
+    elif team1_side == "Red Side":
         blue_kda, red_kda = team2_kda, team1_kda
         blue_gold, red_gold = team2_gold, team1_gold
         blue_objs, red_objs = bot6, top6
+    else:
+        blue_kda = red_kda = (None, None, None)
+        blue_gold = red_gold = None
+        blue_objs = red_objs = [None] * 6
 
     if dbg and dbg.enabled:
         if dbg.ocr_boxes:
@@ -1120,11 +1191,18 @@ def parse_scoreboard(
             "game_time": head.get("game_time"),
             "date": head.get("date"),
             "game_id": None,
+            "result_word": result_word,
         },
+        "result_word": result_word,
+        "winner_physical_team": winner_physical_team,
         "team1_kda": team1_kda,
         "team2_kda": team2_kda,
         "team1_gold": team1_gold,
         "team2_gold": team2_gold,
+        # Physical observations are always top TEAM 1 then bottom TEAM 2.
+        "team1_objectives": top6,
+        "team2_objectives": bot6,
+        # Compatibility fields retain their historical side-aware behavior.
         "team1_objs": top6 if team1_side == "Blue Side" else bot6,
         "team2_objs": bot6 if team1_side == "Blue Side" else top6,
         "rows": per_player,

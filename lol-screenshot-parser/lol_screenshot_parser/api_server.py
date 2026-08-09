@@ -3,7 +3,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import cv2
 import numpy as np
@@ -15,7 +15,7 @@ from .config import load_config_from_dict
 from .exceptions import ConfigError, ParserError
 from .parser import IMAGE_EXTENSIONS, parse_images_folder
 
-MAX_UPLOAD_IMAGES = int(os.environ.get("LOL_PARSER_MAX_UPLOAD_IMAGES", "4"))
+MAX_UPLOAD_IMAGES = 4
 MAX_UPLOAD_BYTES = int(os.environ.get("LOL_PARSER_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
 ALLOWED_MIME_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
@@ -66,24 +66,26 @@ async def _validated_image_bytes(upload: UploadFile) -> tuple[bytes, str]:
     return content, ext
 
 
-async def run_parser(images: List[UploadFile], config_payload: str) -> dict:
-    try:
-        cfg_payload = json.loads(config_payload)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=400, detail="config must be valid JSON") from exc
+async def run_parser(
+    images: List[UploadFile], config_payload: Optional[str] = None
+) -> dict:
+    cfg = None
+    if config_payload is not None:
+        try:
+            cfg_payload = json.loads(config_payload)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=400, detail="config must be valid JSON") from exc
 
-    if not isinstance(cfg_payload, dict):
-        raise HTTPException(status_code=400, detail="config must be an object")
+        if not isinstance(cfg_payload, dict):
+            raise HTTPException(status_code=400, detail="config must be an object")
 
-    try:
-        cfg = load_config_from_dict(cfg_payload)
-    except ConfigError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        try:
+            cfg = load_config_from_dict(cfg_payload)
+        except ConfigError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if not images:
-        raise HTTPException(status_code=400, detail="no images provided")
-    if len(images) > MAX_UPLOAD_IMAGES:
-        raise HTTPException(status_code=400, detail="too many images provided")
+    if len(images) != MAX_UPLOAD_IMAGES:
+        raise HTTPException(status_code=400, detail="exactly four images are required")
 
     with tempfile.TemporaryDirectory(prefix="lol-parser-") as tmpdir:
         tmp_root = Path(tmpdir)
@@ -112,9 +114,8 @@ async def run_endpoint(request: Request):
     - images / images[] (or any file fields): scoreboard/stat screenshots
     """
     form = await request.form()
-    config = form.get("config")
-    if not config or not isinstance(config, str):
-        raise HTTPException(status_code=422, detail="Missing config field")
+    config_value = form.get("config")
+    config = config_value if isinstance(config_value, str) and config_value.strip() else None
 
     items = list(form.multi_items())
     images: List[UploadFile] = [
