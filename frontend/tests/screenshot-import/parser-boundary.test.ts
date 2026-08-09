@@ -4,8 +4,29 @@ import {
   getParserJob,
 } from '../../src/routes/[collectionId]/upload/screenshot-import/parser-jobs-client';
 import { normalizeParserResult } from '../../src/routes/[collectionId]/upload/screenshot-import/types';
+import { addPendingIdentityOptions } from '../../src/lib/server/parser-identity-enrichment';
 
 describe('screenshot parser boundary', () => {
+  it('adds verified pending identities as manual-only, PUUID-deduplicated options', () => {
+    const enrichment = addPendingIdentityOptions({ byRowId: {}, options: [] }, [
+      {
+        puuid: 'pending-one',
+        riotId: 'Pending Player#NA1',
+        gameName: 'Pending Player',
+        tagLine: 'NA1',
+        platformId: 'NA1',
+      },
+    ]);
+
+    expect(enrichment.options).toEqual([
+      expect.objectContaining({
+        puuid: 'pending-one',
+        source: 'pending-match',
+      }),
+    ]);
+    expect(enrichment.byRowId).toEqual({});
+  });
+
   it('normalizes parser output without discarding unrecognized JSON fields', () => {
     const result = normalizeParserResult({
       parserVersion: '2026.07',

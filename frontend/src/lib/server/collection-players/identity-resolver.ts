@@ -12,30 +12,29 @@ export type ResolvedPlayerIdentity = {
 
 export type CollectionPlayerIdentityLookup =
   | { status: 'resolved'; identity: ResolvedPlayerIdentity }
-  | { status: 'ambiguous' }
+  | { status: 'ambiguous'; candidates: ResolvedPlayerIdentity[] }
   | { status: 'missing' };
 
 export type CollectionPlayerIdentityResolver = {
   lookup: (name: string | null | undefined) => CollectionPlayerIdentityLookup;
   resolve: (name: string | null | undefined) => ResolvedPlayerIdentity | null;
+  lookupPuuid: (
+    puuid: string | null | undefined,
+  ) => ResolvedPlayerIdentity | null;
   matchesPlayer: (name: string | null | undefined) => boolean;
   players: CollectionPlayerDocument[];
 };
 
 function addUnique(
-  map: Map<string, CollectionPlayerDocument | null>,
+  map: Map<string, Map<string, CollectionPlayerDocument>>,
   key: string,
   player: CollectionPlayerDocument,
 ) {
   if (!key) return;
-  if (!map.has(key)) {
-    map.set(key, player);
-    return;
-  }
-  const existing = map.get(key);
-  if (!existing || existing.puuid !== player.puuid) {
-    map.set(key, null);
-  }
+  const identities =
+    map.get(key) ?? new Map<string, CollectionPlayerDocument>();
+  identities.set(player.puuid, player);
+  map.set(key, identities);
 }
 
 function canonicalDisplayName(player: CollectionPlayerDocument): string {
@@ -54,11 +53,13 @@ function resolved(player: CollectionPlayerDocument): ResolvedPlayerIdentity {
 export function createCollectionPlayerIdentityResolver(
   players: CollectionPlayerDocument[] = [],
 ): CollectionPlayerIdentityResolver {
-  const exactAliases = new Map<string, CollectionPlayerDocument | null>();
-  const uniqueNames = new Map<string, CollectionPlayerDocument | null>();
+  const exactAliases = new Map<string, Map<string, CollectionPlayerDocument>>();
+  const uniqueNames = new Map<string, Map<string, CollectionPlayerDocument>>();
+  const byPuuid = new Map<string, CollectionPlayerDocument>();
 
   for (const player of players) {
     if (!player?.puuid) continue;
+    byPuuid.set(player.puuid, player);
 
     addUnique(exactAliases, collectionPlayerAliasKey(player.riotId), player);
     addUnique(uniqueNames, collectionPlayerAliasKey(player.gameName), player);
@@ -82,17 +83,18 @@ export function createCollectionPlayerIdentityResolver(
   ): CollectionPlayerIdentityLookup {
     const key = collectionPlayerAliasKey(name);
     if (!key) return { status: 'missing' };
-    if (exactAliases.has(key)) {
-      const exact = exactAliases.get(key);
-      return exact
-        ? { status: 'resolved', identity: resolved(exact) }
-        : { status: 'ambiguous' };
-    }
-    if (uniqueNames.has(key)) {
-      const unique = uniqueNames.get(key);
-      return unique
-        ? { status: 'resolved', identity: resolved(unique) }
-        : { status: 'ambiguous' };
+    const matches = exactAliases.get(key) ?? uniqueNames.get(key);
+    if (matches) {
+      const candidates = [...matches.values()]
+        .map(resolved)
+        .sort(
+          (left, right) =>
+            left.puuid.localeCompare(right.puuid) ||
+            left.displayName.localeCompare(right.displayName),
+        );
+      return candidates.length === 1
+        ? { status: 'resolved', identity: candidates[0] }
+        : { status: 'ambiguous', candidates };
     }
     return { status: 'missing' };
   }
@@ -102,6 +104,11 @@ export function createCollectionPlayerIdentityResolver(
     resolve: (name) => {
       const result = lookup(name);
       return result.status === 'resolved' ? result.identity : null;
+    },
+    lookupPuuid: (puuid) => {
+      const key = puuid?.trim();
+      const player = key ? byPuuid.get(key) : null;
+      return player ? resolved(player) : null;
     },
     matchesPlayer: (name) => lookup(name).status === 'resolved',
     players,

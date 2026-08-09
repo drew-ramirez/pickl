@@ -35,9 +35,10 @@ export type ParserJobFile = {
 type ParserJobDocument = Document & {
   collectionId: string;
   status: ParserJobStatus;
-  config: Record<string, unknown>;
+  config?: Record<string, unknown> | null;
   diagnostics?: Record<string, unknown> | null;
   files: ParserJobFile[];
+  pendingMatchId?: string | null;
   attempts: number;
   lockId?: string | null;
   createdAt: Date;
@@ -48,6 +49,7 @@ const {
   MONGODB_DB_NAME = 'pickl',
   MONGODB_PARSE_JOBS_COLLECTION = 'parse_jobs',
   MONGODB_PARSE_JOB_FILES_BUCKET = 'parse_job_files',
+  MONGODB_PENDING_MATCHES_COLLECTION = 'pending_matches',
 } = process.env;
 
 const MIN_PARSER_TIMEOUT_MS = 60_000;
@@ -146,12 +148,13 @@ async function claimNextJob(
 
 async function markSucceeded(
   collection: Collection<ParserJobDocument>,
+  pendingMatches: Collection<Document>,
   job: WithId<ParserJobDocument>,
   result: Record<string, unknown>,
   diagnostics: Record<string, unknown> | null,
 ) {
   const now = new Date();
-  await collection.updateOne(
+  const update = await collection.updateOne(
     { _id: job._id, lockId: job.lockId, status: 'running' },
     {
       $set: {
@@ -165,15 +168,27 @@ async function markSucceeded(
       $unset: { lockId: '', lockedAt: '', lockExpiresAt: '' },
     },
   );
+  if (update.modifiedCount > 0 && job.pendingMatchId) {
+    await pendingMatches.updateOne(
+      {
+        collectionId: job.collectionId,
+        pendingMatchId: job.pendingMatchId,
+        parserJobId: job._id.toString(),
+        status: { $in: ['processing', 'ready_for_review'] },
+      },
+      { $set: { status: 'ready_for_review', updatedAt: now } },
+    );
+  }
 }
 
 async function markFailed(
   collection: Collection<ParserJobDocument>,
+  pendingMatches: Collection<Document>,
   job: WithId<ParserJobDocument>,
   err: unknown,
 ) {
   const now = new Date();
-  await collection.updateOne(
+  const update = await collection.updateOne(
     { _id: job._id, lockId: job.lockId, status: 'running' },
     {
       $set: {
@@ -185,6 +200,17 @@ async function markFailed(
       $unset: { lockId: '', lockedAt: '', lockExpiresAt: '' },
     },
   );
+  if (update.modifiedCount > 0 && job.pendingMatchId) {
+    await pendingMatches.updateOne(
+      {
+        collectionId: job.collectionId,
+        pendingMatchId: job.pendingMatchId,
+        parserJobId: job._id.toString(),
+        status: { $in: ['processing', 'ready_for_review'] },
+      },
+      { $set: { status: 'awaiting_screenshots', updatedAt: now } },
+    );
+  }
 }
 
 async function downloadFiles(
@@ -202,6 +228,7 @@ async function downloadFiles(
 
 async function runJob(
   collection: Collection<ParserJobDocument>,
+  pendingMatches: Collection<Document>,
   bucket: GridFSBucket,
   job: WithId<ParserJobDocument>,
 ) {
@@ -214,10 +241,12 @@ async function runJob(
   try {
     await mkdir(imagesDir, { recursive: true });
     await downloadFiles(bucket, job, imagesDir);
-    await writeFile(configPath, JSON.stringify(job.config, null, 2), 'utf-8');
+    if (job.config) {
+      await writeFile(configPath, JSON.stringify(job.config, null, 2), 'utf-8');
+    }
     await runParserCli({
       imagesDir,
-      configPath,
+      configPath: job.config ? configPath : undefined,
       outPath,
       qualityPath,
       timeoutMs: parserTimeoutMs,
@@ -229,10 +258,10 @@ async function runJob(
     const diagnostics = JSON.parse(
       await readFile(qualityPath, 'utf-8'),
     ) as Record<string, unknown>;
-    await markSucceeded(collection, job, output, diagnostics);
+    await markSucceeded(collection, pendingMatches, job, output, diagnostics);
     console.info(`[parser-worker] completed job ${job._id.toString()}`);
   } catch (err) {
-    await markFailed(collection, job, err);
+    await markFailed(collection, pendingMatches, job, err);
     console.error(
       `[parser-worker] failed job ${job._id.toString()}:`,
       err instanceof Error ? err.message : err,
@@ -264,6 +293,7 @@ async function main() {
     const bucket = new GridFSBucket(db, {
       bucketName: MONGODB_PARSE_JOB_FILES_BUCKET,
     });
+    const pendingMatches = db.collection(MONGODB_PENDING_MATCHES_COLLECTION);
     console.info(
       `[parser-worker] watching ${MONGODB_DB_NAME}.${MONGODB_PARSE_JOBS_COLLECTION} once=${once}`,
     );
@@ -271,7 +301,7 @@ async function main() {
     while (true) {
       const job = await claimNextJob(collection);
       if (job) {
-        await runJob(collection, bucket, job);
+        await runJob(collection, pendingMatches, bucket, job);
       } else if (once) {
         break;
       } else {

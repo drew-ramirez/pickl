@@ -16,7 +16,10 @@ import {
   canManageMatches,
   getPermissionUserForSession,
 } from '$lib/server/auth/collection-authorization';
-import { normalizeParserConfig } from '$lib/server/parser-input';
+import {
+  detectParserImageType,
+  normalizeParserConfig,
+} from '$lib/server/parser-input';
 
 const SLOT_COUNT = 4;
 const DEFAULT_MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -59,8 +62,10 @@ function maxFileBytes(): number {
 
 function isAllowedImage(file: File): boolean {
   const type = file.type.toLowerCase();
-  if (ALLOWED_IMAGE_TYPES.has(type)) return true;
-  return /\.(png|jpe?g|webp)$/i.test(file.name);
+  return (
+    (!type || ALLOWED_IMAGE_TYPES.has(type)) &&
+    /\.(png|jpe?g|webp)$/i.test(file.name)
+  );
 }
 
 async function parseUploadedFiles(
@@ -82,12 +87,23 @@ async function parseUploadedFiles(
           `Each screenshot must be between 1 byte and ${maxBytes} bytes.`,
         );
       }
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const detectedType = detectParserImageType(buffer);
+      const claimedType = file.type
+        .toLowerCase()
+        .replace('image/jpg', 'image/jpeg');
+      if (!detectedType || (claimedType && claimedType !== detectedType)) {
+        throw error(
+          400,
+          'Screenshot content does not match a supported image type.',
+        );
+      }
       return {
         slot: index,
         name: file.name || `screenshot-${index + 1}.png`,
-        type: file.type || 'application/octet-stream',
+        type: detectedType,
         size: file.size,
-        buffer: Buffer.from(await file.arrayBuffer()),
+        buffer,
       };
     }),
   );
@@ -117,26 +133,25 @@ export const POST: RequestHandler = async (event) => {
     .getAll('images[]')
     .filter((item): item is File => item instanceof File);
 
-  if (typeof rawConfig !== 'string') {
-    return json({ error: 'Missing config payload.' }, { status: 400 });
-  }
+  let config = null;
+  if (typeof rawConfig === 'string' && rawConfig.trim()) {
+    let configJson: unknown;
+    try {
+      configJson = JSON.parse(rawConfig);
+    } catch {
+      return json(
+        { error: 'Config payload must be valid JSON.' },
+        { status: 400 },
+      );
+    }
 
-  let configJson: unknown;
-  try {
-    configJson = JSON.parse(rawConfig);
-  } catch {
-    return json(
-      { error: 'Config payload must be valid JSON.' },
-      { status: 400 },
-    );
-  }
-
-  const config = normalizeParserConfig(configJson);
-  if (!config) {
-    return json(
-      { error: 'Config roster is empty after sanitization.' },
-      { status: 400 },
-    );
+    config = normalizeParserConfig(configJson);
+    if (!config) {
+      return json(
+        { error: 'Config roster is empty after sanitization.' },
+        { status: 400 },
+      );
+    }
   }
 
   if (pendingMatchId) {

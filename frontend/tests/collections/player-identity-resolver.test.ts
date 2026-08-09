@@ -60,7 +60,10 @@ describe('collection player identity resolver', () => {
 
     expect(resolver.resolve('Shared')).toBeNull();
     expect(resolver.resolve('Shared#1111')).toMatchObject({ puuid: 'one' });
-    expect(resolver.lookup('Shared')).toEqual({ status: 'ambiguous' });
+    expect(resolver.lookup('Shared')).toMatchObject({
+      status: 'ambiguous',
+      candidates: [{ puuid: 'one' }, { puuid: 'two' }],
+    });
     expect(resolver.lookup('Missing')).toEqual({ status: 'missing' });
     expect(resolver.lookup('Shared#1111')).toMatchObject({
       status: 'resolved',
@@ -87,6 +90,10 @@ describe('collection player identity resolver', () => {
 
     expect(resolver.resolve('Drew')).toBeNull();
     expect(resolver.resolve('Other#2222')).toMatchObject({ puuid: 'two' });
-    expect(resolver.lookup('Drew')).toEqual({ status: 'ambiguous' });
+    expect(resolver.lookup('Drew')).toMatchObject({
+      status: 'ambiguous',
+      candidates: [{ puuid: 'one' }, { puuid: 'two' }],
+    });
+    expect(resolver.lookupPuuid('two')).toMatchObject({ puuid: 'two' });
   });
 });

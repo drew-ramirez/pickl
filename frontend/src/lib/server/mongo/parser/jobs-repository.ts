@@ -33,7 +33,7 @@ export interface ParserJobFile {
 export interface ParserJobDocument extends Document {
   collectionId: string;
   status: ParserJobStatus;
-  config: ParserConfig;
+  config?: ParserConfig | null;
   files: ParserJobFile[];
   submitter: {
     userId: string;
@@ -174,7 +174,7 @@ async function uploadBuffer(file: ParserJobUploadFile): Promise<ObjectId> {
 
 export async function createParserJob(params: {
   collectionId: string;
-  config: ParserConfig;
+  config?: ParserConfig | null;
   files: ParserJobUploadFile[];
   submitter: ParserJobDocument['submitter'];
   pendingMatchId?: string | null;
@@ -198,7 +198,7 @@ export async function createParserJob(params: {
     const document: ParserJobDocument = {
       collectionId: params.collectionId,
       status: 'queued',
-      config: params.config,
+      config: params.config ?? null,
       files: storedFiles,
       submitter: params.submitter,
       pendingMatchId: params.pendingMatchId ?? null,
@@ -241,6 +241,15 @@ export async function downloadParserJobFile(
     bucket.openDownloadStream(fileId),
     createWriteStream(targetPath),
   );
+}
+
+export async function readParserJobFile(fileId: ObjectId): Promise<Buffer> {
+  const bucket = await getParserJobBucket();
+  const chunks: Buffer[] = [];
+  for await (const chunk of bucket.openDownloadStream(fileId)) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
 }
 
 export async function getParserJob(
@@ -323,6 +332,7 @@ export async function completeParserJob(params: {
   jobId: ObjectId;
   lockId: string;
   result: Record<string, unknown>;
+  diagnostics?: Record<string, unknown> | null;
 }): Promise<boolean> {
   const collection = await getParserJobsCollection();
   const now = new Date();
@@ -332,6 +342,7 @@ export async function completeParserJob(params: {
       $set: {
         status: 'succeeded',
         result: params.result,
+        diagnostics: params.diagnostics ?? null,
         error: null,
         completedAt: now,
         updatedAt: now,

@@ -9,6 +9,10 @@ import {
   canManageMatches,
   getPermissionUserForSession,
 } from '$lib/server/auth/collection-authorization';
+import { loadCollectionPlayerIdentityResolver } from '$lib/server/collection-players/identity-resolver';
+import { buildDraftIdentityEnrichment } from '$lib/server/parser-identity-enrichment';
+import { addPendingIdentityOptions } from '$lib/server/parser-identity-enrichment';
+import { getPendingMatch } from '$lib/server/mongo/pending-matches-repository';
 
 function ensureMongo(): void {
   if (!hasMongoConfiguration()) {
@@ -35,5 +39,30 @@ export const GET: RequestHandler = async (event) => {
     throw error(404, 'Parser job not found.');
   }
 
-  return json({ data: await serializeParserJob(job, { includeResult: true }) });
+  const data = await serializeParserJob(job, { includeResult: true });
+  let identityEnrichment =
+    job.status === 'succeeded'
+      ? buildDraftIdentityEnrichment(
+          job.result,
+          await loadCollectionPlayerIdentityResolver(collectionId),
+        )
+      : null;
+  if (identityEnrichment && job.pendingMatchId) {
+    const pendingMatch = await getPendingMatch(
+      collectionId,
+      job.pendingMatchId,
+    );
+    if (pendingMatch?.parserJobId === job.jobId) {
+      identityEnrichment = addPendingIdentityOptions(
+        identityEnrichment,
+        pendingMatch?.verifiedRiotIdentities ?? [],
+      );
+    }
+  }
+  return json({
+    data: {
+      ...data,
+      ...(identityEnrichment ? { identityEnrichment } : {}),
+    },
+  });
 };

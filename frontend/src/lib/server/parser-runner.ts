@@ -3,7 +3,7 @@ import path from 'node:path';
 
 type ParserRunOptions = {
   imagesDir: string;
-  configPath: string;
+  configPath?: string;
   outPath: string;
   qualityPath?: string;
   debug?: boolean;
@@ -30,12 +30,13 @@ export const buildParserArgs = (options: ParserRunOptions): string[] => {
     parserEntry,
     '--images',
     options.imagesDir,
-    '--config',
-    options.configPath,
     '--out',
     options.outPath,
     '--nameorder',
   ];
+  if (options.configPath?.trim()) {
+    args.splice(3, 0, '--config', options.configPath.trim());
+  }
   if (options.qualityPath) {
     args.push('--quality-report', options.qualityPath);
   }
