@@ -19,6 +19,7 @@
     "mongo:cleanup-tiewhytcs": "tsx scripts/cleanup-tiewhytcs-production.ts",
     "mongo:reset": "tsx scripts/mongodb-production-reset.ts",
     "mongo:assign-owner": "tsx scripts/assign-collection-owner.ts",
+    "mongo:update-games-search-index": "tsx scripts/update-games-search-index.ts",
     "mongo:seed-benchmark": "tsx scripts/seed-benchmark-data.ts",
     "mongo:seed-legacy-benchmark": "tsx scripts/seed-legacy-benchmark-data.ts",
     "storybook": "storybook dev -p 6006 --host 127.0.0.1",

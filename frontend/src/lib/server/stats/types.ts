@@ -29,6 +29,13 @@ export interface RawPlayer {
   team?: string | null;
   summoner?: string | null;
   champion?: string | null;
+  identity?: {
+    puuid: string;
+    riotId: string;
+    gameName: string;
+    tagLine: string;
+    platformId: string;
+  } | null;
   combat?: {
     kda?: string | null;
     first_blood?: boolean | null;

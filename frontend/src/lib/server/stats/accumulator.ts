@@ -28,6 +28,7 @@ import { buildPickupSeasonProjection } from './builders/seasons';
 import { buildSourceSummaryProjection } from './builders/source-summary';
 import { buildTeamSummariesProjection } from './builders/teams';
 import { buildTimelineProjection } from './builders/timeline';
+import { resolveStatsPlayerIdentity } from './player-identity';
 
 function objectiveValueAt(
   values: ReadonlyArray<unknown> | null,
@@ -232,9 +233,8 @@ export async function buildStatsData(
         needsChampionAccumulators
       ) {
         for (const player of teamPlayers) {
-          const rawName = player.summoner ?? 'Unknown Summoner';
-          const name =
-            playerIdentityResolver?.resolve(rawName)?.displayName ?? rawName;
+          const { key: playerKey, displayName: name } =
+            resolveStatsPlayerIdentity(player, playerIdentityResolver);
           const champion = player.champion ?? 'Unknown Champion';
           const {
             kills: playerKills,
@@ -255,9 +255,9 @@ export async function buildStatsData(
 
           if (needsTeamSummaries && teamAccumulator) {
             const contribution =
-              teamAccumulator.playerContributions.get(name) ??
+              teamAccumulator.playerContributions.get(playerKey) ??
               teamAccumulator.playerContributions
-                .set(name, {
+                .set(playerKey, {
                   name,
                   games: 0,
                   damage: 0,
@@ -270,7 +270,7 @@ export async function buildStatsData(
                   assists: 0,
                   championCounts: new Map(),
                 })
-                .get(name)!;
+                .get(playerKey)!;
             contribution.games += 1;
             contribution.damage += damageToChamps;
             contribution.objectiveDamage +=
@@ -289,10 +289,10 @@ export async function buildStatsData(
 
           if (needsPlayerAccumulators) {
             const accumulator =
-              playerAccumulators.get(name) ??
+              playerAccumulators.get(playerKey) ??
               playerAccumulators
-                .set(name, createPlayerAccumulator(name))
-                .get(name)!;
+                .set(playerKey, createPlayerAccumulator(name))
+                .get(playerKey)!;
             accumulator.teams.add(teamTagFromRaw(team));
             accumulator.games += 1;
             accumulator.kills += playerKills;

@@ -95,6 +95,7 @@ export const SEARCH_RESULT_PROJECTION: Document = {
   'teams.shortName': 1,
   'teams.kills_deaths_assists': 1,
   'teams.players.summoner': 1,
+  'teams.players.identity': 1,
   'teams.players.champion': 1,
 };
 
@@ -117,6 +118,7 @@ export const MATCH_SUMMARY_PROJECTION: Document = {
   'teams.bans': 1,
   'teams.players.team': 1,
   'teams.players.summoner': 1,
+  'teams.players.identity': 1,
   'teams.players.champion': 1,
   'teams.players.combat': 1,
   'teams.players.damage_dealt': 1,
@@ -143,6 +145,7 @@ export const STATS_GAME_PROJECTION: Document = {
   'teams.objectives_from_scoreboard_order': 1,
   'teams.bans': 1,
   'teams.players.summoner': 1,
+  'teams.players.identity': 1,
   'teams.players.champion': 1,
   'teams.players.combat.kda': 1,
   'teams.players.combat.first_blood': 1,

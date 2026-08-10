@@ -61,6 +61,14 @@ export const GAMES_ATLAS_SEARCH_INDEX = {
               fields: {
                 summoner: { type: 'string' },
                 champion: { type: 'string' },
+                identity: {
+                  type: 'document',
+                  fields: {
+                    puuid: { type: 'token' },
+                    riotId: { type: 'string' },
+                    gameName: { type: 'string' },
+                  },
+                },
               },
             },
           },

@@ -37,6 +37,8 @@ const SEARCH_TEXT_PATHS = [
   'teams.displayName',
   'teams.shortName',
   'teams.players.summoner',
+  'teams.players.identity.riotId',
+  'teams.players.identity.gameName',
   'teams.players.champion',
 ];
 
@@ -70,6 +72,21 @@ export function normalizeSearchTokens(
   }
 
   return tokens;
+}
+
+function exactTokensByNormalized(
+  values: Array<string | null | undefined>,
+): Map<string, string> {
+  const exact = new Map<string, string>();
+  for (const value of values) {
+    const trimmed = nonEmpty(value);
+    if (!trimmed) continue;
+    const bounded = trimmed.slice(0, MAX_SEARCH_TOKEN_LENGTH);
+    const normalized = bounded.toLowerCase();
+    if (!exact.has(normalized)) exact.set(normalized, bounded);
+    if (exact.size >= MAX_FILTER_TOKENS) break;
+  }
+  return exact;
 }
 
 export function normalizeSearchLimit(
@@ -174,13 +191,26 @@ export function buildGameSearchFilter(
         { 'teams.displayName': regex },
         { 'teams.shortName': regex },
         { 'teams.players.summoner': regex },
+        { 'teams.players.identity.riotId': regex },
+        { 'teams.players.identity.gameName': regex },
         { 'teams.players.champion': regex },
       ],
     });
   }
 
+  const exactPlayers = exactTokensByNormalized(criteria.players ?? []);
   for (const player of normalizeSearchTokens(criteria.players ?? [])) {
-    conditions.push({ 'teams.players.summoner': regexContains(player) });
+    const regex = regexContains(player);
+    conditions.push({
+      $or: [
+        { 'teams.players.summoner': regex },
+        { 'teams.players.identity.riotId': regex },
+        { 'teams.players.identity.gameName': regex },
+        {
+          'teams.players.identity.puuid': exactPlayers.get(player) ?? player,
+        },
+      ],
+    });
   }
 
   for (const champion of normalizeSearchTokens(criteria.champions ?? [])) {
@@ -270,8 +300,24 @@ function buildAtlasSearchCompound(
     must.push(textSearch(query, SEARCH_TEXT_PATHS));
   }
 
+  const exactPlayers = exactTokensByNormalized(criteria.players ?? []);
   for (const player of normalizeSearchTokens(criteria.players ?? [])) {
-    must.push(textSearch(player, 'teams.players.summoner'));
+    must.push({
+      compound: {
+        should: [
+          textSearch(player, [
+            'teams.players.summoner',
+            'teams.players.identity.riotId',
+            'teams.players.identity.gameName',
+          ]),
+          exactSearch(
+            'teams.players.identity.puuid',
+            exactPlayers.get(player) ?? player,
+          ),
+        ],
+        minimumShouldMatch: 1,
+      },
+    });
   }
 
   for (const champion of normalizeSearchTokens(criteria.champions ?? [])) {

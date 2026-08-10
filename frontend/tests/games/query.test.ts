@@ -62,10 +62,39 @@ describe('game query helpers', () => {
             { 'teams.displayName': { $regex: 'final', $options: 'i' } },
             { 'teams.shortName': { $regex: 'final', $options: 'i' } },
             { 'teams.players.summoner': { $regex: 'final', $options: 'i' } },
+            {
+              'teams.players.identity.riotId': {
+                $regex: 'final',
+                $options: 'i',
+              },
+            },
+            {
+              'teams.players.identity.gameName': {
+                $regex: 'final',
+                $options: 'i',
+              },
+            },
             { 'teams.players.champion': { $regex: 'final', $options: 'i' } },
           ],
         },
-        { 'teams.players.summoner': { $regex: 'drew', $options: 'i' } },
+        {
+          $or: [
+            { 'teams.players.summoner': { $regex: 'drew', $options: 'i' } },
+            {
+              'teams.players.identity.riotId': {
+                $regex: 'drew',
+                $options: 'i',
+              },
+            },
+            {
+              'teams.players.identity.gameName': {
+                $regex: 'drew',
+                $options: 'i',
+              },
+            },
+            { 'teams.players.identity.puuid': 'Drew' },
+          ],
+        },
         { 'teams.players.champion': { $regex: 'ahri', $options: 'i' } },
         {
           $or: [
@@ -116,16 +145,35 @@ describe('game query helpers', () => {
                     'teams.displayName',
                     'teams.shortName',
                     'teams.players.summoner',
+                    'teams.players.identity.riotId',
+                    'teams.players.identity.gameName',
                     'teams.players.champion',
                   ],
                   fuzzy: { maxEdits: 1, prefixLength: 2 },
                 },
               },
               {
-                text: {
-                  query: 'drew',
-                  path: 'teams.players.summoner',
-                  fuzzy: { maxEdits: 1, prefixLength: 2 },
+                compound: {
+                  should: [
+                    {
+                      text: {
+                        query: 'drew',
+                        path: [
+                          'teams.players.summoner',
+                          'teams.players.identity.riotId',
+                          'teams.players.identity.gameName',
+                        ],
+                        fuzzy: { maxEdits: 1, prefixLength: 2 },
+                      },
+                    },
+                    {
+                      equals: {
+                        path: 'teams.players.identity.puuid',
+                        value: 'Drew',
+                      },
+                    },
+                  ],
+                  minimumShouldMatch: 1,
                 },
               },
             ],
@@ -157,5 +205,32 @@ describe('game query helpers', () => {
         $project: { slug: 1, collectionId: 1, score: { $meta: 'searchScore' } },
       },
     ]);
+  });
+
+  it('preserves PUUID casing for exact identity search', () => {
+    const pipeline = buildGameSearchPipeline({
+      collectionId: 'summer',
+      players: [' PuUiD-Case '],
+    });
+    expect(pipeline[0]).toMatchObject({
+      $search: {
+        compound: {
+          must: [
+            {
+              compound: {
+                should: expect.arrayContaining([
+                  {
+                    equals: {
+                      path: 'teams.players.identity.puuid',
+                      value: 'PuUiD-Case',
+                    },
+                  },
+                ]),
+              },
+            },
+          ],
+        },
+      },
+    });
   });
 });
