@@ -15,6 +15,9 @@ import type {
   ScreenshotConfig,
   TeamObjectives,
   TeamSide,
+  DraftRowResolution,
+  RowId,
+  ScreenshotDraftResult,
 } from './types';
 
 type TournamentSelection = {
@@ -74,6 +77,11 @@ export function applyScreenshotOverridesToPayload(params: {
             ? base.damage_dealt
             : {};
           const misc = isJsonObject(base.misc) ? base.misc : {};
+          const identity = isJsonObject(entry.identity)
+            ? clonePayload(entry.identity)
+            : isJsonObject(base.identity)
+              ? clonePayload(base.identity)
+              : null;
           const numericInput = (value: JsonValue | undefined) =>
             typeof value === 'string' || typeof value === 'number'
               ? value
@@ -84,6 +92,7 @@ export function applyScreenshotOverridesToPayload(params: {
             team: team.name ?? (typeof base.team === 'string' ? base.team : ''),
             summoner: override.summoner,
             champion: override.champion,
+            ...(identity ? { identity } : {}),
             combat: {
               ...combat,
               kda: override.kda || combat.kda || '',
@@ -155,6 +164,10 @@ export function buildScreenshotGamePayload(params: {
   firstBloodId: string | null;
   config: ScreenshotConfig;
   pendingMatchId?: string | null;
+  parserJobId?: string | null;
+  parserDraft?: ScreenshotDraftResult | null;
+  draftResolutions?: Record<RowId, DraftRowResolution>;
+  draftTeam1Side?: 'Blue Side' | 'Red Side' | null;
 }) {
   const {
     parserResult,
@@ -171,6 +184,10 @@ export function buildScreenshotGamePayload(params: {
     firstBloodId,
     config,
     pendingMatchId,
+    parserJobId,
+    parserDraft,
+    draftResolutions,
+    draftTeam1Side,
   } = params;
   if (!parserResult) return null;
 
@@ -206,6 +223,28 @@ export function buildScreenshotGamePayload(params: {
   if (pendingMatchId) {
     payload.pendingMatchId = pendingMatchId;
     payload.sources.push({ type: 'pending-match', reference: pendingMatchId });
+  }
+  if (parserJobId && parserDraft && draftResolutions && draftTeam1Side) {
+    const resolutions = Object.values(draftResolutions);
+    payload.screenshotImport = {
+      schemaVersion: 1,
+      parserJobId,
+      observation: parserDraft,
+      resolution: {
+        team1Side: draftTeam1Side,
+        rows: resolutions,
+        correctionCount: resolutions.filter(
+          (row) =>
+            row.displayNameSource === 'user' || row.championSource === 'user',
+        ).length,
+        ambiguityCount: parserDraft.rows.filter(
+          (row) =>
+            row.observed_name.status !== 'accepted' ||
+            row.champion_match?.status === 'review' ||
+            row.stats_assignment.status === 'review',
+        ).length,
+      },
+    };
   }
   return payload;
 }

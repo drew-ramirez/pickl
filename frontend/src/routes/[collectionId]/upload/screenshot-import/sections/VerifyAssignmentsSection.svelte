@@ -43,6 +43,7 @@
     saveError: string | null;
     saveSuccess: string | null;
     blockedByUnresolved: boolean;
+    advancedOpen?: boolean;
   }>();
 
   const players = $derived(props.players ?? []);
@@ -118,13 +119,6 @@
 <section
   class="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-panel)] p-6"
 >
-  <AssignmentToolbar
-    {pendingChampionSwap}
-    {pendingStatsSwap}
-    {exportPreview}
-    onClear={clearOverrides}
-  />
-
   <div class="mb-4 flex flex-wrap items-center gap-3">
     <TeamDisplayNameFields
       {teamDisplayNames}
@@ -140,24 +134,38 @@
 
   <ObjectivesVerifyPanel objectives={teamObjectives} onChange={setObjective} />
 
-  <div class="mt-6">
-    {#if editableTeams}
-      <EditableMatchStats
-        players={editablePlayers}
-        teams={editableTeams}
-        onChange={(id, field, value) =>
-          changeStat(id as string, field as string, value)}
-        onSwapPlayer={(id) => toggleSwap(id as string)}
-        onSwapStats={(id) => toggleStatsSwap(id as string)}
-        pendingPlayerSwap={pendingChampionSwap}
+  <details
+    class="mt-6 rounded-lg border border-[var(--border-default)] p-4"
+    open={props.advancedOpen ?? true}
+  >
+    <summary class="cursor-pointer text-sm font-semibold">
+      Advanced correction
+    </summary>
+    <div class="mt-4">
+      <AssignmentToolbar
+        {pendingChampionSwap}
         {pendingStatsSwap}
+        {exportPreview}
+        onClear={clearOverrides}
       />
-    {:else}
-      <p class="text-sm text-[var(--text-muted)]">
-        Load parser output to edit stats.
-      </p>
-    {/if}
-  </div>
+      {#if editableTeams}
+        <EditableMatchStats
+          players={editablePlayers}
+          teams={editableTeams}
+          onChange={(id, field, value) =>
+            changeStat(id as string, field as string, value)}
+          onSwapPlayer={(id) => toggleSwap(id as string)}
+          onSwapStats={(id) => toggleStatsSwap(id as string)}
+          pendingPlayerSwap={pendingChampionSwap}
+          {pendingStatsSwap}
+        />
+      {:else}
+        <p class="text-sm text-[var(--text-muted)]">
+          Load parser output to edit stats.
+        </p>
+      {/if}
+    </div>
+  </details>
 </section>
 
 <PayloadPreviewPanel {exportPreview} {copyFeedback} onCopy={copyPayload}>

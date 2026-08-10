@@ -61,14 +61,17 @@
     parserRunning: boolean;
     parserError: string | null;
     parserJob?: ParserJobState | null;
+    canRun?: boolean;
   }>();
 
   const parserRunning = $derived(p.parserRunning);
   const parserError = $derived(p.parserError);
   const parserJob = $derived(p.parserJob ?? null);
+  const canRun = $derived(p.canRun ?? false);
   const visualReviews = $derived(extractVisualReviews(parserJob?.diagnostics));
   const canQueueParser = $derived(
     !parserRunning &&
+      canRun &&
       (!parserJob ||
         parserJob.status === 'failed' ||
         parserJob.status === 'canceled'),
@@ -77,12 +80,10 @@
   const dispatch = createEventDispatcher<{
     run: void;
     submitAnother: void;
-    reviewJob: void;
   }>();
 
   const runParser = () => dispatch('run');
   const submitAnother = () => dispatch('submitAnother');
-  const reviewJob = () => dispatch('reviewJob');
 
   function statusLabel() {
     if (!parserJob) return null;
@@ -100,7 +101,7 @@
 
 <Panel
   title="Run screenshot parser"
-  description="Queue the configured screenshots once, then review the parser result in Step 4."
+  description="Four filled screenshot slots enable one explicit parse action. Reordering files never creates a job."
   bodyClass="space-y-4"
 >
   <div class="flex flex-wrap items-center justify-between gap-4">
@@ -118,8 +119,8 @@
         {parserRunning
           ? 'Queueing...'
           : parserJob
-            ? 'Retry parser job'
-            : 'Queue parser job'}
+            ? 'Retry parse'
+            : 'Parse screenshots'}
       </button>
     {/if}
   </div>
@@ -162,14 +163,6 @@
             onclick={submitAnother}
           >
             Submit another game
-          </button>
-          <button
-            type="button"
-            class="ui-button"
-            disabled={parserJob.status !== 'succeeded'}
-            onclick={reviewJob}
-          >
-            Review result
           </button>
         </div>
       </div>

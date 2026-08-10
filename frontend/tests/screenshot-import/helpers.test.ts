@@ -90,7 +90,18 @@ describe('screenshot import helpers', () => {
         {
           name: 'Blue Side',
           players: [
-            { champion: 'Old', summoner: 'Old Blue', combat: { kda: '0/0/0' } },
+            {
+              champion: 'Old',
+              summoner: 'Old Blue',
+              identity: {
+                puuid: 'blue-puuid',
+                riotId: 'Blue Player#NA1',
+                gameName: 'Blue Player',
+                tagLine: 'NA1',
+                platformId: 'NA1',
+              },
+              combat: { kda: '0/0/0' },
+            },
           ],
           objectives_from_scoreboard_order: [0, 0, 0, 0, 0, 0],
         },
@@ -112,7 +123,9 @@ describe('screenshot import helpers', () => {
       selectedStage: { stageId: 'main' },
       saveSlug: 'custom-slug',
       players: [row('blue-1', 'blue', 1), row('red-1', 'red', 1)],
-      playerStatAssignments: {},
+      playerStatAssignments: {
+        'blue-1': { combat: { kda: '1/2/3' } },
+      },
       teamNames: { blue: 'Blue Side', red: 'Red Side' },
       teamDisplayNames: { blue: 'Blue Team', red: 'Red Team' },
       teamObjectives,
@@ -138,6 +151,13 @@ describe('screenshot import helpers', () => {
       reference: 'screenshot-import',
     });
     expect(payload?.teams?.[0].displayName).toBe('Blue Team');
+    expect(payload?.teams?.[0].players?.[0].identity).toEqual({
+      puuid: 'blue-puuid',
+      riotId: 'Blue Player#NA1',
+      gameName: 'Blue Player',
+      tagLine: 'NA1',
+      platformId: 'NA1',
+    });
     expect(payload?.teams?.[0].bans).toEqual(['Vi', null, null, null, null]);
     expect(payload?.teams?.[1].bans).toEqual([null, 'Zed', null, null, null]);
     expect(payload?.teams?.[0].objectives_from_scoreboard_order).toEqual([
