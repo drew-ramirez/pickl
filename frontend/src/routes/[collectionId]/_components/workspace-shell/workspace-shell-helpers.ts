@@ -241,6 +241,10 @@ export function buildAdminMenuItems(
       href: `${prefix}/upload/screenshot-import`,
       label: 'Upload Match Data',
     });
+    items.push({
+      href: `${prefix}/upload/bulk-review`,
+      label: 'Review Analyzed Games',
+    });
   }
   items.push(...buildManageNavItems(prefix, capabilities));
   return items;

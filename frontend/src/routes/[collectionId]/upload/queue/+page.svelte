@@ -139,6 +139,12 @@
     <div class="flex flex-wrap items-center gap-2">
       <a
         class="ui-button ui-button--ghost"
+        href={`/${props.data.collectionId}/upload/bulk-review`}
+      >
+        Review analyzed games
+      </a>
+      <a
+        class="ui-button ui-button--ghost"
         href={`/${props.data.collectionId}/upload/screenshot-import`}
       >
         Submit game
