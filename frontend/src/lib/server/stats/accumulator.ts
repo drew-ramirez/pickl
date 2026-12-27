@@ -28,7 +28,10 @@ import { buildPickupSeasonProjection } from './builders/seasons';
 import { buildSourceSummaryProjection } from './builders/source-summary';
 import { buildTeamSummariesProjection } from './builders/teams';
 import { buildTimelineProjection } from './builders/timeline';
-import { resolveStatsPlayerIdentity } from './player-identity';
+import {
+  hasResolvedStatsName,
+  resolveStatsPlayerIdentity,
+} from './player-identity';
 
 function objectiveValueAt(
   values: ReadonlyArray<unknown> | null,
@@ -106,6 +109,8 @@ export async function buildStatsData(
     const winningTeams = needsWinningTeams
       ? determineWinningTeamIndices(
           game.teams.map((team) => team.team_gold_earned_display ?? 0),
+          game.meta.result,
+          game.teams.map((team) => team.name ?? ''),
         )
       : new Set<number>();
     const teamKills = needsOverview
@@ -253,7 +258,11 @@ export async function buildStatsData(
               ? Math.max(0, damageToChamps) / teamDamageTotal
               : 0;
 
-          if (needsTeamSummaries && teamAccumulator) {
+          if (
+            needsTeamSummaries &&
+            teamAccumulator &&
+            hasResolvedStatsName(player)
+          ) {
             const contribution =
               teamAccumulator.playerContributions.get(playerKey) ??
               teamAccumulator.playerContributions
@@ -287,7 +296,7 @@ export async function buildStatsData(
             );
           }
 
-          if (needsPlayerAccumulators) {
+          if (needsPlayerAccumulators && hasResolvedStatsName(player)) {
             const accumulator =
               playerAccumulators.get(playerKey) ??
               playerAccumulators

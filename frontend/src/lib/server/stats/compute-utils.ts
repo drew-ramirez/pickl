@@ -78,7 +78,14 @@ export function createTeamAccumulator(name: string): TeamAccumulator {
 
 export function determineWinningTeamIndices(
   teamGoldValues: number[],
+  result?: string | null,
+  teamNames: string[] = [],
 ): Set<number> {
+  const winner = result?.trim().toLowerCase();
+  const recordedIndex = winner
+    ? teamNames.findIndex((name) => name.trim().toLowerCase() === winner)
+    : -1;
+  if (recordedIndex >= 0) return new Set([recordedIndex]);
   const maxGold = Math.max(...teamGoldValues);
 
   return new Set(

@@ -176,7 +176,8 @@ function buildReviewSlots(
       const reviewName =
         typeof player?.summoner !== 'string' ||
         !player.summoner.trim() ||
-        player.summoner.startsWith('unreviewed-');
+        player.summoner.startsWith('unreviewed-') ||
+        (player.nameReviewStatus !== 'reviewed' && !player.identity?.puuid);
       const reviewChampion =
         typeof player?.champion !== 'string' ||
         !player.champion.trim() ||

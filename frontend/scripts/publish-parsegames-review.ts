@@ -60,6 +60,13 @@ function teamForSide(payload: BulkReviewCandidatePayload, side: string) {
 }
 
 function buildApprovedPayload(entry: ReviewDocument) {
+  if (
+    entry.reviewSlots.some((slot) => slot.kind === 'player' && slot.reviewName)
+  ) {
+    throw new Error(
+      `${entry.gameKey}: player names require explicit review; automatic publication is disabled.`,
+    );
+  }
   const resolutions: BulkReviewResolutions = { bans: {}, players: {} };
   let detectorTopChoiceBans = 0;
   let explicitNoBans = 0;

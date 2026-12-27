@@ -53,6 +53,23 @@ const resolutions: BulkReviewResolutions = {
 };
 
 describe('bulk review resolutions', () => {
+  it('never accepts placeholders as confirmed names', () => {
+    const unresolved = structuredClone(resolutions);
+    unresolved.players[reviewFieldKey(reviewSlots[2])].summoner =
+      'unreviewed-blue-side-1';
+    expect(() =>
+      applyBulkReviewResolutions(payload, reviewSlots, unresolved),
+    ).toThrow('Confirm');
+  });
+
+  it('rejects duplicate names after case normalization', () => {
+    const duplicate = structuredClone(resolutions);
+    duplicate.players[reviewFieldKey(reviewSlots[2])].summoner = 'known player';
+    expect(() =>
+      applyBulkReviewResolutions(payload, reviewSlots, duplicate),
+    ).toThrow('two rows');
+  });
+
   it('projects only reviewed fields into the analyzed candidate payload', () => {
     const result = applyBulkReviewResolutions(
       payload,

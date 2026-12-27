@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createCollectionPlayerIdentityResolver } from '../../src/lib/server/collection-players/identity-resolver';
-import { resolveStatsPlayerIdentity } from '../../src/lib/server/stats/player-identity';
+import {
+  hasResolvedStatsName,
+  resolveStatsPlayerIdentity,
+} from '../../src/lib/server/stats/player-identity';
 import type { CollectionPlayerDocument } from '../../src/lib/types/collection-player';
 
 const player = (puuid: string, riotId: string): CollectionPlayerDocument => {
@@ -69,6 +72,40 @@ describe('stats player identity', () => {
     );
     expect(
       resolveStatsPlayerIdentity({ summoner: 'Legacy' }, withAliases),
-    ).toEqual({ key: 'name:Current#NA1', displayName: 'Current#NA1' });
+    ).toEqual({ key: 'puuid:one', displayName: 'Current#NA1' });
+  });
+
+  it('accumulates casing and whitespace variants without merging different names', () => {
+    expect(
+      resolveStatsPlayerIdentity({ summoner: ' CrazyMojo ' }, null).key,
+    ).toBe(resolveStatsPlayerIdentity({ summoner: 'crazymojo' }, null).key);
+    expect(
+      resolveStatsPlayerIdentity({ summoner: 'smøkingQuacc' }, null).key,
+    ).not.toBe(
+      resolveStatsPlayerIdentity({ summoner: 'smokingQuacc' }, null).key,
+    );
+    expect(
+      resolveStatsPlayerIdentity({ summoner: '凯文 卡斯兰娜' }, null).key,
+    ).toBe('name:凯文 卡斯兰娜');
+  });
+
+  it('excludes placeholders, truncated names, and pending OCR rows', () => {
+    for (const summoner of [
+      '',
+      'unreviewed-red-side-3',
+      'Unknown Summoner',
+      '在黑暗中徘徊的狗…',
+    ]) {
+      expect(hasResolvedStatsName({ summoner })).toBe(false);
+    }
+    expect(
+      hasResolvedStatsName({
+        summoner: 'Eee meow',
+        nameReviewStatus: 'pending_review',
+      }),
+    ).toBe(false);
+    expect(
+      hasResolvedStatsName({ summoner: 'sushi', nameReviewStatus: 'reviewed' }),
+    ).toBe(true);
   });
 });

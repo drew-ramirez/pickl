@@ -1,3 +1,5 @@
+import { isUnresolvedPlayerName, playerNameKey } from './player-names';
+
 export const NO_BAN_RESOLUTION = '__NO_BAN__';
 
 export type BulkReviewSide = 'Blue Side' | 'Red Side';
@@ -80,7 +82,10 @@ export function validateBulkReviewResolutions(
     }
 
     const player = resolutions.players[key];
-    if (slot.reviewName && !cleanResolution(player?.summoner)) {
+    if (
+      slot.reviewName &&
+      isUnresolvedPlayerName(cleanResolution(player?.summoner))
+    ) {
       errors.push(`Confirm the ${fieldLabel(slot)} name.`);
     }
     if (slot.reviewChampion && !cleanResolution(player?.champion)) {
@@ -133,13 +138,34 @@ export function applyBulkReviewResolutions(
     if (!player)
       throw new Error(`Candidate payload is missing ${fieldLabel(slot)}.`);
     const resolution = resolutions.players[key];
-    if (slot.reviewName)
+    if (slot.reviewName) {
       player.summoner = cleanResolution(resolution?.summoner);
+      player.nameReviewStatus = 'reviewed';
+    }
     if (slot.reviewChampion) {
       player.champion = cleanResolution(resolution?.champion);
     }
   }
 
+  const names = new Set<string>();
+  for (const team of payload.teams) {
+    for (const player of team.players ?? []) {
+      if (
+        isUnresolvedPlayerName(player.summoner) ||
+        player.nameReviewStatus === 'pending_review'
+      ) {
+        throw new Error(
+          'Confirm every player name before publishing this game.',
+        );
+      }
+      const key = playerNameKey(player.summoner);
+      if (names.has(key))
+        throw new Error(
+          'The same player name cannot occupy two rows. Use full Riot IDs to distinguish players.',
+        );
+      names.add(key);
+    }
+  }
   payload.importReviewStatus = 'approved';
   return payload;
 }

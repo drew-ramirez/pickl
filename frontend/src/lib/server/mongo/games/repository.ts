@@ -145,6 +145,7 @@ export const STATS_GAME_PROJECTION: Document = {
   'teams.objectives_from_scoreboard_order': 1,
   'teams.bans': 1,
   'teams.players.summoner': 1,
+  'teams.players.nameReviewStatus': 1,
   'teams.players.identity': 1,
   'teams.players.champion': 1,
   'teams.players.combat.kda': 1,

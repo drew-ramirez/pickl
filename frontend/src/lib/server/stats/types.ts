@@ -28,6 +28,7 @@ export interface RawTeam {
 export interface RawPlayer {
   team?: string | null;
   summoner?: string | null;
+  nameReviewStatus?: 'reviewed' | 'pending_review';
   champion?: string | null;
   identity?: {
     puuid: string;

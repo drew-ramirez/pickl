@@ -16,6 +16,43 @@ const collectionPlayer: CollectionPlayerDocument = {
 };
 
 describe('saved game identity validation', () => {
+  it('rejects placeholders and duplicate unverified names before persistence', () => {
+    for (const names of [
+      ['unreviewed-red-side-1'],
+      ['CrazyMojo', 'crazymojo'],
+    ]) {
+      expect(() =>
+        canonicalizeGamePlayerIdentities({
+          collectionPlayers: [],
+          teams: [{ players: names.map((summoner) => ({ summoner })) }],
+        }),
+      ).toThrow(GameIdentityValidationError);
+    }
+  });
+
+  it('resolves exact account names to one verified PUUID and keeps Unicode names intact', () => {
+    expect(
+      canonicalizeGamePlayerIdentities({
+        collectionPlayers: [collectionPlayer],
+        teams: [
+          {
+            players: [
+              { summoner: ' current name ' },
+              { summoner: ' 凯文  卡斯兰娜 ' },
+            ],
+          },
+        ],
+      }),
+    ).toMatchObject([
+      {
+        players: [
+          { summoner: 'Current Name#NA1', identity: { puuid: 'known-puuid' } },
+          { summoner: '凯文 卡斯兰娜' },
+        ],
+      },
+    ]);
+  });
+
   it('canonicalizes client snapshots from collection identities', () => {
     const teams = canonicalizeGamePlayerIdentities({
       collectionPlayers: [collectionPlayer],

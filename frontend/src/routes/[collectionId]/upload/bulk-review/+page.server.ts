@@ -11,6 +11,7 @@ import {
   serializeBulkReviewSummary,
 } from '$lib/server/mongo/bulk-review/repository';
 import { listCollectionPlayers } from '$lib/server/mongo/collections/players-repository';
+import { listReviewedPlayerNames } from '$lib/server/mongo/games/reviewed-player-names';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   if (!hasMongoConfiguration()) throw error(503, 'MongoDB is not configured.');
@@ -22,9 +23,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     throw error(403, 'Collection manager permissions are required.');
   }
 
-  const [entries, collectionPlayers] = await Promise.all([
+  const [entries, collectionPlayers, reviewedNames] = await Promise.all([
     listBulkReviewEntries(collectionId),
     listCollectionPlayers(collectionId),
+    listReviewedPlayerNames(collectionId),
   ]);
   const requestedId = url.searchParams.get('entry')?.trim();
   const selected =
@@ -36,8 +38,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   return {
     collectionId,
     playerSuggestions: Array.from(
-      new Set(
-        collectionPlayers.flatMap((player) => [
+      new Set([
+        ...reviewedNames,
+        ...collectionPlayers.flatMap((player) => [
           player.riotId,
           player.gameName,
           ...(player.aliases ?? []).flatMap((alias) => [
@@ -46,7 +49,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
           ]),
           ...(player.localAliases ?? []).map((alias) => alias.name),
         ]),
-      ),
+      ]),
     )
       .filter(Boolean)
       .sort((a, b) => a.localeCompare(b)),

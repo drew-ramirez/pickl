@@ -1,5 +1,11 @@
 import type { VerifiedRiotIdentitySnapshot } from '$lib/domain/inhouse-session';
 import type { CollectionPlayerDocument } from '$lib/types/collection-player';
+import {
+  cleanPlayerName,
+  isUnresolvedPlayerName,
+  playerNameKey,
+} from '$lib/domain/player-names';
+import { createCollectionPlayerIdentityResolver } from './collection-players/identity-resolver';
 
 export class GameIdentityValidationError extends Error {}
 
@@ -52,6 +58,10 @@ export function canonicalizeGamePlayerIdentities(params: {
   }
 
   const assigned = new Set<string>();
+  const assignedNames = new Set<string>();
+  const resolver = createCollectionPlayerIdentityResolver(
+    params.collectionPlayers,
+  );
   return params.teams.map((team) => {
     if (!team || typeof team !== 'object' || Array.isArray(team)) return team;
     const record = team as Record<string, unknown>;
@@ -61,11 +71,44 @@ export function canonicalizeGamePlayerIdentities(params: {
         return player;
       }
       const playerRecord = player as Record<string, unknown>;
+      const summoner = cleanPlayerName(
+        typeof playerRecord.summoner === 'string' ? playerRecord.summoner : '',
+      );
       if (
         playerRecord.identity === undefined ||
         playerRecord.identity === null
       ) {
-        return { ...playerRecord };
+        if (isUnresolvedPlayerName(summoner)) {
+          throw new GameIdentityValidationError(
+            'Confirm every player name before saving the match.',
+          );
+        }
+        const lookup = resolver.lookup(summoner);
+        if (lookup.status === 'ambiguous')
+          throw new GameIdentityValidationError(
+            'This player name matches multiple accounts. Select a verified Riot ID.',
+          );
+        if (lookup.status === 'resolved') {
+          const identity = canonicalFromCollection(lookup.identity.player);
+          if (assigned.has(identity.puuid))
+            throw new GameIdentityValidationError(
+              'The same PUUID cannot be assigned to more than one player row.',
+            );
+          assigned.add(identity.puuid);
+          return {
+            ...playerRecord,
+            summoner: identity.riotId,
+            identity,
+            nameReviewStatus: 'reviewed',
+          };
+        }
+        const key = playerNameKey(summoner);
+        if (assignedNames.has(key))
+          throw new GameIdentityValidationError(
+            'The same player name cannot occupy two rows. Use full Riot IDs to distinguish players.',
+          );
+        assignedNames.add(key);
+        return { ...playerRecord, summoner, nameReviewStatus: 'reviewed' };
       }
       if (
         typeof playerRecord.identity !== 'object' ||
@@ -90,7 +133,12 @@ export function canonicalizeGamePlayerIdentities(params: {
         );
       }
       assigned.add(puuid);
-      return { ...playerRecord, identity: snapshot };
+      return {
+        ...playerRecord,
+        summoner: snapshot.riotId,
+        identity: snapshot,
+        nameReviewStatus: 'reviewed',
+      };
     });
     return { ...record, players };
   });
