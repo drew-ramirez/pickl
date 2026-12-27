@@ -309,6 +309,25 @@ def locate_ban_slots(
             source = "detected"
         else:
             bbox = expected
+        grid_x = (expected_left + expected_right - 1) / 2.0
+        grid_y = (expected_top + expected_bottom - 1) / 2.0
+        prior_top, prior_left, prior_bottom, prior_right = normalized_boxes[slot_index]
+        prior_x = (prior_left + prior_right - 1) / 2.0
+        prior_y = (prior_top + prior_bottom - 1) / 2.0
+
+        # At small sizes contours often trace an inner frame, shifting the
+        # fitted grid several pixels. Restore the HUD square and regularize
+        # each center against the layout prior before sampling the artwork.
+        if size < 48 and 0 < bbox[0] and 0 < bbox[1] and bbox[2] < h and bbox[3] < w:
+            half = (size - 1) / 2.0
+            left = round(((bbox[1] + bbox[3] - 1) / 2.0 + prior_x) / 2.0 - half)
+            top = round(((bbox[0] + bbox[2] - 1) / 2.0 + prior_y) / 2.0 - half)
+            if 0 < left and 0 < top and left + size < w and top + size < h:
+                bbox = (top, left, top + size, left + size)
+                grid_x = (grid_x + prior_x) / 2.0
+                grid_y = (grid_y + prior_y) / 2.0
+                prior_x = (prior_x + left + half) / 2.0
+                prior_y = (prior_y + top + half) / 2.0
         slot_crop = img[bbox[0] : bbox[2], bbox[1] : bbox[3]]
         if slot_crop.size:
             slot_edges = cv2.Canny(cv2.cvtColor(slot_crop, cv2.COLOR_BGR2GRAY), 45, 130)
@@ -330,20 +349,10 @@ def locate_ban_slots(
                 clipped=bool(
                     bbox[0] == 0 or bbox[1] == 0 or bbox[2] == h or bbox[3] == w
                 ),
-                grid_center_x=(expected_left + expected_right - 1) / 2.0,
-                grid_center_y=(expected_top + expected_bottom - 1) / 2.0,
-                normalized_center_x=(
-                    normalized_boxes[slot_index][1]
-                    + normalized_boxes[slot_index][3]
-                    - 1
-                )
-                / 2.0,
-                normalized_center_y=(
-                    normalized_boxes[slot_index][0]
-                    + normalized_boxes[slot_index][2]
-                    - 1
-                )
-                / 2.0,
+                grid_center_x=grid_x,
+                grid_center_y=grid_y,
+                normalized_center_x=prior_x,
+                normalized_center_y=prior_y,
             )
         )
     return slots
