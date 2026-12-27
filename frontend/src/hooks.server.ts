@@ -1,4 +1,5 @@
-import type { Handle } from '@sveltejs/kit';
+import { redirect, type Handle } from '@sveltejs/kit';
+import { canonicalCollectionPath } from '$lib/domain/collection-branding';
 import {
   decodeSession,
   getSessionCookieName,
@@ -6,6 +7,9 @@ import {
 } from '$lib/server/auth/session';
 
 export const handle: Handle = async ({ event, resolve }) => {
+  const canonicalPath = canonicalCollectionPath(event.url.pathname);
+  if (canonicalPath !== event.url.pathname)
+    redirect(308, canonicalPath + event.url.search);
   const cookieName = getSessionCookieName();
   const rawSession = event.cookies.get(cookieName);
   const session = decodeSession(rawSession);

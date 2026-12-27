@@ -2,6 +2,7 @@ import { env } from '$env/dynamic/private';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { CollectionPermissionMap } from '$lib/types/collection-permissions';
 import { normalizeCollectionPermissions } from '$lib/permissions/collection-permissions';
+import { canonicalCollectionMembership } from '$lib/domain/collection-branding';
 
 const SESSION_COOKIE = 'tc_session';
 const STATE_COOKIE = 'tc_oauth_state';
@@ -87,7 +88,7 @@ export function decodeSession(
     if (Date.parse(parsed.expiresAt) <= Date.now()) {
       return null;
     }
-    return parsed;
+    return canonicalCollectionMembership(parsed);
   } catch {
     return null;
   }

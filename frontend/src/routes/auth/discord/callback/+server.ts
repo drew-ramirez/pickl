@@ -124,7 +124,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
   const existingSession = decodeSession(cookies.get(getSessionCookieName()));
   const desiredCollection =
     (stateRecord.metadata?.collectionId as string | undefined) ?? null;
-  const defaultCollectionId = 'TiewhyTCS';
+  const defaultCollectionId = 'customrs';
   let mongoUnavailable = false;
   let userRecord: UserDocument;
 
