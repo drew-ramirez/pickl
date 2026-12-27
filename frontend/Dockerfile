@@ -19,6 +19,7 @@ RUN npm ci --omit=dev --ignore-scripts
 
 COPY --from=build /app/build ./build
 COPY --from=build /app/static ./static
+COPY scripts/riot-worker.mjs ./scripts/riot-worker.mjs
 
 EXPOSE 3000
 CMD ["node", "build"]

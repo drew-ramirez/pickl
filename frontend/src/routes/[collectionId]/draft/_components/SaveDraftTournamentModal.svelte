@@ -83,7 +83,7 @@
         id="save-draft-tournament-name"
         class="ui-input"
         type="text"
-        placeholder="e.g. Tiewhy TCS Winter 2025"
+        placeholder="e.g. Customrs Winter 2025"
         value={tournamentName}
         required
         maxlength={120}

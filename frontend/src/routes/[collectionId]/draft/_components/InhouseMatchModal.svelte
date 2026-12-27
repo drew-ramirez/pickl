@@ -4,11 +4,14 @@
   import type { Player, Role } from '$lib/types/player';
   import type { Team } from '$lib/utils/teams';
   import InhouseMatchTeam from './InhouseMatchTeam.svelte';
+  import RiotTournamentPanel from './RiotTournamentPanel.svelte';
 
   type MatchSwapTarget = { teamIndex: number; role: Role };
 
   const p = $props<{
     teams: Team[];
+    collectionId?: string;
+    canCreateTournament?: boolean;
     opggRegion: string;
     copyStatus: string;
     onClose: () => void;
@@ -73,6 +76,14 @@
       {/if}
     {/each}
   </div>
+
+  {#if p.canCreateTournament && p.collectionId}
+    <RiotTournamentPanel
+      collectionId={p.collectionId}
+      teams={p.teams}
+      region={p.opggRegion}
+    />
+  {/if}
 
   {#snippet actions()}
     <div class="match-actions">

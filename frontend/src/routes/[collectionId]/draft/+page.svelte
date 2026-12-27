@@ -713,6 +713,13 @@
   class="draft-page-shell"
   class:inhouse-shell={activeDraftMode === 'inhouse'}
 >
+  {#if isCollectionAdmin}
+    <a
+      class="ui-button ui-button--ghost justify-self-end"
+      href={`/${encodeURIComponent(collectionId)}/riot-matches`}
+      >Tournament lobbies</a
+    >
+  {/if}
   {#if activeDraftMode === 'tournament'}
     <TournamentDraftBoard
       teams={$teams}
@@ -773,6 +780,8 @@
 
 {#if showInhouseMatchModal && inhouseBalancedReady}
   <InhouseMatchModal
+    {collectionId}
+    canCreateTournament={isCollectionAdmin}
     teams={inhouseTeamsForDisplay}
     opggRegion={$lobby.opggRegion}
     copyStatus={inhouseCopyStatus}

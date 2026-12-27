@@ -21,6 +21,20 @@ services:
       - default
       - pickl-internal
 
+  pickl-riot-worker:
+    image: pickl-web:latest
+    restart: unless-stopped
+    profiles: ['riot']
+    depends_on:
+      - pickl-web
+    env_file:
+      - ${PICKL_WEB_ENV_FILE:-/opt/pickl/web.env}
+    environment:
+      RIOT_TOURNAMENT_WORKER_ORIGIN: http://pickl-web:3000
+    command: ['node', 'scripts/riot-worker.mjs']
+    networks:
+      - default
+
 networks:
   pickl-internal:
     external: true
